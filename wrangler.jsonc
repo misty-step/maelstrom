@@ -10,5 +10,6 @@
   "routes":[{"pattern":"wildmagic.mistystep.io","custom_domain":true}],
   "assets":{"directory":"./dist","binding":"ASSETS","not_found_handling":"single-page-application","run_worker_first":["/api/*"]},
   "d1_databases":[{"binding":"DB","database_name":"wildmagic","database_id":"f47910dd-27b5-4350-9b39-5b9d79a003ee","migrations_dir":"migrations"}],
+  "ai":{"binding":"AI"},
   "observability":{"enabled":true}
 }
