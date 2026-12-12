@@ -102,6 +102,8 @@ test('Validated AI direction can supply worldbuilding, never unsafe text or exec
     assert.equal(w.cards.length,115)
     assert.ok(Object.hasOwn(RULES,w.rule))
     assert.ok(w.cards.some(c=>direction.motifs.some(m=>c.name.startsWith(m+' '))))
+    const mechanics=(world:World)=>world.cards.map(({name,...card})=>card)
+    assert.deepEqual(mechanics(w),mechanics(generateWorld(w.ideas,[],w.seed)))
   }
 })
 

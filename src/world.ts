@@ -146,46 +146,47 @@ const schools:Record<School,{
 }> = {
   Ember:{
     stems:'Cinder Copper Ember Pyre Flare Scorch Magma Scarlet Soot Brass',
-    beings:'Newt Scout Firefinch Duelist Warboar Firedrake Alchemist Sentinel Spark Dragoon Sunhawk Longbow Oracle Regent Goldfang Colossus',
+    beings:'Fox Scout Phoenix Duelist Ripper Firedrake Alchemist Sentinel Spark Dragoon Sunhawk Archer Oracle Regent Ashwolf Colossus',
     gifts:['Haste','Trample','Vigilance'],
     spells:['burn','grow','blast','rally','siphon','burn','blast']
   },
   Tide:{
     stems:'Salt Foam Rime Tidal Pearl Glass Brine Azure Current Coral',
-    beings:'Otter Diver Gull Corsair Walrus Leviathan Seer Warden Wisp Skyrider Osprey Harpooner Siren Admiral Seafox Kraken',
+    beings:'Otter Diver Wavewing Corsair Snapper Leviathan Seer Warden Wisp Skyrider Osprey Harpooner Siren Admiral Seawolf Titan',
     gifts:['Flying','Guard','Shield'],
     spells:['frost','draw','burn','heal','frost','draw','blast']
   },
   Bloom:{
     stems:'Juniper Brier Fern Root Moss Thorn Acorn Ivy Clover Willow',
-    beings:'Hare Forager Moth Lancer Stag Wyrm Herbalist Keeper Seedling Cavalier Kite Hunter Dryad Monarch Thornwolf Behemoth',
+    beings:'Familiar Forager Swiftwing Lancer Greatclaw Wyrm Herbalist Keeper Seedling Cavalier Kite Hunter Dryad Monarch Thornwolf Behemoth',
     gifts:['Trample','Guard','Venom'],
     spells:['grow','heal','rally','draw','grow','burn','rally']
   },
   Dusk:{
     stems:'Velvet Gloom Void Shade Raven Ash Veil Hollow Violet Ghost',
-    beings:'Bat Stalker Starling Fencer Panther Nightwyrm Medium Watcher Shade Rider Vulture Sniper Witch Baron Nightfang Devourer',
+    beings:'Kit Stalker Nightwing Fencer Prowler Nightwyrm Medium Watcher Wraith Rider Crow Ranger Witch Baron Nightfang Devourer',
     gifts:['Venom','Lifesteal','Haste'],
     spells:['siphon','draw','frost','burn','siphon','blast','burn']
   },
   Dawn:{
     stems:'Halo Marble Sun Rose Ivory Opal Gold Radiant Morning White',
-    beings:'Lynx Page Dove Knight Lion Skyserpent Priest Shieldbearer Lantern Herald Eagle Bowman Muse Sovereign Hound Archon',
+    beings:'Lightkin Page Cloudwing Knight Lion Skyserpent Priest Shieldbearer Lantern Herald Eagle Bowman Muse Sovereign Hound Archon',
     gifts:['Vigilance','Shield','Lifesteal'],
     spells:['burn','heal','grow','rally','draw','rally','heal']
   }
 }
 
-const spellNouns:Record<Effect,string[]> = {
-  burn:['Arrow','Lance','Bolt','Brand','Fury','Shard','Strike'],
-  heal:['Nectar','Spring','Balm','Elixir','Renewal','Respite'],
-  draw:['Vision','Whisper','Augury','Omen','Riddle','Revelation'],
-  grow:['Gauntlet','Mantle','Amulet','Crown','Saber','Pact'],
-  frost:['Shackles','Snare','Prison','Stasis','Fetters','Silence'],
-  siphon:['Toll','Hunger','Tribute','Bargain','Thirst','Harvest'],
-  rally:['Fanfare','Banner','Call','Oath','Standard','Accord'],
-  blast:['Tempest','Rupture','Storm','Surge','Deluge','Collapse']
-}
+// Spell titles follow the scene in each illustration. Cards in the same set
+// share its vocabulary, while their second word identifies the visible subject.
+const spellNouns = [
+  ['Arrow','Lance','Bolt','Comet','Flare','Shard','Strike'],
+  ['Nectar','Draft','Extract','Elixir','Cordial','Tonic'],
+  ['Storm','Tempest','Thunder','Squall','Cyclone','Gale'],
+  ['Relic','Seal','Amulet','Crown','Charm','Idol'],
+  ['Rite','Bargain','Invocation','Pact','Ritual','Harvest'],
+  ['Flash','Rupture','Burst','Bloom','Surge','Nova'],
+  ['Cascade','Reckoning','Revelation','Deluge','Horizon','Eclipse']
+]
 
 function spellText(effect:Effect,x:number):string {
   switch(effect){
@@ -256,8 +257,8 @@ function creature(art:number,school:School,rng:Dice){
   // An early Ember push and a sturdier Bloom line compete with Tide's access
   // to evasive creatures. Natural fliers keep their full stat allotment.
   const power = school==='Ember' && cost===2 && base<4 ? base+1
-    : school==='Tide' && keyword==='Flying' && art!==2 && art!==10 ? Math.max(1,base-1) : base
-  const health = total - base + (school==='Bloom' && cost<=3 ? 1 : 0)
+    : school==='Tide' && cost>2 && keyword==='Flying' && art!==2 && art!==10 ? Math.max(1,base-1) : base
+  const health = total - base + (school==='Bloom' && cost<=2 ? 1 : 0)
   const text = keyword?KEYWORDS[keyword]:verses[school][art%3]
   return {cost,power,health,keyword,text}
 }
@@ -265,11 +266,16 @@ function creature(art:number,school:School,rng:Dice){
 function buildCards(seed:number, roots:string[], visitor:string, rng:Dice):Card[] {
   const names = new Set<string>()
   const {pick,roll}=rng
+  // A retitle or a failed model call must never change a pack's strength.
+  const words = dice(seed ^ 0x93a5e1)
   const cards:Card[] = []
-  const central=pick(SCHOOLS)
+  const central=words.pick(SCHOOLS)
   for(const [index,school] of SCHOOLS.entries()){
     const {stems,beings,spells}=schools[school]
     const creatures = beings.split(' ')
+    if (school==='Tide' && seed%4===0) creatures[0]='Axolotl'
+    if (school==='Ember' && seed%4===2) creatures[0]='Kit'
+    if (school==='Dusk' && seed%4===0) creatures[0]='Ferret'
     const prefixes = stems.split(' ')
     const kit = [...spells]
     // Shift a few spell roles within a school's slice, keeping its specialties.
@@ -277,9 +283,9 @@ function buildCards(seed:number, roots:string[], visitor:string, rng:Dice):Card[
     const used = new Set<string>()
     for(const [art,rarity] of rarities.entries()){
       const effect = kit[art-16]
-      const noun = effect ? pick(spellNouns[effect]) : creatures[art]
+      const noun = effect ? words.pick(spellNouns[art-16]) : creatures[art]
       const motif = roots[(art+index)%roots.length]
-      const word = roll()<.38 && motif!==noun ? motif : pick(prefixes.filter(p=>p!==noun))
+      const word = words.roll()<.38 && motif!==noun ? motif : words.pick(prefixes.filter(p=>p!==noun))
       let name=word+' '+noun
       if (rarity==='mythic') name=school===central ? visitor+', the '+noun : noun+' of '+titles[school][(seed+index)%4]
       if(names.has(name)) name=prefixes.find(p=>!names.has(p+' '+noun))+' '+noun
