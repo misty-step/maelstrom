@@ -27,3 +27,7 @@ Opening and searching the set, inspecting a card, choosing a pick and playing a 
 Use established card-game terms for casting, entering the battlefield, targeting, tapped creatures and lasting bonuses. A trigger identifies the acting player, action, timing and affected card. In particular, an artifact rewards only the first creature its controller casts each turn while the artifact is in play. A creature cast earlier in the turn has used that opportunity. Explain the bonus before a cast and show what triggered after it resolves.
 
 In new duels, an attack can be followed by a second main phase to cast spells or play an unused land. Preserve mana, land and spell counts through combat. Skip an empty second main phase. A turn still permits only one combat. Resume old games under their original rules.
+
+## Responses
+
+At new tables, spend mana and commit targets when casting. Let the other player answer with an instant. Resolve responses newest first, checking each target again without redirecting a spell. Offer both players a chance to act after blockers commit and before damage. A blocked creature stays blocked even if the blocker disappears. Automatically pass when no legal instant is available. Allow a player to choose which lands pay for a spell or accept the suggested payment. The server applies the same decisions to people and bots and preserves pending decisions across reconnects. Existing tables finish with the rules they started with.

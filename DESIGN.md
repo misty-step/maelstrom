@@ -9,3 +9,5 @@ Open on a representative mixture of art, abilities and rarity. Use the same prin
 Show the whole set as a searchable gallery of illustrated cards. Reveal more as needed to keep opening and browsing light. Keep power and health in front of every rim and glow. Give new worlds a more playful range of paintings with unexpected subjects, expressive gestures and strong silhouettes at hand size. Keep movement short and keep sound off the input path.
 
 Hovering a card keeps a fixed hit area. Lift its face a few pixels without resizing the text. Show one quiet rules preview at a time, anchored to the stationary slot. Moving between adjacent cards should never restart the entire reveal or obscure the pointer. Focus provides the same information and reduced motion keeps the cards still.
+
+Keep the battlefield visible during responses. Show the next spell to resolve, its caster and target, the order of pending spells and who can respond. Distinguish an invitation to respond from the choice of blockers. Keep committed pairs visible until combat ends. Allow a quick cast with the suggested mana and an optional way to choose lands when it matters.
