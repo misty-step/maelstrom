@@ -19,7 +19,7 @@ const triggers: Record<Timing, RegExp> = {
   enter:
     /born|birth|hatch|arriv|summon|family|critter|animal|swarm|folk|beast|market|cook|bak|feast|party/i,
   spell:
-    /magic|potion|alchem|library|librar|invent|scient|book|ink|wizard|recipe|song|poet|school|lightning|ritual/i,
+    /magic|potion|alchem|library|librar|invent|scient|book|ink|wizard|recipe|song|poet|school|lightning|ritual|perform|symphon|orchestra/i,
   attack:
     /race|dash|speed|chas|wild|pirate|storm|volcan|warrior|raider|rebel|duel|dragon|fire|hunt|thief|steal|march|burn/i,
   block:
@@ -28,7 +28,7 @@ const triggers: Record<Timing, RegExp> = {
   answer:
     /reply|answer|mirror|whisper|secret|spy|shadow|reflect|riddle|trick|dream|puzzle|oracle|surpris|echo/i,
   second:
-    /time|clock|machine|twin|copy|music|danc|gear|echo|choir|sing|trade|pair|double|repeat|rhythm|loop/i,
+    /time|clock|machine|twin|copy|music|danc|gear|echo|choir|orchestra|sing|trade|pair|double|repeat|rhythm|loop/i,
 }
 const gates: Record<Condition, RegExp> = {
   always: /every|endless|eternal|always/,
@@ -63,6 +63,22 @@ function matches<T extends string>(values: readonly T[], patterns: Record<T, Reg
 export function sameMechanic(a: Mechanic, b: Mechanic) {
   return a.timing === b.timing && a.condition === b.condition && a.reward === b.reward
 }
+// Offer the model a fresh set of decisions without sharing any names, prompts
+// or card text from earlier games. The server also checks returned mechanics.
+export function designChoices(ideas: string[], recent: Mechanic[]) {
+  const text = ideas.join(' ').toLowerCase()
+  const available = timings.filter((t) => !recent.slice(0, 2).some((r) => r.timing === t))
+  const payouts = rewards.filter((r) => r !== recent[0]?.reward)
+  return {
+    timings: available,
+    rewards: payouts,
+    cues: {
+      timing: matches(available, triggers, text),
+      condition: matches(conditions, gates, text),
+      reward: matches(payouts, prizes, text),
+    },
+  }
+}
 function compose(world: World, roots: string[], recent: Mechanic[], proposed?: Mechanic): Mechanic {
   const { seed } = world
   const text = (world.ideas.length ? world.ideas : [world.name, ...roots]).join(' ').toLowerCase()
@@ -91,7 +107,9 @@ function compose(world: World, roots: string[], recent: Mechanic[], proposed?: M
           : conditions,
       seed >>> 13,
     )
-  const reward = proposed?.reward ?? pick(benefits.length ? benefits : rewards, seed >>> 19)
+  const freshPayoffs = benefits.filter((v) => v !== recent[0]?.reward)
+  const alternatives = rewards.filter((v) => v !== recent[0]?.reward)
+  const reward = proposed?.reward ?? pick(freshPayoffs.length ? freshPayoffs : alternatives, seed >>> 19)
   const options: Mechanic[] = []
   for (const condition of new Set([preferred, ...choices, ...conditions]))
     for (const payoff of new Set([reward, ...benefits, ...rewards])) {

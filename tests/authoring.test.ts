@@ -126,3 +126,37 @@ test('Changing the idea, at fixed seed, changes the action, draft synergies, pai
   assert.ok(first.cards.some((c, i) => c.signature !== second.cards[i].signature))
   assert.notDeepEqual(showcase(first).map(artPath), showcase(second).map(artPath))
 })
+test('A fresh model brief excludes recently repeated triggers and payouts without sending account history', async () => {
+  const prior = await createWorld([idea], [], { run: async () => ({ response: plan }) })
+  const prev = {
+    ...prior,
+    name: 'Private Archive',
+    ideas: ['Private ideas'],
+    mechanic: { ...prior.mechanic!, name: 'Private mechanic' },
+  }
+  const w = await createWorld(
+    ['Living bridges on giants'],
+    [],
+    {
+      run: async (_, req) => {
+        assert.doesNotMatch(JSON.stringify(req), /Private/)
+        const schema = JSON.parse(JSON.stringify(req.response_format)).json_schema.properties.mechanic
+          .properties
+        assert.ok(!schema.timing.enum.includes('land'))
+        assert.ok(!schema.reward.enum.includes('draw'))
+        return {
+          response: {
+            ...plan,
+            mechanic: { name: 'Bridge Ward', timing: 'block', condition: 'company', reward: 'mend' },
+          },
+        }
+      },
+    },
+    [prev],
+  )
+  assert.equal(w.design?.source, 'model')
+  assert.equal(w.mechanic?.name, 'Bridge Ward')
+  const repeated = await createWorld([idea], [], { run: async () => ({ response: plan }) }, [prev])
+  assert.equal(repeated.design?.source, 'local')
+  assert.notEqual(repeated.mechanic?.reward, 'draw')
+})
