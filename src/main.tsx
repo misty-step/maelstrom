@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useContext } from 'react'
+import { useEffect, useState, useRef, useMemo, memo } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   BookOpen,
@@ -32,7 +32,9 @@ import '@fontsource/alegreya-sans/latin-700.css'
 import './style.css'
 import './cards.css'
 import './folio.css'
-import { showcase, cardType, legendary } from './edition'
+import { SetLibrary, SchoolGuide } from './SetLibrary'
+import { expand, cursor, cursorHeader, type Game } from './snapshot'
+import { showcase } from './edition'
 import {
   Sigil,
   Ornament,
@@ -40,17 +42,16 @@ import {
   Rule,
   CardFace,
   Detail,
-  CardRow,
+  thumbnail,
   coverArt,
   CardContext,
-  cardRules,
   keywordName,
   keywordText,
 } from './ui'
 import { Lobby, Bracket, Draft, Builder, Result } from './Table'
 import { Battle } from './Battle'
 import { listenForAudio, chime, soundOn, toggleAudio } from './audio'
-import type { View, Action } from './engine'
+import type { Action } from './engine'
 import { featuredName, FEATURED_ID, featuredSeed } from './featured'
 import { KEYWORDS, type Keyword, type World, type Card } from './world'
 import type { User } from './auth'
@@ -67,7 +68,6 @@ type Account = {
     created: number
   }[]
 }
-type Game = { version: number; code: string; view: View; sourceTitle?: string; redraft?: boolean }
 type Page =
   | 'recovery-code'
   | 'recover'
@@ -109,13 +109,24 @@ const stageLabels: Record<string, string> = {
   battle: 'Duel',
   complete: 'Finished',
 }
-async function api<T>(path: string, body?: unknown): Promise<T> {
+async function api<T>(path: string, body?: unknown, base?: Game): Promise<T> {
   const r = await fetch('/api/' + path, {
-    ...(body === undefined
-      ? {}
-      : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    headers: {
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(base?.view.world ? { [cursorHeader]: cursor(base) } : {}),
+    },
+    ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
     signal: AbortSignal.timeout(18000),
   })
+  if (r.ok && base && r.headers.get(cursorHeader) === '1') {
+    const text = await r.text()
+    try {
+      return expand(text, base) as T
+    } catch {
+      // A move was already submitted. Resynchronize without playing it twice.
+      return api<T>('rooms/' + base.code)
+    }
+  }
   const data = await r.json<T & { error?: string }>().catch(() => null)
   if (!r.ok || !data)
     throw Object.assign(new Error(data?.error || 'Lost touch with the table. Try again.'), {
@@ -123,10 +134,10 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
     })
   return data
 }
-function Lights() {
+const Lights = memo(function Lights() {
   return (
     <div className="lights" aria-hidden>
-      {Array.from({ length: 40 }, (_, i) => (
+      {Array.from({ length: 16 }, (_, i) => (
         <i
           key={i}
           style={{
@@ -139,7 +150,7 @@ function Lights() {
       ))}
     </div>
   )
-}
+})
 function How({ modern = true }: { modern?: boolean }) {
   return (
     <div className="instructions">
@@ -159,6 +170,7 @@ function How({ modern = true }: { modern?: boolean }) {
             low-cost plays. You can adjust your lands in the deck builder.
           </p>
           <h3>Read the cost</h3>
+          <SchoolGuide />
           <p>
             Play one land from your hand each turn for free. It supplies one mana immediately and
             refreshes at the start of your next turn. Every colored symbol needs a matching land. The
@@ -213,7 +225,7 @@ function How({ modern = true }: { modern?: boolean }) {
       <h3>Keyboard</h3>
       <p>
         During the draft, use the arrows to choose, Enter to lock, I to inspect and P for picks. In a
-        duel, H opens your hand, A selects attackers, and L opens the log.
+        duel, H opens your hand, A selects attackers, L opens the log and P changes replay speed.
       </p>
       <p>
         In groups, the last duelist standing wins the tournament. Each round starts once all the other
@@ -363,38 +375,6 @@ function Inspirations({ world }: { world: World }) {
     </details>
   )
 }
-function SetLibrary({ world, inspect }: { world: World; inspect: (c: Card) => void }) {
-  const [search, filter] = useState('')
-  const { modern } = useContext(CardContext)
-  const matches = world.cards.filter((c) =>
-    [
-      c.name,
-      c.school,
-      c.rarity,
-      modern ? cardType(c) : c.kind,
-      cardRules(c, modern),
-      modern && legendary(c) ? 'legendary' : '',
-    ]
-      .join(' ')
-      .toLowerCase()
-      .includes(search.trim().toLowerCase()),
-  )
-  return (
-    <div className="set-library">
-      <h3>{matches.length} cards</h3>
-      <input
-        type="search"
-        value={search}
-        placeholder="Find a card, school or ability"
-        aria-label="Search this set"
-        onChange={(e) => filter(e.target.value)}
-      />
-      {matches.map((c) => (
-        <CardRow key={c.id} card={c} click={() => inspect(c)} />
-      ))}
-    </div>
-  )
-}
 function App() {
   const [me, setMe] = useState<Account>(empty),
     [game, setGame] = useState<Game | null>(null),
@@ -435,6 +415,10 @@ function App() {
     if (visibleBattle && !visibleBattle.winner) watch(fightKey)
     else if (!visibleBattle) watch('')
   }, [fightKey, visibleBattle?.winner])
+  const context = useMemo(
+    () => ({ modern: page === 'world' || modern, world: page === 'world' ? book : world }),
+    [page === 'world', modern, book, world],
+  )
   const current = me.rooms.filter((r) => r.phase !== 'complete')
 
   const isReveal = !!(
@@ -445,6 +429,15 @@ function App() {
     revealed !== game.code &&
     !saw(game.code)
   )
+  // Only fetch cards in this player's actual pack while the introduction is open.
+  useEffect(() => {
+    if (!isReveal || !v?.pack.length) return
+    for (const card of v.pack) {
+      const img = new Image()
+      img.fetchPriority = 'low'
+      img.src = thumbnail(card)
+    }
+  }, [isReveal, v?.pack])
   const [err, setErr] = useState('')
   function open(p: Page) {
     setErr('')
@@ -468,13 +461,17 @@ function App() {
     let live = true
     const load = async () => {
       try {
+        const id = query('table')
+        const resumed = id
+          ? api<Game>('rooms/' + encodeURIComponent(id)).catch((error: Error) => error)
+          : null
         const a = await api<Account>('me')
         if (!live) return
         setMe(a)
-        const id = query('table')
-        if (id && a.user) {
-          const g = await api<Game>('rooms/' + encodeURIComponent(id))
-          if (live) setGame(g)
+        if (resumed && a.user) {
+          const g = await resumed
+          if (g instanceof Error) throw g
+          if (live && g.view.me === a.user.id) setGame(g)
         } else if (id) {
           invite(id)
           open('join')
@@ -508,6 +505,8 @@ function App() {
       try {
         const next = await api<Game | { unchanged: true }>(
           'rooms/' + game!.code + '?since=' + game!.version,
+          undefined,
+          game!,
         )
         if (!live || inFlight.current) return
         disconnected(false)
@@ -608,11 +607,15 @@ function App() {
   function act(action: Action) {
     if (!game) return
     void task(async () => {
-      const next = await api<Game>('rooms/' + game.code, {
-        action,
-        version: game.version,
-        seq: game.view.seq,
-      })
+      const next = await api<Game>(
+        'rooms/' + game.code,
+        {
+          action,
+          version: game.version,
+          seq: game.view.seq,
+        },
+        game,
+      )
       if (next.view.stage !== game.view.stage && next.view.stage !== 'complete') chime('reveal')
       else if (action.type === 'pick')
         chime(next.view.pick === 1 && next.view.pack.length ? 'deal' : 'pick')
@@ -673,12 +676,10 @@ function App() {
         ? me.worlds.find((w) => w.id === plan.worldId)?.title || world?.name || 'Saved world'
         : null
   return (
-    <CardContext.Provider
-      value={{ modern: page === 'world' || modern, world: page === 'world' ? book : world }}
-    >
+    <CardContext.Provider value={context}>
       <div className={'shell ' + (playing ? 'in-duel' : game ? 'in-table' : 'on-title')}>
         <div className="scenery" />
-        {!playing && <Lights />}
+        {(!game || isReveal) && <Lights />}
         <header className="bar">
           {v ? (
             <>
@@ -786,6 +787,7 @@ function App() {
                   </div>
                   <h1>{world.name}</h1>
                   <p className="lore">{world.lore}</p>
+                  {modern && <SchoolGuide />}
                   <Rule world={world} />
                   <button
                     className="btn primary large"
@@ -867,21 +869,29 @@ function App() {
           </Modal>
         )}
         {page === 'rule' && world && (
-          <Modal title={world.name} close={close}>
-            <p className="lore">{world.lore}</p>
-            <Rule world={world} />
-            <Inspirations world={world} />
-            {modern ? (
-              <p>
-                Play a land from your hand each turn. Each colored symbol costs one matching mana. The
-                number costs additional mana of any school.
-              </p>
-            ) : (
-              <p>First edition · Two creatures from one school discount that school’s cards by one.</p>
-            )}
-            <button className="btn full" onClick={() => open('help')}>
-              How to play
-            </button>
+          <Modal title={world.name} close={close} wide>
+            <details className="world-notes">
+              <summary>
+                {world.ruleName} · World rule {modern && ' & mana'}
+              </summary>
+              <p className="lore">{world.lore}</p>
+              <Rule world={world} />
+              <Inspirations world={world} />
+              {modern ? (
+                <>
+                  <SchoolGuide />
+                  <p>
+                    Each colored symbol needs one matching land. The number costs additional mana of any
+                    color.
+                  </p>
+                </>
+              ) : (
+                <p>First edition · Two creatures from one school discount that school’s cards by one.</p>
+              )}
+              <button className="link" onClick={() => open('help')}>
+                How to play
+              </button>
+            </details>
             <SetLibrary world={world} inspect={see} />
           </Modal>
         )}
@@ -1243,10 +1253,14 @@ function App() {
           </Modal>
         )}
         {page === 'world' && book && (
-          <Modal title={book.name} close={() => open('worlds')}>
-            <p className="lore">{book.lore}</p>
-            <Rule world={book} />
-            <Inspirations world={book} />
+          <Modal title={book.name} close={() => open('worlds')} wide>
+            <details className="world-notes">
+              <summary>{book.ruleName} · World rule &amp; mana</summary>
+              <p className="lore">{book.lore}</p>
+              <Rule world={book} />
+              <Inspirations world={book} />
+              <SchoolGuide />
+            </details>
             <div className="row wrap center">
               <button className="btn primary" onClick={() => start({ worldId: book.id, solo: true })}>
                 Redraft

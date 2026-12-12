@@ -1,8 +1,17 @@
-import { authenticate, currentUser, recoveryCode, RequestError, reserve, throttle } from './auth'
+import { compact, cursorHeader } from './snapshot'
+import {
+  authenticate,
+  sessionKey,
+  currentUser,
+  recoveryCode,
+  RequestError,
+  reserve,
+  throttle,
+} from './auth'
 import type { Body, User } from './auth'
 import { act, createRoom, joinRoom, view } from './engine'
 import type { Room, Action } from './engine'
-import { createWorld } from './generation'
+import { createWorld, illustrate } from './generation'
 import { FEATURED_ID, featuredWorld } from './featured'
 import { SCHOOLS, type World } from './world'
 
@@ -153,7 +162,7 @@ async function start(env: Env, user: User, room: Room, setup: Setup, parents: Wo
     (await reserve(env.DB, 'world-ai', 8))
       ? env.AI
       : undefined
-  const world = setup.worldId ? parents[0] : await createWorld(ideas, parents, ai)
+  const world = setup.worldId ? parents[0] : illustrate(await createWorld(ideas, parents, ai))
   rules(() => act(room, user.id, { type: 'start' }, world))
 }
 
@@ -162,14 +171,27 @@ function inviteCode() {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => alphabet[n % 32]).join('')
 }
 
-function tableResponse({ room, version, setup }: Table, user: User) {
-  return json({
+function tableResponse({ room, version, setup }: Table, user: User, cursor: string | null = null) {
+  const snapshot = {
     code: room.code,
     version,
     sourceTitle: setup.sourceTitle,
     redraft: !!setup.worldId,
     view: view(room, user.id),
-  })
+  }
+  const small = compact(snapshot, cursor)
+  if (small)
+    return new Response(small, {
+      headers: { ...responseHeaders, 'content-type': 'application/json', [cursorHeader]: '1' },
+    })
+  return json(snapshot)
+}
+
+type Stored = { state: string; setup: string; version: number; data: string | null }
+function restore(data: Stored): Table {
+  const room: Room = JSON.parse(data.state)
+  room.world = data.data ? JSON.parse(data.data) : null
+  return { room, setup: JSON.parse(data.setup), version: data.version }
 }
 
 async function loadTable(db: D1Database, code: string, userId?: string): Promise<Table> {
@@ -179,11 +201,36 @@ async function loadTable(db: D1Database, code: string, userId?: string): Promise
      WHERE r.code=? AND (? IS NULL OR EXISTS(SELECT 1 FROM seats WHERE code=r.code AND user_id=?))`,
     )
     .bind(code, userId ?? null, userId ?? null)
-    .first<{ state: string; setup: string; version: number; data: string | null }>()
+    .first<Stored>()
   if (!data) throw missing()
-  const room: Room = JSON.parse(data.state)
-  room.world = data.data ? JSON.parse(data.data) : null
-  return { room, setup: JSON.parse(data.setup), version: data.version }
+  return restore(data)
+}
+
+// Auth, membership and revision are checked together on every read. Never
+// read another seat's snapshot, even if the supplied revision happens to match.
+async function seated(env: Env, req: Request, code: string, since: number, body?: Body) {
+  const key = await sessionKey(req)
+  const row =
+    key &&
+    (await env.DB.prepare(
+      `
+    SELECT a.id,a.name,a.password IS NULL AS guest,a.recovery_digest IS NOT NULL AS hasRecovery,r.version,r.setup,
+      CASE WHEN r.version != ? THEN r.state END AS state,w.data
+    FROM sessions s JOIN accounts a ON s.user_id=a.id
+    LEFT JOIN seats seat ON seat.user_id=s.user_id AND seat.code=?
+    LEFT JOIN rooms r ON r.code=seat.code
+    LEFT JOIN worlds w ON w.id=r.world_id AND r.version != ?
+    WHERE s.digest=? AND s.expires>?`,
+    )
+      .bind(since, code, since, key, Date.now())
+      .first<Stored & { id: string; name: string; guest: number; hasRecovery: number }>())
+  if (!row) throw new RequestError(401, 'Sign in to continue.')
+  if (!row.version) throw missing()
+  if (!body && row.version === since) return json({ unchanged: true })
+  const user = { id: row.id, name: row.name, guest: !!row.guest, hasRecovery: !!row.hasRecovery }
+  const table = restore(row)
+  const cursor = req.headers.get(cursorHeader)
+  return body ? move(env, user, body, table, cursor) : tableResponse(table, user, cursor)
 }
 
 // Each D1 batch commits in order as one transaction. For an update, every
@@ -341,13 +388,13 @@ function parseAction(input: unknown): Action {
   throw invalid()
 }
 
-async function move(env: Env, user: User, body: Body, code: string) {
+async function move(env: Env, user: User, body: Body, initial: Table, cursor: string | null) {
   const action = parseAction(body.action)
   // Seats advance their sequence on each duel change, independently of parallel matches.
   const rebase = !['bot', 'start'].includes(action.type)
   if (!Number.isSafeInteger(body.version) || (body.version as number) < 1) throw invalid()
   for (let attempt = 0; attempt < 8; attempt++) {
-    const table = await loadTable(env.DB, code, user.id)
+    const table = attempt === 0 ? initial : await loadTable(env.DB, initial.room.code, user.id)
     const room = table.room
     const seat = room.players.find((p) => p.id === user.id)
     if (!seat) throw missing()
@@ -363,7 +410,8 @@ async function move(env: Env, user: User, body: Body, code: string) {
     } else {
       rules(() => act(room, user.id, action))
     }
-    if (await persist(env.DB, table, null, action.type === 'start')) return tableResponse(table, user)
+    if (await persist(env.DB, table, null, action.type === 'start'))
+      return tableResponse(table, user, cursor)
     if (!rebase || body.seq == null) break
   }
   throw stale()
@@ -387,6 +435,17 @@ async function handle(req: Request, env: Env) {
     return home(db, result.user, result.cookie)
   }
   if (!post && route === 'worlds/' + FEATURED_ID) return json({ world: await featured(db) })
+  const match = route.match(/^rooms\/([A-Z2-9]{6})(\/join)?$/i)
+  if (match && !match[2]) {
+    const since = Number(url.searchParams.get('since'))
+    return seated(
+      env,
+      req,
+      match[1].toUpperCase(),
+      post || !Number.isSafeInteger(since) ? -1 : since,
+      post ? body : undefined,
+    )
+  }
   const user = await currentUser(db, req)
   if (!post && route === 'me') return home(db, user)
   if (!user) throw new RequestError(401, 'Sign in to continue.')
@@ -398,24 +457,13 @@ async function handle(req: Request, env: Env) {
     await throttle(db, req, 'create', 40)
     return newTable(env, user, body)
   }
-  const match = route.match(/^rooms\/([A-Z2-9]{6})(\/join)?$/i)
   if (!match) throw missing()
   const code = match[1].toUpperCase()
   if (match[2] && post) {
     await throttle(db, req, 'join', 60)
     return join(db, user, body, code)
   }
-  if (match[2]) throw missing()
-  if (post) return move(env, user, body, code)
-  if (url.searchParams.has('since')) {
-    const row = await db
-      .prepare('SELECT version FROM rooms r JOIN seats s ON s.code=r.code WHERE r.code=? AND s.user_id=?')
-      .bind(code, user.id)
-      .first<{ version: number }>()
-    if (!row) throw missing()
-    if (row.version === Number(url.searchParams.get('since'))) return json({ unchanged: true })
-  }
-  return tableResponse(await loadTable(db, code, user.id), user)
+  throw missing()
 }
 
 export default {

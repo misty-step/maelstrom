@@ -35,14 +35,6 @@
   height: 100%;
   object-fit: cover;
   display: block;
-  filter: hue-rotate(var(--tint)) saturate(1.12);
-}
-.art:after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at var(--shine-x) var(--shine-y), #fffbb140, transparent 40%);
-  mix-blend-mode: screen;
 }
 .portrait {
   position: absolute;
@@ -146,8 +138,9 @@
 }
 .card-face .stats {
   position: absolute;
-  bottom: 3.5cqw;
-  right: 4cqw;
+  z-index: 4;
+  bottom: 4.3cqw;
+  right: 5cqw;
   display: flex;
   align-items: center;
   gap: 1.8cqw;
@@ -166,7 +159,8 @@
 }
 .card-face .rarity {
   position: absolute;
-  bottom: 4cqw;
+  z-index: 4;
+  bottom: 4.5cqw;
   left: 5cqw;
   display: flex;
 }
@@ -178,7 +172,7 @@
 }
 .rare .rarity,
 .mythic .rarity {
-  filter: drop-shadow(0 0 1.4cqw var(--rarity));
+  text-shadow: 0 0 1.4cqw #150b00;
 }
 .inspect {
   width: min(238px, 58vw, 37vh);
@@ -313,14 +307,16 @@
   display: block;
   flex: 0 0 calc((100% - clamp(10px, 1.2vw, 20px) * 4) / 5);
   position: relative;
-  animation: deal 0.35s var(--ease) backwards;
-  animation-delay: calc(var(--n) * 0.03s);
   border-radius: 6%/4.2%;
+}
+.pack.opening .option {
+  animation: deal 0.11s var(--ease) backwards;
+  animation-delay: calc(var(--n) * 0.003s);
 }
 @keyframes deal {
   from {
-    transform: translateY(17px) rotate(-3deg) scale(0.94);
-    opacity: 0;
+    transform: translateY(8px) rotate(-1.5deg) scale(0.98);
+    opacity: 0.65;
   }
   to {
     transform: translateY(0);
@@ -472,7 +468,7 @@
   display: block;
 }
 .build-option:not(.included) .deck-toggle .card-face {
-  filter: grayscale(0.7) brightness(0.68);
+  opacity: 0.72;
 }
 .build-option:not(.included) .check {
   background: #15343e;
@@ -949,7 +945,7 @@
   min-width: 0;
 }
 .pick-pool .build-option:not(.included) .deck-toggle .card-face {
-  filter: grayscale(0.32) brightness(0.8);
+  opacity: 0.82;
 }
 .pick-pool .build-option .preview {
   top: 31%;

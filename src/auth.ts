@@ -56,7 +56,7 @@ function sessionCookie(req: Request, value: string, lifetime = 30 * day) {
   )
 }
 
-async function sessionKey(req: Request) {
+export async function sessionKey(req: Request) {
   const name = new URL(req.url).protocol === 'https:' ? '__Host-wildmagic=' : 'wm_local='
   const value = (req.headers.get('cookie') || '')
     .split(';')

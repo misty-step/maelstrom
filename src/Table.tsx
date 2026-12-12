@@ -687,7 +687,8 @@ function Pool({ v, plan }: { v: View; plan: Planner }) {
   )
 }
 
-function Pile({ v, plan, close }: { v: View; plan: Planner; close: () => void }) {
+function Pile({ v, close }: { v: View; close: () => void }) {
+  const plan = usePlan(v)
   return (
     <Modal title={'Your picks · ' + v.pool.length} close={close} wide>
       {v.pool.length === 0 ? (
@@ -743,27 +744,27 @@ function Pile({ v, plan, close }: { v: View; plan: Planner; close: () => void })
 
 const packKeys = '1234567890qwert'
 export function Draft({ v, act, busy }: TableProps) {
-  const [selected, set] = useState(-1)
+  const packId = v.round + '-' + v.pick
+  const [choice, choose] = useState({ packId, index: -1 })
+  const selected = choice.packId === packId ? choice.index : -1
   const [pile, showPile] = useState(false)
   const [detail, more] = useState(false)
-  const plan = usePlan(v)
+  const modern = v.edition === 2
   const index = v.pack.length === 1 ? 0 : selected
   const card = v.pack[index]
   const select = (i: number) => {
     if (!busy && v.pack[i]) {
-      set(i)
+      choose({ packId, index: i })
       chime()
     }
   }
   function commit(i: number) {
     if (!busy && v.pack[i]) {
       act({ type: 'pick', index: i })
-      set(-1)
       more(false)
     }
   }
   useEffect(() => {
-    set(-1)
     more(false)
     window.scrollTo(0, 0)
   }, [v.round, v.pick])
@@ -783,7 +784,7 @@ export function Draft({ v, act, busy }: TableProps) {
       const k = e.key.toLowerCase()
       if (k === 'p') showPile(true)
       if (k === 'i' && card) more(true)
-      if (k === 'escape') set(-1)
+      if (k === 'escape') choose({ packId, index: -1 })
       if (
         k === 'enter' &&
         card &&
@@ -823,7 +824,7 @@ export function Draft({ v, act, busy }: TableProps) {
       Picks · {v.pool.length}
     </button>
   )
-  const modal = pile && <Pile v={v} plan={plan} close={() => showPile(false)} />
+  const modal = pile && <Pile v={v} close={() => showPile(false)} />
   if (!v.pack.length)
     return (
       <>
@@ -834,23 +835,23 @@ export function Draft({ v, act, busy }: TableProps) {
       </>
     )
   function label(c: Card) {
-    const kind = plan.modern ? cardType(c) : c.kind
+    const kind = modern ? cardType(c) : c.kind
     const stats = c.kind === 'creature' ? c.power + ' power, ' + c.health + ' health, ' : ''
     return (
       'Select ' +
       c.name +
       ', cost ' +
-      (plan.modern ? costLabel(c) : c.cost) +
+      (modern ? costLabel(c) : c.cost) +
       ', ' +
       c.school +
       ' ' +
       kind +
       ', ' +
       stats +
-      cardRules(c, plan.modern)
+      cardRules(c, modern)
     )
   }
-  const rules = card && cardRules(card, plan.modern)
+  const rules = card && cardRules(card, modern)
   return (
     <>
       <main className="draft">
@@ -861,7 +862,7 @@ export function Draft({ v, act, busy }: TableProps) {
             </span>
             <i />
             <span>
-              Pick <b>{v.pick}</b> / {plan.modern ? 15 : 10}
+              Pick <b>{v.pick}</b> / {modern ? 15 : 10}
             </span>
           </div>
           <h1>Choose a card</h1>
@@ -877,8 +878,8 @@ export function Draft({ v, act, busy }: TableProps) {
           <span className="ribbon-rule">{v.world?.ruleName}</span>
         </div>
         <div
-          key={v.round + '-' + v.pick}
-          className="pack"
+          key={packId}
+          className={v.pick === 1 ? 'pack opening' : 'pack'}
           style={{ '--columns': Math.max(5, Math.ceil(v.pack.length / 2)) } as CSSProperties}
         >
           {v.pack.map((c, i) => (
@@ -921,7 +922,7 @@ export function Draft({ v, act, busy }: TableProps) {
                 <Eye size={18} />
                 <b>{card.name}</b>
                 <span style={{ color: hues[card.school] }}>
-                  {plan.modern ? costLabel(card) : card.cost + ' mana'}
+                  {modern ? costLabel(card) : card.cost + ' mana'}
                 </span>
               </span>
               <span className="pick-ability" aria-live="polite">
@@ -935,16 +936,14 @@ export function Draft({ v, act, busy }: TableProps) {
             <div className="pick-hint">
               <p>Choose a card, then pass the pack.</p>
               <small>
-                {plan.modern
-                  ? 'Favor two schools for reliable mana.'
-                  : 'Match schools to earn a discount.'}
+                {modern ? 'Favor two schools for reliable mana.' : 'Match schools to earn a discount.'}
               </small>
               <small className="key-hint">Arrows to select · Enter to lock · P for picks</small>
             </div>
           )}
           <button className="btn primary" disabled={!card || busy} onClick={() => commit(index)}>
             <Check />
-            Lock pick
+            {busy ? 'Passing…' : 'Lock pick'}
           </button>
         </div>
         {detail && card && (

@@ -4,6 +4,7 @@ import { trait, legendary, cardType, pips } from './edition'
 import { flavor } from './flavor'
 
 import {
+  memo,
   createContext,
   useContext,
   useState,
@@ -82,6 +83,7 @@ export function artPath(card: Card) {
   const school = card.school.toLowerCase()
   if (card.art < 23 && (editions as number[]).includes(seed))
     return '/art/worlds/' + seed + '/' + school + '-' + card.art + '.webp'
+  if (card.painting === 'wonders') return '/art/wonders/' + school + '-' + card.art + '.webp'
   // The first portrait is a named species in each edition. For the other slots
   // select among matching paintings while keeping the palette of the school.
   let roll = (seed ^ Math.imul(card.art + 23 * SCHOOLS.indexOf(card.school), 0x9e3779b9)) >>> 0
@@ -89,23 +91,26 @@ export function artPath(card: Card) {
   const edition = card.art === 0 ? seed % 4 : (roll >>> 24) % 4
   return '/art/' + school + edition + '-' + card.art + '.webp'
 }
-export function Art({ card }: { card: Card }) {
-  const roll = Array.from(card.id).reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) | 0, 13) >>> 0
+export function thumbnail(card: Card) {
+  const full = artPath(card)
+  return import.meta.env?.PROD ? full.replace('/art/', '/art/mini/') : full
+}
+
+export const Art = memo(function Art({ card, full = false }: { card: Card; full?: boolean }) {
   return (
-    <span
-      className="art"
-      style={
-        {
-          '--shine-x': (roll % 88) + 6 + '%',
-          '--shine-y': (roll % 30) + 4 + '%',
-          '--tint': (roll % 21) - 10 + 'deg',
-        } as CSSProperties
-      }
-    >
-      <img alt="" width="440" height="440" loading="lazy" src={artPath(card)} draggable={false} />
+    <span className="art">
+      <img
+        alt=""
+        width={full ? 440 : 224}
+        height={full ? 440 : 224}
+        decoding="async"
+        loading={full ? 'eager' : 'lazy'}
+        src={full ? artPath(card) : thumbnail(card)}
+        draggable={false}
+      />
     </span>
   )
-}
+})
 function printed(c: Card, modern: boolean) {
   if (!modern) return c.kind === 'creature' ? (c.keyword ? keywordName(c.keyword) : '') : c.text
   const base = c.keyword ? keywordName(c.keyword) : ''
@@ -211,7 +216,7 @@ function usePeek() {
         const x = side > 8 ? side : Math.max(12, Math.min(window.innerWidth - width - 12, r.left))
         const y = Math.max(10, Math.min(window.innerHeight - 300, r.top + (r.height - 196) / 2))
         set({ x, y, host: el!.closest('dialog') ?? document.body })
-      }, 230)
+      }, 125)
     }
     button.addEventListener('pointerenter', wait)
     button.addEventListener('focus', wait)
@@ -239,7 +244,7 @@ function usePeek() {
   }, [where])
   return { root, where }
 }
-export function FieldArt({ unit }: { unit: Unit }) {
+export const FieldArt = memo(function FieldArt({ unit }: { unit: Unit }) {
   const { root, where } = usePeek()
   const { modern } = useContext(CardContext)
   const c = unit.card
@@ -265,9 +270,17 @@ export function FieldArt({ unit }: { unit: Unit }) {
         )}
     </span>
   )
-}
+})
 
-export function CardFace({ card: c, cost }: { card: Card; cost?: number }) {
+export const CardFace = memo(function CardFace({
+  card: c,
+  cost,
+  full = false,
+}: {
+  card: Card
+  cost?: number
+  full?: boolean
+}) {
   const { modern, world } = useContext(CardContext)
   const { root, where } = usePeek()
   const isLegend = modern && legendary(c)
@@ -282,7 +295,7 @@ export function CardFace({ card: c, cost }: { card: Card; cost?: number }) {
       style={{ '--school': hues[c.school] } as CSSProperties}
     >
       <span className="portrait">
-        <Art card={c} />
+        <Art card={c} full={full} />
       </span>
       <span
         className={'payment-seal ' + (cost != null && cost !== c.cost ? 'discount' : '')}
@@ -346,7 +359,7 @@ export function CardFace({ card: c, cost }: { card: Card; cost?: number }) {
         )}
     </span>
   )
-}
+})
 export function Modal({
   title,
   close,
@@ -411,7 +424,7 @@ export function Detail({
   return (
     <Modal title={card.name} close={close}>
       <div className="inspect">
-        <CardFace card={card} />
+        <CardFace card={card} full />
       </div>
       {unit && <p className="field-status">{fieldStatus(unit)}</p>}
       <CardNotes card={card} modern={modern} world={world} />

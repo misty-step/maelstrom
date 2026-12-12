@@ -36,9 +36,9 @@ button {
   text-align: inherit;
   touch-action: manipulation;
   transition:
-    transform 0.18s var(--ease),
-    opacity 0.17s var(--ease),
-    color 0.18s;
+    transform 0.09s var(--ease),
+    opacity 0.09s var(--ease),
+    color 0.09s;
 }
 button:disabled {
   opacity: 0.48;
@@ -483,7 +483,7 @@ small {
   text-align: center;
   padding: clamp(22px, 4vw, 42px);
   overflow-wrap: anywhere;
-  animation: appear 0.25s var(--ease);
+  animation: appear 0.11s var(--ease);
 }
 .panel > * + *,
 .modal-box > * + * {
@@ -521,8 +521,10 @@ small {
   font-size: clamp(1.12rem, 5vw, 1.48rem);
 }
 .modal::backdrop {
-  background: #01080ebf;
-  backdrop-filter: blur(7px);
+  background: #01080edb;
+}
+body:has(dialog[open]) .lights {
+  display: none;
 }
 .auth {
   display: grid;
