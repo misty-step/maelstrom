@@ -13,3 +13,5 @@ Hovering a card keeps a fixed hit area. Lift its face a few pixels without resiz
 Keep the battlefield visible during responses. Show the next spell to resolve, its caster and target, the order of pending spells and who can respond. Distinguish an invitation to respond from the choice of blockers. Keep committed pairs visible until combat ends. Allow a quick cast with the suggested mana and an optional way to choose lands when it matters.
 
 When Undertow is available, name the opposing spell that would be canceled and keep the usual creature target available separately. Explain the Tide land requirement on the card.
+
+Show the world mechanic in plain language with a concrete example of what to draft for it. A player can identify the cards that participate, inspect how the ability works and recognize it in the duel log. Carry the submitted idea through the reveal, gallery, card names, illustration choices and flavor. Keep existing gallery and pick interactions responsive.
