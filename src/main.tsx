@@ -421,15 +421,20 @@ function App() {
   useEffect(() => {
     follow(v?.code ?? '')
   }, [v?.code])
-  const fightKey = v?.battle ? v.code + '-' + v.round + '-' + v.battle.foe.id : ''
+  // Elimination means two people only meet once. A room's round can advance
+  // on the same action as a knockout, even for the eliminated player.
+  const previous = v?.previousBattle
+  const settling = !!previous && watching === v?.code + '-' + previous.foe.id
+  const visibleBattle = settling ? previous : v?.battle
+  const fightKey = visibleBattle ? v?.code + '-' + visibleBattle.foe.id : ''
   const modern = !v || v.edition === 2
   const account = me.user,
     guest = !!account?.guest,
-    playing = !!v?.battle && (!v.battle.winner || watching === fightKey)
+    playing = !!visibleBattle && (!visibleBattle.winner || watching === fightKey)
   useEffect(() => {
-    if (v?.battle && !v.battle.winner) watch(fightKey)
-    else if (!v?.battle) watch('')
-  }, [fightKey, v?.battle?.winner])
+    if (visibleBattle && !visibleBattle.winner) watch(fightKey)
+    else if (!visibleBattle) watch('')
+  }, [fightKey, visibleBattle?.winner])
   const current = me.rooms.filter((r) => r.phase !== 'complete')
 
   const isReveal = !!(
@@ -810,8 +815,16 @@ function App() {
                 key={fightKey}
                 fresh={lastTable === v.code}
                 {...tableProps}
+                v={settling ? { ...v, battle: previous } : v}
+                busy={busy || settling}
                 showBracket={() => open('bracket')}
-                onSettled={() => watch('')}
+                onSettled={() => {
+                  if (settling) {
+                    chime('reveal')
+                    msg('Duel won · Round ' + v.round + ' against ' + v.battle!.foe.name)
+                  }
+                  watch('')
+                }}
               />
             ) : (
               <Result

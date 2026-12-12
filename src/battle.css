@@ -724,7 +724,8 @@
 .battle .wm-tools b {
   min-width: 18px;
   text-align: center;
-  padding-inline: 3px;
+  white-space: nowrap;
+  padding-inline: 4px;
   border-radius: 9px;
   background: #a4ebc7;
   color: #08211e;
@@ -1330,5 +1331,27 @@
   .battle.wm-board *::before {
     animation: none;
     transition: none;
+  }
+}
+
+.battle .wm-tools button:has(b) svg {
+  display: none;
+}
+@media (max-width: 435px), (min-width: 871px) and (max-width: 1040px) {
+  .battle .wm-tools button:has(b) {
+    flex-direction: column;
+    gap: 0;
+  }
+  .battle .wm-tools button:has(b) b {
+    font-size: 12px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 640px) {
+  .battle .wm-tools button:has(b) {
+    font-size: 0;
+    gap: 0;
+  }
+  .battle .wm-tools button:has(b) b {
+    font-size: 12px;
   }
 }

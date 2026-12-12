@@ -1,8 +1,8 @@
 // Small physical textures made from filtered noise and damped resonators.
 // The same PCM generator drives playback and the headless metering tests.
 const cues = {
-  hover: [0.088, 0.047],
-  click: [0.126, 0.115],
+  hover: [0.088, 0.028],
+  click: [0.126, 0.085],
   soft: [0.18, 0.074],
   pick: [0.46, 0.16],
   turn: [0.5, 0.115],
@@ -51,7 +51,8 @@ export function renderCue(key: Cue, sampleRate = 24000, variant = 0) {
   }
   function stroke(start: number, length: number, gain: number, softness: number, sharpness: number) {
     let lo = 0,
-      mid = 0
+      mid = 0,
+      silk = 0
     const from = Math.round(start * sampleRate),
       size = Math.round(length * sampleRate)
     for (let i = 0; i < size && from + i < samples.length; i++) {
@@ -59,9 +60,10 @@ export function renderCue(key: Cue, sampleRate = 24000, variant = 0) {
         s = noise()
       lo += softness * (s - lo)
       mid += sharpness * (s - mid)
+      silk += 0.43 * (mid - lo - silk)
       const rub = Math.sin(Math.PI * Math.sqrt(x)) ** 2
       const fibre = 0.7 + 0.17 * Math.sin(14 * x + 0.4) + 0.14 * Math.sin(48 * x)
-      samples[from + i] += (mid - lo) * gain * rub * fibre
+      samples[from + i] += silk * gain * rub * fibre * 0.35
     }
   }
   function ring(start: number, freq: number, decay: number, gain: number, glide = 0, attack = 0.002) {
@@ -75,14 +77,14 @@ export function renderCue(key: Cue, sampleRate = 24000, variant = 0) {
     }
   }
   function tap(at: number, hz: number, gain: number) {
-    ring(at, hz * variation, 0.013, gain, 90, 0.0008)
+    ring(at, hz * variation, 0.013, gain, 32, 0.0008)
     ring(at + 0.001, hz * 2.41 * variation, 0.007, gain * 0.42, 170, 0.0006)
     stroke(at, 0.023, gain, 0.16, 0.92)
   }
   switch (key) {
     case 'hover':
       stroke(0, 0.075, 1, 0.09, 0.51)
-      tap(0.008, 795, 0.105)
+      tap(0.008, 544, 0.17)
       break
     case 'type':
       tap(0, 643, 0.3)
@@ -95,13 +97,13 @@ export function renderCue(key: Cue, sampleRate = 24000, variant = 0) {
       break
     case 'deal':
       for (let i = 0; i < 5; i++) {
-        stroke(0.071 * i, 0.132, 0.81, 0.067, 0.58)
-        tap(0.071 * i + 0.049, 325 + 38 * i, 0.2)
+        stroke(0.071 * i, 0.137, 0.57, 0.055, 0.3)
+        tap(0.071 * i + 0.049, [294, 330, 392, 440, 494][i], 0.15)
       }
       break
     case 'draw':
-      stroke(0, 0.185, 1, 0.036, 0.41)
-      tap(0.107, 389, 0.23)
+      stroke(0, 0.235, 0.95, 0.025, 0.26)
+      tap(0.137, 389, 0.145)
       break
     case 'fall':
       stroke(0, 0.42, 1, 0.012, 0.14)
@@ -184,7 +186,7 @@ export function awaken() {
 export function toggleAudio() {
   enabled = !enabled
   try {
-    localStorage.setItem('wild-sound', enabled ? 'on' : 'off')
+    if (typeof window !== 'undefined') window.localStorage.setItem('wild-sound', enabled ? 'on' : 'off')
   } catch {}
   if (enabled) {
     awaken()
@@ -201,7 +203,7 @@ export function toggleAudio() {
 }
 let lastHover = -Infinity,
   roll = 0
-export function chime(key: Cue = 'soft', pan = 0) {
+export function chime(key: Cue = 'soft', pan = 0, delay = 0) {
   if (!enabled) return
   const a = ctx
   if (!a || !master || a.state === 'closed') return
@@ -229,7 +231,7 @@ export function chime(key: Cue = 'soft', pan = 0) {
     if (active.size >= 12) active.values().next().value?.stop()
     active.add(source)
     source.onended = () => active.delete(source)
-    source.start()
+    source.start(a.currentTime + delay)
   } catch {}
 }
 

@@ -60,6 +60,7 @@ export interface View {
   bracket: Match[]
   champion: string | null
   battle: BattleView | null
+  previousBattle?: BattleView
 }
 
 import { SCHOOLS } from './world'
@@ -196,8 +197,7 @@ function advanceDraft(room: Room) {
   if (room.pick === size && room.round === 3) {
     room.stage = 'build'
     for (const p of seats)
-      if (p.bot)
-        p.deck = recommend(cardsOf(room, p.pool), room.world!.rule, room.edition === 2 ? 23 : 20)
+      if (p.bot) p.deck = recommend(cardsOf(room, p.pool), room.world!.rule, room.edition === 2 ? 23 : 20)
     return
   }
   if (room.pick === 0 || room.pick === size) {
@@ -356,6 +356,9 @@ export function view(room: Room, userId: string): View {
   if (p.bot) throw Error('Join this table first.')
   const { code, host, stage, world, round, pick, bracket, champion } = room
   const duel = latest(room, p.id)
+  // The final action can advance two bot-filled rounds in the same transaction.
+  // Keep the advancing seat's last victory available for the last few seconds of playback.
+  const previous = round > 1 && duel && room.duels.findLast((d) => d !== duel && d.winner === p.id)
   const pool = world ? cardsOf(room, p.pool) : []
   return {
     code,
@@ -380,9 +383,8 @@ export function view(room: Room, userId: string): View {
     })),
     pack: stage === 'draft' && !p.picked ? cardsOf(room, p.pack) : [],
     recommended:
-      stage === 'build'
-        ? (p.deck ?? recommend(pool, world!.rule, room.edition === 2 ? 23 : 20))
-        : [],
+      stage === 'build' ? (p.deck ?? recommend(pool, world!.rule, room.edition === 2 ? 23 : 20)) : [],
     battle: duel ? duelView(duel, p.id) : null,
+    ...(previous ? { previousBattle: duelView(previous, p.id) } : {}),
   }
 }

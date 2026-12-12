@@ -389,6 +389,18 @@ function usePlayback(live: BattleView, fresh: boolean, onSettled?: () => void) {
     snapshot: live,
     frames: fresh && showMotion() ? openingPlayback(live) : [],
   }))
+  const heard = useRef(fresh ? 1 : (live.events?.at(-1)?.seq ?? 0))
+  useEffect(() => {
+    const events = live.events ?? []
+    if (!showMotion()) {
+      // A short audible summary still works when the board changes instantly.
+      const batch = events.filter((e) => e.seq > heard.current)
+      const cues = batch.map((e) => sounds[e.type]).filter((c) => c && c !== 'soft')
+      const distinct = [...new Set(cues.length ? cues : batch.map((e) => sounds[e.type]).filter(Boolean))]
+      distinct.slice(0, 5).forEach((cue, i) => chime(cue, 0, i * 0.075))
+    }
+    heard.current = events.at(-1)?.seq ?? 0
+  }, [live])
   const settled = useRef(false)
   const frame = screen.frames[0]
   const skip = () => setScreen({ snapshot: live, frames: [] })
@@ -606,7 +618,7 @@ export function blockPlan(b: BattleView, selection: Defense) {
 }
 
 export function Battle(props: Props) {
-  return <BattleTable key={[props.v.code, props.v.round, props.v.me].join('-')} {...props} />
+  return <BattleTable key={[props.v.code, props.v.battle!.foe.id, props.v.me].join('-')} {...props} />
 }
 
 function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSettled, fresh }: Props) {
@@ -697,7 +709,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
   useEffect(() => {
     reset()
     setDetail(null)
-  }, [v.round, b.turn, phase])
+  }, [b.turn, phase])
   useEffect(() => {
     // Keyboard focus returns to the hand when a card dialog closes. Put it on a
     // legal target so choosing a spell doesn't require tabbing around the board.
@@ -729,8 +741,10 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
         setCasting(null)
         setDetail(cards[+e.key - 1].i)
       }
-      if (e.key.toLowerCase() === 'a' && attacking && casting === null)
+      if (e.key.toLowerCase() === 'a' && attacking && casting === null) {
+        chime('soft')
         setSwing(swing.length === ready.length ? [] : ready)
+      }
       if (e.key.toLowerCase() === 'h') setPanel('hand')
       if (e.key.toLowerCase() === 'l') setPanel('journal')
       if (e.key === ' ' && e.target === document.body) {
@@ -992,7 +1006,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
           aria-label={'View all ' + hand.length + ' cards in your hand, ' + playable + ' playable'}
         >
           <GalleryHorizontalEnd size={18} />
-          Hand {playable > 0 && !frame && <b>{playable}</b>}
+          Hand {playable > 0 && !frame && <b>{playable} ready</b>}
         </button>
         <button onClick={() => setPanel('guide')} aria-label="Duel guide">
           <BookOpen size={18} />

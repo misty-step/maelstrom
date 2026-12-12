@@ -197,6 +197,12 @@ test('Separate rounds invalidate stale actions, independent matches keep their s
   act(room, second.active, { type: 'concede' })
   for (const [i, p] of room.players.entries()) assert.ok(p.seq > seq[i] + 1)
   assert.equal(room.round, 2)
+  const advanced = view(room, second.winner!)
+  assert.equal(advanced.previousBattle?.winner, second.winner)
+  assert.equal(advanced.previousBattle?.events.at(-1)?.type, 'win')
+  assert.ok(!('hand' in advanced.previousBattle!.foe))
+  assert.notEqual(advanced.battle?.foe.id, advanced.previousBattle?.foe.id)
+  assert.equal(view(room, second.active).previousBattle, undefined)
   playBracket(room)
 })
 
