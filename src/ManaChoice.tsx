@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Mountain, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react'
+import { Check, Mountain, RotateCcw, SlidersHorizontal, Snowflake, Sparkles, Waves } from 'lucide-react'
+import { UNDERTOW } from './duel'
 import { cardType, pips } from './edition'
 import { castCost, payment, targets, validPayment, type BattleView } from './engine'
 import { SchoolIcon } from './ui'
@@ -9,7 +10,7 @@ interface Props {
   battle: BattleView
   index: number
   disabled: boolean
-  onCast: (lands?: number[]) => void
+  onCast: (lands?: number[], target?: string) => void
 }
 
 export function ManaChoice({ battle, index, disabled, onCast }: Props) {
@@ -42,6 +43,38 @@ export function ManaChoice({ battle, index, disabled, onCast }: Props) {
   const valid = !picked || validPayment(battle, index, picked)
   const needed = Math.max(0, required - slots.filter((i) => lands[i].school === card.school).length)
   const remaining = cost - slots.length
+  const legal = targets(battle, index)
+  const counter = legal.includes(UNDERTOW) ? battle.stack?.at(-1)?.card : undefined
+  const action = counter ? 'Counter ' + counter.name : legal.length ? 'Choose target' : 'Cast'
+  const primary = (
+    <button
+      type="button"
+      className="btn primary wm-cast wm-play"
+      onClick={() => onCast(picked ?? undefined, counter ? UNDERTOW : undefined)}
+      disabled={disabled || !valid}
+    >
+      {land ? (
+        <>
+          <Mountain size={18} />
+          Play land · {card.school}
+        </>
+      ) : (
+        <>
+          {counter ? <Waves size={18} /> : <Sparkles size={18} />}
+          <span>
+            {action} · {cost} mana
+          </span>
+          {modern && valid && (
+            <span className="wm-cost" aria-label={'Uses ' + slots.map((i) => lands[i].school).join(', ')}>
+              {slots.map((i) => (
+                <SchoolIcon key={i} school={lands[i].school} />
+              ))}
+            </span>
+          )}
+        </>
+      )}
+    </button>
+  )
   return (
     <>
       {choices && (
@@ -95,34 +128,24 @@ export function ManaChoice({ battle, index, disabled, onCast }: Props) {
           )}
         </div>
       )}
-      <button
-        type="button"
-        className="btn primary wm-cast wm-play"
-        onClick={() => onCast(picked ?? undefined)}
-        disabled={disabled || !valid}
-      >
-        {land ? (
-          <>
-            <Mountain size={18} />
-            Play land · {card.school}
-          </>
-        ) : (
-          <>
-            <Sparkles size={18} />
-            {targets(battle, index).length ? 'Choose target' : 'Cast'} · {cost} mana
-            {modern && valid && (
-              <span
-                className="wm-cost"
-                aria-label={'Uses ' + slots.map((i) => lands[i].school).join(', ')}
-              >
-                {slots.map((i) => (
-                  <SchoolIcon key={i} school={lands[i].school} />
-                ))}
-              </span>
-            )}
-          </>
-        )}
-      </button>
+      {counter ? (
+        <div className="wm-spell-modes">
+          {primary}
+          {legal.length > 1 && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => onCast(picked ?? undefined)}
+              disabled={disabled || !valid}
+            >
+              <Snowflake size={18} />
+              Freeze creature · {cost} mana
+            </button>
+          )}
+        </div>
+      ) : (
+        primary
+      )}
     </>
   )
 }
