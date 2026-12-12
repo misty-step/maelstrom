@@ -711,3 +711,580 @@
     display: none !important;
   }
 }
+
+/* Draft trays and deck planning */
+.draft .option {
+  min-width: 0;
+  scroll-margin-block: 24px 164px;
+}
+.draft .option kbd,
+.key-hint,
+.build-summary .mobile-lands,
+.bench .mobile-clear {
+  display: none;
+}
+@media (min-width: 1170px) {
+  .draft .pack {
+    --gutter: clamp(12px, 1vw, 20px);
+    gap: var(--gutter);
+    width: min(95vw, calc(var(--columns) * clamp(150px, (100svh - 316px) * 0.35 + var(--gutter), 215px)));
+  }
+  .draft .option {
+    flex-basis: calc((100% + var(--gutter)) / var(--columns) - var(--gutter));
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .draft .option kbd {
+    position: absolute;
+    z-index: 4;
+    left: -5px;
+    top: 34%;
+    display: grid;
+    place-items: center;
+    border: 1px solid #af9664;
+    background: #071823ea;
+    border-radius: 4px;
+    width: 20px;
+    height: 22px;
+    color: #ffedc7;
+    font:
+      700 13px/1 'Alegreya Sans',
+      sans-serif;
+    text-transform: uppercase;
+  }
+  .draft .option:is(:hover, :focus-visible) kbd {
+    background: var(--gold);
+    color: var(--ink);
+  }
+  .pick-hint .key-hint {
+    display: inline;
+    margin-left: 10px;
+    color: var(--gold);
+  }
+}
+.pick-reading {
+  max-width: 660px;
+  min-height: 48px;
+  font-size: 17px;
+  line-height: 1.19;
+}
+.pick-title {
+  display: flex;
+  align-items: center;
+  gap: 5px 9px;
+  flex-wrap: wrap;
+  color: var(--gold);
+}
+.pick-title b {
+  font: 600 1.15rem/1.02 var(--serif);
+}
+.pick-title span {
+  font-size: 16px;
+}
+.pick-reading:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pick-ability {
+  display: block;
+  margin-top: 5px;
+  color: #e1ece6;
+}
+.pick-hint {
+  text-align: center;
+}
+.pick-hint small {
+  font-size: 15px;
+}
+.modal.wide:has(.picks-book) {
+  width: min(1050px, calc(100vw - 24px));
+  overflow-y: auto;
+}
+.pool-total {
+  font-size: 17px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--gold);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pick-pool .included .check {
+    animation: mark-pick 0.27s var(--ease);
+  }
+}
+@keyframes mark-pick {
+  0% {
+    transform: scale(0.68) rotate(-22deg);
+  }
+  75% {
+    transform: scale(1.12);
+  }
+}
+.pick-plan,
+.picks-return,
+.pick-tools,
+.land-counts,
+.land-line,
+.land-portrait,
+.pick-row {
+  display: flex;
+  align-items: center;
+}
+.picks-return,
+.pick-plan,
+.pick-tools,
+.land-counts {
+  justify-content: space-between;
+}
+.pick-plan {
+  gap: 16px;
+  padding: 0 0 18px;
+  border-bottom: 1px solid #d9b36e38;
+  margin-bottom: 16px;
+}
+.pick-plan b {
+  font: 600 1.19rem/1 var(--serif);
+  color: #fff0c5;
+}
+.pick-plan p {
+  max-width: 470px;
+  margin-top: 5px;
+  font-size: 16px;
+  color: #c5d6d6;
+}
+.picks-return {
+  position: sticky;
+  bottom: 0;
+  z-index: 8;
+  padding: 10px 0;
+  margin: 14px 0 -19px;
+  box-shadow: 0 -9px 14px #0918219e;
+  background: #091a23;
+  border-top: 1px solid #cfac694d;
+}
+.pick-tools,
+.pick-filters {
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 17px;
+}
+.pick-switch {
+  display: inline-flex;
+  border: 1px solid #bd9d6561;
+  border-radius: 7px;
+  padding: 3px;
+  gap: 3px;
+  background: #03121baf;
+}
+.pick-switch button,
+.pick-sort {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+}
+.pick-switch button {
+  border-radius: 4px;
+  min-height: 40px;
+  padding: 0 14px;
+  font-weight: 500;
+}
+.pick-switch b {
+  font-size: 0.9em;
+  color: #9cb8bd;
+}
+.pick-switch button:hover {
+  background-color: #28506274;
+}
+.pick-switch button[aria-pressed='true'] {
+  color: #201b12;
+  background: linear-gradient(#ffecc1, #e0b978);
+  box-shadow: inset 0 0 0 1px #fce9bb9c;
+  font-weight: 700;
+}
+.pick-switch button[aria-pressed='true'] b {
+  color: #634927;
+}
+.pick-filters {
+  display: flex;
+  align-items: center;
+  margin: 10px 0 19px;
+}
+.pick-filters small {
+  margin-left: auto;
+  font-size: 16px;
+}
+.pick-filters select {
+  min-height: 42px;
+  border-radius: 5px;
+  padding: 4px 9px;
+  min-width: 0;
+  border: 1px solid #82aba547;
+  font: inherit;
+  color: #f7f4df;
+  background: #0b222d;
+  cursor: pointer;
+}
+.pick-filters select:is(:focus-visible, :hover) {
+  border-color: var(--gold);
+}
+.pick-sort {
+  color: var(--gold);
+  min-width: 0;
+}
+.pick-empty {
+  text-align: center;
+  padding: 28px 0;
+}
+.pick-empty > * + * {
+  margin-top: 12px;
+}
+.pick-row {
+  gap: 12px;
+  min-width: 0;
+}
+.pick-row .icon[aria-pressed='true'] {
+  color: #102533;
+  background: #edd098;
+}
+.pick-row .card-row {
+  min-width: 0;
+  min-height: 58px;
+  text-align: left;
+}
+.pick-curve .chart {
+  max-width: 580px;
+  margin: 0 auto;
+  padding-block: 5px 20px;
+}
+.pick-curve h3 {
+  font-size: 0.92rem;
+  padding-block: 16px 8px;
+}
+.pick-curve section {
+  border-top: 1px solid #b2905745;
+}
+.pick-pool .deck-cards {
+  padding: 4px 3px;
+  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+}
+.pick-pool .build-option {
+  min-width: 0;
+}
+.pick-pool .build-option:not(.included) .deck-toggle .card-face {
+  filter: grayscale(0.32) brightness(0.8);
+}
+.pick-pool .build-option .preview {
+  top: 31%;
+  left: -4px;
+  border: 1px solid #e6cd9170;
+  box-shadow: 0 2px 8px #061921b8;
+}
+.pick-pool .build-option .preview:is(:hover, :focus-visible) {
+  background: #f5d694;
+  color: var(--ink);
+}
+.builder .bench {
+  min-width: 0;
+}
+.build-summary {
+  max-height: calc(100dvh - 20px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.build-summary .mana-summary {
+  border-top: 1px solid #c6aa6a45;
+  margin-bottom: 12px;
+}
+.build-summary .mana-summary .link {
+  font-size: 17px;
+}
+.land-counts {
+  gap: 4px;
+  font-size: 16px;
+}
+.land-counts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.land-preview {
+  flex: 0 0 228px;
+}
+.land-preview > small {
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  display: block;
+  margin-bottom: 6px;
+}
+.mana-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 16px;
+  line-height: 1.14;
+  text-align: left;
+  color: #ffd4a1;
+  margin-top: 10px;
+}
+.mana-warning svg {
+  margin-top: 2px;
+}
+.land-editor .row {
+  padding-block: 7px;
+}
+.land-editor .btn {
+  margin-top: 18px;
+}
+.land-line {
+  gap: 8px;
+  min-height: 62px;
+  border-top: 1px solid #ddbc752b;
+}
+.land-portrait {
+  gap: 10px;
+  flex: 1;
+}
+.land-portrait b {
+  font: 600 20px/1 var(--serif);
+}
+.land-portrait small {
+  display: block;
+  font-size: 15px;
+}
+.land-line > b {
+  width: 23px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.land-tip {
+  font-size: 16px;
+  margin-top: 10px;
+  color: #e6d4af;
+}
+@media (max-width: 1030px) {
+  .pick-switch button {
+    padding-inline: 10px;
+    font-size: 16px;
+    gap: 5px;
+  }
+}
+@media (max-width: 740px) {
+  .draft-foot:has(.pick-reading) {
+    align-items: center;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .pick-hint {
+    text-align: left;
+    line-height: 1.12;
+  }
+  .pick-hint .key-hint {
+    display: none;
+  }
+  .pick-title b {
+    font-size: 18px;
+  }
+  .pick-title span,
+  .pick-ability {
+    font-size: 16px;
+  }
+  .pick-reading {
+    min-width: 0;
+    line-height: 1.08;
+  }
+  .build-summary .mana-summary {
+    display: none;
+  }
+  .build-summary .mobile-lands {
+    display: inline-flex;
+    justify-self: start;
+    min-height: 40px;
+  }
+  .build-summary .mobile-lands.weak,
+  .build-summary .mobile-lands.weak svg {
+    color: #ffbf89;
+  }
+  .builder .build-summary .btn {
+    grid-area: 1/2/4/3;
+    width: auto;
+  }
+  .builder .build-summary > .row {
+    flex-wrap: wrap;
+    gap: 1px 10px;
+  }
+  .builder .build-summary > .row h2 {
+    font-size: 0.96rem;
+  }
+  .builder .build-summary > .row .link {
+    min-height: 40px;
+  }
+  .builder .build-summary .schools {
+    gap: 1px;
+    max-width: 238px;
+  }
+  .bench .mobile-clear {
+    display: flex;
+    margin: 10px auto 0;
+  }
+  .builder {
+    padding-bottom: max(166px, calc(155px + env(safe-area-inset-bottom)));
+  }
+  .pick-plan {
+    flex-direction: column;
+    align-items: start;
+    gap: 10px;
+    padding-bottom: 11px;
+    margin-bottom: 12px;
+  }
+  .land-preview {
+    width: 100%;
+    flex-basis: auto;
+  }
+  .land-preview > small {
+    display: inline-block;
+    margin-right: 8px;
+    font-size: 14px;
+  }
+  .land-preview .land-counts {
+    max-width: 245px;
+  }
+  .picks-return {
+    margin-bottom: -15px;
+  }
+  .pick-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+    gap: 6px;
+  }
+  .pick-switch button {
+    flex: 1;
+    padding-inline: 4px;
+    min-height: 41px;
+  }
+  .pick-filters {
+    display: grid;
+    grid-template-columns: 1.13fr 1fr 1.15fr;
+    gap: 5px;
+    margin: 6px 0 11px;
+    font-size: 16px;
+  }
+  .pick-filters small {
+    grid-column: 1/-1;
+    justify-self: start;
+    margin-left: 0;
+    padding-top: 4px;
+  }
+  .pick-filters select {
+    padding-inline: 4px;
+    width: 100%;
+  }
+  .pick-sort {
+    gap: 2px;
+  }
+  .pick-row {
+    gap: 6px;
+  }
+  .pick-row .card-row {
+    gap: 5px;
+  }
+  .pick-row .mini {
+    width: 32px;
+    height: 32px;
+  }
+  .pick-pool .deck-cards {
+    grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+  }
+}
+@media (max-width: 550px) {
+  .pick-pool .deck-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pick-list .card-row,
+  .pick-curve .card-row {
+    font-size: 16px;
+  }
+  .pick-row .card-row > svg:last-child {
+    display: none;
+  }
+  .modal.wide:has(.picks-book) .modal-box {
+    padding: 10px 13px 18px;
+  }
+  .draft-foot:has(.pick-reading) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-auto-rows: auto;
+    gap: 5px 7px;
+  }
+  .pick-reading {
+    grid-area: 1/1/3/3;
+  }
+  .draft-foot:has(.pick-reading) .btn {
+    align-self: start;
+    grid-area: 1/2;
+    min-width: 117px;
+    padding-inline: 9px;
+    gap: 5px;
+    font-size: 17px;
+  }
+  .pick-title {
+    width: calc(100% - 125px);
+    min-height: 45px;
+    gap: 3px 6px;
+  }
+  .pick-title > span {
+    width: 100%;
+    padding-left: 24px;
+  }
+  .pick-ability {
+    margin-top: 7px;
+  }
+}
+@media (max-width: 400px) {
+  .picks-return .btn {
+    padding-inline: 10px;
+  }
+  .pool-total span,
+  .pick-sort svg {
+    display: none;
+  }
+  .pick-switch button {
+    gap: 4px;
+  }
+  .pick-filters {
+    font-size: 15px;
+  }
+  .pick-row .mini {
+    display: none;
+  }
+  .land-line {
+    gap: 5px;
+  }
+  .land-portrait {
+    gap: 6px;
+  }
+  .land-portrait small {
+    font-size: 14px;
+  }
+  .builder .build-summary .btn {
+    font-size: 16px;
+    padding-inline: 9px;
+    gap: 5px;
+  }
+  .builder .build-summary > .row {
+    gap: 1px 6px;
+  }
+}
+@media (max-width: 350px) {
+  .picks-return {
+    font-size: 16px;
+  }
+  .picks-return .link svg,
+  .pick-switch svg,
+  .land-portrait .mini {
+    display: none;
+  }
+  .pick-filters {
+    font-size: 14px;
+  }
+}
