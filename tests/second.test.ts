@@ -28,8 +28,8 @@ function deck(school: School = 'Ember', set = world) {
   const spells = set.cards.filter((c) => c.school === school)
   return [...spells, ...autoLands(spells).map((s) => landCard(s, set.seed))]
 }
-function duel(rule: Rule = 'tide') {
-  return beginDuel({ ...first, deck: deck() }, { ...second, deck: deck('Tide') }, rule, 2)
+function duel(rule: Rule = 'tide', postcombat = false) {
+  return beginDuel({ ...first, deck: deck() }, { ...second, deck: deck('Tide') }, rule, 2, postcombat)
 }
 function fund(d: Duel, index: number, schools: School[]) {
   const s = d.sides[index]
@@ -95,7 +95,12 @@ test('A 45-pick draft validates 23 picks and 17 school lands before locking a se
   const lands: School[] = [...Array<School>(8).fill('Dusk'), ...Array<School>(9).fill('Dawn')]
   act(r, 'a', { type: 'deck', indices, lands })
   assert.ok(!('lands' in view(r, 'b').players[0]))
+  const old = structuredClone(r)
+  delete old.postcombat
+  act(old, 'b', { type: 'deck', indices: view(old, 'b').recommended })
+  assert.ok(!view(old, 'a').battle?.postcombat)
   act(r, 'b', { type: 'deck', indices: view(r, 'b').recommended })
+  assert.equal(view(r, 'a').battle?.postcombat, true)
   const a = r.duels[0].sides.find((s) => s.id === 'a')!
   assert.equal(a.hand.length + a.deck.length, 40)
   assert.deepEqual(
@@ -130,7 +135,7 @@ test('Opening hands retain the shuffled deck contents and a playable turn-three 
   assert.ok(d.events.some((e) => e.type === 'trigger' && e.text?.includes('going second')))
 })
 
-test('One land per main phase, real school symbols, generic payment and refresh', () => {
+test('One land per turn, real school symbols, generic payment and refresh', () => {
   const d = duel('mist')
   const [a] = d.sides
   a.hand = [land(), land(), card(1, { cost: 2, rarity: 'rare' })]
@@ -351,7 +356,7 @@ test('Seeded, complete bot duels use the same colored payment rules and both sea
     for (const [i, a] of SCHOOLS.entries())
       for (const b of SCHOOLS.slice(i + 1)) {
         const [left, right] = shuffle([shuffle(deck(a, set)), shuffle(deck(b, set))])
-        const d = beginDuel({ ...first, deck: left }, { ...second, deck: right }, set.rule, 2)
+        const d = beginDuel({ ...first, deck: left }, { ...second, deck: right }, set.rule, 2, true)
         for (let steps = 0; steps < 300 && !d.winner; steps++) {
           const b = duelView(d, d.priority)
           const move = botMove(b)
@@ -374,4 +379,108 @@ test('Seeded, complete bot duels use the same colored payment rules and both sea
   }
   t.diagnostic(JSON.stringify({ games, firstSeat: firstWins / games, meanTurns: turns / games }))
   assert.ok(firstWins / games > 0.4 && firstWins / games < 0.6)
+})
+
+test('Combat returns priority to the attacker only for a legal second main phase', () => {
+  const d = duel('tide', true)
+  const [a, b] = d.sides
+  a.hand = [land(), card(0, { cost: 1, keyword: 'Haste' })]
+  a.units = [unit('vigilant', card(1, { keyword: 'Vigilance', health: 4, power: 2 }))]
+  b.units = [unit('defender', card(1, { keyword: undefined, health: 4, power: 1 }))]
+  fight(d, 'a', { type: 'attack', attackers: ['vigilant'] })
+  assert.equal(d.phase, 'block')
+  fight(d, 'b', { type: 'block', blocks: { vigilant: 'defender' } })
+  assert.deepEqual(
+    [d.active, d.priority, d.turn, d.phase, d.afterCombat, d.attackers],
+    ['a', 'a', 1, 'main', true, []],
+  )
+  assert.equal(d.events.at(-1)?.type, 'postcombat')
+  assert.equal(duelView(d, 'b').afterCombat, true)
+  assert.deepEqual([a.units[0].health, b.units[0].health], [3, 2])
+  const restored = JSON.parse(JSON.stringify(d)) as Duel
+  for (const move of ['land', 'creature']) {
+    const action = botMove(duelView(restored, 'a'))
+    assert.equal(action.type, 'cast', move)
+    fight(restored, 'a', action)
+  }
+  assert.equal(restored.sides[0].units.length, 2)
+  assert.deepEqual(botMove(duelView(restored, 'a')), { type: 'attack', attackers: [] })
+  for (const { id } of restored.sides[0].units)
+    assert.throws(() => fight(restored, 'a', { type: 'attack', attackers: [id] }), /combat/)
+  assert.equal(restored.priority, 'a')
+  pass(restored)
+  assert.equal(restored.priority, 'b')
+  assert.equal(restored.turn, 2)
+  assert.ok(!duelView(restored, 'a').afterCombat)
+  assert.equal(restored.sides[0].units[0].health, 4)
+})
+
+test('A late relic cannot reward the second creature even after combat. Its next bonus lasts', () => {
+  const d = duel('echo', true)
+  const [a, b] = d.sides
+  fund(d, 0, ['Ember', 'Ember', 'Ember'])
+  const creature = card(1, { cost: 1, keyword: undefined })
+  const relic = card(19, { cost: 1, name: 'Cities Relic' })
+  a.units = [unit('scout', creature)]
+  a.hand = [land(), creature, relic, land(), creature]
+  b.hand = []
+  cast(d)
+  cast(d)
+  assert.equal(duelView(d, 'b').foe.creatureCast, true)
+  assert.equal(duelView(d, 'a').you.creatureCast, true)
+  fight(d, 'a', { type: 'attack', attackers: ['scout'] })
+  assert.equal(d.afterCombat, true)
+  assert.equal(a.mana, 3)
+  assert.equal(a.units[0].tapped, true)
+  cast(d)
+  assert.equal(a.deck.length, 31) // relic entry and Resonance across the two main phases
+  assert.equal(a.spent.length, 2)
+  assert.throws(() => cast(d), /cannot play/)
+  cast(d, 1)
+  assert.equal(a.units[2].attack, creature.power)
+  assert.ok(!d.events.some((e) => e.type === 'grow'))
+  pass(d)
+  pass(d)
+  assert.equal(duelView(d, 'a').you.creatureCast, false)
+  a.hand = [creature]
+  cast(d)
+  assert.equal(a.units[3].attack, creature.power + 1)
+  assert.equal(a.units[3].maxHealth, creature.health + 1)
+  const event = d.events.findLast((e) => e.type === 'trigger' && e.card?.name === 'Cities Relic')
+  assert.match(event!.text!, /first creature/)
+  assert.equal(event!.target, a.units[3].id)
+  pass(d)
+  assert.equal(a.units[3].attack, creature.power + 1)
+  assert.equal(a.units[3].health, creature.health + 1)
+})
+
+test('Old duels and attacks with no legal follow-up bypass the second main phase', () => {
+  for (const enabled of [false, true]) {
+    const d = duel('tide', enabled)
+    const [a, b] = d.sides
+    a.units = [unit('scout', card(1))]
+    b.hand = []
+    a.hand = enabled ? [card(1)] : [land()]
+    fight(d, 'a', { type: 'attack', attackers: ['scout'] })
+    assert.equal(d.turn, 2)
+    assert.equal(d.priority, 'b')
+    assert.ok(!d.events.some((e) => e.type === 'postcombat'))
+  }
+})
+
+test('Combat death draws can open a second main phase for an otherwise empty hand', () => {
+  const d = duel('tide', true)
+  const [a, b] = d.sides
+  a.hand = []
+  a.deck = [land(), card(1, { cost: 1 })]
+  a.units = [unit('scout', card(14, { health: 1, keyword: undefined }))]
+  b.units = [unit('sentry', card(1, { power: 2 }))]
+  fight(d, 'a', { type: 'attack', attackers: ['scout'] })
+  fight(d, 'b', { type: 'block', blocks: { scout: 'sentry' } })
+  assert.equal(d.afterCombat, true)
+  assert.equal(a.hand.length, 2)
+  assert.equal(d.events.at(-2)?.type, 'draw')
+  assert.equal(d.events.at(-1)?.type, 'postcombat')
+  assert.equal(duelView(d, 'a').you.creatureCast, false)
+  assert.equal(canCast(duelView(d, 'a'), 0), true)
 })

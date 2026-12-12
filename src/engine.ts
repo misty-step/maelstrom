@@ -31,6 +31,7 @@ export interface Match {
 }
 export interface Room {
   edition?: number
+  postcombat?: boolean
   code: string
   host: string
   stage: Stage
@@ -101,6 +102,7 @@ export function createRoom(
 ): Room {
   const room: Room = {
     edition: 2,
+    postcombat: true,
     code,
     host: host.id,
     stage: 'lobby',
@@ -272,7 +274,9 @@ function nextRound(room: Room, remaining: Seat[]) {
     room.bracket.push({ round: room.round, a: a.id, b: b?.id ?? null, winner: b ? null : a.id })
     if (b) {
       const [first, second] = random(room) < 0.5 ? [a, b] : [b, a]
-      room.duels.push(beginDuel(entrant(first), entrant(second), room.world!.rule, room.edition))
+      room.duels.push(
+        beginDuel(entrant(first), entrant(second), room.world!.rule, room.edition, room.postcombat),
+      )
     }
   }
   for (const match of room.bracket.filter((m) => m.round === room.round && !m.winner))

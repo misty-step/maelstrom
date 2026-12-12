@@ -28,6 +28,7 @@ export interface SideView {
   lands: Card[]
   spent: number[]
   landPlayed: boolean
+  creatureCast?: boolean
   permanents: Card[]
   handSize: number
   deckSize: number
@@ -46,6 +47,7 @@ export interface BattleEvent {
     | 'draw'
     | 'mana'
     | 'attack'
+    | 'postcombat'
     | 'block'
     | 'damage'
     | 'heal'
@@ -74,6 +76,9 @@ export interface BattleView {
   foe: SideView
   hand: Card[]
   phase: 'main' | 'block' | 'finished'
+  // Rule availability belongs to the table. Only the second main has afterCombat.
+  postcombat?: boolean
+  afterCombat?: boolean
   turn: number
   active: string
   priority: string
@@ -190,7 +195,7 @@ export function canCast(battle: BattleView, index: number) {
   return true
 }
 
-interface Side extends Omit<SideView, 'handSize' | 'deckSize'> {
+interface Side extends Omit<SideView, 'handSize' | 'deckSize' | 'creatureCast'> {
   deck: Card[]
   hand: Card[]
   counts: Partial<Record<School | 'creature' | 'spell', number>>
@@ -230,7 +235,13 @@ function opening(deck: Card[]) {
   return { hand: deck.filter((_, i) => keep.has(i)), deck: deck.filter((_, i) => !keep.has(i)) }
 }
 
-export function beginDuel(a: Entrant, b: Entrant, rule: Rule, edition?: number): Duel {
+export function beginDuel(
+  a: Entrant,
+  b: Entrant,
+  rule: Rule,
+  edition?: number,
+  postcombat = false,
+): Duel {
   function side({ id, name, deck }: Entrant): Side {
     return {
       id,
@@ -253,6 +264,7 @@ export function beginDuel(a: Entrant, b: Entrant, rule: Rule, edition?: number):
     sides: [side(a), side(b)],
     events: [],
     edition,
+    ...(edition === 2 && postcombat ? { postcombat: true } : {}),
     serial: 0,
     phase: 'main',
     turn: 1,
@@ -284,6 +296,7 @@ export function duelView(duel: Duel, id: string): BattleView {
       lands: side.lands ?? [],
       spent: side.spent ?? [],
       landPlayed: side.landPlayed ?? false,
+      creatureCast: !!counts?.creature,
       permanents: side.permanents ?? [],
       handSize: hand.length,
       deckSize: deck.length,
@@ -292,6 +305,7 @@ export function duelView(duel: Duel, id: string): BattleView {
   return {
     phase,
     edition: duel.edition,
+    ...(duel.postcombat ? { postcombat: true, afterCombat: !!duel.afterCombat } : {}),
     events: duel.events ?? [],
     turn,
     active,
@@ -337,6 +351,7 @@ function life(duel: Duel, side: Side, change: number, source?: string) {
 
 function finish(duel: Duel, winner: Side) {
   duel.phase = 'finished'
+  delete duel.afterCombat
   duel.winner = winner.id
   duel.priority = ''
   duel.attackers = []
@@ -380,6 +395,7 @@ function endTurn(duel: Duel) {
     }
   }
   duel.phase = 'main'
+  delete duel.afterCombat
   duel.priority = duel.active = next.id
   duel.attackers = []
   duel.turn++
@@ -492,7 +508,7 @@ function summon(duel: Duel, caster: Side, card: Card, first: boolean) {
     source: unit.id,
     unit: { ...unit },
     card,
-    text: caster.name + ' plays ' + card.name + '.',
+    text: caster.name + ' casts ' + card.name + '.',
   })
   if (first && duel.rule === 'bloom') {
     emit(duel, caster, 'trigger', {
@@ -514,7 +530,7 @@ function summon(duel: Duel, caster: Side, card: Card, first: boolean) {
         emit(duel, caster, 'trigger', {
           target: unit.id,
           card: relic,
-          text: relic.name + ' gives ' + card.name + ' +1/+1.',
+          text: `${card.name} is the first creature ${caster.name} cast this turn. ${relic.name} gives it +1/+1.`,
         })
         growth(duel, caster, unit, 1)
       }
@@ -634,13 +650,14 @@ function cast(
   const card = caster.hand.splice(index, 1)[0]
   const modern = duel.edition === 2
   const chosen = [...caster.units, ...foe.units].find((unit) => unit.id === target)
+  const land = modern && cardType(card) === 'Land'
   const text =
     caster.name +
-    ' plays ' +
+    (land ? ' plays ' : ' casts ') +
     card.name +
     (target ? ' on ' + (chosen?.card.name ?? foe.name) : '') +
     '.'
-  if (modern && cardType(card) === 'Land') {
+  if (land) {
     caster.lands.push(card)
     caster.landPlayed = true
     caster.maxMana = caster.lands.length
@@ -673,6 +690,7 @@ function cast(
 function attack(duel: Duel, attackers: string[]) {
   const [you, foe] = getSides(duel, duel.active)
   if (!Array.isArray(attackers)) throw Error('Choose ready attackers only.')
+  if (duel.afterCombat && attackers.length) throw Error('You already had combat this turn.')
   const ready = you.units.filter((unit) => canAttack(unit) && attackers.includes(unit.id))
   if (ready.length !== attackers.length) throw Error('Choose ready attackers only.')
   if (!ready.length) return endTurn(duel)
@@ -756,7 +774,17 @@ function block(duel: Duel, blocks: Record<string, string>) {
   clearDead(duel)
   if (foe.life <= 0) finish(duel, you)
   else if (you.life <= 0) finish(duel, foe)
-  else endTurn(duel)
+  else if (duel.postcombat) {
+    // Attacks are spent, but damage, mana, land drops and triggers last through
+    // both main phases. Check plays only after all combat death draws resolve.
+    duel.phase = 'main'
+    duel.afterCombat = true
+    duel.attackers = []
+    duel.priority = you.id
+    const current = duelView(duel, you.id)
+    if (!you.hand.some((_, i) => canCast(current, i))) return endTurn(duel)
+    emit(duel, you, 'postcombat', { text: you.name + ' begins their second main phase.' })
+  } else endTurn(duel)
 }
 
 export function fight(duel: Duel, id: string, action: CombatAction) {

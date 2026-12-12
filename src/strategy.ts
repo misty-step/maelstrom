@@ -305,6 +305,7 @@ export function botMove(battle: BattleView): CombatAction {
   })
   if (play) return play
   if (phase === 'block') return { type: 'block', blocks: defensivePlan(battle) }
+  if (battle.afterCombat) return { type: 'attack', attackers: [] }
   const ready = you.units.filter(canAttack)
   const blockers = foe.units.filter((unit) => !unit.tapped && !unit.frozen)
   const overwhelming = ready.length > blockers.length + 1
