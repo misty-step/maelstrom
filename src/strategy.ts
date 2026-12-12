@@ -1,4 +1,12 @@
-import { type Unit, type BattleView, type CombatAction, canCast, canAttack, canBlock } from './duel'
+import {
+  type Unit,
+  type BattleView,
+  type CombatAction,
+  canCast,
+  canAttack,
+  canBlock,
+  responding,
+} from './duel'
 import { SCHOOLS, type Card, type Rule, type School } from './world'
 import { cardType, pips } from './edition'
 
@@ -229,10 +237,119 @@ function landChoice(battle: BattleView) {
   return choice
 }
 
+function boost(unit: Unit, amount: number) {
+  return { ...unit, attack: unit.attack + amount, health: unit.health + amount }
+}
+
+// Reconsider one pending spell at a time. Once it resolves the engine offers a
+// fresh decision, so don't spend two answers to the same threat.
+function response(battle: BattleView): CombatAction {
+  const { you, foe, hand, attackers, blocks } = battle
+  const top = battle.stack?.at(-1)
+  const spell =
+    top?.side === foe.id && ['Instant', 'Sorcery'].includes(cardType(top.card)) ? top : undefined
+  const effect = spell?.card.effect
+  const hit = spell?.card.amount ?? 1
+  const attacking = battle.active === you.id
+  const [offense, defense] = attacking ? [you, foe] : [foe, you]
+  // Only evaluate combat once all the intervening spells have resolved.
+  const pairs = top
+    ? []
+    : offense.units
+        .filter((unit) => attackers.includes(unit.id))
+        .map((attacker) => {
+          const id = blocks?.[attacker.id]
+          const blocker = defense.units.find((unit) => unit.id === id && !unit.frozen)
+          const tramples = attacker.card.keyword === 'Trample'
+          const damage = !id
+            ? attacker.attack
+            : tramples
+              ? Math.max(0, attacker.attack - (blocker?.health ?? 0))
+              : 0
+          return { attacker, blocker, tramples, damage }
+        })
+  // Each blocking lifestealer restores life before combat damage reaches its controller.
+  const damage = pairs.reduce((total, { attacker, blocker, damage }) => {
+    const gain = blocker?.card.keyword === 'Lifesteal' && !attacker.ward ? blocker.attack : 0
+    return total + damage - gain
+  }, 0)
+  const incoming =
+    effect === 'siphon' || (effect === 'burn' && spell?.target === you.id) ? hit : attacking ? 0 : damage
+
+  let best = 0
+  let move: CombatAction = { type: 'pass' }
+  function consider(index: number, score: number, target?: string) {
+    const value = score - hand[index].cost / 10
+    if (value <= best) return
+    best = value
+    move = { type: 'cast', index, ...(target ? { target } : {}) }
+  }
+  for (const [index, card] of hand.entries()) {
+    if (cardType(card) !== 'Instant' || !canCast(battle, index)) continue
+    const n = card.amount ?? 1
+    const burn = card.effect === 'burn'
+    const drain = card.effect === 'siphon'
+    if (burn || drain) {
+      const target = burn ? foe.id : undefined
+      if (n >= foe.life) consider(index, 1000, target)
+      else if (attacking && damage < foe.life && damage + n >= foe.life) consider(index, 200, target)
+    }
+    if ((drain || card.effect === 'heal') && incoming >= you.life)
+      consider(index, incoming < you.life + n ? 300 : 100)
+    if (burn && (effect === 'grow' || effect === 'rally')) {
+      for (const enemy of foe.units) {
+        if (effect === 'grow' && enemy.id !== spell?.target) continue
+        if (!enemy.ward && enemy.health <= n) consider(index, 10 + strength(enemy), enemy.id)
+      }
+    }
+    if (card.effect === 'grow' && (effect === 'burn' || effect === 'blast')) {
+      for (const ally of you.units) {
+        if (effect === 'burn' && ally.id !== spell?.target) continue
+        if (!ally.ward && hit >= ally.health && hit < ally.health + n)
+          consider(index, 10 + strength(ally), ally.id)
+      }
+    }
+    for (const { attacker, blocker, tramples, damage: dealt } of pairs) {
+      const ally = attacking ? attacker : blocker
+      const enemy = attacking ? blocker : attacker
+      if (card.effect === 'grow' && ally) {
+        const larger = boost(ally, n)
+        if (enemy && !kills(ally, enemy) && kills(larger, enemy))
+          consider(index, 4 + strength(enemy), ally.id)
+        if (enemy && kills(enemy, ally) && !kills(enemy, larger))
+          consider(index, 5 + strength(ally), ally.id)
+        if (!attacking && tramples && damage >= you.life && damage - Math.min(dealt, n) < you.life)
+          consider(index, 300, ally.id)
+        if (attacking && damage < foe.life) {
+          const extra = tramples
+            ? Math.max(0, larger.attack - (blocker?.health ?? 0)) - dealt
+            : dealt
+              ? n
+              : 0
+          if (damage + extra >= foe.life) consider(index, 200, ally.id)
+        }
+      }
+      if (!enemy || enemy.frozen || !(burn || card.effect === 'frost')) continue
+      if (burn && (enemy.ward || enemy.health > n)) continue
+      if (attacking && tramples && damage < foe.life && damage - dealt + attacker.attack >= foe.life)
+        consider(index, 200, enemy.id)
+      if (!attacking && dealt > 0 && incoming >= you.life)
+        consider(index, (incoming - dealt < you.life ? 300 : 100) + dealt, enemy.id)
+      if (ally && kills(enemy, ally) && (burn || !kills(ally, enemy) || strength(ally) > strength(enemy)))
+        consider(index, 5 + strength(ally), enemy.id)
+      if (burn && !attacking && (!ally || !kills(ally, enemy)))
+        consider(index, 3 + strength(enemy), enemy.id)
+    }
+  }
+  return move
+}
+
 /** Uses the same redacted information a player sees. */
 export function botMove(battle: BattleView): CombatAction {
   const { you, foe, hand, phase, attackers } = battle
+  if (responding(battle)) return response(battle)
   const modern = battle.edition === 2
+  const tricks = battle.stack !== undefined
   if (modern && phase === 'main' && !you.landPlayed) {
     const land = landChoice(battle)
     if (land >= 0) return { type: 'cast', index: land }
@@ -277,12 +394,15 @@ export function botMove(battle: BattleView): CombatAction {
         }
         break
       case 'heal':
+        if (tricks && cardType(card) === 'Instant' && (phase === 'block' || you.life >= 7)) return
         return consider(index, you.life < 7 ? 7 : 1)
       case 'rally':
         return consider(index, you.units.length >= 2 ? 3 + you.units.length : 1)
       case 'draw':
         return consider(index, you.deckSize >= n + 2 ? 3 : 0)
       case 'grow':
+        // Wait for a committed blocker or an opposing spell before revealing a trick.
+        if (tricks && cardType(card) === 'Instant' && (phase === 'block' || !battle.afterCombat)) return
         for (const ally of you.units) {
           const use = phase === 'block' ? !ally.tapped : canAttack(ally)
           consider(
@@ -309,14 +429,27 @@ export function botMove(battle: BattleView): CombatAction {
   const ready = you.units.filter(canAttack)
   const blockers = foe.units.filter((unit) => !unit.tapped && !unit.frozen)
   const overwhelming = ready.length > blockers.length + 1
+  let growth = 0
+  if (tricks) {
+    for (const [i, card] of hand.entries()) {
+      if (card.effect === 'grow' && cardType(card) === 'Instant' && canCast(battle, i))
+        growth = Math.max(growth, card.amount ?? 1)
+    }
+  }
   const attack = ready.filter((unit) => {
     if (overwhelming || foe.life <= 3 || you.deckSize <= 2) return true
-    const trades = blockers.filter((b) => canBlock(b, unit)).map((b) => exchange(unit, b))
-    return (
-      !trades.length ||
-      Math.min(...trades) >= -1.2 ||
+    const defenders = blockers.filter((b) => canBlock(b, unit))
+    if (
+      defenders.every((b) => exchange(unit, b) >= -1.2) ||
       (unit.card.keyword === 'Trample' && unit.attack >= 4)
     )
+      return true
+    // Only commit one attacker on the strength of a trick in hand.
+    if (!growth) return false
+    const larger = boost(unit, growth)
+    if (!defenders.every((b) => exchange(larger, b) >= -1.2)) return false
+    growth = 0
+    return true
   })
   return { type: 'attack', attackers: attack.map((unit) => unit.id) }
 }
