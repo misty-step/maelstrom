@@ -3,7 +3,7 @@ import { registerHooks } from 'node:module'
 import test from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beginDuel, duelView, fight, type Duel, type Unit } from '../src/duel'
+import { UNDERTOW, beginDuel, duelView, fight, type Duel, type Unit } from '../src/duel'
 import { battleHistory } from '../src/history'
 import { fieldStatus } from '../src/ui'
 import { cardType, landCard } from '../src/edition'
@@ -581,4 +581,28 @@ test('A concession sends pending spells to their owners’ graveyards in the las
   const end = playback(queued, live).at(-1)!.board
   assert.deepEqual(end.stack, [])
   assert.deepEqual(end.foe.grave, live.foe.grave)
+})
+
+test('Undertow points to the spell under it. A canceled artifact never appears in play during replay', () => {
+  const relic = { ...frost, name: 'Sunken Dial', id: 'dial', art: 19, cost: 2 }
+  const d = responses([relic, burn], [frost, burn])
+  fight(d, ember.id, { type: 'cast', index: 0 })
+  const [caster, responder] = d.sides
+  responder.lands[2] = responder.lands[1] = landCard('Bloom', 55)
+  assert.match(render(d, ash.id), /Undertow needs 2 Tide lands to counter Sunken Dial. You control 1./)
+  responder.lands[1] = landCard('Tide', 55)
+  assert.match(render(d, ash.id), /Undertow can counter Sunken Dial/)
+  assert.match(render(d, ash.id), /wm-land-hint">Counter</)
+  fight(d, ash.id, { type: 'cast', index: 0, target: UNDERTOW })
+  const queued = structuredClone(duelView(d, ember.id))
+  assert.match(render(d, ember.id), /Next to resolve, Frostfall · Ash → Sunken Dial/)
+  fight(d, ember.id, { type: 'pass' })
+  const replay = playback(queued, duelView(d, ember.id))
+  const last = replay.at(-1)!
+  assert.equal(last.event.type, 'fizzle')
+  assert.match(last.line, /Undertow countered Sunken Dial/)
+  assert.match(render(d, ember.id), /Undertow countered Sunken Dial/)
+  assert.deepEqual(last.board.you.permanents, [])
+  assert.deepEqual(last.board.you.grave, caster.grave)
+  assert.deepEqual(last.board.foe.grave, responder.grave)
 })

@@ -58,7 +58,8 @@ import {
 } from './ui'
 import { chime } from './audio'
 import { battleHistory } from './history'
-import { cardType, pips } from './edition'
+import { cardType, hasUndertow, pips } from './edition'
+import { UNDERTOW } from './duel'
 import { ManaChoice } from './ManaChoice'
 import './battle.css'
 
@@ -84,6 +85,28 @@ const abilityIcon = {
   Haste: Zap,
 }
 
+function undertowLimit(b: BattleView, card: Card) {
+  const top = b.stack?.at(-1)
+  if (!top || top.side !== b.foe.id || !hasUndertow(card)) return
+  const lands = b.you.lands.filter((c) => c.school === 'Tide').length
+  if (lands < top.card.cost)
+    return (
+      'Undertow needs ' +
+      top.card.cost +
+      ' Tide lands to counter ' +
+      top.card.name +
+      '. You control ' +
+      lands +
+      '.'
+    )
+}
+
+function stoppedSpell(event: BattleEvent) {
+  return event.source === UNDERTOW
+    ? 'Undertow countered ' + event.card!.name
+    : event.card!.name + ' lost its target'
+}
+
 function unavailable(b: BattleView, i: number) {
   const c = b.hand[i]
   if (b.priority !== b.you.id) return 'Wait for your turn to act.'
@@ -98,7 +121,7 @@ function unavailable(b: BattleView, i: number) {
   if (b.phase === 'block' && c.kind === 'creature') return 'Only spells can be played while defending.'
   if (castCost(b, i) > b.you.mana) return 'You need ' + castCost(b, i) + ' mana.'
   if (c.kind === 'creature') return 'Your board already has ' + UNIT_LIMIT + ' creatures.'
-  return 'No eligible targets in play.'
+  return undertowLimit(b, c) ?? 'No eligible targets in play.'
 }
 
 // The first cast is counted across both main phases, even if that creature died.
@@ -257,13 +280,14 @@ export function playback(previous: BattleView, current: BattleView): Frame[] {
                 : side.id
               : board.active
           title = e.card!.name
-          line = e.type === 'fizzle' ? 'Target lost · No effect' : 'Resolves'
+          line = e.type === 'fizzle' ? stoppedSpell(e) : 'Resolves'
         } else
           line =
             actor +
             (own ? ' cast ' : ' casts ') +
             (board.edition === 2 ? cardType(e.card!) : e.card!.kind)
-        if (e.unit) {
+        if (e.type === 'fizzle') side.grave.push(e.card!)
+        else if (e.unit) {
           side.units.push({ ...e.unit })
           side.creatureCast = true
         } else if (board.edition === 2 && ['Artifact', 'Enchantment'].includes(cardType(e.card!)))
@@ -782,9 +806,10 @@ function forecast(target: Unit, source: Unit, amount: number) {
   return '−' + amount + ' health'
 }
 
-function spellLine(b: BattleView, spell: PendingSpell) {
+function spellLine(b: BattleView, spell: PendingSpell, below?: PendingSpell) {
   const caster = spell.side === b.you.id ? 'You' : b.foe.name
   if (!spell.target) return caster + ' · ' + cardType(spell.card)
+  if (spell.target === UNDERTOW && below) return caster + ' → ' + below.card.name
   const target =
     spell.target === b.you.id
       ? 'You'
@@ -800,7 +825,7 @@ function PendingSpells({ battle, inspect }: { battle: BattleView; inspect: Props
   const top = ordered[0]
   const yours = battle.priority === battle.you.id
   const heading = yours ? 'Your response' : 'Waiting for ' + battle.foe.name
-  const line = spellLine(battle, top)
+  const line = spellLine(battle, top, ordered[1])
   const count = ordered.length + (ordered.length === 1 ? ' pending spell' : ' pending spells')
   return (
     <>
@@ -835,7 +860,7 @@ function PendingSpells({ battle, inspect }: { battle: BattleView; inspect: Props
             {ordered.map((spell, i) => (
               <li key={ordered.length - i}>
                 <span>
-                  {i ? 'Then' : 'Next'} · {spellLine(battle, spell)}
+                  {i ? 'Then' : 'Next'} · {spellLine(battle, spell, ordered[i + 1])}
                 </span>
                 <CardRow card={spell.card} click={() => inspect(spell.card)} />
               </li>
@@ -961,6 +986,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
   const lethal = blocking && damage >= you.life + healing
   const power = you.units.reduce((n, u) => n + (swing.includes(u.id) ? u.attack : 0), 0)
   const focused = detail === null ? null : hand[detail]
+  const tideLimit = focused && undertowLimit(b, focused)
   const cancelLink = () => setDefense({ pairs: plan.pairs, pending: null })
   const reset = () => {
     setDefense(noDefense)
@@ -979,11 +1005,12 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
     setCasting(null)
     act(a)
   }
-  function cast(index: number, lands?: number[]) {
+  function cast(index: number, lands?: number[], target?: string) {
     if (busy || !canCast(b, index)) return
     end()
     cancelLink()
     const action = { type: 'cast' as const, index, lands }
+    if (target) return send({ ...action, target })
     if (targets(b, index).length) setCasting(action)
     else send(action)
   }
@@ -1414,7 +1441,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
                   <b>{prompt}</b>
                   <small>
                     {last?.type === 'fizzle' && !reply && !link && !swing.length && casting === null
-                      ? last.card?.name + ' lost its target'
+                      ? stoppedSpell(last)
                       : promptDetail}
                   </small>
                 </span>
@@ -1496,7 +1523,15 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
             const live = legal[i]
             const land = modern && cardType(card) === 'Land'
             const preview = previews[i]
-            const hint = frame ? undefined : live ? preview?.hint : unavailable(b, i)
+            const counter = live && nextSpell && hasUndertow(card) && targets(b, i).includes(UNDERTOW)
+            const badge = counter ? 'Counter' : land ? 'Play land' : preview?.bonus
+            const hint = frame
+              ? undefined
+              : !live
+                ? unavailable(b, i)
+                : counter
+                  ? 'Undertow can counter ' + nextSpell.card.name + '.'
+                  : (preview?.hint ?? undertowLimit(b, card))
             return (
               <button
                 key={i + '-' + card.id}
@@ -1526,9 +1561,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
                   setDetail(i)
                 }}
               >
-                {live && (land || preview?.bonus) && (
-                  <span className="wm-land-hint">{land ? 'Play land' : preview?.bonus}</span>
-                )}
+                {live && badge && <span className="wm-land-hint">{badge}</span>}
                 <CardFace card={card} cost={castCost(b, i)} />
               </button>
             )
@@ -1568,13 +1601,16 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
           {!modern && focused.cost !== castCost(b, detail) && <p>Concord reduces the cost by 1 mana.</p>}
           {previews[detail] && <p className="gold">{previews[detail].hint}</p>}
           {canCast(b, detail) ? (
-            <ManaChoice
-              key={detail + '-' + focused.id}
-              battle={b}
-              index={detail}
-              disabled={busy}
-              onCast={(lands) => cast(detail, lands)}
-            />
+            <>
+              {tideLimit && <p className="muted">{tideLimit}</p>}
+              <ManaChoice
+                key={detail + '-' + focused.id}
+                battle={b}
+                index={detail}
+                disabled={busy}
+                onCast={(lands, target) => cast(detail, lands, target)}
+              />
+            </>
           ) : (
             <p className="muted">{unavailable(b, detail)}</p>
           )}
@@ -1620,6 +1656,11 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
                 <b>Respond.</b> When your opponent casts a spell, you can cast an instant in response. Tap
                 the pending spell to see the order. The newest spell resolves first. If its target is
                 gone, the spell goes to the graveyard without effect. Mana stays spent.
+              </p>
+              <p>
+                <b>Undertow.</b> A common Tide freeze instant can instead counter the top opposing spell.
+                You need at least one Tide land per mana in that spell’s cost. Tapped Tide lands count.
+                Both spells stay paid.
               </p>
               <p>
                 <b>Pass.</b> Casting hands the choice to your opponent. When both players pass, the next
