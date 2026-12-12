@@ -1,3 +1,4 @@
+import type { Mechanic, Signature } from './mechanic'
 export const SCHOOLS = ['Ember', 'Tide', 'Bloom', 'Dusk', 'Dawn'] as const
 export type School = (typeof SCHOOLS)[number]
 export type Rule = 'tide' | 'bloom' | 'embers' | 'echo' | 'mist'
@@ -20,6 +21,11 @@ export interface Card {
   text: string
   art: number
   painting?: 'wonders'
+  illustration?: string
+  subject?: string
+  flavor?: string
+  signature?: Signature
+  signatureName?: string
 }
 export interface World {
   id: string
@@ -27,6 +33,13 @@ export interface World {
   lore: string
   seed: number
   rule: Rule
+  mechanic?: Mechanic
+  design?: {
+    source: 'model' | 'local'
+    motifs: string[]
+    preview?: string[]
+    factions?: string[]
+  }
   ruleName: string
   ruleText: string
   cards: Card[]
@@ -54,11 +67,13 @@ export const RULES: Record<Rule, { name: string; text: string }> = {
   mist: { name: 'Silver Veil', text: 'The first creature you play each turn gains Shield.' },
 }
 
-/** The model may invent fiction, never instructions for the rules interpreter. */
+/** Fiction is text. The only mechanical input is a validated, bounded set of choices. */
 export interface Direction {
   name: string
   lore: string
   motifs: string[]
+  factions?: string[]
+  mechanic?: Mechanic
 }
 
 function dice(seed: number) {

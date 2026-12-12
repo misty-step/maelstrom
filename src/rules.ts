@@ -1,4 +1,5 @@
 import { cardType, hasUndertow, pips, trait } from './edition'
+import { signatureText } from './mechanic'
 import type { Card, Keyword } from './world'
 
 // Internal names and printed text belong to the saved set. Translate them at
@@ -46,6 +47,8 @@ function shortEffect(c: Card) {
 export function printed(c: Card, modern = true, responses = true): string {
   if (c.kind === 'creature') {
     const ability = c.keyword ? keywordName(c.keyword) : ''
+    if (modern && c.signature && c.signatureName)
+      return [ability, signatureText(c.signature, c.signatureName, true)].filter(Boolean).join(' · ')
     return [ability, modern && trait(c, true)].filter(Boolean).join(' · ')
   }
   if (!modern) return c.text
@@ -89,5 +92,6 @@ export function cardRules(c: Card, modern = true, responses = true): string {
     modern && responses && hasUndertow(c)
       ? 'Undertow · Instead of freezing a creature, you may counter the opposing spell next to resolve if its cost is no greater than the number of Tide lands you control.'
       : ''
-  return [base, option, modern && trait(c)].filter(Boolean).join(' ')
+  const special = modern && c.signature && c.signatureName && signatureText(c.signature, c.signatureName)
+  return [base, option, special, modern && trait(c)].filter(Boolean).join(' ')
 }

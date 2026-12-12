@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generateWorld, RULES, SCHOOLS, KEYWORDS, cleanIdeas, type World } from '../src/world'
-import { createWorld } from '../src/generation'
+import { createWorld, designTimeout, designTokens } from '../src/generation'
 import { beginDuel, duelView, fight } from '../src/duel'
 import { botMove, recommend } from '../src/strategy'
 
@@ -90,7 +90,7 @@ test('Lobby ideas contribute to rules and shared names with or without a model',
   assert.ok(noKey.name.includes('Lanterns'))
 })
 
-test('Validated AI direction can supply worldbuilding, never unsafe text or executable rules', async () => {
+test('Legacy AI directions can supply worldbuilding but never raw cards, instructions or unknown rules', async () => {
   const direction = {
     name: 'Prismatic Midwinter',
     lore: 'A lantern swung in the snow. The first hundred windows froze into amethyst.',
@@ -104,7 +104,7 @@ test('Validated AI direction can supply worldbuilding, never unsafe text or exec
       run: async (model, input) => {
         calls++
         assert.match(model, /^@cf\//)
-        assert.equal(input.max_tokens, 220)
+        assert.equal(input.max_tokens, designTokens)
         assert.match(JSON.stringify(input.messages), /Snow/)
         assert.ok(!JSON.stringify(input.messages).includes('"inspiration"'))
         return { response }
@@ -116,8 +116,26 @@ test('Validated AI direction can supply worldbuilding, never unsafe text or exec
     assert.equal(w.cards.length, 115)
     assert.ok(Object.hasOwn(RULES, w.rule))
     assert.ok(w.cards.some((c) => direction.motifs.some((m) => c.name.startsWith(m + ' '))))
-    const mechanics = (world: World) => world.cards.map(({ name, ...card }) => card)
-    assert.deepEqual(mechanics(w), mechanics(generateWorld(w.ideas, [], w.seed)))
+    assert.equal(w.design?.source, 'local')
+    assert.ok(w.mechanic)
+    const generated = generateWorld(w.ideas, [], w.seed)
+    for (const [i, c] of w.cards.entries()) {
+      const base = generated.cards[i]
+      assert.notEqual(c.name, 'Bad data')
+      for (const key of [
+        'id',
+        'school',
+        'kind',
+        'cost',
+        'effect',
+        'amount',
+        'rarity',
+        'health',
+        'keyword',
+      ] as const)
+        assert.equal(c[key], base[key])
+      assert.equal(c.power, base.power - Number(!!c.signature && base.cost >= 3 && base.power >= 2))
+    }
   }
 })
 
@@ -174,7 +192,7 @@ test('Provider refusal, invalid output and timeout preserve a playable private d
       return new Promise(() => {})
     },
   })
-  t.mock.timers.tick(2000)
+  t.mock.timers.tick(designTimeout)
   assert.equal((await pending).cards.length, 115)
   assert.ok(aborted)
 })

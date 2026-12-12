@@ -39,6 +39,8 @@ import { expand, cursor, cursorHeader, type Game } from './snapshot'
 import { showcase } from './edition'
 import {
   Sigil,
+  SchoolIcon,
+  hues,
   Ornament,
   Modal,
   Rule,
@@ -55,7 +57,7 @@ import { Battle } from './Battle'
 import { listenForAudio, chime, soundOn, toggleAudio } from './audio'
 import type { Action } from './engine'
 import { featuredName, FEATURED_ID, featuredSeed } from './featured'
-import { KEYWORDS, type Keyword, type World, type Card } from './world'
+import { KEYWORDS, SCHOOLS, type Keyword, type World, type Card } from './world'
 import type { User } from './auth'
 type Account = {
   user: User | null
@@ -404,7 +406,33 @@ function Recovery({
   )
 }
 function Inspirations({ world }: { world: World }) {
-  if (!world.ideas.length || world.id === FEATURED_ID) return null
+  if (world.id === FEATURED_ID) return null
+  if (world.design)
+    return (
+      <details className="ideas set-story">
+        <summary>
+          How this set was made · {world.design.source === 'model' ? 'AI-assisted' : 'Local design'}
+        </summary>
+        {world.ideas.map((text, i) => (
+          <p key={i}>“{text}”</p>
+        ))}
+        {world.design.factions?.map((name, i) => (
+          <div key={i} style={{ color: hues[SCHOOLS[i]] }}>
+            <SchoolIcon school={SCHOOLS[i]} size={16} />
+            <b>{SCHOOLS[i]}</b>
+            <span>{name}</span>
+          </div>
+        ))}
+        <p>
+          {world.cards.filter((c) => c.signature).length} creatures have a bonus when you trigger{' '}
+          {world.ruleName}. Find them in the gallery’s type filter.
+        </p>
+        <p className="muted">
+          Paintings are matched from the Wild Magic library. A redraft keeps the original illustrations.
+        </p>
+      </details>
+    )
+  if (!world.ideas.length) return null
   return (
     <details className="ideas">
       <summary>Ideas from the table · {world.ideas.length}</summary>
@@ -1196,7 +1224,8 @@ function App() {
                     Suggest an idea
                   </button>
                   <small className="idea-hint">
-                    Ideas are shared at the table and may be woven together by AI.
+                    Name a place, a cast of characters and what they do. Your table shares these ideas and
+                    AI may help design the set.
                   </small>
                 </label>
               )}
@@ -1331,7 +1360,11 @@ function App() {
             <div className="spin">
               <Sigil size={70} />
             </div>
-            <p className="muted">Dealing the first packs…</p>
+            <p className="muted">
+              {plan.worldId || game?.redraft
+                ? 'Dealing the first packs…'
+                : 'Designing the world rule, casting its characters and matching paintings…'}
+            </p>
           </Modal>
         )}
         {(notice || offline) && (

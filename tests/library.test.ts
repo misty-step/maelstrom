@@ -105,3 +105,21 @@ test('Undertow is discoverable in the gallery and is never promised at an older 
   assert.equal(browse(old, 'undertow', all, 0).count, 0)
   assert.match(old.find((entry) => entry.card === card)!.label, /Freeze target opposing creature/)
 })
+
+test('A fresh set shows all of its signature creatures together and supports filtering them by school', async () => {
+  const { authorSet } = await import('../src/generation')
+  const w = authorSet(generateWorld(['Spider librarians trading in forgotten maps'], [], 17))
+  const cards = indexSet(w.cards, true)
+  const screen = render(h(SetLibrary, { world: w, inspect() {} }))
+  assert.match(screen, /value="signature"/)
+  assert.ok(screen.includes(w.ruleName + ' creatures'))
+  const filter = { ...all, kind: 'signature' }
+  const subset = browse(cards, '', filter, 0)
+  assert.equal(subset.count, 25)
+  for (const school of SCHOOLS) {
+    const found = browse(cards, '', { ...filter, school }, 0)
+    assert.equal(found.count, 5)
+    assert.ok(found.cards.every((c) => c.card.signature && c.label.includes(w.ruleName)))
+  }
+  assert.equal(browse(cards, '', all, 0).count, 115)
+})

@@ -88,6 +88,10 @@ export function trait(c: Card, brief = false): string {
 
 // The reveal is a tour of the full public set, independent of pack order and private choices.
 export function showcase(world: World): Card[] {
+  if (world.design?.preview) {
+    const picks = world.design.preview.flatMap((id) => world.cards.filter((c) => c.id === id))
+    if (picks.length === 3) return picks
+  }
   const rank = (a: Card, b: Card) => a.school.localeCompare(b.school) || a.art - b.art
   const choices = [...world.cards].sort(rank)
   const find = (art: number, school: School) => choices.find((c) => c.art === art && c.school === school)

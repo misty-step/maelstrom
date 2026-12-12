@@ -328,3 +328,23 @@
     margin-inline: -8px;
   }
 }
+
+.set-mechanic > svg {
+  flex: none;
+}
+.set-story > div {
+  display: grid;
+  grid-template-columns: 20px 4rem 1fr;
+  text-align: left;
+  align-items: center;
+  padding-block: 4px;
+}
+.set-story > div span {
+  color: var(--ivory);
+}
+.set-story p {
+  margin-block: 9px;
+}
+.card-peek:has(.timing b) .card-notes em {
+  display: none;
+}

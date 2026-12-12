@@ -135,6 +135,39 @@ test('Wild Magic API with an isolated Workers runtime and real local D1 migratio
     },
   )
   await t.test(
+    'Private D1 history prevents repeated paintings and rule combinations across five new worlds. Redrafts reuse the stored world.',
+    async () => {
+      const c = new Client(origin)
+      await c.call('guest', {})
+      const used = new Set<string>()
+      const rules = new Set<string>()
+      const first: World[] = []
+      for (let i = 0; i < 5; i++) {
+        const g = await c.call<Game>('rooms', {
+          solo: true,
+          idea: 'Floating cities on the backs of wandering giants',
+        })
+        const w = g.view.world!
+        assert.ok(w.mechanic)
+        assert.equal(w.design?.source, 'local')
+        const { timing, condition, reward } = w.mechanic
+        rules.add([timing, condition, reward].join(':'))
+        assert.ok(g.view.pack.some((card) => card.signature))
+        for (const card of w.cards) {
+          assert.ok(card.illustration)
+          used.add(card.illustration)
+        }
+        first.push(w)
+        assert.deepEqual((await c.table(g.code)).view.world, w)
+      }
+      assert.equal(used.size, 575)
+      assert.equal(rules.size, 5)
+      const redraft = await c.call<Game>('rooms', { solo: true, worldId: first[0].id })
+      assert.deepEqual(redraft.view.world, first[0])
+      await c.call('logout', {})
+    },
+  )
+  await t.test(
     'Two simultaneous matches do not invalidate each other. Old moves cannot cross rounds.',
     async () => {
       const players = Array.from({ length: 4 }, () => new Client(origin))

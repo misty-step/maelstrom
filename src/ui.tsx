@@ -31,7 +31,8 @@ import {
 } from 'lucide-react'
 import { SCHOOLS, type Card, type School, type World } from './world'
 import { featuredSeed } from './featured'
-import editions from './editions.json'
+import { printId } from './prints'
+import { draftHint } from './mechanic'
 import { chime } from './audio'
 export const sigils = { Ember: Flame, Tide: Waves, Bloom: Leaf, Dusk: Moon, Dawn: Sun }
 export const hues = {
@@ -80,17 +81,7 @@ export function coverArt(seed: number) {
   return '/art/' + school + ((seed >>> 14) % 4) + '-23.webp'
 }
 export function artPath(card: Card) {
-  const seed = parseInt(card.id.split('-')[0], 36) || 0
-  const school = card.school.toLowerCase()
-  if (card.art < 23 && (editions as number[]).includes(seed))
-    return '/art/worlds/' + seed + '/' + school + '-' + card.art + '.webp'
-  if (card.painting === 'wonders') return '/art/wonders/' + school + '-' + card.art + '.webp'
-  // The first portrait is a named species in each edition. For the other slots
-  // select among matching paintings while keeping the palette of the school.
-  let roll = (seed ^ Math.imul(card.art + 23 * SCHOOLS.indexOf(card.school), 0x9e3779b9)) >>> 0
-  roll = Math.imul(roll ^ (roll >>> 16), 0x7feb352d)
-  const edition = card.art === 0 ? seed % 4 : (roll >>> 24) % 4
-  return '/art/' + school + edition + '-' + card.art + '.webp'
+  return '/art/' + printId(card) + '.webp'
 }
 export function thumbnail(card: Card) {
   const full = artPath(card)
@@ -136,6 +127,11 @@ function CardNotes({ card, modern, world }: { card: Card; modern: boolean; world
         {typeLabel(card, modern)} · {modern ? costLabel(card) : card.cost + ' mana'}
       </span>
       {rules && <span className="codex-text">{rules}</span>}
+      {card.signature && world?.mechanic && (
+        <span className="timing">
+          <b>{world.ruleName}.</b> {world.ruleText}
+        </span>
+      )}
       {type === 'Instant' && (
         <span className="timing">
           {responses
@@ -173,7 +169,7 @@ export function fieldStatus(unit: Unit) {
   return unit.attack + ' power · ' + unit.health + ' health. ' + state + protection
 }
 export const FieldArt = memo(function FieldArt({ unit }: { unit: Unit }) {
-  const { modern } = useContext(CardContext)
+  const { modern, world } = useContext(CardContext)
   const c = unit.card
   const preview = previewFor(() => {
     const rules = cardRules(c, modern)
@@ -188,6 +184,7 @@ export const FieldArt = memo(function FieldArt({ unit }: { unit: Unit }) {
               {rules}
             </span>
           )}
+          {c.signature && world?.mechanic && <span className="timing">{world.ruleText}</span>}
         </span>
       </>
     )
@@ -360,6 +357,16 @@ export function Detail({
 }
 export function Rule({ world }: { world: World }) {
   const { modern } = useContext(CardContext)
+  if (world.mechanic)
+    return (
+      <div className="rule set-mechanic">
+        <Sparkles size={22} />
+        <p>
+          <b>{world.ruleName}.</b> {world.ruleText}
+          <span className="veil-guide">{draftHint(world.mechanic)}</span>
+        </p>
+      </div>
+    )
   const rule =
     modern && world.rule === 'tide'
       ? 'Draw an extra card when you play your third or sixth land.'

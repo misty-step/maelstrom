@@ -59,7 +59,7 @@ import {
 import { chime } from './audio'
 import { battleHistory } from './history'
 import { cardType, hasUndertow, pips } from './edition'
-import { UNDERTOW } from './duel'
+import { combatBonus, UNDERTOW } from './duel'
 import { ManaChoice } from './ManaChoice'
 import './battle.css'
 
@@ -382,6 +382,7 @@ export function playback(previous: BattleView, current: BattleView): Frame[] {
         line = 'Frozen'
         break
       case 'trigger':
+        if (unit && e.unit?.ward) unit.ward = true
         duration = 640
         break
       case 'win':
@@ -905,12 +906,19 @@ export function blockPlan(b: BattleView, selection: Defense) {
   const locked = b.phase === 'clash'
   const attacking = locked && b.active === b.you.id
   const combatants = attacking ? b.you.units.filter((a) => b.attackers.includes(a.id)) : attackers
-  const defenders = attacking ? b.foe.units : b.you.units
+  const bonus = b.phase === 'block' && Object.keys(pairs).length ? combatBonus(b, 'block') : undefined
+  const defenders = attacking ? b.foe.units : (bonus?.units ?? b.you.units)
   const assignments = locked ? (b.blocks ?? {}) : pairs
   const outcomes = new Map<string, string>()
-  let damage = 0,
-    healing = 0
+  let damage = bonus?.fatigue ?? 0,
+    healing = bonus?.healing ?? 0
+  const ended = bonus?.wins || damage >= b.you.life + healing
   for (const a of combatants) {
+    if (ended) {
+      outcomes.set(a.id, 'No combat')
+      if (assignments[a.id]) outcomes.set(assignments[a.id], 'No combat')
+      continue
+    }
     const d = defenders.find((u) => u.id === assignments[a.id] && !u.frozen)
     if (!d && assignments[a.id] && a.card.keyword !== 'Trample') {
       outcomes.set(a.id, 'Blocked')
@@ -1619,6 +1627,15 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
       {panel === 'guide' && (
         <Modal title="Duel guide" close={end}>
           <Rule world={v.world!} />
+          {b.mechanic && (
+            <p>
+              <b>{b.mechanic.name} this turn</b>
+              <br />
+              You {you.mechanicUsed ? 'triggered it' : 'haven’t triggered it'} · {foe.name}{' '}
+              {foe.mechanicUsed ? 'triggered it' : 'hasn’t triggered it'}. Each creature with this ability
+              adds its own bonus while on the battlefield.
+            </p>
+          )}
           <p>
             <b>Replay speed.</b> Quick groups combat and plays your cards immediately. Detailed shows each
             action. Instant goes straight to the new board.{' '}

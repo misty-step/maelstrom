@@ -320,7 +320,10 @@ export function planFor(v: View, raw?: string | null) {
     for (let i = saved.seen; i < v.pool.length && indices.length < target; i++) indices.push(i)
   } else if (v.stage === 'build') indices = v.recommended
   else
-    indices = v.pool.length <= target ? v.pool.map((_, i) => i) : recommend(v.pool, v.world!.rule, target)
+    indices =
+      v.pool.length <= target
+        ? v.pool.map((_, i) => i)
+        : recommend(v.pool, v.world!.rule, target, v.world!.mechanic)
   const active = indices.map((i) => v.pool[i])
   const custom = modern ? saved?.lands : undefined
   const lands = custom ?? (modern && active.length ? autoLands(active) : [])

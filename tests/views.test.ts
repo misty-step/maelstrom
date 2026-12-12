@@ -221,30 +221,18 @@ test('Mana advice calls out uncastable double symbols and weak sources without b
   assert.equal(manaWarning([card], Array(8).fill(card.school)), '')
 })
 
-test('Playful printings are saved once on new sets without changing cards or existing art', async () => {
-  const { illustrate } = await import('../src/generation')
-  const { showcase } = await import('../src/edition')
+test('Archived Wonders and Observatory printings keep their original artwork and flavor', async () => {
   const { flavor } = await import('../src/flavor')
   const paths = new Set<string>()
-  for (let i = 1; i <= 64; i++) {
-    const original = generateWorld(['Cities beyond giants'], [], i)
-    const art = original.cards.map(artPath)
-    const world = illustrate(original)
-    const fresh = world.cards.filter((card) => card.painting)
-    assert.ok(fresh.length > 25 && fresh.length < 60)
-    assert.ok(showcase(world).some((card) => card.painting))
-    assert.deepEqual(original.cards.map(artPath), art)
-    assert.deepEqual(
-      world.cards.map(({ painting, ...card }) => card),
-      original.cards,
-    )
-    assert.deepEqual(JSON.parse(JSON.stringify(world.cards)).map(artPath), world.cards.map(artPath))
-    for (const card of fresh) {
-      assert.doesNotMatch(card.name, /Axolotl$|Kit$/)
-      assert.ok(flavor(card, world).length > 12)
-      assert.match(artPath(card), /^\/art\/wonders\/(bloom|tide|ember)-\d+\.webp$/)
-      paths.add(artPath(card))
-    }
+  const world = generateWorld(['Cities beyond giants'], [], 44)
+  for (const card of world.cards) {
+    if (card.school === 'Dawn' || card.school === 'Dusk') continue
+    const saved = { ...card, painting: 'wonders' as const }
+    const path = artPath(saved)
+    assert.ok(flavor(saved, world).length > 12)
+    assert.match(path, /^\/art\/wonders\/(bloom|tide|ember)-\d+\.webp$/)
+    assert.equal(artPath(JSON.parse(JSON.stringify(saved))), path)
+    paths.add(path)
   }
   assert.equal(paths.size, 69)
   for (const path of paths) assert.ok((await stat('public' + path)).size > 1000, path)

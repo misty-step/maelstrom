@@ -11,7 +11,7 @@ import {
 import type { Body, User } from './auth'
 import { act, createRoom, joinRoom, view } from './engine'
 import type { Room, Action } from './engine'
-import { createWorld, illustrate } from './generation'
+import { createWorld } from './generation'
 import { FEATURED_ID, featuredWorld } from './featured'
 import { SCHOOLS, type World } from './world'
 
@@ -153,16 +153,29 @@ async function start(env: Env, user: User, room: Room, setup: Setup, parents: Wo
     throw new RequestError(400, 'The host can start with at least two seats filled.')
   }
   const ideas = room.players.map((p) => p.idea).filter(Boolean)
-  // A few first-time tables can try storytelling. Keep the remaining calls for registered players.
-  const ai =
-    env.AI &&
-    !setup.worldId &&
-    ideas.length &&
-    (!user.guest || (await reserve(env.DB, 'guest-world-ai', 3))) &&
-    (await reserve(env.DB, 'world-ai', 8))
-      ? env.AI
-      : undefined
-  const world = setup.worldId ? parents[0] : illustrate(await createWorld(ideas, parents, ai))
+  // Redrafts reuse the saved cards without an art search or inference.
+  let world = parents[0]
+  if (!setup.worldId) {
+    const recent = await env.DB.prepare(
+      'SELECT w.data FROM library l JOIN worlds w ON w.id=l.world_id WHERE l.user_id=? ORDER BY l.created DESC LIMIT 4',
+    )
+      .bind(user.id)
+      .all<{ data: string }>()
+    // Only one bounded inference for a new brief. No retry loop on failure.
+    const ai =
+      env.AI &&
+      ideas.length &&
+      (!user.guest || (await reserve(env.DB, 'guest-world-ai', 16))) &&
+      (await reserve(env.DB, 'world-ai', 24))
+        ? env.AI
+        : undefined
+    world = await createWorld(
+      ideas,
+      parents,
+      ai,
+      recent.results.map((r) => JSON.parse(r.data) as World),
+    )
+  }
   rules(() => act(room, user.id, { type: 'start' }, world))
 }
 

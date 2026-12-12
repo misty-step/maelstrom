@@ -74,7 +74,7 @@ export function indexSet(cards: Card[], modern: boolean, responses = true) {
           .join(' ')
           .toLowerCase()
           .split(' '),
-        text: [card.school, type, card.rarity, card.keyword, rules].join(' ').toLowerCase(),
+        text: [card.school, type, card.rarity, card.keyword, rules, card.flavor].join(' ').toLowerCase(),
       }
     })
     .sort((a, b) => a.card.name.localeCompare(b.card.name))
@@ -88,7 +88,7 @@ export function browse(index: Entry[], search: string, filters: Filters, page: n
   const matches = index.filter(
     ({ card, kind, name, text, tags }) =>
       (!filters.school || card.school === filters.school) &&
-      (!filters.kind || kind === filters.kind) &&
+      (!filters.kind || (filters.kind === 'signature' ? !!card.signature : kind === filters.kind)) &&
       (!filters.rarity || card.rarity === filters.rarity) &&
       words.every((word) => {
         if (name.includes(word)) return true
@@ -196,6 +196,7 @@ export function SetLibrary({ world, inspect }: Props) {
           onChange={(e) => filter({ kind: e.target.value })}
         >
           <option value="">All types</option>
+          {world.mechanic && <option value="signature">{world.ruleName} creatures</option>}
           {(modern ? kinds : ['Creature', 'Spell']).map((kind) => (
             <option key={kind}>{kind}</option>
           ))}
