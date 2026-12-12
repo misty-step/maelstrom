@@ -174,7 +174,7 @@ test('Provider refusal, invalid output and timeout preserve a playable private d
       return new Promise(() => {})
     },
   })
-  t.mock.timers.tick(6500)
+  t.mock.timers.tick(2000)
   assert.equal((await pending).cards.length, 115)
   assert.ok(aborted)
 })

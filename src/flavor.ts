@@ -271,9 +271,35 @@ const tales: Record<School, Line[]> = {
   ],
 }
 
+const wonders: Partial<Record<School, Record<number, string>>> = {
+  Ember: {
+    6: '“It said to add a handful.”',
+    8: 'The soup was cold. The garnish was furious.',
+    9: 'At dawn the whole cavalry crowed.',
+    12: '“Bad news for the wheat harvest. Shall I butter it?”',
+    15: 'The children stayed up past midnight to see him sneeze.',
+  },
+  Tide: {
+    1: 'The fish had never seen a person in a jar before.',
+    5: 'For three nights the harbor lights swam east.',
+    15: 'He takes the lighthouse for a walk on foggy nights.',
+    17: '“Open over a basin. Keep away from small ports.”',
+    19: 'When it blinks, change course.',
+  },
+  Bloom: {
+    1: '“I found breakfast. Somebody fetch the oxen.”',
+    5: 'By the third bite the artichoke had bitten back.',
+    8: 'The radishes have voted to leave.',
+    13: 'On wet evenings the crown sings in four parts.',
+    15: 'Every time he laughs, the mill turns once.',
+  },
+}
+
 export function flavor(card: Card, world?: World | null): string {
   const seed = parseInt(card.id.split('-')[0], 36)
   if (seed === featuredSeed) return observatory[card.school][card.art]
+  const alternate = card.painting === 'wonders' && wonders[card.school]?.[card.art]
+  if (alternate) return alternate
   const line = tales[card.school][card.art]
   if (typeof line === 'string') return line
   const [art, words] = line

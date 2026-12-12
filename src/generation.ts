@@ -78,7 +78,7 @@ export async function createWorld(
       timer = setTimeout(() => {
         controller.abort()
         resolve(undefined)
-      }, 6500)
+      }, 2000)
     })
     const pending = ai.run(
       MODEL,
@@ -110,4 +110,18 @@ export async function createWorld(
     clearTimeout(timer)
   }
   return foundation
+}
+
+// Stamp the print choice when a new world is saved. A redraft or a resumed
+// table always uses the original set, even as new illustrations are published.
+export function illustrate(world: World): World {
+  const cards = world.cards.map((card, index) => {
+    if (card.school === 'Dawn' || card.school === 'Dusk') return card
+    if (card.art === 0 && /Axolotl|Kit$/.test(card.name)) return card
+    // Keep a recognizable anchor in the opening fan and vary the rest by seed.
+    const anchor = card.school === 'Tide' && (card.art === 19 || card.art === 15)
+    const roll = Math.imul(world.seed ^ index, 0x9e3779b1) >>> 0
+    return anchor || roll < 0x98000000 ? { ...card, painting: 'wonders' as const } : card
+  })
+  return { ...world, cards }
 }

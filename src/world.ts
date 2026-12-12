@@ -19,6 +19,7 @@ export interface Card {
   amount?: number
   text: string
   art: number
+  painting?: 'wonders'
 }
 export interface World {
   id: string
