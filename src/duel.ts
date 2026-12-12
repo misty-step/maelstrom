@@ -2,7 +2,8 @@ import type { Card, Rule, School } from './world'
 import { cardType, pips, legendary } from './edition'
 
 export type CombatAction =
-  | { type: 'cast'; index: number; target?: string }
+  | { type: 'cast'; index: number; target?: string; lands?: number[] }
+  | { type: 'pass' }
   | { type: 'attack'; attackers: string[] }
   | { type: 'block'; blocks: Record<string, string> }
   | { type: 'concede' }
@@ -42,6 +43,10 @@ export interface SideView {
 export interface BattleEvent {
   seq: number
   type:
+    | 'queue'
+    | 'pass'
+    | 'fizzle'
+    | 'clash'
     | 'cast'
     | 'land'
     | 'draw'
@@ -67,7 +72,18 @@ export interface BattleEvent {
   before?: number
   after?: number
   indices?: number[]
+  first?: boolean
+  schoolCount?: number
   text?: string
+}
+// A casting record is public. Lock its target and place in this turn's
+// casting order before either player can respond.
+export interface PendingSpell {
+  card: Card
+  side: string
+  target?: string
+  first: boolean
+  schoolCount: number
 }
 export interface BattleView {
   edition?: number
@@ -75,7 +91,11 @@ export interface BattleView {
   you: SideView
   foe: SideView
   hand: Card[]
-  phase: 'main' | 'block' | 'finished'
+  phase: 'main' | 'block' | 'clash' | 'finished'
+  // Older tables have no stack. The last spell resolves first.
+  stack?: PendingSpell[]
+  passes?: number
+  blocks?: Record<string, string>
   // Rule availability belongs to the table. Only the second main has afterCombat.
   postcombat?: boolean
   afterCombat?: boolean
@@ -104,17 +124,16 @@ export function canBlock(blocker: Unit, attacker: Unit) {
 }
 
 export function targets(battle: BattleView, index: number): string[] {
-  const card = battle.hand[index]
-  if (
-    !card ||
-    (battle.edition === 2 && ['Land', 'Artifact', 'Enchantment'].includes(cardType(card)))
-  )
+  return legalTargets(battle, battle.hand[index])
+}
+
+function legalTargets(battle: BattleView, card: Card): string[] {
+  if (!card || (battle.edition === 2 && ['Land', 'Artifact', 'Enchantment'].includes(cardType(card))))
     return []
   const effect = card.effect
   if (effect === 'burn') return [battle.foe.id, ...battle.foe.units.map((unit) => unit.id)]
   if (effect === 'grow') return battle.you.units.map((unit) => unit.id)
-  if (effect === 'frost')
-    return battle.foe.units.filter((unit) => !unit.frozen).map((unit) => unit.id)
+  if (effect === 'frost') return battle.foe.units.filter((unit) => !unit.frozen).map((unit) => unit.id)
   return []
 }
 
@@ -171,6 +190,31 @@ export function payment(battle: BattleView, index: number): number[] | null {
   return use
 }
 
+export function validPayment(battle: BattleView, index: number, lands: number[]) {
+  const { you } = battle
+  const card = battle.hand[index]
+  if (
+    !battle.stack ||
+    !card ||
+    cardType(card) === 'Land' ||
+    !Array.isArray(lands) ||
+    lands.length !== card.cost ||
+    lands.length > you.mana ||
+    new Set(lands).size !== lands.length
+  )
+    return false
+  let matching = 0
+  for (const slot of lands) {
+    if (!Number.isInteger(slot) || !you.lands[slot] || you.spent.includes(slot)) return false
+    if (you.lands[slot].school === card.school) matching++
+  }
+  return matching >= pips(card)
+}
+
+export function responding(battle: Pick<BattleView, 'phase' | 'stack'>) {
+  return !!battle.stack?.length || battle.phase === 'clash'
+}
+
 export function canCast(battle: BattleView, index: number) {
   const { you, hand, phase, priority } = battle
   const card = hand[index]
@@ -184,7 +228,7 @@ export function canCast(battle: BattleView, index: number) {
     return false
   if (battle.edition === 2) {
     const type = cardType(card)
-    if (phase === 'block' && type !== 'Instant') return false
+    if ((phase === 'block' || responding(battle)) && type !== 'Instant') return false
     if (type === 'Land') return !you.landPlayed
     if (type === 'Artifact' || type === 'Enchantment') return true
   }
@@ -241,6 +285,7 @@ export function beginDuel(
   rule: Rule,
   edition?: number,
   postcombat = false,
+  responses = false,
 ): Duel {
   function side({ id, name, deck }: Entrant): Side {
     return {
@@ -265,6 +310,7 @@ export function beginDuel(
     events: [],
     edition,
     ...(edition === 2 && postcombat ? { postcombat: true } : {}),
+    ...(edition === 2 && responses ? { stack: [], passes: 0 } : {}),
     serial: 0,
     phase: 'main',
     turn: 1,
@@ -306,6 +352,7 @@ export function duelView(duel: Duel, id: string): BattleView {
     phase,
     edition: duel.edition,
     ...(duel.postcombat ? { postcombat: true, afterCombat: !!duel.afterCombat } : {}),
+    ...(duel.stack ? { stack: duel.stack, passes: duel.passes, blocks: duel.blocks } : {}),
     events: duel.events ?? [],
     turn,
     active,
@@ -352,6 +399,12 @@ function life(duel: Duel, side: Side, change: number, source?: string) {
 function finish(duel: Duel, winner: Side) {
   duel.phase = 'finished'
   delete duel.afterCombat
+  if (duel.stack) {
+    for (const pending of duel.stack) getSides(duel, pending.side)[0].grave.push(pending.card)
+    duel.stack = []
+    duel.passes = 0
+    delete duel.blocks
+  }
   duel.winner = winner.id
   duel.priority = ''
   duel.attackers = []
@@ -431,14 +484,7 @@ function growth(duel: Duel, side: Side, unit: Unit, amount: number) {
   })
 }
 
-function hurt(
-  duel: Duel,
-  side: Side,
-  unit: Unit,
-  damage: number,
-  source: string,
-  venom = false,
-): number {
+function hurt(duel: Duel, side: Side, unit: Unit, damage: number, source: string, venom = false): number {
   if (damage <= 0) return 0
   if (unit.ward) {
     unit.ward = false
@@ -508,7 +554,7 @@ function summon(duel: Duel, caster: Side, card: Card, first: boolean) {
     source: unit.id,
     unit: { ...unit },
     card,
-    text: caster.name + ' casts ' + card.name + '.',
+    text: duel.stack ? card.name + ' enters the battlefield.' : caster.name + ' casts ' + card.name + '.',
   })
   if (first && duel.rule === 'bloom') {
     emit(duel, caster, 'trigger', {
@@ -553,28 +599,33 @@ function summon(duel: Duel, caster: Side, card: Card, first: boolean) {
   }
 }
 
+function enchantmentHit(duel: Duel, caster: Side, foe: Side, card: Card) {
+  emit(duel, caster, 'trigger', {
+    card,
+    target: foe.id,
+    text: card.name + ' hits ' + foe.name + ' for 1.',
+  })
+  life(duel, foe, -1, caster.id)
+}
+
+function enchantments(duel: Duel, caster: Side, foe: Side) {
+  if (duel.edition !== 2 || duel.active !== caster.id) return
+  for (const card of caster.permanents)
+    if (cardType(card) === 'Enchantment') enchantmentHit(duel, caster, foe, card)
+}
+
 function resolveSpell(
   duel: Duel,
   caster: Side,
   foe: Side,
   card: Card,
   chosen: Unit | undefined,
-  first: boolean,
   schoolCount: number,
 ) {
   const type = duel.edition === 2 ? cardType(card) : null
   if (type === 'Artifact' || type === 'Enchantment') caster.permanents.push(card)
-  if (duel.edition === 2 && duel.active === caster.id) {
-    for (const enchantment of caster.permanents) {
-      if (cardType(enchantment) !== 'Enchantment') continue
-      emit(duel, caster, 'trigger', {
-        card: enchantment,
-        target: foe.id,
-        text: enchantment.name + ' hits ' + foe.name + ' for 1.',
-      })
-      life(duel, foe, -1, caster.id)
-    }
-  }
+  if (type === 'Enchantment' && duel.stack) enchantmentHit(duel, caster, foe, card)
+  if (!duel.stack) enchantments(duel, caster, foe)
   if (type === 'Artifact') {
     emit(duel, caster, 'trigger', {
       card,
@@ -627,18 +678,79 @@ function resolveSpell(
       }
     }
   }
-  if (first && duel.rule === 'embers') {
+}
+
+function castBonuses(duel: Duel, caster: Side, foe: Side, { card, first, schoolCount }: PendingSpell) {
+  if (card.kind === 'spell' && first && duel.rule === 'embers') {
     emit(duel, caster, 'trigger', { target: foe.id, text: 'Starfall hits ' + foe.name + ' for 2.' })
     life(duel, foe, -2, caster.id)
   }
+  if (duel.rule === 'echo' && schoolCount === 2) {
+    emit(duel, caster, 'trigger', { text: 'Resonance gives ' + caster.name + ' an extra draw.' })
+    draw(duel, caster, 1)
+  }
 }
 
-function cast(
-  duel: Duel,
-  caster: Side,
-  foe: Side,
-  action: Extract<CombatAction, { type: 'cast' }>,
-) {
+function checkLife(duel: Duel, caster: Side, foe: Side) {
+  if (caster.life <= 0) finish(duel, foe)
+  else if (foe.life <= 0) finish(duel, caster)
+}
+
+function resolvePending(duel: Duel, pending: PendingSpell, legacyText?: string) {
+  const { side, card, target, first, schoolCount } = pending
+  const [caster, foe] = getSides(duel, side)
+  if (target && !legalTargets(duelView(duel, side), card).includes(target)) {
+    caster.grave.push(card)
+    emit(duel, caster, 'fizzle', {
+      card,
+      target,
+      text: card.name + ' has no legal target and goes to the graveyard.',
+    })
+    return
+  }
+  if (card.kind === 'creature') summon(duel, caster, card, first)
+  else {
+    const chosen = [...caster.units, ...foe.units].find((unit) => unit.id === target)
+    emit(duel, caster, 'cast', {
+      source: caster.id,
+      target,
+      card,
+      text: legacyText ?? card.name + ' resolves.',
+    })
+    resolveSpell(duel, caster, foe, card, chosen, schoolCount)
+  }
+  if (!duel.stack) castBonuses(duel, caster, foe, pending)
+  clearDead(duel)
+  checkLife(duel, caster, foe)
+}
+
+// Two consecutive passes resolve only the top spell, or deal combat damage
+// on an empty stack after blocks. Every resolution opens a fresh decision.
+function passPriority(duel: Duel) {
+  if (!duel.passes) {
+    duel.passes = 1
+    duel.priority = getSides(duel, duel.priority)[1].id
+    return
+  }
+  duel.passes = 0
+  const top = duel.stack!.pop()
+  if (!top) return combatDamage(duel, duel.blocks!)
+  resolvePending(duel, top)
+  if (duel.winner) return
+  // With no pending spells, a defender resumes declaring blocks.
+  duel.priority =
+    !duel.stack!.length && duel.phase === 'block' ? getSides(duel, duel.active)[1].id : duel.active
+}
+
+function advanceResponses(duel: Duel) {
+  while (responding(duel)) {
+    const current = duelView(duel, duel.priority)
+    if (current.hand.some((c, i) => cardType(c) === 'Instant' && canCast(current, i))) return
+    passPriority(duel)
+  }
+}
+
+function cast(duel: Duel, caster: Side, foe: Side, action: Extract<CombatAction, { type: 'cast' }>) {
   const current = duelView(duel, caster.id)
   const { index, target } = action
   if (!canCast(current, index)) throw Error('You cannot play that card now.')
@@ -646,7 +758,9 @@ function cast(
   if (allowed.length ? !target || !allowed.includes(target) : target != null)
     throw Error('Choose a valid target.')
   const cost = castCost(current, index)
-  const paid = payment(current, index)!
+  if (action.lands !== undefined && !validPayment(current, index, action.lands))
+    throw Error('Choose unspent lands that match the cost.')
+  const paid = action.lands ?? payment(current, index)!
   const card = caster.hand.splice(index, 1)[0]
   const modern = duel.edition === 2
   const chosen = [...caster.units, ...foe.units].find((unit) => unit.id === target)
@@ -672,19 +786,27 @@ function cast(
   mana(duel, caster, -cost, paid)
   const kindCount = (caster.counts[card.kind] = (caster.counts[card.kind] ?? 0) + 1)
   const schoolCount = (caster.counts[card.school] = (caster.counts[card.school] ?? 0) + 1)
-  const first = kindCount === 1
-  if (card.kind === 'creature') summon(duel, caster, card, first)
-  else {
-    emit(duel, caster, 'cast', { source: caster.id, target, card, text })
-    resolveSpell(duel, caster, foe, card, chosen, first, schoolCount)
-  }
-  if (duel.rule === 'echo' && schoolCount === 2) {
-    emit(duel, caster, 'trigger', { text: 'Resonance gives ' + caster.name + ' an extra draw.' })
-    draw(duel, caster, 1)
-  }
-  clearDead(duel)
-  if (caster.life <= 0) finish(duel, foe)
-  else if (foe.life <= 0) finish(duel, caster)
+  const pending = { side: caster.id, card, target, first: kindCount === 1, schoolCount }
+  if (!duel.stack) return resolvePending(duel, pending, text)
+
+  duel.stack.push(pending)
+  emit(duel, caster, 'queue', {
+    source: caster.id,
+    card,
+    target,
+    text,
+    first: pending.first,
+    schoolCount,
+  })
+  // Cast triggers happen once even if the target disappears before resolution.
+  if (card.kind === 'spell') enchantments(duel, caster, foe)
+  castBonuses(duel, caster, foe, pending)
+  checkLife(duel, caster, foe)
+  if (duel.winner) return
+  // Announcing a spell yields to the opponent. Passing back resolves it.
+  duel.passes = 1
+  duel.priority = foe.id
+  advanceResponses(duel)
 }
 
 function attack(duel: Duel, attackers: string[]) {
@@ -726,8 +848,7 @@ function block(duel: Duel, blocks: Record<string, string>) {
   for (const [from, to] of pairs) {
     const attacker = attackers.find((unit) => unit.id === from)
     const blocker = blockers.get(to)
-    if (!attacker || !blocker || !canBlock(blocker, attacker))
-      throw Error('That block is not legal.')
+    if (!attacker || !blocker || !canBlock(blocker, attacker)) throw Error('That block is not legal.')
   }
   // All blocks are locked before any damage. Even a defeated defender gets its strike.
   for (const attacker of attackers) {
@@ -740,9 +861,29 @@ function block(duel: Duel, blocks: Record<string, string>) {
         text: blocker.card.name + ' blocks ' + attacker.card.name + '.',
       })
   }
+  if (!duel.stack || !attackers.length) return combatDamage(duel, blocks)
+  duel.phase = 'clash'
+  duel.blocks = { ...blocks }
+  duel.priority = duel.active
+  duel.passes = 0
+  emit(duel, you, 'clash', {
+    text: pairs.size ? 'Blocks are locked. Damage is pending.' : 'No blocks. Damage is pending.',
+  })
+  advanceResponses(duel)
+}
+
+function combatDamage(duel: Duel, blocks: Record<string, string>) {
+  const [you, foe] = getSides(duel, duel.active)
+  const attackers = you.units.filter((unit) => duel.attackers.includes(unit.id))
+  const blockers = new Map(foe.units.filter((unit) => !unit.frozen).map((unit) => [unit.id, unit]))
+  delete duel.blocks
   let damage = 0
   for (const attacker of attackers) {
-    const blocker = blockers.get(pairs.get(attacker.id) ?? '')
+    const assigned = blocks[attacker.id]
+    const blocker = blockers.get(assigned)
+    // Losing the blocker does not undo a block. Only Trample can carry
+    // damage through the vacated lane.
+    if (assigned && !blocker && attacker.card.keyword !== 'Trample') continue
     let dealt = attacker.attack
     if (blocker) {
       const excess =
@@ -796,6 +937,12 @@ export function fight(duel: Duel, id: string, action: CombatAction) {
   }
   if (duel.priority !== id) throw Error('Wait for the other duelist.')
   if (action.type === 'cast') return cast(duel, you, foe, action)
+  if (responding(duel)) {
+    if (action.type !== 'pass') throw Error('Cast an instant or pass.')
+    emit(duel, you, 'pass', { text: you.name + ' passes.' })
+    passPriority(duel)
+    return advanceResponses(duel)
+  }
   if (action.type === 'attack' && duel.phase === 'main') return attack(duel, action.attackers)
   if (action.type === 'block' && duel.phase === 'block') return block(duel, action.blocks)
   throw Error('That move is not available now.')

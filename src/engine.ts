@@ -1,8 +1,18 @@
 import type { Card, School, World } from './world'
 import { autoLands, landCard } from './edition'
 import type { CombatAction, BattleView, Duel } from './duel'
-export { payment, castCost, canCast, canAttack, canBlock, targets, UNIT_LIMIT } from './duel'
-export type { BattleView, Unit, SideView, CombatAction, BattleEvent } from './duel'
+export {
+  responding,
+  validPayment,
+  payment,
+  castCost,
+  canCast,
+  canAttack,
+  canBlock,
+  targets,
+  UNIT_LIMIT,
+} from './duel'
+export type { PendingSpell, BattleView, Unit, SideView, CombatAction, BattleEvent } from './duel'
 export type Player = { id: string; name: string }
 export type Action =
   | { type: 'idea'; idea: string }
@@ -32,6 +42,7 @@ export interface Match {
 export interface Room {
   edition?: number
   postcombat?: boolean
+  responses?: boolean
   code: string
   host: string
   stage: Stage
@@ -46,6 +57,7 @@ export interface Room {
 }
 export interface View {
   edition?: number
+  responses?: boolean
   code: string
   host: string
   stage: Stage
@@ -103,6 +115,7 @@ export function createRoom(
   const room: Room = {
     edition: 2,
     postcombat: true,
+    responses: true,
     code,
     host: host.id,
     stage: 'lobby',
@@ -275,7 +288,14 @@ function nextRound(room: Room, remaining: Seat[]) {
     if (b) {
       const [first, second] = random(room) < 0.5 ? [a, b] : [b, a]
       room.duels.push(
-        beginDuel(entrant(first), entrant(second), room.world!.rule, room.edition, room.postcombat),
+        beginDuel(
+          entrant(first),
+          entrant(second),
+          room.world!.rule,
+          room.edition,
+          room.postcombat,
+          room.responses,
+        ),
       )
     }
   }
@@ -340,6 +360,7 @@ export function act(room: Room, userId: string, action: Action, world?: World): 
   else if (
     room.stage === 'battle' &&
     (action.type === 'cast' ||
+      action.type === 'pass' ||
       action.type === 'attack' ||
       action.type === 'block' ||
       action.type === 'concede')
@@ -376,6 +397,7 @@ export function view(room: Room, userId: string): View {
     me: userId,
     seq: p.seq,
     edition: room.edition,
+    responses: room.responses,
     pool,
     players: room.players.map(({ id, name, bot, idea, eliminated, picked, deck }) => ({
       id,

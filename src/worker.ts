@@ -364,7 +364,14 @@ function parseAction(input: unknown): Action {
         return action
       break
     case 'cast':
-      if (Number.isInteger(action.index) && (action.target == null || typeof action.target === 'string'))
+      if (
+        Number.isInteger(action.index) &&
+        (action.target == null || typeof action.target === 'string') &&
+        (action.lands === undefined ||
+          (Array.isArray(action.lands) &&
+            action.lands.length <= 17 &&
+            action.lands.every(Number.isInteger)))
+      )
         return action
       break
     case 'attack':
@@ -382,6 +389,7 @@ function parseAction(input: unknown): Action {
       break
     case 'bot':
     case 'start':
+    case 'pass':
     case 'concede':
       return action
   }
