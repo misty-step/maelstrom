@@ -185,7 +185,7 @@ export function payment(battle: BattleView, index: number): number[] | null {
       j !== index &&
       other.cost > 0 &&
       other.cost <= you.mana - cost &&
-      (battle.phase === 'main' || cardType(other) === 'Instant'),
+      ((battle.phase === 'main' && battle.active === you.id) || cardType(other) === 'Instant'),
   )
   function score(slot: number) {
     const school = you.lands[slot].school

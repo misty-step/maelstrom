@@ -335,3 +335,21 @@ test('An answer to Undertow removes only the counter directly beneath it and pre
   assert.equal(resumed.sides[1].grave.length, 1)
   assert.equal(resumed.events.filter((e) => e.type === 'fizzle').length, 1)
 })
+
+test('Auto-payment on an opposing turn reserves mana for another instant before a creature', () => {
+  const cards = generateWorld([], [], 53).cards
+  const take = (school: School, art: number) => cards.find((c) => c.school === school && c.art === art)!
+  const d = duel([card(0)], [take('Ember', 16), take('Tide', 18), take('Bloom', 0)])
+  const [, b] = d.sides
+  b.lands = [land(), land('Tide'), land('Bloom')]
+  b.mana = b.maxMana = 3
+  play(d)
+  assert.equal(d.priority, 'b')
+  play(d, 'a')
+  assert.deepEqual(b.spent, [0, 2])
+  assert.equal(d.priority, 'b')
+  assert.ok(canCast(duelView(d, 'b'), 0))
+  play(d, 'a')
+  assert.equal(b.mana, 0)
+  assert.deepEqual(d.stack, [])
+})
