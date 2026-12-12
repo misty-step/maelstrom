@@ -1,4 +1,4 @@
-import { authenticate, currentUser, RequestError, reserve, throttle } from './auth'
+import { authenticate, currentUser, recoveryCode, RequestError, reserve, throttle } from './auth'
 import type { Body, User } from './auth'
 import { act, createRoom, joinRoom, view } from './engine'
 import type { Room, Action } from './engine'
@@ -56,7 +56,8 @@ async function home(db: D1Database, user: User | null, cookie?: string) {
     db.prepare(`SELECT r.code,r.phase,r.title,r.updated,r.players
                 FROM seats s JOIN rooms r ON r.code=s.code WHERE s.user_id=?
                 ORDER BY r.updated DESC`).bind(user.id),
-    db.prepare(`SELECT w.id,w.title,w.description,w.rule_name AS ruleName,w.rule_text AS ruleText,l.created
+    db.prepare(`SELECT w.id,w.title,w.description,w.rule_name AS ruleName,w.rule_text AS ruleText,l.created,
+                       json_extract(w.data,'$.seed') AS seed
                 FROM library l JOIN worlds w ON w.id=l.world_id WHERE l.user_id=?
                 ORDER BY l.created DESC`).bind(user.id)
   ])
@@ -261,13 +262,14 @@ async function handle(req: Request, env: Env) {
     return json({ok:true})
   }
   const body = post ? await readBody(req) : {}
-  if (post && ['login','signup','guest','logout'].includes(route)) {
+  if (post && ['login','signup','guest','logout','recover'].includes(route)) {
     const result = await authenticate(db,req,route,body)
     return home(db,result.user,result.cookie)
   }
   const user = await currentUser(db,req)
   if (!post && route === 'me') return home(db,user)
   if (!user) throw new RequestError(401, 'Sign in to continue.')
+  if (post && route === 'recovery-code') return json(await recoveryCode(db,req,body,user))
   if (!post && route.startsWith('worlds/')) {
     return json({ world: await archived(db,user,route.slice(7)) })
   }

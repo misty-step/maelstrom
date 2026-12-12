@@ -4,7 +4,7 @@ import type { Action, View } from '../src/engine'
 import type { World } from '../src/world'
 import type { User } from '../src/auth'
 
-type Home = { user: User | null; rooms: {code:string; phase:string}[]; worlds:{id:string}[] }
+type Home = { user: User | null; rooms: {code:string; phase:string}[]; worlds:{id:string; seed:number}[] }
 type Snapshot = { code: string; version: number; view: View }
 export class Client {
   cookie = ''
@@ -57,6 +57,7 @@ export async function checkAccounts(origin: string) {
   assert.equal(account.user?.id, guest.user?.id)
   assert.equal(account.user?.guest, false)
   assert.equal(account.worlds[0].id,trial.view.world!.id)
+  assert.equal(account.worlds[0].seed,trial.view.world!.seed)
   assert.equal((await old.call('me')).user,null)
   old.cookie = a.cookie
   await a.call('logout',{})

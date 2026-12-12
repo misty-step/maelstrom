@@ -19,6 +19,44 @@ test('Wild Magic API with an isolated Workers runtime and real local D1 migratio
   await t.test('Guest upgrade retains the archive and rotates the session. Logout revokes it.', async()=>{
     await checkAccounts(origin)
   })
+  await t.test('Recovery requires the password to issue, rotates, is consumed once and revokes all old sessions.',async()=>{
+    const a = new Client(origin), b = new Client(origin), stranger = new Client(origin)
+    const profile = {name:'Wanderer',password:crypto.randomUUID()}
+    const next = {name:'wanderer',password:crypto.randomUUID()}
+    await a.call('recovery-code',profile,401)
+    await a.call('guest',{})
+    await a.call('recovery-code',profile,403)
+    const guestRoom = await a.call<{code:string}>('rooms',{solo:true})
+    const account = await a.call('signup',profile)
+    assert.equal(account.user?.hasRecovery,false)
+    await a.call('recovery-code',next,403)
+    const first = await a.call<{code:string}>('recovery-code',profile)
+    assert.match(first.code,/^[A-HJ-NP-Z2-9]{5}(-[A-HJ-NP-Z2-9]{5}){5}$/)
+    const second = await a.call<{code:string}>('recovery-code',profile)
+    assert.notEqual(second.code,first.code)
+    assert.equal((await a.call('me')).user?.hasRecovery,true)
+    const login = await b.call('login',profile)
+    assert.equal(login.user?.hasRecovery,true)
+    assert.equal(JSON.stringify(login).includes(second.code),false)
+    await stranger.call('recover',{...next,code:first.code},401)
+    await stranger.call('recover',{...next,name:'Other',code:second.code},401)
+    const restore = {...next,code:second.code.replaceAll('-',' ').toLowerCase()}
+    const attempts = await Promise.all([0,1].map(()=>fetch(origin+'/api/recover',{
+      method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(restore)
+    })))
+    assert.deepEqual(attempts.map(r=>r.status).sort(),[200,401])
+    stranger.cookie = attempts.find(r=>r.ok)!.headers.get('set-cookie')!.split(';')[0]
+    const restored = await stranger.call('me')
+    assert.equal(restored.user?.id,account.user?.id)
+    assert.equal(restored.user?.hasRecovery,false)
+    assert.equal(restored.rooms[0].code,guestRoom.code)
+    assert.deepEqual(restored.worlds,account.worlds)
+    assert.equal((await a.call('me')).user,null)
+    assert.equal((await b.call('me')).user,null)
+    await a.call('recover',restore,401)
+    await a.call('login',profile,401)
+    assert.equal((await b.call('login',next)).user?.id,account.user?.id)
+  })
   await t.test('Concurrent human seats can pick and build together, duel, then redraft and remix.', async()=>{
     await playthrough(origin)
   })
