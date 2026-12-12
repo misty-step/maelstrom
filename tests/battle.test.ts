@@ -4,6 +4,8 @@ import test from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beginDuel, duelView, fight, type Duel, type Unit } from '../src/duel'
+import { cardType, landCard } from '../src/edition'
+import { botMove } from '../src/strategy'
 import { createRoom, view } from '../src/engine'
 import type { Card, Keyword } from '../src/world'
 
@@ -15,7 +17,7 @@ const hook = registerHooks({
       : next(url, context)
   },
 })
-const { Battle, blockPlan } = await import('../src/Battle')
+const { Battle, blockPlan, playback, openingPlayback, battleHistory } = await import('../src/Battle')
 hook.deregister()
 
 const moth: Card = {
@@ -138,4 +140,165 @@ test('Battle renders ready and resting creatures distinctly without hiding their
   assert.match(html, /Select all attackers/)
   assert.match(html, /End turn/)
   assert.doesNotMatch(html, /Frostfall/)
+})
+
+function opening() {
+  const deck = (name: string) => [
+    ...Array.from({ length: 23 }, (_, i) => ({
+      ...moth,
+      name: i === 0 ? 'Ivory Moth' : name + ' ' + i,
+      id: i === 0 ? 'public-0' : name + '-' + i,
+    })),
+    ...Array.from({ length: 17 }, () => landCard('Tide', 55)),
+  ]
+  const duel = beginDuel({ ...ember, deck: deck('Hidden') }, { ...ash, deck: deck('Visible') }, 'mist', 2)
+  const first = duel.sides[0]
+  fight(duel, first.id, { type: 'cast', index: first.hand.findIndex((c) => cardType(c) === 'Land') })
+  fight(duel, first.id, { type: 'cast', index: first.hand.findIndex((c) => c.name === 'Ivory Moth') })
+  fight(duel, first.id, { type: 'attack', attackers: [] })
+  return duel
+}
+
+test('A bot opening is staged from the deal, with payment, a revealed creature and two private draws', () => {
+  const duel = opening()
+  const current = duelView(duel, ash.id)
+  const before = structuredClone(current)
+  const frames = openingPlayback(current)
+  assert.ok(frames.length)
+  assert.equal(frames[0].event.type, 'land')
+  assert.equal(frames[0].board.foe.handSize, 6)
+  assert.equal(frames[0].board.hand.length, 7)
+  assert.equal(frames[0].board.you.deckSize, 33)
+  assert.equal(frames[0].board.foe.lands.length, 1)
+  assert.deepEqual(
+    frames.filter((f) => f.event.type === 'mana').map((f) => [f.board.foe.mana, f.board.foe.spent]),
+    [
+      [1, []],
+      [0, [0]],
+    ],
+  )
+  const cast = frames.find((f) => f.event.type === 'cast')!
+  assert.equal(cast.title, 'Ivory Moth')
+  assert.equal(cast.board.foe.units[0].ward, true)
+  assert.deepEqual(
+    frames.filter((f) => f.event.type === 'draw').map((f) => f.board.hand.length),
+    [8, 9],
+  )
+  assert.deepEqual(frames.at(-1)!.board.hand, current.hand)
+  assert.deepEqual(frames.at(-1)!.board.foe, current.foe)
+  assert.doesNotMatch(JSON.stringify(frames), /Hidden/)
+  const history = battleHistory(current).join(' ')
+  assert.match(history, /Mana 1 → 0 · Tide/)
+  assert.match(history, /Draw · Hand 8 → 9/)
+  assert.doesNotMatch(history, /Hidden/)
+  assert.deepEqual(current, before)
+  assert.deepEqual(openingPlayback(duelView(duel, ember.id)), [])
+  assert.deepEqual(playback(current, structuredClone(current)), [])
+  const html = render(duel, ash.id)
+  for (const label of [
+    'Life',
+    'Mana',
+    'Hand',
+    'Deck',
+    'Graveyard',
+    'Tide spent',
+    'Play land',
+    'Guide',
+    'Bracket',
+    'Log',
+  ])
+    assert.ok(html.includes(label), label)
+  assert.doesNotMatch(html, /Hidden/)
+  assert.match(html, /Inspect Sunken Spire · Tide land.*Inspect Ivory Moth · Creature/)
+})
+
+test('Fresh bot entry animates while reconnect and a missing event history jump directly to play', () => {
+  const duel = opening()
+  const room = createRoom('TABLE', ash, false, 1)
+  const v = { ...view(room, ash.id), battle: duelView(duel, ash.id) }
+  v.players.push({ ...v.players[0], id: ember.id, bot: true })
+  const html = (fresh: boolean) =>
+    renderToStaticMarkup(
+      createElement(Battle, { v, fresh, busy: false, act() {}, inspect() {}, showBracket() {} }),
+    )
+  assert.match(html(true), /Skip/)
+  assert.match(html(true), /plays Tide land/)
+  assert.doesNotMatch(html(false), /Skip/)
+  v.battle.events = []
+  assert.doesNotMatch(html(true), /Skip/)
+  const old = beginDuel(ash, ember, 'mist')
+  Reflect.deleteProperty(old, 'events')
+  Reflect.deleteProperty(old.sides[0], 'lands')
+  Reflect.deleteProperty(old.sides[0], 'spent')
+  Reflect.deleteProperty(old.sides[1], 'permanents')
+  assert.match(render(old, ash.id), /End turn/)
+  assert.deepEqual(playback(duelView(old, ash.id), duelView(old, ash.id)), [])
+})
+
+test('Block forecasts and the public timeline show Shield breaking, spending, then a casualty', () => {
+  const duel = beginDuel(ember, ash, 'mist')
+  duel.sides[0].units = [unit('a'), unit('b', 'Vigilance')]
+  duel.sides[1].units = [unit('c', 'Shield')]
+  const previous = structuredClone(duelView(duel, ash.id))
+  fight(duel, ember.id, { type: 'attack', attackers: ['a', 'b'] })
+  const blocks = blockPlan(duelView(duel, ash.id), { pairs: { a: 'c' }, pending: null })
+  assert.equal(blocks.outcomes.get('c'), 'Shield breaks')
+  assert.equal(blocks.outcomes.get('a'), 'Falls')
+  assert.equal(blocks.outcomes.get('b'), '−2 life')
+  assert.match(render(duel, ash.id), /Attack 1/)
+  assert.match(render(duel, ash.id), /Attack 2/)
+  fight(duel, ash.id, blocks.submit!)
+  const frames = playback(previous, duelView(duel, ash.id))
+  assert.deepEqual(
+    frames.filter((f) => f.event.type === 'attack').map((f) => f.board.foe.units.map((u) => u.tapped)),
+    [
+      [true, false],
+      [true, false],
+    ],
+  )
+  const pair = frames.find((f) => f.event.type === 'block')!
+  assert.deepEqual(pair.pairs, { a: 'c' })
+  assert.equal(pair.board.you.units[0].ward, true)
+  const shield = frames.find((f) => f.event.type === 'shield')!
+  assert.equal(shield.board.you.units[0].ward, false)
+  assert.equal(shield.board.you.units[0].health, 2)
+  const death = frames.find((f) => f.event.type === 'death')!
+  assert.equal(death.board.foe.units[0].health, 0)
+  assert.deepEqual(
+    frames.at(-1)!.board.foe.units.map((u) => u.id),
+    ['b'],
+  )
+  assert.equal(frames.at(-1)!.board.you.life, 16)
+  assert.equal(frames.at(-1)!.board.foe.grave.length, 1)
+})
+
+test('Sequential playback of a full duel accounts for both players’ mana, hand, deck and life', () => {
+  const duel = opening()
+  let actions = 0
+  while (!duel.winner && actions++ < 240) {
+    const actor = duel.priority
+    const previous = structuredClone(duelView(duel, ash.id))
+    fight(duel, actor, botMove(duelView(duel, actor)))
+    const current = duelView(duel, ash.id)
+    const frames = playback(previous, current)
+    const end = frames.at(-1)!.board
+    for (const key of ['you', 'foe'] as const) {
+      for (const resource of [
+        'life',
+        'mana',
+        'maxMana',
+        'handSize',
+        'deckSize',
+        'lands',
+        'spent',
+      ] as const)
+        assert.deepEqual(
+          end[key][resource],
+          current[key][resource],
+          key + ' ' + resource + ' at ' + actions,
+        )
+    }
+    assert.equal(end.winner, current.winner)
+  }
+  assert.ok(duel.winner)
 })

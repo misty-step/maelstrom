@@ -2,14 +2,13 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   BookOpen,
   Clock3,
-  Copy,
   Eye,
   Feather,
   Flag,
-  Gem,
   Heart,
   HeartPulse,
-  Layers,
+  Mountain,
+  SkipForward,
   Moon,
   ScrollText,
   Shield,
@@ -32,6 +31,8 @@ import {
   canBlock,
   canCast,
   castCost,
+  payment,
+  type BattleEvent,
   targets,
   UNIT_LIMIT,
   type Action,
@@ -40,8 +41,20 @@ import {
   type Unit,
   type View,
 } from './engine'
-import { Art, CardFace, CardRow, Detail, Modal, Rule, SchoolIcon, hues } from './ui'
+import {
+  Art,
+  CardFace,
+  CardRow,
+  Detail,
+  Modal,
+  Rule,
+  SchoolIcon,
+  hues,
+  keywordName,
+  costLabel,
+} from './ui'
 import { chime } from './audio'
+import { cardType, pips } from './edition'
 import './battle.css'
 
 interface Props {
@@ -50,6 +63,8 @@ interface Props {
   busy: boolean
   inspect: (card: Card) => void
   showBracket: () => void
+  onSettled?: () => void
+  fresh?: boolean
 }
 
 type Panel = 'journal' | 'concede' | 'guide' | 'own' | 'other' | 'hand'
@@ -67,89 +82,461 @@ const abilityIcon = {
 function unavailable(b: BattleView, i: number) {
   const c = b.hand[i]
   if (b.priority !== b.you.id) return 'Wait for your turn to act.'
+  if (b.edition === 2) {
+    if (b.phase === 'block' && cardType(c) !== 'Instant')
+      return 'Only instants can be played while defending.'
+    if (cardType(c) === 'Land' && b.you.landPlayed) return 'You already played a land this turn.'
+    if (payment(b, i) === null)
+      return 'You need ' + c.cost + ' mana, including ' + pips(c) + ' ' + c.school + '.'
+  }
   if (b.phase === 'block' && c.kind === 'creature') return 'Only spells can be played while defending.'
   if (castCost(b, i) > b.you.mana) return 'You need ' + castCost(b, i) + ' mana.'
   if (c.kind === 'creature') return 'Your board already has ' + UNIT_LIMIT + ' creatures.'
   return 'No eligible targets in play.'
 }
 
+type Frame = {
+  board: BattleView
+  event: BattleEvent
+  pairs: Pairs
+  title: string
+  line: string
+  duration: number
+}
+
+const sounds: Partial<Record<BattleEvent['type'], Parameters<typeof chime>[0]>> = {
+  attack: 'clash',
+  block: 'clash',
+  land: 'land',
+  cast: 'cast',
+  shield: 'shield',
+  damage: 'hurt',
+  death: 'fall',
+  turn: 'turn',
+  draw: 'draw',
+  grow: 'soft',
+  heal: 'soft',
+  freeze: 'shield',
+  mana: 'soft',
+  trigger: 'soft',
+}
+
+/** Show only the public actions since the last poll. Never infer a hidden draw.
+ * If a reconnect skipped the retained history, jump directly to the live view. */
+export function playback(previous: BattleView, current: BattleView): Frame[] {
+  const seen = previous.events?.at(-1)?.seq ?? 0
+  const fresh = (current.events ?? []).filter((e) => e.seq > seen)
+  if (!fresh.length || fresh[0].seq !== seen + 1 || previous.foe.id !== current.foe.id) return []
+  const board: BattleView = {
+    ...previous,
+    hand: previous.hand.slice(),
+    attackers: previous.attackers.slice(),
+    you: structuredClone(previous.you),
+    foe: structuredClone(previous.foe),
+  }
+  const frames: Frame[] = []
+  let pairs: Pairs = {}
+  for (const e of fresh) {
+    const own = e.side === board.you.id
+    const side = own ? board.you : board.foe
+    const opposite = own ? board.foe : board.you
+    const actor = own ? 'You' : side.name
+    const unit = side.units.find((u) => u.id === e.target)
+    const who = unit?.card.name ?? actor
+    const amount = e.amount ?? 0
+    const change = e.before + ' → ' + e.after
+    let title = actor,
+      line = e.text ?? '',
+      duration = 390
+    if (e.type === 'land' || e.type === 'cast') {
+      side.handSize--
+      if (own) {
+        const i = board.hand.findIndex((c) => c.id === e.card?.id)
+        if (i !== -1) board.hand.splice(i, 1)
+      }
+      title = e.card!.name
+      duration = own ? 390 : 740
+    }
+    switch (e.type) {
+      case 'land':
+        side.lands.push(e.card!)
+        side.landPlayed = true
+        side.maxMana = side.lands.length
+        line = actor + (own ? ' play ' : ' plays ') + e.card!.school + ' land'
+        break
+      case 'cast':
+        line =
+          actor + (own ? ' cast ' : ' casts ') + (board.edition === 2 ? cardType(e.card!) : e.card!.kind)
+        if (e.unit) side.units.push({ ...e.unit })
+        else if (board.edition === 2 && ['Artifact', 'Enchantment'].includes(cardType(e.card!)))
+          side.permanents.push(e.card!)
+        else side.grave.push(e.card!)
+        break
+      case 'turn':
+        pairs = {}
+        board.turn = e.after ?? board.turn + 1
+        board.active = board.priority = side.id
+        board.phase = 'main'
+        board.attackers = []
+        if (board.edition !== 2) side.maxMana = Math.min(10, side.maxMana + 1)
+        side.landPlayed = false
+        side.spent = []
+        for (const u of [...side.units, ...opposite.units]) u.health = u.maxHealth
+        for (const u of side.units) u.tapped = u.sick = false
+        for (const u of opposite.units) if (u.frozen > 0) u.frozen--
+        title = own ? 'Your turn' : actor + '’s turn'
+        line = 'Turn ' + board.turn
+        break
+      case 'mana':
+        side.mana = e.after!
+        if (amount < 0 && e.indices) side.spent.push(...e.indices)
+
+        line = 'Mana ' + change
+        duration = 310
+        break
+      case 'draw':
+        side.handSize = e.after!
+        side.deckSize -= amount
+        // Only our own final hand is available to us.
+        if (own && current.hand[side.handSize - 1]) board.hand.push(current.hand[side.handSize - 1])
+        line = 'Draw · Hand ' + change
+        duration = 270
+        break
+      case 'attack':
+        board.phase = 'block'
+        board.priority = opposite.id
+        board.attackers.push(e.source!)
+        for (const u of side.units) if (u.id === e.source) u.tapped = u.card.keyword !== 'Vigilance'
+        title = e.card!.name
+        line = 'Attack ' + board.attackers.length + ' · ' + amount + ' power'
+        break
+      case 'block':
+        pairs[e.target!] = e.source!
+        title = e.card!.name
+        line = 'Blocks attack ' + (board.attackers.indexOf(e.target!) + 1)
+        break
+      case 'shield':
+        if (unit) unit.ward = false
+        title = who
+        line = 'Shield stops ' + amount + ' damage'
+        duration = 490
+        break
+      case 'death':
+        title = who
+        line = 'Falls in battle'
+        duration = 370
+        break
+      case 'damage':
+      case 'heal':
+        if (unit) unit.health = e.after!
+        else if (e.target === side.id) side.life = e.after!
+        title = who
+        line = (unit ? 'Health ' : 'Life ') + change
+        break
+      case 'grow':
+        if (unit) {
+          unit.attack += amount
+          unit.health += amount
+          unit.maxHealth += amount
+        }
+        title = who
+        line = '+' + amount + ' / +' + amount
+        break
+      case 'freeze':
+        if (unit) unit.frozen = amount
+        title = who
+        line = 'Frozen'
+        break
+      case 'trigger':
+        duration = 640
+        break
+      case 'win':
+        board.phase = 'finished'
+        board.winner = side.id
+        board.priority = ''
+        board.attackers = []
+        title = own ? 'Victory' : 'Defeat'
+        duration = 330
+        break
+    }
+    // Freeze a small public snapshot. The next beat can remove the defeated
+    // creature, while its death frame still has the original portrait.
+    frames.push({
+      board: {
+        ...board,
+        hand: board.hand.slice(),
+        attackers: board.attackers.slice(),
+        you: structuredClone(board.you),
+        foe: structuredClone(board.foe),
+      },
+      event: e,
+      pairs: { ...pairs },
+      title,
+      line,
+      duration,
+    })
+    if (e.type === 'death' && unit) {
+      side.units.splice(side.units.indexOf(unit), 1)
+      side.grave.push(unit.card)
+    }
+  }
+  const pace = Math.min(1, 5200 / frames.reduce((sum, f) => sum + f.duration, 0))
+  for (const frame of frames) frame.duration = Math.max(140, Math.round(frame.duration * pace))
+  return frames
+}
+
+/** A bot may finish its opening turn before we see the table. Rewind only
+ * its public changes. Dealt cards remain private, even in this first frame. */
+export function openingPlayback(live: BattleView) {
+  const first = live.events?.[0]
+  if (
+    first?.seq !== 1 ||
+    first.type !== 'turn' ||
+    first.after !== 1 ||
+    first.side !== live.foe.id ||
+    live.turn > 2 ||
+    live.winner ||
+    live.events.some(
+      (e) => e.side === live.you.id && ['cast', 'land', 'attack', 'block'].includes(e.type),
+    )
+  )
+    return []
+  const openingSide = (side: SideView): SideView => {
+    const events = live.events.filter((e) => e.side === side.id)
+    const draws = events.filter((e) => e.type === 'draw').length
+    const played = events.filter((e) => e.type === 'land' || e.type === 'cast').length
+    const startingMana = live.edition !== 2 && side.id === first.side ? 1 : 0
+    return {
+      ...side,
+      handSize: side.handSize - draws + played,
+      deckSize: side.deckSize + draws,
+      life:
+        events.find((e) => e.target === side.id && (e.type === 'damage' || e.type === 'heal'))?.before ??
+        side.life,
+      mana: startingMana,
+      maxMana: startingMana,
+      landPlayed: false,
+      lands: [],
+      spent: [],
+      permanents: [],
+      grave: [],
+      units: [],
+    }
+  }
+  const you = openingSide(live.you)
+  return playback(
+    {
+      ...live,
+      turn: 1,
+      active: first.side,
+      priority: first.side,
+      phase: 'main',
+      events: [first],
+      attackers: [],
+      log: live.log.slice(0, 1),
+      you,
+      foe: openingSide(live.foe),
+      hand: live.hand.slice(0, you.handSize),
+    },
+    live,
+  )
+}
+
+/** A readable alternative to the timed presentation. */
+export function battleHistory(b: BattleView) {
+  if (!b.events?.length) return b.log
+  const names = new Map([...b.you.units, ...b.foe.units].map((u) => [u.id, u.card.name]))
+  for (const e of b.events) {
+    if (e.type === 'death' && e.target && e.card) names.set(e.target, e.card.name)
+  }
+  return b.events.map((e) => {
+    if (e.text) return e.text
+    const side = e.side === b.you.id ? b.you : b.foe
+    const actor = side.name
+    const target = e.target && e.target !== side.id ? (names.get(e.target) ?? 'Creature') : actor
+    const change = e.before + ' → ' + e.after
+    switch (e.type) {
+      case 'turn':
+        return 'Turn ' + e.after + ' · ' + actor
+      case 'mana': {
+        const lands = e.indices
+          ?.map((i) => side.lands[i]?.school)
+          .filter(Boolean)
+          .join(', ')
+        return actor + ' · Mana ' + change + (lands ? ' · ' + lands : '')
+      }
+      case 'draw':
+        return actor + ' · Draw · Hand ' + change
+      case 'attack':
+        return actor + ' attacks with ' + e.card!.name + ' for ' + e.amount + '.'
+      case 'damage':
+      case 'heal':
+        return target + (e.target === side.id ? ' · Life ' : ' · Health ') + change
+      case 'grow':
+        return target + ' gains +' + e.amount + '/+' + e.amount + '.'
+      case 'freeze':
+        return target + ' is frozen.'
+      default:
+        return actor + ' · ' + e.type
+    }
+  })
+}
+
+const showMotion = () => !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+function usePlayback(live: BattleView, fresh: boolean, onSettled?: () => void) {
+  const [screen, setScreen] = useState<{ snapshot: BattleView; frames: Frame[] }>(() => ({
+    snapshot: live,
+    frames: fresh && showMotion() ? openingPlayback(live) : [],
+  }))
+  const settled = useRef(false)
+  const frame = screen.frames[0]
+  const skip = () => setScreen({ snapshot: live, frames: [] })
+  if (screen.snapshot !== live) {
+    const motion = showMotion()
+    const frames = motion ? playback(screen.snapshot, live) : []
+    const continuous = live.events?.at(-1)?.seq === screen.snapshot.events?.at(-1)?.seq || frames.length
+    setScreen({ snapshot: live, frames: continuous && motion ? [...screen.frames, ...frames] : [] })
+  }
+  useEffect(() => {
+    if (!frame) return
+    const sound = sounds[frame.event.type]
+    if (sound) chime(sound)
+    const timer = window.setTimeout(
+      () => setScreen((s) => (s.frames[0] !== frame ? s : { ...s, frames: s.frames.slice(1) })),
+      frame.duration,
+    )
+    return () => window.clearTimeout(timer)
+  }, [frame])
+  useEffect(() => {
+    if (!frame && live.winner && !settled.current) {
+      settled.current = true
+      onSettled?.()
+    }
+  }, [frame, live.winner, onSettled])
+  return { frame, skip }
+}
+
 function Crest({
   side,
   own,
+  modern,
   targetable,
   choose,
   open,
+  event,
 }: {
   side: SideView
   own: boolean
+  modern: boolean
   targetable: boolean
   choose: () => void
   open: () => void
+  event?: BattleEvent
 }) {
-  const { mana, maxMana, life, deckSize, handSize } = side
-  const previous = useRef(life)
-  const [delta, setDelta] = useState(0)
-  useEffect(() => {
-    const n = life - previous.current
-    previous.current = life
-    if (!n) return
-    setDelta(n)
-    const t = window.setTimeout(() => setDelta(0), 1200)
-    return () => window.clearTimeout(t)
-  }, [life])
+  const { mana, maxMana, life, deckSize, handSize, lands = [], spent = [], grave, permanents = [] } = side
+  const current = event?.side === side.id ? event : undefined
+  const hit = current?.target === side.id && (current.type === 'damage' || current.type === 'heal')
+  const changes = current?.type === 'mana' ? current.indices : undefined
+  const ready = lands.length - spent.length
+  const names = lands.map((land, i) => land.school + (spent.includes(i) ? ' spent' : ' ready'))
+  const label =
+    side.name +
+    ', ' +
+    life +
+    ' life, ' +
+    mana +
+    ' mana, ' +
+    deckSize +
+    ' in deck, ' +
+    handSize +
+    ' in hand, ' +
+    grave.length +
+    ' in graveyard'
   return (
-    <div className={'wm-crest ' + (targetable ? 'wm-target' : '') + (delta < 0 ? ' wm-hit' : '')}>
+    <div className={'wm-crest ' + (own ? 'own ' : 'other ') + (targetable ? 'wm-target' : '')}>
       <button
         className="wm-portrait"
         onClick={targetable ? choose : open}
-        title={
-          targetable
-            ? 'Hit ' + side.name
-            : side.name + ' · ' + deckSize + ' in deck · ' + handSize + ' in hand'
-        }
+        title={targetable ? 'Hit ' + side.name : label + (names.length ? ' · ' + names.join(', ') : '')}
         aria-label={
           (targetable ? 'Target ' : 'View field and graveyard for ') +
-          side.name +
-          ', ' +
-          life +
-          ' life, ' +
-          mana +
-          ' mana, ' +
-          deckSize +
-          ' in deck, ' +
-          handSize +
-          ' in hand'
+          label +
+          (names.length ? ', ' + names.join(', ') : '')
         }
       >
-        <span key={life} className="wm-hp">
-          <Heart size={17} fill="currentColor" />
-          {life}
-          {delta !== 0 && (
-            <span className={'wm-splash ' + (delta > 0 ? 'heal' : '')}>
-              {delta > 0 ? '+' + delta : delta}
+        <span key={life} className={'wm-hp ' + (hit ? 'wm-hit' : '')}>
+          <small>Life</small>
+          <b>
+            <Heart size={14} fill="currentColor" />
+            {life}
+          </b>
+          {hit && (
+            <span className={'wm-splash ' + (current.type === 'heal' ? 'heal' : '')}>
+              {(current.type === 'heal' ? '+' : '−') + current.amount}
             </span>
           )}
         </span>
         <span className="wm-who">
           <b>{own ? 'You' : side.name}</b>
-          <span className="wm-counts">
-            <Layers size={13} />
-            {deckSize} <Copy size={13} />
-            {handSize}
+          {modern && (
+            <span>
+              {lands.length} {lands.length === 1 ? 'land' : 'lands'}
+            </span>
+          )}
+        </span>
+        <span className="wm-pool">
+          <span className="wm-stock">
+            <b key={mana} className={changes ? 'flash' : ''}>
+              Mana {mana}
+              <small>/{maxMana}</small>
+            </b>
+            {modern && (
+              <span>
+                {ready} ready · {spent.length} spent
+              </span>
+            )}
           </span>
+          {modern && (
+            <span className={'wm-lands' + (lands.length > 8 ? ' many' : '')}>
+              {!lands.length && <small>{own ? 'Play a land from hand' : 'No lands in play'}</small>}
+              {lands.map((land, i) => (
+                <span
+                  key={i}
+                  className={
+                    'wm-land ' +
+                    (spent.includes(i) ? 'spent ' : '') +
+                    (changes?.includes(i) ? 'paying' : '')
+                  }
+                  title={names[i]}
+                  style={{ '--tone': hues[land.school] } as CSSProperties}
+                >
+                  <SchoolIcon school={land.school} size={16} />
+                </span>
+              ))}
+            </span>
+          )}
         </span>
-        <span className="wm-crystals" aria-hidden="true">
-          {Array.from({ length: Math.max(maxMana, mana) }, (_, i) => (
-            <i key={i} className={i >= mana ? 'spent' : i >= maxMana ? 'bonus' : ''} />
-          ))}
-        </span>
-        <span
-          className="wm-mana"
-          title={mana > maxMana ? 'Includes 1 bonus mana' : mana + ' of ' + maxMana + ' mana'}
-        >
-          <Gem size={17} />
-          {mana}
-          <small>{'/' + maxMana}</small>
+        {!!permanents.length && (
+          <span className="wm-relics" title={permanents.map((c) => c.name).join(', ')}>
+            {permanents.slice(0, 2).map((c, i) => (
+              <span key={i}>
+                <Art card={c} />
+              </span>
+            ))}
+            <b>{permanents.length}</b>
+          </span>
+        )}
+        <span className="wm-counts">
+          <span key={handSize} className={current?.type === 'draw' ? 'flash' : ''}>
+            Hand<b>{handSize}</b>
+          </span>
+          <span>
+            Deck<b>{deckSize}</b>
+          </span>
+          <span>
+            Graveyard<b>{grave.length}</b>
+          </span>
         </span>
       </button>
     </div>
@@ -159,6 +546,13 @@ function Crest({
 type Pairs = Record<string, string>
 type Defense = { pairs: Pairs; pending: string | null }
 const noDefense: Defense = { pairs: {}, pending: null }
+
+function forecast(target: Unit, source: Unit, amount: number) {
+  if (!amount) return 'Safe'
+  if (target.ward) return 'Shield breaks'
+  if (source.card.keyword === 'Venom' || amount >= target.health) return 'Falls'
+  return '−' + amount + ' health'
+}
 
 /** Keep a half-selected block local until both ends are legal. A defensive spell
  * can remove a declared attacker between selections, invalidating an old pair. */
@@ -187,13 +581,19 @@ export function blockPlan(b: BattleView, selection: Defense) {
     return { pairs: next, pending: null }
   }
 
+  const outcomes = new Map<string, string>()
   let damage = 0,
     healing = 0
   for (const a of attackers) {
     const d = b.you.units.find((u) => u.id === pairs[a.id])
-    if (!d) damage += a.attack
-    else {
-      if (a.card.keyword === 'Trample') damage += Math.max(0, a.attack - d.health)
+    if (!d) {
+      damage += a.attack
+      outcomes.set(a.id, '−' + a.attack + ' life')
+    } else {
+      const spill = a.card.keyword === 'Trample' ? Math.max(0, a.attack - d.health) : 0
+      damage += spill
+      outcomes.set(a.id, forecast(a, d, d.attack))
+      outcomes.set(d.id, forecast(d, a, a.attack - spill))
       if (d.card.keyword === 'Lifesteal' && !a.ward) healing += d.attack
     }
   }
@@ -202,14 +602,22 @@ export function blockPlan(b: BattleView, selection: Defense) {
     pending || b.phase !== 'block' || b.priority !== b.you.id
       ? null
       : { type: 'block' as const, blocks: pairs }
-  return { pairs, pending, choices, choose, pairedWith, damage, healing, submit }
+  return { pairs, pending, choices, choose, pairedWith, damage, healing, outcomes, submit }
 }
 
-export function Battle({ v, act, busy, inspect, showBracket }: Props) {
-  const b = v.battle!
+export function Battle(props: Props) {
+  return <BattleTable key={[props.v.code, props.v.round, props.v.me].join('-')} {...props} />
+}
+
+function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSettled, fresh }: Props) {
+  const botOpens = !!fresh && v.players.some((p) => p.bot && p.id === v.battle!.foe.id)
+  const { frame, skip } = usePlayback(v.battle!, botOpens, onSettled)
+  const busy = pendingAction || !!frame
+  const b = frame?.board ?? v.battle!
+  const modern = b.edition === 2
+  const event = frame?.event
   const { you, foe, hand, phase, attackers, priority } = b
   const arena = useRef<HTMLElement>(null)
-  const [impact, setImpact] = useState<string[]>([])
   const [panel, setPanel] = useState<Panel | null>(null)
   const [detail, setDetail] = useState<number | null>(null)
   const [casting, setCasting] = useState<number | null>(null)
@@ -223,6 +631,13 @@ export function Battle({ v, act, busy, inspect, showBracket }: Props) {
   const ready = you.units.filter(canAttack).map((u) => u.id)
   const targetList = casting === null ? [] : targets(b, casting)
   const assigned = Object.keys(plan.pairs)
+  // Keep visible and keyboard order identical without reindexing a server move.
+  const cards = hand.map((card, i) => ({ card, i }))
+  if (modern) {
+    const rank = (card: Card) =>
+      cardType(card) === 'Land' ? (you.landPlayed || phase === 'block' ? Infinity : 0) : card.cost
+    cards.sort((x, y) => rank(x.card) - rank(y.card))
+  }
   const playable = hand.filter((_, i) => canCast(b, i)).length
   const lethal = blocking && damage >= you.life + healing
   const power = you.units.reduce((n, u) => n + (swing.includes(u.id) ? u.attack : 0), 0)
@@ -240,8 +655,6 @@ export function Battle({ v, act, busy, inspect, showBracket }: Props) {
   }
   function send(a: Action) {
     if (busy) return
-    if (a.type === 'attack' && a.attackers.length) setImpact(a.attackers)
-    if (a.type === 'block') setImpact([...attackers, ...Object.values(a.blocks)])
     if (a.type !== 'cast') reset()
     end()
     setCasting(null)
@@ -286,11 +699,6 @@ export function Battle({ v, act, busy, inspect, showBracket }: Props) {
     setDetail(null)
   }, [v.round, b.turn, phase])
   useEffect(() => {
-    if (!impact.length) return
-    const fade = window.setTimeout(() => setImpact([]), 270)
-    return () => window.clearTimeout(fade)
-  }, [impact])
-  useEffect(() => {
     // Keyboard focus returns to the hand when a card dialog closes. Put it on a
     // legal target so choosing a spell doesn't require tabbing around the board.
     if (casting !== null)
@@ -300,6 +708,7 @@ export function Battle({ v, act, busy, inspect, showBracket }: Props) {
   }, [casting])
   useEffect(() => {
     function press(e: KeyboardEvent) {
+      if (frame && e.key === 'Escape') skip()
       if (
         busy ||
         e.defaultPrevented ||
@@ -316,9 +725,9 @@ export function Battle({ v, act, busy, inspect, showBracket }: Props) {
       )
         return
       if (e.key === 'Escape') cancel()
-      if (/^[1-9]$/.test(e.key) && hand[+e.key - 1]) {
+      if (/^[1-9]$/.test(e.key) && cards[+e.key - 1]) {
         setCasting(null)
-        setDetail(+e.key - 1)
+        setDetail(cards[+e.key - 1].i)
       }
       if (e.key.toLowerCase() === 'a' && attacking && casting === null)
         setSwing(swing.length === ready.length ? [] : ready)
@@ -333,97 +742,137 @@ export function Battle({ v, act, busy, inspect, showBracket }: Props) {
     return () => window.removeEventListener('keydown', press)
   })
 
-  const renderRow = (side: SideView, own: boolean) => (
-    <div
-      role="group"
-      className={'wm-lane ' + (own ? 'friendly' : 'rival')}
-      style={{ '--lane-size': Math.max(1, side.units.length) } as CSSProperties}
-      aria-label={own ? 'Your creatures' : 'Opponent creatures'}
-    >
-      {side.units.length === 0 && (
-        <span className="wm-vacant" aria-hidden="true">
-          {own ? 'Your field' : foe.name + '’s field'}
-        </span>
-      )}
-      {side.units.map((unit) => {
-        const { id, card } = unit
-        const declared = attackers.includes(id)
-        const chosen = swing.includes(id)
-        const blockId = blocking ? plan.pairedWith(id) : null
-        const match = blockId ? attackers.indexOf(blockId) + 1 : null
-        const targetable = targetList.includes(id)
-        const active =
-          casting === null &&
-          ((attacking && own && canAttack(unit)) || (blocking && plan.choices.has(id)))
-        const status = unit.frozen
-          ? 'Frozen'
-          : unit.tapped && !declared
-            ? 'Spent'
-            : unit.sick
-              ? 'Resting'
-              : null
-        const keyword = card.keyword === 'Shield' ? null : card.keyword
-        const Ability = keyword ? abilityIcon[keyword] : null
-        const traits = [keyword, unit.ward ? 'Shield' : null, status].filter(Boolean).join(', ')
-        const action = targetable
-          ? 'Target'
-          : !active
-            ? 'Inspect'
-            : attacking
-              ? chosen
-                ? 'Withdraw'
-                : 'Attack with'
-              : id === link
-                ? 'Cancel pairing for'
-                : link
-                  ? 'Pair with'
-                  : match
-                    ? 'Unblock'
-                    : 'Assign'
-        return (
-          <button
-            key={id}
-            disabled={busy}
-            title={card.name + (traits ? ' · ' + traits : '')}
-            onClick={() => chooseUnit(unit, own)}
-            onContextMenu={(e) => {
-              e.preventDefault()
-              inspect(card)
-            }}
-            aria-label={
-              action +
-              ' ' +
-              card.name +
-              ', ' +
-              unit.attack +
-              ' power, ' +
-              unit.health +
-              ' health' +
-              (traits ? ', ' + traits : '')
-            }
-            aria-pressed={chosen || id === link || !!match}
-            className={[
-              'wm-unit',
-              impact.includes(id) ? 'lunging' : '',
-              active ? 'ready' : '',
-              declared || chosen ? 'striking' : '',
-              match ? 'paired' : '',
-              id === link || targetable ? 'wm-target' : '',
-              unit.frozen ? 'iced' : '',
-              unit.tapped && !declared ? 'spent' : '',
-              (casting !== null && !targetable) || (link && !active) ? 'unavailable' : '',
-            ].join(' ')}
-            style={{ '--affinity': hues[card.school] } as CSSProperties}
-          >
-            <span className="wm-art">
-              <Art card={card} />
-            </span>
-            <span className="wm-emblem">
-              <SchoolIcon school={card.school} size={14} />
-            </span>
-            {(unit.ward || status) && (
+  // Each declared pair shares a column. Benched units occupy the free
+  // positions without disguising an unmatched attack as a block.
+  const pairs = frame?.pairs ?? plan.pairs
+  const columns = Math.max(1, you.units.length, foe.units.length)
+  const renderRow = (side: SideView, own: boolean) => {
+    const front = attackers.map((id) => (side.id === b.active ? id : pairs[id]))
+    const reserved = front
+      .filter((id) => side.units.some((u) => u.id === id))
+      .map((id) => front.indexOf(id))
+    const vacancies = Array.from({ length: columns }, (_, i) => i).filter((i) => !reserved.includes(i))
+    return (
+      <div
+        role="group"
+        className={'wm-lane ' + (own ? 'friendly' : 'rival') + (attackers.length ? ' combat' : '')}
+        style={
+          { '--lane-size': attackers.length ? columns : Math.max(1, side.units.length) } as CSSProperties
+        }
+        aria-label={own ? 'Your creatures' : 'Opponent creatures'}
+      >
+        {side.units.length === 0 && (
+          <span className="wm-vacant" aria-hidden="true">
+            {own ? 'Your field' : foe.name + '’s field'}
+          </span>
+        )}
+        {side.units.map((unit) => {
+          const { id, card } = unit
+          const declared = attackers.includes(id)
+          const chosen = swing.includes(id)
+          const column = front.includes(id) ? front.indexOf(id) : vacancies.shift()!
+          const blockingNow = !declared && front.includes(id)
+          const forecast = blocking && !frame ? plan.outcomes.get(id) : null
+          const attackNo = declared
+            ? column + 1
+            : chosen
+              ? you.units.filter((u) => swing.includes(u.id)).indexOf(unit) + 1
+              : 0
+          const blockNo = blockingNow ? column + 1 : 0
+          const targetable = targetList.includes(id)
+          const active =
+            !frame &&
+            casting === null &&
+            ((attacking && own && canAttack(unit)) || (blocking && plan.choices.has(id)))
+          const status = unit.frozen
+            ? 'Frozen'
+            : unit.tapped && !declared
+              ? 'Spent'
+              : unit.sick
+                ? 'Resting'
+                : 'Ready'
+          const keyword = card.keyword === 'Shield' ? null : card.keyword
+          const Ability = keyword ? abilityIcon[keyword] : null
+          const traits = [keyword ? keywordName(keyword) : '', unit.ward ? 'Shield' : null, status]
+            .filter(Boolean)
+            .join(', ')
+          const action = targetable
+            ? 'Target'
+            : !active
+              ? 'Inspect'
+              : attacking
+                ? chosen
+                  ? 'Withdraw'
+                  : 'Attack with'
+                : id === link
+                  ? 'Cancel pairing for'
+                  : link
+                    ? 'Pair with'
+                    : plan.pairedWith(id)
+                      ? 'Unblock'
+                      : 'Assign'
+          const lunging = event?.source === id && (event.type === 'attack' || event.type === 'block')
+          const effect = event?.target === id ? event : null
+          const role = attackNo ? 'Attack ' + attackNo : blockNo ? 'Block ' + blockNo : ''
+          const change =
+            effect?.type === 'shield'
+              ? 'Shield!'
+              : effect?.type === 'damage'
+                ? '−' + effect.amount
+                : effect?.type === 'grow'
+                  ? '+' + effect.amount
+                  : effect?.type === 'freeze'
+                    ? 'Frozen'
+                    : ''
+          return (
+            <button
+              key={id}
+              disabled={busy}
+              title={[card.name, traits, role, forecast].filter(Boolean).join(' · ')}
+              onClick={() => chooseUnit(unit, own)}
+              onContextMenu={(e) => {
+                e.preventDefault()
+                inspect(card)
+              }}
+              aria-label={[
+                action + ' ' + card.name,
+                unit.attack + ' power',
+                unit.health + ' health',
+                traits,
+                role,
+                forecast,
+              ]
+                .filter(Boolean)
+                .join(', ')}
+              aria-pressed={chosen || id === link || !!plan.pairedWith(id)}
+              className={[
+                'wm-unit',
+                lunging ? 'lunging' : '',
+                active ? 'ready' : '',
+                attackNo ? 'striking' : '',
+                blockNo ? 'paired' : '',
+                id === link || targetable ? 'wm-target' : '',
+                unit.ward ? 'warded' : '',
+                unit.frozen ? 'iced' : '',
+                unit.tapped && !declared ? 'spent' : '',
+                (casting !== null && !targetable) || (link && !active) ? 'unavailable' : '',
+                effect?.type === 'damage' ? 'wm-hit' : effect?.type === 'death' ? 'falling' : '',
+              ].join(' ')}
+              style={
+                {
+                  '--affinity': hues[card.school],
+                  gridColumn: attackers.length ? column + 1 : undefined,
+                } as CSSProperties
+              }
+            >
+              <span className="wm-art">
+                <Art card={card} />
+              </span>
+              <span className="wm-emblem">
+                <SchoolIcon school={card.school} size={14} />
+              </span>
               <span className="wm-status">
-                {unit.ward && <ShieldCheck size={14} />}
+                {unit.ward && <ShieldCheck size={14} aria-label="Shield" />}
                 {unit.frozen > 0 ? (
                   <Snowflake size={13} />
                 ) : unit.tapped && !declared ? (
@@ -431,42 +880,43 @@ export function Battle({ v, act, busy, inspect, showBracket }: Props) {
                 ) : unit.sick ? (
                   <Clock3 size={13} />
                 ) : null}
+                {!role && <span>{status}</span>}
               </span>
-            )}
-            {Ability && (
-              <span className="wm-tag">
-                <Ability size={13} />
-                <span>{keyword}</span>
+              {Ability && keyword && (
+                <span className="wm-tag">
+                  <Ability size={13} />
+                  <span>{keywordName(keyword)}</span>
+                </span>
+              )}
+              {role && (
+                <span className="wm-order">
+                  {attackNo ? <Sword size={13} /> : <Shield size={13} />}
+                  <span>{attackNo ? 'Attack' : 'Block'}</span> {attackNo || blockNo}
+                </span>
+              )}
+              <span className="wm-title">{card.name}</span>
+              {forecast && (
+                <span className={'wm-outcome ' + (forecast === 'Shield breaks' ? 'breaking' : '')}>
+                  {forecast === 'Shield breaks' && <ShieldCheck size={12} />}
+                  {forecast}
+                </span>
+              )}
+              <span className="wm-stats">
+                <b>{unit.attack}</b>
+                <i />
+                <b className={unit.health < unit.maxHealth ? 'hurt' : ''}>{unit.health}</b>
               </span>
-            )}
-            {(match || declared || chosen) && (
-              <span className="wm-order">
-                {match ? (
-                  <>
-                    <Shield size={13} />
-                    {match}
-                  </>
-                ) : declared ? (
-                  <>
-                    <Sword size={13} />
-                    {attackers.indexOf(id) + 1}
-                  </>
-                ) : (
-                  <Swords size={15} />
-                )}
-              </span>
-            )}
-            <span className="wm-title">{card.name}</span>
-            <span className="wm-stats">
-              <b>{unit.attack}</b>
-              <i />
-              <b className={unit.health < unit.maxHealth ? 'hurt' : ''}>{unit.health}</b>
-            </span>
-          </button>
-        )
-      })}
-    </div>
-  )
+              {change && (
+                <span key={effect!.seq} className={'wm-splash ' + effect!.type}>
+                  {change}
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+    )
+  }
   const prompt =
     casting !== null
       ? hand[casting]?.name
@@ -504,140 +954,174 @@ export function Battle({ v, act, busy, inspect, showBracket }: Props) {
                     : 'No legal blocks'
           : swing.length
             ? swing.length + ' attacking · ' + power + ' power'
-            : ready.length
-              ? 'Select attackers'
-              : playable
-                ? 'Play a glowing card'
-                : 'Pass to your opponent'
+            : modern && !you.landPlayed && hand.some((c) => cardType(c) === 'Land')
+              ? 'Play a land for mana'
+              : ready.length
+                ? 'Select attackers'
+                : playable
+                  ? 'Play a glowing card'
+                  : 'Pass to your opponent'
 
   return (
     <section ref={arena} className="battle wm-board" aria-label="Duel">
-      <div className="wm-ribbon">
-        <button
-          title="Battle log and concede"
-          className="icon"
-          aria-label="Battle log and concede"
-          onClick={() => setPanel('journal')}
-        >
-          <ScrollText size={20} />
-        </button>
-        <Crest
-          own={false}
-          side={foe}
-          targetable={targetList.includes(foe.id)}
-          choose={() => send({ type: 'cast', index: casting!, target: foe.id })}
-          open={() => setPanel('other')}
-        />
-        <button
-          className="icon"
-          aria-label="Tournament bracket"
-          title="Tournament bracket"
-          onClick={showBracket}
-        >
-          <Trophy size={20} />
-        </button>
+      <Crest
+        own={false}
+        side={foe}
+        event={event}
+        modern={modern}
+        targetable={targetList.includes(foe.id)}
+        choose={() => send({ type: 'cast', index: casting!, target: foe.id })}
+        open={() => setPanel('other')}
+      />
+      <div className="wm-field">
+        {renderRow(foe, false)}
+        {renderRow(you, true)}
       </div>
-      {renderRow(foe, false)}
-      <div className={'wm-commands ' + (myTurn ? 'priority' : '')} aria-live="polite">
-        <div
-          className={'wm-caption ' + (lethal && !link && casting === null ? 'danger' : '')}
-          key={b.turn + phase}
-        >
-          <span className="wm-turn" aria-label={'Turn ' + b.turn}>
-            {b.turn}
-          </span>
-          <span>
-            <b>{prompt}</b>
-            <small>{promptDetail}</small>
-          </span>
-        </div>
-        {myTurn && (
-          <div className="wm-choices">
-            {casting !== null || link ? (
-              <button className="btn" onClick={cancel}>
-                <X size={16} />
-                Cancel
-              </button>
-            ) : (
-              <>
-                {attacking && !!ready.length && (
-                  <button
-                    className="btn"
-                    aria-label={
-                      swing.length === ready.length ? 'Clear attackers' : 'Select all attackers'
-                    }
-                    disabled={busy}
-                    onClick={() => setSwing(swing.length === ready.length ? [] : ready)}
-                  >
-                    {swing.length === ready.length ? 'Clear' : 'All'}
-                  </button>
-                )}
-                {blocking && assigned.length > 0 && (
-                  <button className="icon" disabled={busy} aria-label="Clear blocks" onClick={reset}>
-                    <Undo2 size={18} />
-                  </button>
-                )}
-                <button
-                  className="btn primary"
-                  disabled={busy}
-                  onClick={answer}
-                  title={
-                    blocking
-                      ? 'Resolve combat'
-                      : swing.length
-                        ? 'Attack and end your turn'
-                        : 'End your turn without attacking'
-                  }
-                >
-                  {blocking ? <Shield size={17} /> : swing.length ? <Swords size={17} /> : null}
-                  {blocking
-                    ? assigned.length
-                      ? 'Block'
-                      : damage
-                        ? 'Take ' + damage
-                        : 'Continue'
-                    : swing.length
-                      ? 'Attack'
-                      : 'End turn'}
-                </button>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-      {renderRow(you, true)}
-      <div className="wm-ribbon">
+      <Crest
+        own
+        side={you}
+        event={event}
+        modern={modern}
+        targetable={false}
+        choose={() => {}}
+        open={() => setPanel('own')}
+      />
+      <nav className="wm-tools" aria-label="Battle tools">
         <button
-          className="icon"
-          onClick={() => setPanel('guide')}
-          aria-label="Duel guide"
-          title="Duel guide"
-        >
-          <BookOpen size={20} />
-        </button>
-        <Crest own side={you} targetable={false} choose={() => {}} open={() => setPanel('own')} />
-        <button
-          className="icon wm-hand-list"
-          aria-label={'View all ' + hand.length + ' cards in your hand, ' + playable + ' playable'}
-          title="View all cards in hand"
           onClick={() => setPanel('hand')}
+          aria-label={'View all ' + hand.length + ' cards in your hand, ' + playable + ' playable'}
         >
-          <GalleryHorizontalEnd size={20} />
-          {playable > 0 && <span>{playable}</span>}
+          <GalleryHorizontalEnd size={18} />
+          Hand {playable > 0 && !frame && <b>{playable}</b>}
         </button>
-      </div>
+        <button onClick={() => setPanel('guide')} aria-label="Duel guide">
+          <BookOpen size={18} />
+          Guide
+        </button>
+        <button onClick={() => setPanel('journal')} aria-label="Battle log and concede">
+          <ScrollText size={18} />
+          Log
+        </button>
+        <button onClick={showBracket} aria-label="Tournament bracket">
+          <Trophy size={18} />
+          Bracket
+        </button>
+      </nav>
+      <aside className={'wm-commands ' + (myTurn ? 'priority' : '')} aria-live="polite">
+        {frame ? (
+          <>
+            <div key={frame.event.seq} className={'wm-cue ' + frame.event.type}>
+              {frame.event.card && (
+                <span
+                  className="wm-reveal"
+                  style={{ '--tone': hues[frame.event.card.school] } as CSSProperties}
+                >
+                  <Art card={frame.event.card} />
+                </span>
+              )}
+              <div>
+                <b>{frame.title}</b>
+                <small>{frame.line}</small>
+              </div>
+            </div>
+            <button className="btn wm-skip" onClick={skip}>
+              <SkipForward size={15} />
+              Skip
+            </button>
+          </>
+        ) : (
+          <>
+            <div
+              className={'wm-caption ' + (lethal && !link && casting === null ? 'danger' : '')}
+              key={b.turn + phase}
+            >
+              <span className="wm-turn" aria-label={'Turn ' + b.turn}>
+                Turn {b.turn}
+              </span>
+              <span>
+                <b>{prompt}</b>
+                <small>{promptDetail}</small>
+              </span>
+            </div>
+            {myTurn && (
+              <div className="wm-choices">
+                {casting !== null || link ? (
+                  <button className="btn" onClick={cancel}>
+                    <X size={16} />
+                    Cancel
+                  </button>
+                ) : (
+                  <>
+                    {attacking && !!ready.length && (
+                      <button
+                        className="btn"
+                        aria-label={
+                          swing.length === ready.length ? 'Clear attackers' : 'Select all attackers'
+                        }
+                        disabled={busy}
+                        onClick={() => setSwing(swing.length === ready.length ? [] : ready)}
+                      >
+                        {swing.length === ready.length ? 'Clear' : 'All'}
+                      </button>
+                    )}
+                    {blocking && assigned.length > 0 && (
+                      <button className="icon" disabled={busy} aria-label="Clear blocks" onClick={reset}>
+                        <Undo2 size={18} />
+                      </button>
+                    )}
+                    <button
+                      className="btn primary"
+                      disabled={busy}
+                      onClick={answer}
+                      title={
+                        blocking
+                          ? 'Resolve combat'
+                          : swing.length
+                            ? 'Attack and end your turn'
+                            : 'End your turn without attacking'
+                      }
+                    >
+                      {blocking ? <Shield size={17} /> : swing.length ? <Swords size={17} /> : null}
+                      {blocking
+                        ? assigned.length
+                          ? 'Block'
+                          : damage
+                            ? 'Take ' + damage
+                            : 'Continue'
+                        : swing.length
+                          ? 'Attack'
+                          : 'End turn'}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </aside>
       <div className="wm-hand" role="group" aria-label="Your hand">
         <div className="wm-cards">
           {!hand.length && <span className="wm-empty">Your hand is empty.</span>}
-          {hand.map((card, i) => {
-            const offset = i - (hand.length - 1) / 2
-            const live = canCast(b, i)
+          {cards.map(({ card, i }, position) => {
+            const offset = position - (hand.length - 1) / 2
+            const live = !frame && canCast(b, i)
             return (
               <button
                 key={i + '-' + card.id}
+                title={
+                  live ? (modern && cardType(card) === 'Land' ? 'Play land' : 'Cast') : unavailable(b, i)
+                }
                 className={'wm-inhand ' + (live ? 'live' : '')}
                 aria-label={
-                  'Inspect ' + card.name + ' · ' + castCost(b, i) + ' mana' + (live ? ' · playable' : '')
+                  'Inspect ' +
+                  card.name +
+                  ' · ' +
+                  (modern
+                    ? cardType(card) === 'Land'
+                      ? card.school + ' land'
+                      : cardType(card) + ' · ' + costLabel(card)
+                    : castCost(b, i) + ' mana') +
+                  (live ? ' · playable' : '')
                 }
                 style={
                   {
@@ -651,6 +1135,9 @@ export function Battle({ v, act, busy, inspect, showBracket }: Props) {
                   setDetail(i)
                 }}
               >
+                {live && modern && cardType(card) === 'Land' && (
+                  <span className="wm-land-hint">Play land</span>
+                )}
                 <CardFace card={card} cost={castCost(b, i)} />
               </button>
             )
@@ -667,10 +1154,10 @@ export function Battle({ v, act, busy, inspect, showBracket }: Props) {
                 {playable} of {hand.length} playable now
               </p>
               <div className="wm-library">
-                {hand.map((card, i) => (
+                {cards.map(({ card, i }) => (
                   <div key={i} className={canCast(b, i) ? 'live' : ''}>
                     <CardRow
-                      card={{ ...card, cost: castCost(b, i) }}
+                      card={modern ? card : { ...card, cost: castCost(b, i) }}
                       click={() => {
                         end()
                         setCasting(null)
@@ -686,11 +1173,35 @@ export function Battle({ v, act, busy, inspect, showBracket }: Props) {
       )}
       {focused && detail !== null && (
         <Detail card={focused} close={end}>
-          {focused.cost !== castCost(b, detail) && <p>Concord reduces the cost by 1 mana.</p>}
+          {!modern && focused.cost !== castCost(b, detail) && <p>Concord reduces the cost by 1 mana.</p>}
           {canCast(b, detail) ? (
             <button className="btn primary wm-cast wm-play" onClick={() => cast(detail)} disabled={busy}>
-              <Sparkles size={18} />
-              {targets(b, detail).length ? 'Choose target' : 'Cast'} · {castCost(b, detail)} mana
+              {modern && cardType(focused) === 'Land' ? (
+                <>
+                  <Mountain size={18} />
+                  Play land · {focused.school}
+                </>
+              ) : (
+                <>
+                  <Sparkles size={18} />
+                  {targets(b, detail).length ? 'Choose target' : 'Cast'} · {castCost(b, detail)} mana
+                  {modern && (
+                    <span
+                      className="wm-cost"
+                      aria-label={
+                        'Uses ' +
+                        payment(b, detail)
+                          ?.map((i) => you.lands[i].school)
+                          .join(', ')
+                      }
+                    >
+                      {payment(b, detail)?.map((i) => (
+                        <SchoolIcon key={i} school={you.lands[i].school} />
+                      ))}
+                    </span>
+                  )}
+                </>
+              )}
             </button>
           ) : (
             <p className="muted">{unavailable(b, detail)}</p>
@@ -700,26 +1211,49 @@ export function Battle({ v, act, busy, inspect, showBracket }: Props) {
       {panel === 'guide' && (
         <Modal title="Duel guide" close={end}>
           <Rule world={v.world!} />
+          {modern ? (
+            <p>
+              <b>Opening.</b> Each player starts with 20 life and seven cards. The second player draws two
+              cards on their first turn. After that, draw one each turn.
+            </p>
+          ) : null}
+          {modern ? (
+            <p>
+              <b>Lands.</b> Play one land from your hand each turn. A land gives one mana of its school
+              and refreshes at the start of your turn. A slash marks a spent land. Colored costs need that
+              school. The cast button shows which lands will pay.
+            </p>
+          ) : (
+            <p>
+              <b>Mana.</b> Refill and gain one capacity each turn, up to 10. The second player gets 1
+              bonus mana on their first two turns. Control two creatures of a school to reduce its costs
+              by 1, down to 1.
+            </p>
+          )}
           <p>
-            <b>Mana.</b> Refill and gain one capacity each turn, up to 10. The second player gets 1 bonus
-            mana on their first two turns. Control two creatures of a school to reduce its costs by 1,
-            down to 1.
+            <b>Attack.</b> Tap ready creatures to bring them forward. Attacking ends your turn. The
+            numbers on each creature show power and health.
           </p>
           <p>
-            <b>Attack.</b> Play cards from your hand, then tap your ready creatures to send them into
-            combat. Attacking ends your turn. Creatures usually rest on entry and after attacking.
+            <b>Defend.</b> Cast {modern ? 'instants' : 'spells'} with leftover mana. Tap an attacker and a
+            blocker in either order to pair them. Tap either again to undo. Matching numbers fight, and
+            unblocked power hits your life. Surviving creatures heal after combat.
           </p>
           <p>
-            <b>Defend.</b> Spend leftover mana on spells. Pair an attacker with a blocker, one to one. Tap
-            a pair to undo. Unblocked power hits your life. Surviving creatures heal after combat.
+            <b>Shield.</b> Prevents the next hit, then breaks. Trample can still send excess damage
+            through.
+          </p>
+          <p>
+            <b>Resting.</b> Just arrived. Can block but cannot attack yet. <b>Spent.</b> Attacked and
+            cannot block until refreshed. <b>Frozen.</b> Cannot attack or block while frozen.
           </p>
           <p>
             <b>Win.</b> Bring your opponent to zero life. Each draw from an empty deck deals escalating
             damage.
           </p>
           <p>
-            Tap either life portrait to see that field and graveyard. Use the hand icon to see all your
-            cards. Its green number counts playable cards.
+            Tap a life portrait for the field and graveyard. The green hand number counts playable cards.
+            Inspect a creature from its field, or right-click it on the board.
           </p>
           <p className="muted">1–9 inspect · H hand · A select all · L log · Esc cancel</p>
         </Modal>
@@ -743,6 +1277,27 @@ export function Battle({ v, act, busy, inspect, showBracket }: Props) {
                     click={() => inspect(u.card)}
                   />
                 ))}
+                {!!s.permanents?.length && (
+                  <>
+                    <h3>Artifacts &amp; enchantments</h3>
+                    {s.permanents.map((card, i) => (
+                      <CardRow key={i} card={card} click={() => inspect(card)} />
+                    ))}
+                  </>
+                )}
+                {modern && (
+                  <>
+                    <h3>Lands</h3>
+                    {!s.lands?.length && <p className="muted">No lands in play.</p>}
+                    {s.lands?.map((c, i) => (
+                      <button key={i} className="wm-land-row" onClick={() => inspect(c)}>
+                        <SchoolIcon school={c.school} />
+                        {c.name}
+                        <b>{s.spent.includes(i) ? 'Spent' : 'Ready'}</b>
+                      </button>
+                    ))}
+                  </>
+                )}
                 <h3>Graveyard</h3>
                 {!s.grave.length && <p className="muted">The graveyard is empty.</p>}
                 {s.grave
@@ -759,7 +1314,7 @@ export function Battle({ v, act, busy, inspect, showBracket }: Props) {
       {panel === 'journal' && (
         <Modal title="Battle log" close={end}>
           <div className="wm-journal">
-            {b.log
+            {battleHistory(v.battle!)
               .slice()
               .reverse()
               .map((event, i) => (
