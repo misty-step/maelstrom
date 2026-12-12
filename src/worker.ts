@@ -3,6 +3,7 @@ import type { Body, User } from './auth'
 import { act, createRoom, joinRoom, view } from './engine'
 import type { Room, Action } from './engine'
 import { createWorld } from './generation'
+import { FEATURED_ID, featuredWorld } from './featured'
 import type { World } from './world'
 
 interface Env { DB: D1Database; ASSETS: Fetcher; AI?: Ai }
@@ -64,7 +65,14 @@ async function home(db: D1Database, user: User | null, cookie?: string) {
   return json({ user, rooms: rooms.results, worlds: worlds.results }, 200, cookie)
 }
 
+// Preserve the first published card list even if the procedural generator later changes.
+async function featured(db: D1Database): Promise<World> {
+  const row = await db.prepare('SELECT data FROM worlds WHERE id=?').bind(FEATURED_ID).first<{data:string}>()
+  return row ? JSON.parse(row.data) : featuredWorld()
+}
+
 async function archived(db: D1Database, user: User, id: string): Promise<World> {
+  if (id === FEATURED_ID) return featured(db)
   const row = await db.prepare(
     'SELECT data FROM library l JOIN worlds w ON w.id=l.world_id WHERE l.user_id=? AND w.id=?'
   ).bind(user.id,id).first<{data:string}>()
@@ -139,9 +147,10 @@ async function persist(db: D1Database, table: Table, addUser: User | null, start
   const statements: D1PreparedStatement[] = []
   const condition = initial ? '' : ' WHERE EXISTS (SELECT 1 FROM rooms WHERE code=? AND version=?)'
   const guard = initial ? [] : [code,version]
-  if (starting && world && !setup.worldId) {
+  if (starting && world && (!setup.worldId || setup.worldId === FEATURED_ID)) {
+    const insert = world.id === FEATURED_ID ? 'INSERT OR IGNORE' : 'INSERT'
     statements.push(db.prepare(
-      'INSERT INTO worlds(id,title,description,rule_name,rule_text,data) SELECT ?,?,?,?,?,?' + condition
+      insert + ' INTO worlds(id,title,description,rule_name,rule_text,data) SELECT ?,?,?,?,?,?' + condition
     ).bind(world.id, world.name, world.lore, world.ruleName, world.ruleText, JSON.stringify(world), ...guard))
   }
   const state = JSON.stringify({ ...room, world: null })
@@ -266,6 +275,7 @@ async function handle(req: Request, env: Env) {
     const result = await authenticate(db,req,route,body)
     return home(db,result.user,result.cookie)
   }
+  if (!post && route === 'worlds/'+FEATURED_ID) return json({world: await featured(db)})
   const user = await currentUser(db,req)
   if (!post && route === 'me') return home(db,user)
   if (!user) throw new RequestError(401, 'Sign in to continue.')

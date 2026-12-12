@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { createTestHarness } from 'wrangler'
 import { Client, checkAccounts, playthrough } from './api-driver'
 import type { View } from '../src/engine'
+import { FEATURED_ID, featuredWorld } from '../src/featured'
+import type { World } from '../src/world'
 
 test('Wild Magic API with an isolated Workers runtime and real local D1 migrations', async t => {
   const server = createTestHarness({ workers:[{ config:{
@@ -59,6 +61,37 @@ test('Wild Magic API with an isolated Workers runtime and real local D1 migratio
   })
   await t.test('Concurrent human seats can pick and build together, duel, then redraft and remix.', async()=>{
     await playthrough(origin)
+  })
+  await t.test('Only Moonfall is public. Solo, lobby and remixed drafts keep their own access lists.',async()=>{
+    const outer = new Client(origin), a = new Client(origin), b = new Client(origin), c = new Client(origin)
+    const path = 'worlds/'+FEATURED_ID
+    const expected: World = JSON.parse(JSON.stringify(featuredWorld()))
+    const {world} = await outer.call<{world:World}>(path)
+    assert.deepEqual(world,expected)
+    await outer.call('rooms',{worldId:FEATURED_ID,solo:true},401)
+    await Promise.all([a,b,c].map(client=>client.call('guest',{})))
+    const lobby = await a.call<{code:string}>('rooms',{worldId:FEATURED_ID})
+    await b.call('rooms/'+lobby.code+'/join',{})
+    const first = await a.table(lobby.code)
+    const [multi,solo] = await Promise.all([
+      a.act(first,{type:'start'}),
+      c.call<{view:View}>('rooms',{worldId:FEATURED_ID,solo:true})
+    ])
+    assert.deepEqual(multi.view.world,expected)
+    assert.deepEqual(solo.view.world,expected)
+    assert.deepEqual((await b.table(lobby.code)).view.world,expected)
+    assert.equal((await b.call('me')).worlds[0].seed,expected.seed)
+    const redraft = await b.call<{view:View}>('rooms',{worldId:FEATURED_ID,solo:true})
+    assert.deepEqual(redraft.view.world,expected)
+    assert.equal((await b.call('me')).worlds.length,1)
+    const remix = await a.call<{view:View}>('rooms',{remixIds:[FEATURED_ID],solo:true})
+    const privateId = remix.view.world!.id
+    assert.notEqual(privateId,FEATURED_ID)
+    assert.deepEqual(remix.view.world!.parents,[FEATURED_ID])
+    await outer.call('worlds/'+privateId,undefined,401)
+    await c.call('worlds/'+privateId,undefined,404)
+    await c.call('rooms',{solo:true,remixIds:[FEATURED_ID,privateId]},404)
+    assert.deepEqual((await outer.call<{world:World}>(path)).world,expected)
   })
   await t.test('Two simultaneous matches do not invalidate each other. Old moves cannot cross rounds.',async()=>{
     const players = Array.from({length:4}, () => new Client(origin))
