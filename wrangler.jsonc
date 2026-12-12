@@ -1,0 +1,14 @@
+{
+  "$schema":"node_modules/wrangler/config-schema.json",
+  "name":"wildmagic",
+  "account_id":"b069014f6a46558ea9146fb6c4ff8f6c",
+  "main":"src/worker.ts",
+  "compatibility_date":"2026-10-05",
+  "workers_dev":false,
+  "preview_urls":false,
+  "send_metrics":false,
+  "routes":[{"pattern":"wildmagic.mistystep.io","custom_domain":true}],
+  "assets":{"directory":"./dist","binding":"ASSETS","not_found_handling":"single-page-application","run_worker_first":["/api/*"]},
+  "d1_databases":[{"binding":"DB","database_name":"wildmagic","database_id":"f47910dd-27b5-4350-9b39-5b9d79a003ee","migrations_dir":"migrations"}],
+  "observability":{"enabled":true}
+}
