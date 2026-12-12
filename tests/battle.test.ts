@@ -7,8 +7,9 @@ import { beginDuel, duelView, fight, type Duel, type Unit } from '../src/duel'
 import { battleHistory } from '../src/history'
 import { fieldStatus } from '../src/ui'
 import { cardType, landCard } from '../src/edition'
-import { botMove } from '../src/strategy'
-import { createRoom, view } from '../src/engine'
+import { botMove, draftChoice } from '../src/strategy'
+import { featuredWorld } from '../src/featured'
+import { act, createRoom, view } from '../src/engine'
 import type { Card, Keyword } from '../src/world'
 
 // Exercise the actual React battle view without a browser or CSS bundler.
@@ -19,7 +20,7 @@ const hook = registerHooks({
       : next(url, context)
   },
 })
-const { Battle, blockPlan, playback, openingPlayback } = await import('../src/Battle')
+const { Battle, blockPlan, playback, openingPlayback, planPlayback } = await import('../src/Battle')
 hook.deregister()
 
 const moth: Card = {
@@ -318,4 +319,96 @@ test('Inspecting a creature distinguishes printed abilities from current protect
   fight(duel, ash.id, { type: 'block', blocks: { rider: 'd' } })
   const lines = battleHistory(duelView(duel, ash.id))
   assert.equal(lines.filter((line) => line.includes('prevents 2 damage')).length, 2)
+})
+
+test('Quick play keeps grouped casts, shields and simultaneous damage on a single visible board', () => {
+  const opened = opening()
+  const b = duelView(opened, ash.id)
+  const quick = planPlayback(null, b, 'quick')
+  assert.equal(quick.filter((f) => f.duration).length, 1)
+  assert.equal(quick[0].title, 'Ivory Moth')
+  assert.match(quick[0].line, /plays Tide land .* spends 1 mana/)
+  assert.deepEqual(quick.at(-1)!.board, b)
+  assert.deepEqual(
+    quick.flatMap((f) => f.effects),
+    b.events.slice(1),
+  )
+  assert.deepEqual(planPlayback(null, b, 'detailed'), openingPlayback(b))
+  const html = render(opened, ash.id)
+  assert.match(html, /aria-label="Replay speed"/)
+  for (const pace of ['Quick', 'Detailed', 'Instant']) assert.ok(html.includes(pace))
+  const duel = attacked([unit('a', 'Shield'), unit('b')], [unit('c', 'Shield')])
+  const before = structuredClone(duelView(duel, ash.id))
+  fight(duel, ash.id, { type: 'block', blocks: { a: 'c' } })
+  const now = duelView(duel, ash.id)
+  const [clash] = planPlayback(before, now, 'quick')
+  assert.equal(clash.pairs.a, 'c')
+  assert.match(clash.line, /2 shields break/)
+  assert.match(clash.line, /You −2 life/)
+  assert.equal(clash.board.you.units[0].ward, false)
+  assert.equal(clash.board.foe.units[0].ward, false)
+  assert.equal(before.foe.units[0].ward, true)
+  assert.equal(before.you.units[0].ward, true)
+  assert.strictEqual(clash.board.you.units[0].card, before.you.units[0].card)
+})
+
+test('Replay budget over complete solo drafts keeps controls live on every local cast in both editions', (t) => {
+  const world = featuredWorld()
+  const drafts = process.env.WILD_MAGIC_BALANCE === 'full' ? 48 : 3
+  const total = (frames: ReturnType<typeof planPlayback>) => frames.reduce((n, f) => n + f.duration, 0)
+  for (const edition of [1, 2]) {
+    let detailed = 0,
+      quick = 0,
+      actions = 0,
+      casts = 0,
+      castTime = 0
+    for (let seed = 5; seed < 5 + drafts; seed++) {
+      const r = createRoom('REPLAY', { id: 'user', name: 'Ion' }, true, seed)
+      if (edition === 1) delete r.edition
+      act(r, 'user', { type: 'start' }, world)
+      while (r.stage === 'draft') {
+        const v = view(r, 'user')
+        act(r, 'user', { type: 'pick', index: draftChoice(v.pack, v.pool, world.rule, v.edition) })
+      }
+      act(r, 'user', { type: 'deck', indices: view(r, 'user').recommended })
+      let previous = structuredClone(view(r, 'user').battle!)
+      while (!previous.winner) {
+        assert.ok(++actions < drafts * 400)
+        const action = botMove(previous)
+        act(r, 'user', action)
+        const current = structuredClone(view(r, 'user').battle!)
+        const normal = planPlayback(previous, current, 'detailed')
+        const fast = planPlayback(previous, current, 'quick')
+        const instant = planPlayback(previous, current, 'instant')
+        assert.equal(total(instant), 0)
+        assert.ok(total(fast) <= 720)
+        assert.deepEqual(
+          fast.flatMap((f) => f.effects),
+          normal.map((f) => f.event),
+        )
+        detailed += total(normal)
+        quick += total(fast)
+        if (action.type === 'cast' && !current.winner) {
+          casts++
+          castTime += total(normal)
+          assert.equal(total(fast), 0)
+          assert.strictEqual(fast[0].board, current)
+        }
+        previous = current
+      }
+    }
+    t.diagnostic(
+      JSON.stringify({
+        edition,
+        drafts,
+        actions,
+        casts,
+        meanDetailedMs: Math.round(detailed / drafts),
+        meanQuickMs: Math.round(quick / drafts),
+        meanDetailedCastMs: Math.round(castTime / casts),
+        meanQuickCastMs: 0,
+      }),
+    )
+    assert.ok(casts > 0 && quick * 7 < detailed)
+  }
 })

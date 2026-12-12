@@ -24,6 +24,7 @@ import {
   Zap,
   ChevronsRight,
   GalleryHorizontalEnd,
+  Gauge,
 } from 'lucide-react'
 import type { Card } from './world'
 import {
@@ -100,6 +101,7 @@ function unavailable(b: BattleView, i: number) {
 type Frame = {
   board: BattleView
   event: BattleEvent
+  effects: BattleEvent[]
   pairs: Pairs
   title: string
   line: string
@@ -123,19 +125,33 @@ const sounds: Partial<Record<BattleEvent['type'], Parameters<typeof chime>[0]>> 
   trigger: 'soft',
 }
 
+// Only the board is mutable during playback. Portraits, rules, and the public
+// history can be shared by all frames, including those in a long combat.
+function snapshot(board: BattleView): BattleView {
+  const side = (s: SideView): SideView => ({
+    ...s,
+    lands: s.lands.slice(),
+    spent: s.spent.slice(),
+    permanents: s.permanents.slice(),
+    grave: s.grave.slice(),
+    units: s.units.map((u) => ({ ...u })),
+  })
+  return {
+    ...board,
+    hand: board.hand.slice(),
+    attackers: board.attackers.slice(),
+    you: side(board.you),
+    foe: side(board.foe),
+  }
+}
+
 /** Show only the public actions since the last poll. Never infer a hidden draw.
  * If a reconnect skipped the retained history, jump directly to the live view. */
 export function playback(previous: BattleView, current: BattleView): Frame[] {
   const seen = previous.events?.at(-1)?.seq ?? 0
   const fresh = (current.events ?? []).filter((e) => e.seq > seen)
   if (!fresh.length || fresh[0].seq !== seen + 1 || previous.foe.id !== current.foe.id) return []
-  const board: BattleView = {
-    ...previous,
-    hand: previous.hand.slice(),
-    attackers: previous.attackers.slice(),
-    you: structuredClone(previous.you),
-    foe: structuredClone(previous.foe),
-  }
+  const board = snapshot(previous)
   const frames: Frame[] = []
   let pairs: Pairs = {}
   for (const e of fresh) {
@@ -264,14 +280,9 @@ export function playback(previous: BattleView, current: BattleView): Frame[] {
     // Freeze a small public snapshot. The next beat can remove the defeated
     // creature, while its death frame still has the original portrait.
     frames.push({
-      board: {
-        ...board,
-        hand: board.hand.slice(),
-        attackers: board.attackers.slice(),
-        you: structuredClone(board.you),
-        foe: structuredClone(board.foe),
-      },
+      board: snapshot(board),
       event: e,
+      effects: [e],
       pairs: { ...pairs },
       title,
       line,
@@ -344,51 +355,173 @@ export function openingPlayback(live: BattleView) {
   )
 }
 
-const showMotion = () => !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+type Pace = 'quick' | 'detailed' | 'instant'
+const speeds: Pace[] = ['quick', 'instant', 'detailed']
+const paceKey = 'wild-replay'
+function savedPace(): Pace {
+  try {
+    const choice = window.localStorage.getItem(paceKey) as Pace
+    if (speeds.includes(choice)) return choice
+  } catch {}
+  return 'quick'
+}
+
+function immediate(board: BattleView, effects: BattleEvent[]): Frame {
+  return { board, effects, event: effects.at(-1)!, pairs: {}, duration: 0, title: '', line: '' }
+}
+
+/** Quick groups simultaneous strikes on the board, then shows what the
+ * opponent played. The final live state can still light up and make sound
+ * without disabling controls for our own lands, spells or fresh draws. */
+export function planPlayback(previous: BattleView | null, live: BattleView, pace: Pace): Frame[] {
+  const seen = previous?.events?.at(-1)?.seq ?? (previous ? 0 : 1)
+  const batch = (live.events ?? []).filter((e) => e.seq > seen)
+  if (!batch.length || batch[0].seq !== seen + 1 || (previous && previous.foe.id !== live.foe.id))
+    return []
+  if (
+    pace === 'instant' ||
+    (pace === 'quick' &&
+      previous?.priority === live.you.id &&
+      live.priority === live.you.id &&
+      previous.turn === live.turn &&
+      previous.phase === live.phase)
+  ) {
+    return [immediate(live, batch)]
+  }
+  const frames = previous ? playback(previous, live) : openingPlayback(live)
+  if (pace === 'detailed' || !frames.length) return frames
+  const result: Frame[] = []
+  let group: Frame[] = []
+  let pending: BattleEvent[] = []
+  for (const [index, frame] of frames.entries()) {
+    group.push(frame)
+    const next = frames[index + 1]?.event.type
+    if (
+      next &&
+      next !== 'turn' &&
+      next !== 'win' &&
+      !(next === 'attack' && frame.event.type !== 'attack')
+    )
+      continue
+    const effects = [...pending, ...group.map((f) => f.event)]
+    pending = []
+    const played = group.filter((f) => f.event.type === 'cast' || f.event.type === 'land')
+    const last = played.at(-1)
+    const impacts = group.filter((f) => ['damage', 'shield', 'death'].includes(f.event.type))
+    const combat = frame.board.attackers.length > 0 && impacts.length > 0
+    if (combat) {
+      // Death frames still contain the original portrait. All simultaneous
+      // damage is already marked before the first death leaves the field.
+      const clash = group.find((f) => f.event.type === 'death') ?? impacts.at(-1)!
+      const blocks = Object.keys(clash.pairs).length
+      const shields = effects.filter((e) => e.type === 'shield').length
+      result.push({
+        ...clash,
+        effects,
+        title: 'Clash',
+        line: [
+          blocks && blocks + (blocks === 1 ? ' block' : ' blocks'),
+          shields && shields + (shields === 1 ? ' shield breaks' : ' shields break'),
+          ...effects
+            .filter((e) => e.type === 'damage' && e.target === e.side)
+            .map((e) => (e.side === live.you.id ? 'You' : live.foe.name) + ' −' + e.amount + ' life'),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        duration: 300,
+      })
+    } else if (last) {
+      const spent = -effects.reduce((n, e) => n + (e.type === 'mana' ? Math.min(0, e.amount ?? 0) : 0), 0)
+      const land = played.find((f) => f.event.type === 'land')
+      const cards = played.filter((f) => f.event.type === 'cast')
+      const actor = last.event.side === live.you.id ? 'You' : live.foe.name
+      result.push({
+        ...last,
+        board: frame.board,
+        effects,
+        title: cards.length > 1 ? cards.map((c) => c.title).join(' · ') : last.title,
+        duration: 310,
+        line: spent
+          ? (land ? land.line + ' · ' : actor + ' ') +
+            (last.event.side === live.you.id ? 'spend ' : 'spends ') +
+            spent +
+            ' mana'
+          : last.line,
+      })
+    } else if (frame.event.type === 'win') {
+      result.push({ ...frame, effects, duration: 250 })
+    } else if (!next) result.push(immediate(live, effects))
+    else pending = effects
+    group = []
+  }
+  const total = result.reduce((ms, f) => ms + f.duration, 0)
+  if (total > 720) for (const f of result) f.duration = Math.floor((f.duration * 720) / total)
+  return result
+}
 
 function usePlayback(live: BattleView, fresh: boolean, onSettled?: () => void) {
+  const [pace, setPace] = useState(savedPace)
+  const [media] = useState(() => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'))
+  const [reduced, setReduced] = useState(!!media?.matches)
+  const effective = reduced ? 'instant' : pace
   const [screen, setScreen] = useState<{ snapshot: BattleView; frames: Frame[] }>(() => ({
     snapshot: live,
-    frames: fresh && showMotion() ? openingPlayback(live) : [],
+    frames: fresh ? planPlayback(null, live, effective) : [],
   }))
-  const heard = useRef(fresh ? 1 : (live.events?.at(-1)?.seq ?? 0))
   useEffect(() => {
-    const events = live.events ?? []
-    if (!showMotion()) {
-      // A short audible summary still works when the board changes instantly.
-      const batch = events.filter((e) => e.seq > heard.current)
-      const cues = batch.map((e) => sounds[e.type]).filter((c) => c && c !== 'soft')
-      const distinct = [...new Set(cues.length ? cues : batch.map((e) => sounds[e.type]).filter(Boolean))]
-      distinct.slice(0, 5).forEach((cue, i) => chime(cue, 0, i * 0.075))
+    if (!media) return
+    const change = () => {
+      setReduced(media.matches)
+      if (media.matches) setScreen((s) => ({ ...s, frames: [] }))
     }
-    heard.current = events.at(-1)?.seq ?? 0
-  }, [live])
+    media.addEventListener('change', change)
+    return () => media.removeEventListener('change', change)
+  }, [media])
   const settled = useRef(false)
-  const frame = screen.frames[0]
+  const step = screen.frames[0]
+  const frame = step?.duration ? step : undefined
   const skip = () => setScreen({ snapshot: live, frames: [] })
+  const changePace = (value: Pace) => {
+    setPace(value)
+    skip()
+    try {
+      window.localStorage.setItem(paceKey, value)
+    } catch {}
+  }
   if (screen.snapshot !== live) {
-    const motion = showMotion()
-    const frames = motion ? playback(screen.snapshot, live) : []
-    const continuous = live.events?.at(-1)?.seq === screen.snapshot.events?.at(-1)?.seq || frames.length
-    setScreen({ snapshot: live, frames: continuous && motion ? [...screen.frames, ...frames] : [] })
+    const frames = planPlayback(screen.snapshot, live, effective)
+    const unchanged = live.events?.at(-1)?.seq === screen.snapshot.events?.at(-1)?.seq
+    const queue =
+      frame && effective === 'detailed' && frames.length ? [...screen.frames, ...frames] : frames
+    setScreen({ snapshot: live, frames: unchanged ? screen.frames : queue })
   }
   useEffect(() => {
-    if (!frame) return
-    const sound = sounds[frame.event.type]
-    if (sound) chime(sound)
+    if (!step) return
+    const cues = step.effects.map((e) => sounds[e.type]).filter(Boolean)
+    const salient = cues.filter((c) => c !== 'soft')
+    const distinct = [...new Set(salient.length ? salient : cues)]
+    distinct.slice(0, 4).forEach((cue, i) => chime(cue, 0, i * 0.065))
+    if (!step.duration) return
     const timer = window.setTimeout(
-      () => setScreen((s) => (s.frames[0] !== frame ? s : { ...s, frames: s.frames.slice(1) })),
-      frame.duration,
+      () => setScreen((s) => (s.frames[0] !== step ? s : { ...s, frames: s.frames.slice(1) })),
+      step.duration,
     )
     return () => window.clearTimeout(timer)
-  }, [frame])
+  }, [step])
   useEffect(() => {
     if (!frame && live.winner && !settled.current) {
       settled.current = true
       onSettled?.()
     }
   }, [frame, live.winner, onSettled])
-  return { frame, skip }
+  return {
+    frame,
+    skip,
+    pace: effective,
+    changePace,
+    reduced,
+    effects: effective === 'instant' ? [] : (step?.effects ?? []),
+  }
 }
 
 function Crest({
@@ -398,7 +531,7 @@ function Crest({
   targetable,
   choose,
   open,
-  event,
+  effects,
 }: {
   side: SideView
   own: boolean
@@ -406,12 +539,19 @@ function Crest({
   targetable: boolean
   choose: () => void
   open: () => void
-  event?: BattleEvent
+  effects: BattleEvent[]
 }) {
   const { mana, maxMana, life, deckSize, handSize, lands = [], spent = [], grave, permanents = [] } = side
-  const current = event?.side === side.id ? event : undefined
-  const hit = current?.target === side.id && (current.type === 'damage' || current.type === 'heal')
-  const changes = current?.type === 'mana' ? current.indices : undefined
+  const delta = effects.reduce((sum, e) => {
+    if (e.target !== side.id) return sum
+    if (e.type === 'damage') return sum - (e.amount ?? 0)
+    if (e.type === 'heal') return sum + (e.amount ?? 0)
+    return sum
+  }, 0)
+  const changes = effects
+    .filter((e) => e.type === 'mana' && e.side === side.id)
+    .flatMap((e) => e.indices ?? [])
+  const drew = effects.some((e) => e.side === side.id && e.type === 'draw')
   const ready = lands.length - spent.length
   const names = lands.map((land, i) => land.school + (spent.includes(i) ? ' spent' : ' ready'))
   const label =
@@ -439,15 +579,15 @@ function Crest({
           (names.length ? ', ' + names.join(', ') : '')
         }
       >
-        <span key={life} className={'wm-hp ' + (hit ? 'wm-hit' : '')}>
+        <span key={life} className={'wm-hp ' + (delta ? 'wm-hit' : '')}>
           <small>Life</small>
           <b>
             <Heart size={14} fill="currentColor" />
             {life}
           </b>
-          {hit && (
-            <span className={'wm-splash ' + (current.type === 'heal' ? 'heal' : '')}>
-              {(current.type === 'heal' ? '+' : '−') + current.amount}
+          {delta !== 0 && (
+            <span className={'wm-splash ' + (delta > 0 ? 'heal' : '')}>
+              {(delta > 0 ? '+' : '−') + Math.abs(delta)}
             </span>
           )}
         </span>
@@ -461,7 +601,7 @@ function Crest({
         </span>
         <span className="wm-pool">
           <span className="wm-stock">
-            <b key={mana} className={changes ? 'flash' : ''}>
+            <b key={mana} className={changes.length ? 'flash' : ''}>
               Mana {mana}
               <small>/{maxMana}</small>
             </b>
@@ -480,7 +620,7 @@ function Crest({
                   className={
                     'wm-land ' +
                     (spent.includes(i) ? 'spent ' : '') +
-                    (changes?.includes(i) ? 'paying' : '')
+                    (changes.includes(i) ? 'paying' : '')
                   }
                   title={names[i]}
                   style={{ '--tone': hues[land.school] } as CSSProperties}
@@ -502,7 +642,7 @@ function Crest({
           </span>
         )}
         <span className="wm-counts">
-          <span key={handSize} className={current?.type === 'draw' ? 'flash' : ''}>
+          <span key={handSize} className={drew ? 'flash' : ''}>
             Hand<b>{handSize}</b>
           </span>
           <span>
@@ -585,11 +725,10 @@ export function Battle(props: Props) {
 
 function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSettled, fresh }: Props) {
   const botOpens = !!fresh && v.players.some((p) => p.bot && p.id === v.battle!.foe.id)
-  const { frame, skip } = usePlayback(v.battle!, botOpens, onSettled)
+  const { frame, skip, pace, changePace, reduced, effects } = usePlayback(v.battle!, botOpens, onSettled)
   const busy = pendingAction || !!frame
   const b = frame?.board ?? v.battle!
   const modern = b.edition === 2
-  const event = frame?.event
   const { you, foe, hand, phase, attackers, priority } = b
   const arena = useRef<HTMLElement>(null)
   const [panel, setPanel] = useState<Panel | null>(null)
@@ -614,14 +753,15 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
       cardType(card) === 'Land' ? (you.landPlayed || phase === 'block' ? Infinity : 0) : card.cost
     cards.sort((x, y) => rank(x.card) - rank(y.card))
   }
-  const playable = hand.filter((_, i) => canCast(b, i)).length
+  const legal = hand.map((_, i) => !frame && canCast(b, i))
+  const playable = legal.filter(Boolean).length
   const lethal = blocking && damage >= you.life + healing
   const power = you.units.reduce((n, u) => n + (swing.includes(u.id) ? u.attack : 0), 0)
   const focused = detail === null ? null : hand[detail]
   const cancelLink = () => setDefense({ pairs: plan.pairs, pending: null })
   const reset = () => {
     setDefense(noDefense)
-    setSwing([])
+    setSwing((previous) => (previous.length ? [] : previous))
     setCasting(null)
   }
   const cancel = () => (casting !== null ? setCasting(null) : link ? cancelLink() : reset())
@@ -674,7 +814,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
     reset()
     look(null)
     setDetail(null)
-  }, [b.turn, phase])
+  }, [v.battle!.turn, v.battle!.phase])
   useEffect(() => {
     // Keyboard focus returns to the hand when a card dialog closes. Put it on a
     // legal target so choosing a spell doesn't require tabbing around the board.
@@ -685,9 +825,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
   }, [casting])
   useEffect(() => {
     function press(e: KeyboardEvent) {
-      if (frame && e.key === 'Escape') skip()
       if (
-        busy ||
         e.defaultPrevented ||
         e.repeat ||
         e.altKey ||
@@ -701,6 +839,13 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
         (e.target.isContentEditable || e.target.closest('input,textarea,select'))
       )
         return
+      if (e.key.toLowerCase() === 'p' && !reduced) {
+        changePace(speeds[(speeds.indexOf(pace) + 1) % speeds.length])
+        chime()
+        return
+      }
+      if (frame && e.key === 'Escape') skip()
+      if (busy) return
       if (e.key === 'Escape') cancel()
       if (/^[1-9]$/.test(e.key) && cards[+e.key - 1]) {
         setCasting(null)
@@ -790,8 +935,12 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
                     : plan.pairedWith(id)
                       ? 'Unblock'
                       : 'Assign'
-          const lunging = event?.source === id && (event.type === 'attack' || event.type === 'block')
-          const effect = event?.target === id ? event : null
+          const lunging = effects.some(
+            (e) => e.source === id && (e.type === 'attack' || e.type === 'block'),
+          )
+          const effect = effects.findLast(
+            (e) => e.target === id && ['damage', 'shield', 'grow', 'freeze', 'death'].includes(e.type),
+          )
           const role = attackNo ? 'Attack ' + attackNo : blockNo ? 'Block ' + blockNo : ''
           const change =
             effect?.type === 'shield'
@@ -939,11 +1088,11 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
                   : 'Pass to your opponent'
 
   return (
-    <section ref={arena} className="battle wm-board" aria-label="Duel">
+    <section ref={arena} className="battle wm-board" data-pace={pace} aria-label="Duel">
       <Crest
         own={false}
         side={foe}
-        event={event}
+        effects={effects}
         modern={modern}
         targetable={targetList.includes(foe.id)}
         choose={() => send({ type: 'cast', index: casting!, target: foe.id })}
@@ -956,7 +1105,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
       <Crest
         own
         side={you}
-        event={event}
+        effects={effects}
         modern={modern}
         targetable={false}
         choose={() => {}}
@@ -982,6 +1131,21 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
           <Trophy size={18} />
           Bracket
         </button>
+        <label className="wm-pace">
+          <Gauge size={16} />
+          <span>Replay</span>
+          <select
+            value={pace}
+            disabled={reduced}
+            aria-label="Replay speed"
+            aria-keyshortcuts="P"
+            onChange={(e) => changePace(e.target.value as Pace)}
+          >
+            <option value="quick">Quick</option>
+            <option value="instant">Instant</option>
+            <option value="detailed">Detailed</option>
+          </select>
+        </label>
       </nav>
       <aside className={'wm-commands ' + (myTurn ? 'priority' : '')} aria-live="polite">
         {frame ? (
@@ -1080,12 +1244,18 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
           {!hand.length && <span className="wm-empty">Your hand is empty.</span>}
           {cards.map(({ card, i }, position) => {
             const offset = position - (hand.length - 1) / 2
-            const live = !frame && canCast(b, i)
+            const live = legal[i]
             return (
               <button
                 key={i + '-' + card.id}
                 title={
-                  live ? (modern && cardType(card) === 'Land' ? 'Play land' : 'Cast') : unavailable(b, i)
+                  frame
+                    ? undefined
+                    : live
+                      ? modern && cardType(card) === 'Land'
+                        ? 'Play land'
+                        : 'Cast'
+                      : unavailable(b, i)
                 }
                 className={'wm-inhand ' + (live ? 'live' : '')}
                 aria-label={
@@ -1131,7 +1301,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
               </p>
               <div className="wm-library">
                 {cards.map(({ card, i }) => (
-                  <div key={i} className={canCast(b, i) ? 'live' : ''}>
+                  <div key={i} className={legal[i] ? 'live' : ''}>
                     <CardRow
                       card={modern ? card : { ...card, cost: castCost(b, i) }}
                       click={() => {
@@ -1188,6 +1358,13 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
       {panel === 'guide' && (
         <Modal title="Duel guide" close={end}>
           <Rule world={v.world!} />
+          <p>
+            <b>Replay speed.</b> Quick groups combat and plays your cards immediately. Detailed shows each
+            action. Instant goes straight to the new board.{' '}
+            {reduced
+              ? 'Reduced motion keeps replay instant.'
+              : 'Press P to switch, or use the speed menu on the board.'}
+          </p>
           {modern ? (
             <p>
               <b>Opening.</b> Each player starts with 20 life and seven cards. The second player draws two
