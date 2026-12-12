@@ -296,6 +296,7 @@ const wonders: Partial<Record<School, Record<number, string>>> = {
 }
 
 export function flavor(card: Card, world?: World | null): string {
+  if (card.flavor) return card.flavor
   const seed = parseInt(card.id.split('-')[0], 36)
   if (seed === featuredSeed) return observatory[card.school][card.art]
   const alternate = card.painting === 'wonders' && wonders[card.school]?.[card.art]
