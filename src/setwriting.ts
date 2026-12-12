@@ -7,6 +7,7 @@ const stop = new Set(
     'about above across after again against all along also among and another any are around away back backs ' +
     'based because before behind below between beyond both bring build but can card cards could create deck ' +
     'built carried carry carries holds held keep keeps kept ruled rides ridden drove driven moves moved ' +
+    'wake wakes woke awaken awakes awoken awaken trade trades traded exchange exchanges trying try wander wanders ' +
     'hidden placed sold turns turned powered sent tells tell traveled travelled ruled lives lived loved ' +
     'their own trapped stuck filled falls chase chased talks talk talking meets meet controls controlled ' +
     'different each every fantasy first for from game give has have having here how idea ideas ignore ' +
@@ -78,6 +79,24 @@ export function modifier(word: string) {
 // Each place supplies concrete things that recur across school borders.
 // Only select a scene when its subject appears in a brief or its validated motifs.
 const scenes: [RegExp, string, string, string][] = [
+  [
+    /^(?=.*(?:baker|chef|pastr|cake|kitchen))(?=.*dream)(?=.*dragon)/,
+    'Sugar Crumb Cinnamon Custard Dream Oven',
+    'The @ steal dreams from sleeping dragons and bake them into little tarts. This morning a whole tray took flight.',
+    'Thieves',
+  ],
+  [
+    /^(?=.*(?:gear|clock|mechanic))(?=.*(?:garden|orchard))(?=.*fox)(?=.*memor)/,
+    'Clockwork Copper Winding Gear Apple Memory',
+    'In the clockwork garden, foxes trade memories for brass seeds. The first tree bore a thousand copies of one lost afternoon.',
+    'Orchardists',
+  ],
+  [
+    /^(?=.*(?:sea|ocean|whale|reef|underwater))(?=.*(?:choir|orchestra|music|song))(?=.*moon)/,
+    'Chorus Pearl Moonlit Chord Shell Tuning',
+    'The orchestra on the ocean floor has played for seven years to wake the moon. Tonight a silver eye opened in the tide.',
+    'Musicians',
+  ],
   [
     /(?:giant|titan|coloss).*(?:town|city|cities|village|fortress)|(?:town|city|cities|village|fortress).*(?:giant|titan|coloss)/,
     'Shoulder Hilltop Caravan Footfall Stairway',
@@ -413,11 +432,39 @@ function subjectOf(c: Card) {
   return c.name.split(' ').at(-1)!
 }
 
+// A valid mechanical proposal can still arrive with placeholder fiction.
+// Judge the prose and the faction names separately from the rules.
+function usableLore(story: string) {
+  const sentences = story
+    .trim()
+    .split(/[.!?]+(?:\s+|$)/u)
+    .filter(Boolean)
+  if (story.length < 56 || sentences.length < 2 || sentences.some((s) => s.split(/\s+/).length < 4))
+    return false
+  const first = new Set(words(sentences[0]).map(modifier))
+  return words(sentences.slice(1).join(' ')).filter((w) => !first.has(modifier(w))).length >= 2
+}
+
+function usableFactions(groups?: string[]) {
+  if (!groups || groups.length !== 5) return
+  const names = groups.map((s) => s.trim().replace(/^The /i, ''))
+  const elemental =
+    /^(fire|flame|ember|water|tide|tidal|nature|bloom|petal|leaf|night|midnight|shadow|dusk|dawn|light|sun)\b/i
+  if (
+    new Set(names.map((s) => s.toLowerCase())).size !== 5 ||
+    names.filter((s) => elemental.test(s)).length >= 3
+  )
+    return
+  return names
+}
+
 export function writeSet(world: World, direction?: Direction): World {
   if (world.id === 'moonfall') return world
   const { seed, ideas } = world
   const terms = themeTerms(ideas)
-  const extra = direction?.motifs ?? world.design?.motifs ?? []
+  const modelMotifs = direction?.motifs.filter((w) => !stop.has(w.toLowerCase()))
+  const extra = modelMotifs ?? world.design?.motifs ?? []
+  const groups = usableFactions(direction?.factions)
   const roots = terms.length ? terms : [...new Set([...extra, ...words(world.name)])]
   if (!roots.length) roots.push('Vale')
   const text = (ideas.length ? ideas : [world.name, world.lore]).join(' ').toLowerCase()
@@ -438,7 +485,7 @@ export function writeSet(world: World, direction?: Direction): World {
     const place = withoutRepeat(head, landmark)
     const trade = i === 0 && matches.length ? matches[0][3] : group
     const localTrade = head.slice(0, 4) === trade.slice(0, 4) ? 'Artisans' : trade
-    const company = direction?.factions?.[i]?.replace(/^The /i, '') ?? withoutRepeat(head, localTrade)
+    const company = groups?.[i] ?? withoutRepeat(head, localTrade)
     factions.push(company)
     const chapterLines = chapter(school, leader, place, company, leads[(i + 1) % 5], world.ruleName)
     for (const [j, c] of cards.entries()) {
@@ -461,8 +508,8 @@ export function writeSet(world: World, direction?: Direction): World {
           leader + ', Last ' + title,
           leader + ', ' + subject + ' of ' + place,
         ][i]
-      } else if (n === 1 && direction?.motifs.length)
-        first = withoutRepeat(direction.motifs[i % direction.motifs.length], subject)
+      } else if (n === 1 && modelMotifs?.length)
+        first = withoutRepeat(modelMotifs[i % modelMotifs.length], subject)
       else if (n === 20) first = subject + ' of the ' + company
       else if (n === 22)
         first = [
@@ -501,7 +548,7 @@ export function writeSet(world: World, direction?: Direction): World {
   return {
     ...world,
     name: direction?.name ?? story.name,
-    lore: direction?.lore ?? story.lore,
+    lore: direction && usableLore(direction.lore) ? direction.lore : story.lore,
     cards,
     ...(world.design ? { design: { ...world.design, factions } } : {}),
   }

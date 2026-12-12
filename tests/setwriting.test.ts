@@ -113,3 +113,34 @@ test('Adversarial and multilingual tables retain 115 compact, unique, readable n
   const original = featuredWorld()
   assert.equal(writeSet(original), original)
 })
+
+test('Placeholder prose and elemental factions can be replaced without changing a model mechanic', () => {
+  const direction: Direction = {
+    name: 'Dream Heist',
+    lore: 'Pastry chefs steal from dragons. Chefs jump.',
+    motifs: ['Sugar', 'Dream', 'Whisk', 'Wake', 'Trade'],
+    factions: ['Fire Blade', 'Water Wave', 'Nature Leaf', 'Night Shade', 'Light Beam'],
+    mechanic: { name: 'Dream Theft', timing: 'attack', condition: 'company', reward: 'drain' },
+  }
+  const prompts = ['Tiny pastry chefs who steal dreams from sleeping dragons']
+  const w = authorSet(generateWorld(prompts, [], 314, direction), direction)
+  assert.equal(w.design?.source, 'model')
+  assert.deepEqual(w.mechanic, direction.mechanic)
+  assert.equal(w.name, direction.name)
+  assert.match(w.lore, /dreams from sleeping dragons/)
+  assert.match(w.lore, /tarts/)
+  assert.ok(!w.design?.factions?.some((f) => direction.factions!.includes(f)))
+  assert.ok(!w.cards.some((c) => /^(Trade|Wake) /.test(c.name)))
+  const city = authorSet(generateWorld(['Cities growing on the backs of wandering giants'], [], 891), {
+    ...direction,
+    lore: 'The giants wander the cities of the giants. The cities wander on the giants.',
+  })
+  assert.match(city.lore, /footfall/)
+  const garden = authorSet(generateWorld(['A clockwork garden where foxes trade memories'], [], 912), {
+    ...direction,
+    lore: 'Foxes dance in garden. Memories trade under clockwork',
+  })
+  assert.match(garden.lore, /foxes trade memories/)
+  assert.ok(!garden.cards.some((c) => c.name.startsWith('Trade ')))
+  assert.ok(!themeTerms(['A deep sea orchestra trying to wake the moon']).includes('Wake'))
+})
