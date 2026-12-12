@@ -1,6 +1,6 @@
 import { cleanIdeas, generateWorld, type World, type Direction } from './world'
 
-const MODEL = '@cf/meta/llama-3.2-3b-instruct'
+const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
 const SCHEMA = {
   type:'object',
   properties:{
@@ -50,7 +50,7 @@ export async function createWorld(ideas:string[]=[],parents:World[]=[],ai?:Story
   let timer:ReturnType<typeof setTimeout>|undefined
   try {
     const timeout = new Promise<undefined>(resolve=>{
-      timer=setTimeout(()=>{controller.abort();resolve(undefined)},4500)
+      timer=setTimeout(()=>{controller.abort();resolve(undefined)},6500)
     })
     const pending=ai.run(MODEL,{
       messages:[

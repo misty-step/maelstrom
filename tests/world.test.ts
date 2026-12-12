@@ -127,7 +127,7 @@ test('Provider refusal, invalid output and timeout preserve a playable private d
     signal.addEventListener('abort',()=>{aborted=true})
     return new Promise(()=>{})
   }})
-  t.mock.timers.tick(4500)
+  t.mock.timers.tick(6500)
   assert.equal((await pending).cards.length,115)
   assert.ok(aborted)
 })
