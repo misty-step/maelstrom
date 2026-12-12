@@ -21,3 +21,9 @@ Show where each resource went, who attacked, who blocked and how a shield, death
 ## Table responsiveness
 
 Opening and searching the set, inspecting a card, choosing a pick and playing a card must respond immediately. Keep saved games and fresh drafts equally responsive. Reuse data the player has already received and keep server decisions authoritative. Give the player control over replay pace. Explain the five schools as mana colors and how lands enter the deck before the first pick.
+
+## Casting and combat
+
+Use established card-game terms for casting, entering the battlefield, targeting, tapped creatures and lasting bonuses. A trigger identifies the acting player, action, timing and affected card. In particular, an artifact rewards only the first creature its controller casts each turn while the artifact is in play. A creature cast earlier in the turn has used that opportunity. Explain the bonus before a cast and show what triggered after it resolves.
+
+In new duels, an attack can be followed by a second main phase to cast spells or play an unused land. Preserve mana, land and spell counts through combat. Skip an empty second main phase. A turn still permits only one combat. Resume old games under their original rules.
