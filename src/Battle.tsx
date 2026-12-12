@@ -45,6 +45,7 @@ import {
   Art,
   CardFace,
   CardRow,
+  FieldArt,
   Detail,
   Modal,
   Rule,
@@ -54,6 +55,7 @@ import {
   costLabel,
 } from './ui'
 import { chime } from './audio'
+import { battleHistory } from './history'
 import { cardType, pips } from './edition'
 import './battle.css'
 
@@ -342,46 +344,6 @@ export function openingPlayback(live: BattleView) {
   )
 }
 
-/** A readable alternative to the timed presentation. */
-export function battleHistory(b: BattleView) {
-  if (!b.events?.length) return b.log
-  const names = new Map([...b.you.units, ...b.foe.units].map((u) => [u.id, u.card.name]))
-  for (const e of b.events) {
-    if (e.type === 'death' && e.target && e.card) names.set(e.target, e.card.name)
-  }
-  return b.events.map((e) => {
-    if (e.text) return e.text
-    const side = e.side === b.you.id ? b.you : b.foe
-    const actor = side.name
-    const target = e.target && e.target !== side.id ? (names.get(e.target) ?? 'Creature') : actor
-    const change = e.before + ' → ' + e.after
-    switch (e.type) {
-      case 'turn':
-        return 'Turn ' + e.after + ' · ' + actor
-      case 'mana': {
-        const lands = e.indices
-          ?.map((i) => side.lands[i]?.school)
-          .filter(Boolean)
-          .join(', ')
-        return actor + ' · Mana ' + change + (lands ? ' · ' + lands : '')
-      }
-      case 'draw':
-        return actor + ' · Draw · Hand ' + change
-      case 'attack':
-        return actor + ' attacks with ' + e.card!.name + ' for ' + e.amount + '.'
-      case 'damage':
-      case 'heal':
-        return target + (e.target === side.id ? ' · Life ' : ' · Health ') + change
-      case 'grow':
-        return target + ' gains +' + e.amount + '/+' + e.amount + '.'
-      case 'freeze':
-        return target + ' is frozen.'
-      default:
-        return actor + ' · ' + e.type
-    }
-  })
-}
-
 const showMotion = () => !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 function usePlayback(live: BattleView, fresh: boolean, onSettled?: () => void) {
@@ -631,6 +593,8 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
   const { you, foe, hand, phase, attackers, priority } = b
   const arena = useRef<HTMLElement>(null)
   const [panel, setPanel] = useState<Panel | null>(null)
+  const [inspecting, look] = useState<string | null>(null)
+  const creature = inspecting ? [...you.units, ...foe.units].find((u) => u.id === inspecting) : null
   const [detail, setDetail] = useState<number | null>(null)
   const [casting, setCasting] = useState<number | null>(null)
   const [swing, setSwing] = useState<string[]>([])
@@ -701,13 +665,14 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
         return
       }
     }
-    inspect(unit.card)
+    look(unit.id)
   }
 
   // A new priority window invalidates local selections, while unrelated remote
   // matches can update their own table without disturbing this one.
   useEffect(() => {
     reset()
+    look(null)
     setDetail(null)
   }, [b.turn, phase])
   useEffect(() => {
@@ -842,11 +807,10 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
             <button
               key={id}
               disabled={busy}
-              title={[card.name, traits, role, forecast].filter(Boolean).join(' · ')}
               onClick={() => chooseUnit(unit, own)}
               onContextMenu={(e) => {
                 e.preventDefault()
-                inspect(card)
+                look(id)
               }}
               aria-label={[
                 action + ' ' + card.name,
@@ -879,9 +843,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
                 } as CSSProperties
               }
             >
-              <span className="wm-art">
-                <Art card={card} />
-              </span>
+              <FieldArt unit={unit} />
               <span className="wm-emblem">
                 <SchoolIcon school={card.school} size={14} />
               </span>
@@ -1185,6 +1147,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
           )}
         </Modal>
       )}
+      {creature && <Detail unit={creature} card={creature.card} close={() => look(null)} />}
       {focused && detail !== null && (
         <Detail card={focused} close={end}>
           {!modern && focused.cost !== castCost(b, detail) && <p>Concord reduces the cost by 1 mana.</p>}
@@ -1267,7 +1230,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
           </p>
           <p>
             Tap a life portrait for the field and graveyard. The green hand number counts playable cards.
-            Inspect a creature from its field, or right-click it on the board.
+            Hover a creature for its current abilities, or inspect it from its field.
           </p>
           <p className="muted">1–9 inspect · H hand · A select all · L log · Esc cancel</p>
         </Modal>
@@ -1288,7 +1251,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
                   <CardRow
                     key={u.id}
                     card={{ ...u.card, power: u.attack, health: u.health }}
-                    click={() => inspect(u.card)}
+                    click={() => look(u.id)}
                   />
                 ))}
                 {!!s.permanents?.length && (

@@ -4,6 +4,8 @@ import test from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beginDuel, duelView, fight, type Duel, type Unit } from '../src/duel'
+import { battleHistory } from '../src/history'
+import { fieldStatus } from '../src/ui'
 import { cardType, landCard } from '../src/edition'
 import { botMove } from '../src/strategy'
 import { createRoom, view } from '../src/engine'
@@ -17,7 +19,7 @@ const hook = registerHooks({
       : next(url, context)
   },
 })
-const { Battle, blockPlan, playback, openingPlayback, battleHistory } = await import('../src/Battle')
+const { Battle, blockPlan, playback, openingPlayback } = await import('../src/Battle')
 hook.deregister()
 
 const moth: Card = {
@@ -301,4 +303,19 @@ test('Sequential playback of a full duel accounts for both players’ mana, hand
     assert.equal(end.winner, current.winner)
   }
   assert.ok(duel.winner)
+})
+
+test('Inspecting a creature distinguishes printed abilities from current protection and readiness', () => {
+  const guard = unit('guard', 'Guard')
+  guard.ward = true
+  guard.sick = true
+  assert.match(fieldStatus(guard), /Can block, but cannot attack yet. Shield prevents the next hit/)
+  const attacker = unit('rider', 'Shield')
+  attacker.ward = false
+  attacker.tapped = true
+  assert.match(fieldStatus(attacker), /Spent. Cannot block until your next turn. Shield has broken/)
+  const duel = attacked([unit('rider', 'Shield')], [unit('d', 'Shield')])
+  fight(duel, ash.id, { type: 'block', blocks: { rider: 'd' } })
+  const lines = battleHistory(duelView(duel, ash.id))
+  assert.equal(lines.filter((line) => line.includes('prevents 2 damage')).length, 2)
 })

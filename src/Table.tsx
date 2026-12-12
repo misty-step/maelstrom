@@ -23,6 +23,7 @@ import {
 import { SCHOOLS, type Card, type School } from './world'
 import { autoLands, cardType, landCard, pips } from './edition'
 import { recommend } from './strategy'
+import { battleHistory } from './history'
 import {
   Art,
   CardFace,
@@ -267,9 +268,7 @@ export function Result({
         </div>
         {log && (
           <Modal title="Duel record" close={() => showLog(false)}>
-            {v.battle?.log.map((l, i) => (
-              <p key={i}>{l}</p>
-            ))}
+            {v.battle && battleHistory(v.battle).map((l, i) => <p key={i}>{l}</p>)}
           </Modal>
         )}
       </section>

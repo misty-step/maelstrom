@@ -264,3 +264,10 @@
     z-index: 4;
   }
 }
+
+.field-status {
+  padding: 7px 10px;
+  border-left: 2px solid #87d2f0;
+  background: #153140;
+  color: #c3eafd;
+}

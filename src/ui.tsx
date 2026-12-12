@@ -1,4 +1,5 @@
 import { type Keyword } from './world'
+import type { Unit } from './duel'
 import { trait, legendary, cardType, pips } from './edition'
 import { flavor } from './flavor'
 
@@ -162,6 +163,21 @@ function CardNotes({ card, modern, world }: { card: Card; modern: boolean; world
     </span>
   )
 }
+export function fieldStatus(unit: Unit) {
+  const state = unit.frozen
+    ? 'Frozen. Cannot attack or block.'
+    : unit.tapped
+      ? 'Spent. Cannot block until your next turn.'
+      : unit.sick
+        ? 'Resting. Can block, but cannot attack yet.'
+        : 'Ready.'
+  const protection = unit.ward
+    ? ' Shield prevents the next hit.'
+    : unit.card.keyword === 'Shield'
+      ? ' Shield has broken.'
+      : ''
+  return unit.attack + ' power · ' + unit.health + ' health. ' + state + protection
+}
 function usePeek() {
   const root = useRef<HTMLSpanElement>(null)
   const [where, set] = useState<{ x: number; y: number; host: HTMLElement } | null>(null)
@@ -184,6 +200,7 @@ function usePeek() {
       timer = window.setTimeout(() => {
         if (
           !el!.isConnected ||
+          button!.disabled ||
           (!button!.matches(':hover') && !button!.matches(':focus-visible')) ||
           (document.querySelector('dialog[open]') && !el!.closest('dialog'))
         )
@@ -222,6 +239,34 @@ function usePeek() {
   }, [where])
   return { root, where }
 }
+export function FieldArt({ unit }: { unit: Unit }) {
+  const { root, where } = usePeek()
+  const { modern } = useContext(CardContext)
+  const c = unit.card
+  const rules = cardRules(c, modern)
+  return (
+    <span className="wm-art" ref={root}>
+      <Art card={c} />
+      {where &&
+        createPortal(
+          <span role="tooltip" className="card-peek" style={{ top: where.y, left: where.x }}>
+            <strong>{c.name}</strong>
+            <span className="card-notes">
+              <span className="field-status">{fieldStatus(unit)}</span>
+              {rules && (
+                <span>
+                  {c.keyword === 'Shield' ? 'Printed ability · ' : ''}
+                  {rules}
+                </span>
+              )}
+            </span>
+          </span>,
+          where.host,
+        )}
+    </span>
+  )
+}
+
 export function CardFace({ card: c, cost }: { card: Card; cost?: number }) {
   const { modern, world } = useContext(CardContext)
   const { root, where } = usePeek()
@@ -355,8 +400,10 @@ export function Detail({
   card,
   close,
   children,
+  unit,
 }: {
   card: Card
+  unit?: Unit
   close: () => void
   children?: ReactNode
 }) {
@@ -366,6 +413,7 @@ export function Detail({
       <div className="inspect">
         <CardFace card={card} />
       </div>
+      {unit && <p className="field-status">{fieldStatus(unit)}</p>}
       <CardNotes card={card} modern={modern} world={world} />
       {children}
     </Modal>
