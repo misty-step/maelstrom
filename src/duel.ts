@@ -1,4 +1,5 @@
 import type { Card, Rule, School } from './world'
+import { cardType, pips, legendary } from './edition'
 
 export type CombatAction =
   | { type: 'cast'; index: number; target?: string }
@@ -24,6 +25,10 @@ export interface SideView {
   life: number
   mana: number
   maxMana: number
+  lands: Card[]
+  spent: number[]
+  landPlayed: boolean
+  permanents: Card[]
   handSize: number
   deckSize: number
   units: Unit[]
@@ -31,7 +36,40 @@ export interface SideView {
   fatigue: number
 }
 
+// A public timeline. Draws include a count only. All card references here must
+// already be face up, including a unit which disappears before the next poll.
+export interface BattleEvent {
+  seq: number
+  type:
+    | 'cast'
+    | 'land'
+    | 'draw'
+    | 'mana'
+    | 'attack'
+    | 'block'
+    | 'damage'
+    | 'heal'
+    | 'shield'
+    | 'death'
+    | 'freeze'
+    | 'grow'
+    | 'turn'
+    | 'win'
+    | 'trigger'
+  side: string
+  source?: string
+  target?: string
+  card?: Card
+  unit?: Unit
+  amount?: number
+  before?: number
+  after?: number
+  indices?: number[]
+  text?: string
+}
 export interface BattleView {
+  edition?: number
+  events: BattleEvent[]
   you: SideView
   foe: SideView
   hand: Card[]
@@ -61,10 +99,17 @@ export function canBlock(blocker: Unit, attacker: Unit) {
 }
 
 export function targets(battle: BattleView, index: number): string[] {
-  const effect = battle.hand[index]?.effect
+  const card = battle.hand[index]
+  if (
+    !card ||
+    (battle.edition === 2 && ['Land', 'Artifact', 'Enchantment'].includes(cardType(card)))
+  )
+    return []
+  const effect = card.effect
   if (effect === 'burn') return [battle.foe.id, ...battle.foe.units.map((unit) => unit.id)]
   if (effect === 'grow') return battle.you.units.map((unit) => unit.id)
-  if (effect === 'frost') return battle.foe.units.filter((unit) => !unit.frozen).map((unit) => unit.id)
+  if (effect === 'frost')
+    return battle.foe.units.filter((unit) => !unit.frozen).map((unit) => unit.id)
   return []
 }
 
@@ -72,8 +117,53 @@ export function targets(battle: BattleView, index: number): string[] {
 export function castCost(battle: BattleView, index: number): number {
   const card = battle.hand[index]
   if (!card) return Infinity
+  if (battle.edition === 2) return card.cost
   const count = battle.you.units.filter((unit) => unit.card.school === card.school).length
   return count >= 2 ? Math.max(card.cost - 1, 1) : card.cost
+}
+
+/** Pay school symbols first, then spend spare sources for generic costs.
+ * Break ties by preserving colors needed for follow-up plays. */
+export function payment(battle: BattleView, index: number): number[] | null {
+  const { you, hand } = battle
+  const card = hand[index]
+  const cost = castCost(battle, index)
+  if (!card || cost > you.mana) return null
+  if (battle.edition !== 2 || cost === 0) return []
+  const slots = you.lands.map((_, i) => i).filter((i) => !you.spent.includes(i))
+  if (slots.length < cost) return null
+  const matching = (id: number) => you.lands[id].school === card.school
+  const required = pips(card)
+  const use = slots.filter(matching).slice(0, required)
+  if (use.length < required) return null
+  const rest = slots.filter((i) => !use.includes(i))
+  const available = new Map<School, number>()
+  for (const i of rest) {
+    const key = you.lands[i].school
+    available.set(key, (available.get(key) ?? 0) + 1)
+  }
+  const followUp = hand.filter(
+    (other, j) =>
+      j !== index &&
+      other.cost > 0 &&
+      other.cost <= you.mana - cost &&
+      (battle.phase === 'main' || cardType(other) === 'Instant'),
+  )
+  function score(slot: number) {
+    const school = you.lands[slot].school
+    const count = available.get(school)!
+    const lost = followUp.filter((other) => other.school === school && pips(other) === count).length
+    return count - lost * 20
+  }
+  while (use.length < cost) {
+    let best = 0
+    for (let i = 1; i < rest.length; i++) if (score(rest[i]) > score(rest[best])) best = i
+    const slot = rest.splice(best, 1)[0]
+    use.push(slot)
+    const key = you.lands[slot].school
+    available.set(key, available.get(key)! - 1)
+  }
+  return use
 }
 
 export function canCast(battle: BattleView, index: number) {
@@ -84,9 +174,15 @@ export function canCast(battle: BattleView, index: number) {
     !card ||
     you.id !== priority ||
     phase === 'finished' ||
-    castCost(battle, index) > you.mana
+    payment(battle, index) === null
   )
     return false
+  if (battle.edition === 2) {
+    const type = cardType(card)
+    if (phase === 'block' && type !== 'Instant') return false
+    if (type === 'Land') return !you.landPlayed
+    if (type === 'Artifact' || type === 'Enchantment') return true
+  }
   if (card.kind === 'creature') return phase === 'main' && you.units.length < UNIT_LIMIT
   if (card.effect === 'rally' && !you.units.length) return false
   if (card.effect === 'blast' && !battle.foe.units.length) return false
@@ -107,16 +203,46 @@ export interface Duel extends Omit<BattleView, 'you' | 'foe' | 'hand'> {
 
 type Entrant = { id: string; name: string; deck: Card[] }
 
-export function beginDuel(a: Entrant, b: Entrant, rule: Rule): Duel {
+/** The incoming deck is already shuffled. Keep its relative order, drawing
+ * three lands and four nonlands with at least one early play when possible. */
+function opening(deck: Card[]) {
+  const lands: number[] = [],
+    spells: number[] = []
+  deck.forEach((c, i) => (cardType(c) === 'Land' ? lands : spells).push(i))
+  const matches = (i: number) => lands.filter((j) => deck[j].school === deck[i].school)
+  const early = spells.find((i) => {
+    const c = deck[i]
+    const conditional =
+      ['Instant', 'Sorcery'].includes(cardType(c)) &&
+      ['grow', 'frost', 'rally', 'blast'].includes(c.effect ?? '')
+    return !conditional && c.cost <= 3 && matches(i).length >= pips(c)
+  })
+  const hand = spells.slice(0, 4)
+  if (early !== undefined && !hand.includes(early)) hand[3] = early
+  const sources = new Set<number>()
+  for (const i of [early, ...hand]) {
+    if (i === undefined) continue
+    const available = matches(i).slice(0, pips(deck[i]))
+    for (const slot of available) if (sources.size < 3) sources.add(slot)
+  }
+  for (const slot of lands) if (sources.size < 3) sources.add(slot)
+  const keep = new Set([...hand, ...sources])
+  return { hand: deck.filter((_, i) => keep.has(i)), deck: deck.filter((_, i) => !keep.has(i)) }
+}
+
+export function beginDuel(a: Entrant, b: Entrant, rule: Rule, edition?: number): Duel {
   function side({ id, name, deck }: Entrant): Side {
     return {
       id,
       name,
-      life: 18,
+      life: edition === 2 ? 20 : 18,
       mana: 0,
       maxMana: 0,
-      hand: deck.slice(0, 5),
-      deck: deck.slice(5),
+      ...(edition === 2 ? opening(deck) : { hand: deck.slice(0, 5), deck: deck.slice(5) }),
+      lands: [],
+      spent: [],
+      landPlayed: false,
+      permanents: [],
       units: [],
       grave: [],
       fatigue: 0,
@@ -125,6 +251,8 @@ export function beginDuel(a: Entrant, b: Entrant, rule: Rule): Duel {
   }
   const duel: Duel = {
     sides: [side(a), side(b)],
+    events: [],
+    edition,
     serial: 0,
     phase: 'main',
     turn: 1,
@@ -135,7 +263,8 @@ export function beginDuel(a: Entrant, b: Entrant, rule: Rule): Duel {
     winner: null,
     log: [a.name + ' plays first.'],
   }
-  duel.sides[0].maxMana = duel.sides[0].mana = 1
+  if (edition !== 2) duel.sides[0].maxMana = duel.sides[0].mana = 1
+  emit(duel, duel.sides[0], 'turn', { after: 1 })
   return duel
 }
 
@@ -150,10 +279,20 @@ export function duelView(duel: Duel, id: string): BattleView {
   const { phase, turn, priority, attackers, active, winner, log } = duel
   const [you, foe] = getSides(duel, id)
   function visible({ hand, deck, counts, ...side }: Side): SideView {
-    return { ...side, handSize: hand.length, deckSize: deck.length }
+    return {
+      ...side,
+      lands: side.lands ?? [],
+      spent: side.spent ?? [],
+      landPlayed: side.landPlayed ?? false,
+      permanents: side.permanents ?? [],
+      handSize: hand.length,
+      deckSize: deck.length,
+    }
   }
   return {
     phase,
+    edition: duel.edition,
+    events: duel.events ?? [],
     turn,
     active,
     priority,
@@ -171,22 +310,62 @@ function note(duel: Duel, text: string) {
   duel.log.push(text)
 }
 
+function emit(
+  duel: Duel,
+  side: Side,
+  type: BattleEvent['type'],
+  details: Partial<Omit<BattleEvent, 'type' | 'seq' | 'side'>> = {},
+) {
+  const history = (duel.events ??= [])
+  const seq = (history.at(-1)?.seq ?? 0) + 1
+  if (history.length >= 64) history.shift()
+  history.push({ seq, type, side: side.id, ...details })
+  if (details.text) note(duel, details.text)
+}
+
+function life(duel: Duel, side: Side, change: number, source?: string) {
+  if (!change) return
+  side.life += change
+  emit(duel, side, change < 0 ? 'damage' : 'heal', {
+    source,
+    target: side.id,
+    amount: Math.abs(change),
+    before: side.life - change,
+    after: side.life,
+  })
+}
+
 function finish(duel: Duel, winner: Side) {
   duel.phase = 'finished'
   duel.winner = winner.id
   duel.priority = ''
   duel.attackers = []
-  note(duel, winner.name + ' wins the duel.')
+  emit(duel, winner, 'win', { text: winner.name + ' wins the duel.' })
 }
 
 function draw(duel: Duel, side: Side, count: number) {
   for (let n = 0; n < count; n++) {
     const card = side.deck.shift()
-    if (card) side.hand.push(card)
-    else {
-      side.life -= ++side.fatigue
+    if (card) {
+      side.hand.push(card)
+      emit(duel, side, 'draw', { amount: 1, before: side.hand.length - 1, after: side.hand.length })
+    } else {
+      life(duel, side, -++side.fatigue)
       note(duel, side.name + ' takes ' + side.fatigue + ' fatigue damage.')
     }
+  }
+}
+
+function mana(duel: Duel, side: Side, amount: number, indices: number[] = []) {
+  const before = side.mana
+  side.mana += amount
+  if (amount !== 0) emit(duel, side, 'mana', { before, after: side.mana, amount, indices })
+}
+
+function twinMoons(duel: Duel, side: Side) {
+  if (duel.rule === 'tide' && [3, 6].includes(side.maxMana)) {
+    emit(duel, side, 'trigger', { text: 'Twin Moons gives ' + side.name + ' an extra draw.' })
+    draw(duel, side, 1)
   }
 }
 
@@ -204,44 +383,92 @@ function endTurn(duel: Duel) {
   duel.priority = duel.active = next.id
   duel.attackers = []
   duel.turn++
-  next.mana = next.maxMana = Math.min(10, next.maxMana + 1)
-  // A temporary second-seat boost leaves the normal mana curve and draw triggers intact.
-  if (duel.turn === 2 || duel.turn === 4) {
-    next.mana++
-    note(duel, next.name + ' gains 1 bonus mana for going second.')
+  emit(duel, next, 'turn', { before: duel.turn - 1, after: duel.turn })
+  if (duel.edition === 2) {
+    next.landPlayed = false
+    mana(duel, next, next.lands.length - next.mana, next.spent)
+    next.spent = []
+  } else {
+    next.maxMana = Math.min(10, next.maxMana + 1)
+    const bonus = duel.turn === 2 || duel.turn === 4 ? 1 : 0
+    mana(duel, next, next.maxMana + bonus - next.mana)
+    if (bonus) note(duel, next.name + ' gains 1 bonus mana for going second.')
   }
   draw(duel, next, 1)
-  if (duel.rule === 'tide' && [3, 6].includes(next.maxMana)) {
-    note(duel, 'Twin Moons gives ' + next.name + ' an extra draw.')
+  if (duel.edition === 2 && duel.turn === 2) {
+    emit(duel, next, 'trigger', { text: next.name + ' draws an extra card for going second.' })
     draw(duel, next, 1)
   }
+  if (duel.edition !== 2) twinMoons(duel, next)
   if (next.life <= 0) finish(duel, previous)
 }
 
-function growth(unit: Unit, amount: number) {
+function growth(duel: Duel, side: Side, unit: Unit, amount: number) {
   unit.attack += amount
   unit.maxHealth += amount
   unit.health += amount
+  emit(duel, side, 'grow', {
+    target: unit.id,
+    amount,
+    before: unit.attack - amount,
+    after: unit.attack,
+  })
 }
 
-function hurt(unit: Unit, damage: number, venom = false): number {
+function hurt(
+  duel: Duel,
+  side: Side,
+  unit: Unit,
+  damage: number,
+  source: string,
+  venom = false,
+): number {
   if (damage <= 0) return 0
   if (unit.ward) {
     unit.ward = false
+    emit(duel, side, 'shield', {
+      source,
+      target: unit.id,
+      amount: damage,
+      text: unit.card.name + '’s shield breaks.',
+    })
     return 0
   }
+  const before = unit.health
   unit.health = venom ? 0 : unit.health - damage
+  emit(duel, side, 'damage', {
+    source,
+    target: unit.id,
+    amount: damage,
+    before,
+    after: Math.max(unit.health, 0),
+  })
   return damage
 }
 
 function clearDead(duel: Duel) {
+  const lastWords: [Side, Unit][] = []
   for (const side of duel.sides) {
     side.units = side.units.filter((unit) => {
       if (unit.health > 0) return true
-      note(duel, unit.card.name + ' falls.')
+      emit(duel, side, 'death', {
+        target: unit.id,
+        card: unit.card,
+        text: unit.card.name + ' falls.',
+      })
       side.grave.push(unit.card)
+      if (duel.edition === 2 && unit.card.art === 14) lastWords.push([side, unit])
       return false
     })
+  }
+  // All casualties leave together before any death triggers resolve.
+  for (const [side, unit] of lastWords) {
+    emit(duel, side, 'trigger', {
+      source: unit.id,
+      card: unit.card,
+      text: unit.card.name + ' gives ' + side.name + ' two draws.',
+    })
+    draw(duel, side, 2)
   }
   const [active] = getSides(duel, duel.active)
   duel.attackers = duel.attackers.filter((id) =>
@@ -249,77 +476,193 @@ function clearDead(duel: Duel) {
   )
 }
 
-function cast(duel: Duel, caster: Side, foe: Side, action: Extract<CombatAction, { type: 'cast' }>) {
+function summon(duel: Duel, caster: Side, card: Card, first: boolean) {
+  const unit: Unit = {
+    id: 'u' + ++duel.serial,
+    card,
+    attack: card.power,
+    health: card.health,
+    maxHealth: card.health,
+    tapped: false,
+    sick: card.keyword !== 'Haste',
+    frozen: 0,
+    ward: card.keyword === 'Shield' || (duel.rule === 'mist' && first),
+  }
+  emit(duel, caster, 'cast', {
+    source: unit.id,
+    unit: { ...unit },
+    card,
+    text: caster.name + ' plays ' + card.name + '.',
+  })
+  if (first && duel.rule === 'bloom') {
+    emit(duel, caster, 'trigger', {
+      target: unit.id,
+      text: 'Heartwood gives ' + card.name + ' +1/+1.',
+    })
+    growth(duel, caster, unit, 1)
+  }
+  if (first && duel.rule === 'mist' && card.keyword !== 'Shield')
+    emit(duel, caster, 'trigger', {
+      target: unit.id,
+      text: 'Silver Veil shields ' + card.name + '.',
+    })
+  caster.units.push(unit)
+  if (duel.edition === 2) {
+    if (first)
+      for (const relic of caster.permanents) {
+        if (cardType(relic) !== 'Artifact') continue
+        emit(duel, caster, 'trigger', {
+          target: unit.id,
+          card: relic,
+          text: relic.name + ' gives ' + card.name + ' +1/+1.',
+        })
+        growth(duel, caster, unit, 1)
+      }
+    if (card.art === 13) {
+      emit(duel, caster, 'trigger', {
+        source: unit.id,
+        card,
+        text: card.name + ' restores ' + caster.units.length + ' life.',
+      })
+      life(duel, caster, caster.units.length, unit.id)
+    }
+    if (legendary(card) && caster.units.length > 1) {
+      emit(duel, caster, 'trigger', {
+        source: unit.id,
+        card,
+        text: card.name + ' gives its allies +1/+1.',
+      })
+      for (const ally of caster.units) if (ally !== unit) growth(duel, caster, ally, 1)
+    }
+  }
+}
+
+function resolveSpell(
+  duel: Duel,
+  caster: Side,
+  foe: Side,
+  card: Card,
+  chosen: Unit | undefined,
+  first: boolean,
+  schoolCount: number,
+) {
+  const type = duel.edition === 2 ? cardType(card) : null
+  if (type === 'Artifact' || type === 'Enchantment') caster.permanents.push(card)
+  if (duel.edition === 2 && duel.active === caster.id) {
+    for (const enchantment of caster.permanents) {
+      if (cardType(enchantment) !== 'Enchantment') continue
+      emit(duel, caster, 'trigger', {
+        card: enchantment,
+        target: foe.id,
+        text: enchantment.name + ' hits ' + foe.name + ' for 1.',
+      })
+      life(duel, foe, -1, caster.id)
+    }
+  }
+  if (type === 'Artifact') {
+    emit(duel, caster, 'trigger', {
+      card,
+      text: card.name + ' gives ' + caster.name + ' an extra draw.',
+    })
+    draw(duel, caster, 1)
+  } else if (type !== 'Enchantment') {
+    const amount = card.amount ?? 1
+    switch (card.effect) {
+      case 'burn':
+        if (chosen) hurt(duel, foe, chosen, amount, caster.id)
+        else life(duel, foe, -amount, caster.id)
+        break
+      case 'heal':
+        life(duel, caster, amount, caster.id)
+        break
+      case 'draw':
+        draw(duel, caster, amount)
+        break
+      case 'grow':
+        growth(duel, caster, chosen!, amount)
+        break
+      case 'frost':
+        chosen!.frozen = amount
+        emit(duel, foe, 'freeze', { source: caster.id, target: chosen!.id, amount })
+        break
+      case 'siphon':
+        life(duel, foe, -amount, caster.id)
+        life(duel, caster, amount, caster.id)
+        break
+      case 'rally':
+        caster.units.forEach((unit) => growth(duel, caster, unit, amount))
+        break
+      case 'blast':
+        foe.units.forEach((unit) => hurt(duel, foe, unit, amount, caster.id))
+        break
+      default:
+        throw Error('Unknown spell effect.')
+    }
+    caster.grave.push(card)
+    if (duel.edition === 2 && legendary(card)) {
+      const landPlayed = caster.landPlayed && caster.lands.at(-1)?.school === card.school
+      const draws = schoolCount - 1 + Number(landPlayed)
+      if (draws) {
+        emit(duel, caster, 'trigger', {
+          card,
+          text: card.name + ' draws ' + draws + ' for ' + caster.name + '.',
+        })
+        draw(duel, caster, draws)
+      }
+    }
+  }
+  if (first && duel.rule === 'embers') {
+    emit(duel, caster, 'trigger', { target: foe.id, text: 'Starfall hits ' + foe.name + ' for 2.' })
+    life(duel, foe, -2, caster.id)
+  }
+}
+
+function cast(
+  duel: Duel,
+  caster: Side,
+  foe: Side,
+  action: Extract<CombatAction, { type: 'cast' }>,
+) {
   const current = duelView(duel, caster.id)
   const { index, target } = action
   if (!canCast(current, index)) throw Error('You cannot play that card now.')
   const allowed = targets(current, index)
   if (allowed.length ? !target || !allowed.includes(target) : target != null)
     throw Error('Choose a valid target.')
-  caster.mana -= castCost(current, index)
+  const cost = castCost(current, index)
+  const paid = payment(current, index)!
   const card = caster.hand.splice(index, 1)[0]
+  const modern = duel.edition === 2
+  const chosen = [...caster.units, ...foe.units].find((unit) => unit.id === target)
+  const text =
+    caster.name +
+    ' plays ' +
+    card.name +
+    (target ? ' on ' + (chosen?.card.name ?? foe.name) : '') +
+    '.'
+  if (modern && cardType(card) === 'Land') {
+    caster.lands.push(card)
+    caster.landPlayed = true
+    caster.maxMana = caster.lands.length
+    const indices = [caster.lands.length - 1]
+    emit(duel, caster, 'land', { source: caster.id, card, indices, text })
+    mana(duel, caster, 1, indices)
+    twinMoons(duel, caster)
+    if (caster.life <= 0) finish(duel, foe)
+    return
+  }
+  if (modern) caster.spent.push(...paid)
+  mana(duel, caster, -cost, paid)
   const kindCount = (caster.counts[card.kind] = (caster.counts[card.kind] ?? 0) + 1)
   const schoolCount = (caster.counts[card.school] = (caster.counts[card.school] ?? 0) + 1)
   const first = kindCount === 1
-  const chosen = [...caster.units, ...foe.units].find((unit) => unit.id === target)
-  note(
-    duel,
-    caster.name + ' plays ' + card.name + (target ? ' on ' + (chosen?.card.name ?? foe.name) : '') + '.',
-  )
-  if (card.kind === 'creature') {
-    const unit: Unit = {
-      id: 'u' + ++duel.serial,
-      card,
-      attack: card.power,
-      health: card.health,
-      maxHealth: card.health,
-      tapped: false,
-      sick: card.keyword !== 'Haste',
-      frozen: 0,
-      ward: card.keyword === 'Shield' || (duel.rule === 'mist' && first),
-    }
-    if (first && duel.rule === 'bloom') growth(unit, 1)
-    caster.units.push(unit)
-  } else {
-    const amount = card.amount ?? 1
-    switch (card.effect) {
-      case 'burn':
-        if (chosen) hurt(chosen, amount)
-        else foe.life -= amount
-        break
-      case 'heal':
-        caster.life += amount
-        break
-      case 'draw':
-        draw(duel, caster, amount)
-        break
-      case 'grow':
-        growth(chosen!, amount)
-        break
-      case 'frost':
-        chosen!.frozen = amount
-        break
-      case 'siphon':
-        foe.life -= amount
-        caster.life += amount
-        break
-      case 'rally':
-        caster.units.forEach((unit) => growth(unit, amount))
-        break
-      case 'blast':
-        foe.units.forEach((unit) => hurt(unit, amount))
-        break
-      default:
-        throw Error('Unknown spell effect.')
-    }
-    caster.grave.push(card)
-    if (first && duel.rule === 'embers') {
-      foe.life -= 2
-      note(duel, 'Starfall hits ' + foe.name + ' for 2.')
-    }
+  if (card.kind === 'creature') summon(duel, caster, card, first)
+  else {
+    emit(duel, caster, 'cast', { source: caster.id, target, card, text })
+    resolveSpell(duel, caster, foe, card, chosen, first, schoolCount)
   }
   if (duel.rule === 'echo' && schoolCount === 2) {
-    note(duel, 'Resonance gives ' + caster.name + ' an extra draw.')
+    emit(duel, caster, 'trigger', { text: 'Resonance gives ' + caster.name + ' an extra draw.' })
     draw(duel, caster, 1)
   }
   clearDead(duel)
@@ -336,7 +679,15 @@ function attack(duel: Duel, attackers: string[]) {
   duel.phase = 'block'
   duel.attackers = ready.map((unit) => unit.id)
   duel.priority = foe.id
-  for (const unit of ready) unit.tapped = unit.card.keyword !== 'Vigilance'
+  for (const unit of ready) {
+    unit.tapped = unit.card.keyword !== 'Vigilance'
+    emit(duel, you, 'attack', {
+      source: unit.id,
+      target: foe.id,
+      card: unit.card,
+      amount: unit.attack,
+    })
+  }
   note(duel, you.name + ' attacks with ' + ready.map((unit) => unit.card.name).join(', ') + '.')
   const defender = duelView(duel, foe.id)
   if (
@@ -357,9 +708,20 @@ function block(duel: Duel, blocks: Record<string, string>) {
   for (const [from, to] of pairs) {
     const attacker = attackers.find((unit) => unit.id === from)
     const blocker = blockers.get(to)
-    if (!attacker || !blocker || !canBlock(blocker, attacker)) throw Error('That block is not legal.')
+    if (!attacker || !blocker || !canBlock(blocker, attacker))
+      throw Error('That block is not legal.')
   }
   // All blocks are locked before any damage. Even a defeated defender gets its strike.
+  for (const attacker of attackers) {
+    const blocker = blockers.get(pairs.get(attacker.id) ?? '')
+    if (blocker)
+      emit(duel, foe, 'block', {
+        source: blocker.id,
+        target: attacker.id,
+        card: blocker.card,
+        text: blocker.card.name + ' blocks ' + attacker.card.name + '.',
+      })
+  }
   let damage = 0
   for (const attacker of attackers) {
     const blocker = blockers.get(pairs.get(attacker.id) ?? '')
@@ -367,18 +729,33 @@ function block(duel: Duel, blocks: Record<string, string>) {
     if (blocker) {
       const excess =
         attacker.card.keyword === 'Trample' ? Math.max(0, attacker.attack - blocker.health) : 0
-      dealt = hurt(blocker, attacker.attack - excess, attacker.card.keyword === 'Venom') + excess
-      const returned = hurt(attacker, blocker.attack, blocker.card.keyword === 'Venom')
-      if (blocker.card.keyword === 'Lifesteal') foe.life += returned
+      dealt =
+        hurt(
+          duel,
+          foe,
+          blocker,
+          attacker.attack - excess,
+          attacker.id,
+          attacker.card.keyword === 'Venom',
+        ) + excess
+      const returned = hurt(
+        duel,
+        you,
+        attacker,
+        blocker.attack,
+        blocker.id,
+        blocker.card.keyword === 'Venom',
+      )
+      if (blocker.card.keyword === 'Lifesteal') life(duel, foe, returned, blocker.id)
       damage += excess
-      note(duel, blocker.card.name + ' blocks ' + attacker.card.name + '.')
     } else damage += dealt
-    if (attacker.card.keyword === 'Lifesteal') you.life += dealt
+    if (attacker.card.keyword === 'Lifesteal') life(duel, you, dealt, attacker.id)
   }
-  foe.life -= damage
+  life(duel, foe, -damage, you.id)
   if (damage) note(duel, foe.name + ' takes ' + damage + ' damage.')
   clearDead(duel)
   if (foe.life <= 0) finish(duel, you)
+  else if (you.life <= 0) finish(duel, foe)
   else endTurn(duel)
 }
 

@@ -1,14 +1,15 @@
-import type { Card, World } from './world'
+import type { Card, School, World } from './world'
+import { autoLands, landCard } from './edition'
 import type { CombatAction, BattleView, Duel } from './duel'
-export { castCost, canCast, canAttack, canBlock, targets, UNIT_LIMIT } from './duel'
-export type { BattleView, Unit, SideView, CombatAction } from './duel'
+export { payment, castCost, canCast, canAttack, canBlock, targets, UNIT_LIMIT } from './duel'
+export type { BattleView, Unit, SideView, CombatAction, BattleEvent } from './duel'
 export type Player = { id: string; name: string }
 export type Action =
   | { type: 'idea'; idea: string }
   | { type: 'bot' }
   | { type: 'start' }
   | { type: 'pick'; index: number }
-  | { type: 'deck'; indices: number[] }
+  | { type: 'deck'; indices: number[]; lands?: School[] }
   | CombatAction
 export type Stage = 'lobby' | 'draft' | 'build' | 'battle' | 'complete'
 interface Seat extends Player {
@@ -19,6 +20,7 @@ interface Seat extends Player {
   pack: string[]
   picked: boolean
   deck: number[] | null
+  lands?: School[]
   eliminated: boolean
 }
 export interface Match {
@@ -28,6 +30,7 @@ export interface Match {
   winner: string | null
 }
 export interface Room {
+  edition?: number
   code: string
   host: string
   stage: Stage
@@ -41,6 +44,7 @@ export interface Room {
   random: number
 }
 export interface View {
+  edition?: number
   code: string
   host: string
   stage: Stage
@@ -95,6 +99,7 @@ export function createRoom(
   seed = crypto.getRandomValues(new Uint32Array(1))[0],
 ): Room {
   const room: Room = {
+    edition: 2,
     code,
     host: host.id,
     stage: 'lobby',
@@ -146,6 +151,20 @@ function deal(room: Room) {
     pack.push(eligible[Math.floor(random(room) * eligible.length)])
   }
   const commons = cards.filter((c) => c.rarity === 'common')
+  if (room.edition === 2) {
+    const rarity = random(room) < 0.125 ? 'mythic' : 'rare'
+    take(cards.filter((c) => c.rarity === rarity))
+    const uncommons = cards.filter((c) => c.rarity === 'uncommon')
+    for (let i = 0; i < 3; i++) take(uncommons)
+    // Guarantee two commons per school, but only reveal the rarity groups.
+    for (const school of SCHOOLS) {
+      const group = commons.filter((c) => c.school === school)
+      take(group)
+      take(group)
+    }
+    take(commons)
+    return [...pack.slice(0, 4), ...shuffle(room, pack.slice(4))].map((c) => c.id)
+  }
   for (const school of SCHOOLS) take(commons.filter((c) => c.school === school))
   take(commons)
   const uncommons = cards.filter((c) => c.rarity === 'uncommon')
@@ -173,12 +192,15 @@ function draftOne(p: Seat, index: number) {
 
 function advanceDraft(room: Room) {
   const seats = room.players
-  if (room.pick === 10 && room.round === 3) {
+  const size = room.edition === 2 ? 15 : 10
+  if (room.pick === size && room.round === 3) {
     room.stage = 'build'
-    for (const p of seats) if (p.bot) p.deck = recommend(cardsOf(room, p.pool), room.world!.rule)
+    for (const p of seats)
+      if (p.bot)
+        p.deck = recommend(cardsOf(room, p.pool), room.world!.rule, room.edition === 2 ? 23 : 20)
     return
   }
-  if (room.pick === 0 || room.pick === 10) {
+  if (room.pick === 0 || room.pick === size) {
     room.round++
     room.pick = 1
     for (const p of seats) p.pack = deal(room)
@@ -192,19 +214,29 @@ function advanceDraft(room: Room) {
   }
   for (const p of seats) {
     p.picked = false
-    if (p.bot) draftOne(p, draftChoice(cardsOf(room, p.pack), cardsOf(room, p.pool), room.world!.rule))
+    if (p.bot)
+      draftOne(
+        p,
+        draftChoice(cardsOf(room, p.pack), cardsOf(room, p.pool), room.world!.rule, room.edition),
+      )
   }
 }
 
-function submit(room: Room, p: Seat, indices: number[]) {
+function submit(room: Room, p: Seat, indices: number[], lands?: School[]) {
+  const size = room.edition === 2 ? 23 : 20
   if (p.deck) throw Error('Deck already locked.')
   if (
     !Array.isArray(indices) ||
-    indices.length !== 20 ||
-    new Set(indices).size !== 20 ||
+    indices.length !== size ||
+    new Set(indices).size !== size ||
     indices.some((i) => !Number.isInteger(i) || i < 0 || i >= p.pool.length)
   )
-    throw Error('Select exactly 20 drafted cards.')
+    throw Error('Select exactly ' + size + ' drafted cards.')
+  if (room.edition === 2 && lands !== undefined) {
+    if (!Array.isArray(lands) || lands.length !== 17 || !lands.every((s) => SCHOOLS.includes(s)))
+      throw Error('Select exactly 17 basic lands.')
+    p.lands = lands.slice()
+  }
   p.deck = indices.slice()
   if (room.players.every((s) => s.deck)) {
     room.stage = 'battle'
@@ -223,6 +255,10 @@ function nextRound(room: Room, remaining: Seat[]) {
       room,
       p.deck!.map((i) => p.pool[i]),
     )
+    if (room.edition === 2) {
+      const mana = p.lands ?? autoLands(deck)
+      for (const school of mana) deck.push(landCard(school, room.world!.seed))
+    }
     return { id: p.id, name: p.name, deck: shuffle(room, deck) }
   }
   room.round++
@@ -236,7 +272,7 @@ function nextRound(room: Room, remaining: Seat[]) {
     room.bracket.push({ round: room.round, a: a.id, b: b?.id ?? null, winner: b ? null : a.id })
     if (b) {
       const [first, second] = random(room) < 0.5 ? [a, b] : [b, a]
-      room.duels.push(beginDuel(entrant(first), entrant(second), room.world!.rule))
+      room.duels.push(beginDuel(entrant(first), entrant(second), room.world!.rule, room.edition))
     }
   }
   for (const match of room.bracket.filter((m) => m.round === room.round && !m.winner))
@@ -295,7 +331,8 @@ export function act(room: Room, userId: string, action: Action, world?: World): 
   else if (room.stage === 'draft' && action.type === 'pick') {
     draftOne(p, action.index)
     if (room.players.every((s) => s.picked)) advanceDraft(room)
-  } else if (room.stage === 'build' && action.type === 'deck') submit(room, p, action.indices)
+  } else if (room.stage === 'build' && action.type === 'deck')
+    submit(room, p, action.indices, action.lands)
   else if (
     room.stage === 'battle' &&
     (action.type === 'cast' ||
@@ -331,6 +368,7 @@ export function view(room: Room, userId: string): View {
     champion,
     me: userId,
     seq: p.seq,
+    edition: room.edition,
     pool,
     players: room.players.map(({ id, name, bot, idea, eliminated, picked, deck }) => ({
       id,
@@ -341,7 +379,10 @@ export function view(room: Room, userId: string): View {
       ready: stage === 'draft' ? picked : !!deck,
     })),
     pack: stage === 'draft' && !p.picked ? cardsOf(room, p.pack) : [],
-    recommended: stage === 'build' ? (p.deck ?? recommend(pool, world!.rule)) : [],
+    recommended:
+      stage === 'build'
+        ? (p.deck ?? recommend(pool, world!.rule, room.edition === 2 ? 23 : 20))
+        : [],
     battle: duel ? duelView(duel, p.id) : null,
   }
 }

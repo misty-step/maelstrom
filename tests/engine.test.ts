@@ -64,11 +64,14 @@ test('Private lobby, simultaneous passes, late join and reconnect', () => {
   assert.throws(() => joinRoom(r, { id: 'c', name: 'Late' }))
   assert.throws(() => view(r, 'c'))
   const pack = view(r, 'a').pack
-  assert.equal(pack.length, 10)
-  assert.equal(new Set(pack.map((c) => c.id)).size, 10)
+  assert.equal(pack.length, 15)
+  assert.equal(new Set(pack.map((c) => c.id)).size, 15)
   assert.equal(new Set(pack.map((c) => c.school)).size, 5)
   assert.equal(pack.filter((c) => c.rarity === 'uncommon').length, 3)
-  assert.equal(pack.filter((c) => c.rarity === 'common').length, 6)
+  assert.equal(pack.filter((c) => c.rarity === 'common').length, 11)
+  assert.ok(['rare', 'mythic'].includes(pack[0].rarity))
+  assert.ok(pack.slice(1, 4).every((c) => c.rarity === 'uncommon'))
+  assert.ok(pack.slice(4).every((c) => c.rarity === 'common'))
   assert.throws(() => act(r, 'a', { type: 'pick', index: -1 }))
   act(r, 'a', { type: 'pick', index: 2 })
   assert.deepEqual(view(r, 'a').pack, [])
@@ -87,22 +90,26 @@ test('Private lobby, simultaneous passes, late join and reconnect', () => {
 })
 
 function playDraft(r: Room) {
-  for (let n = 0; n < 30; n++) {
+  const packSize = r.edition === 2 ? 15 : 10
+  const deckSize = r.edition === 2 ? 23 : 20
+  for (let n = 0; n < packSize * 3; n++) {
     for (const p of r.players.filter((p) => !p.bot)) {
       const v = view(r, p.id)
-      assert.equal(v.pack.length, 10 - (n % 10))
-      assert.equal(v.pick, 1 + (n % 10))
-      assert.equal(v.round, 1 + Math.floor(n / 10))
-      act(r, p.id, { type: 'pick', index: draftChoice(v.pack, v.pool, v.world!.rule) })
+      assert.equal(v.pack.length, packSize - (n % packSize))
+      assert.equal(v.pick, 1 + (n % packSize))
+      assert.equal(v.round, 1 + Math.floor(n / packSize))
+      act(r, p.id, { type: 'pick', index: draftChoice(v.pack, v.pool, v.world!.rule, v.edition) })
     }
   }
   assert.equal(r.stage, 'build')
   for (const p of r.players.filter((p) => !p.bot)) {
     const v = view(r, p.id)
-    assert.equal(v.pool.length, 30)
-    assert.equal(new Set(v.recommended).size, 20)
-    assert.throws(() => act(r, p.id, { type: 'deck', indices: new Array(20).fill(1) }))
-    assert.throws(() => act(r, p.id, { type: 'deck', indices: [...v.recommended.slice(1), 30] }))
+    assert.equal(v.pool.length, packSize * 3)
+    assert.equal(new Set(v.recommended).size, deckSize)
+    assert.throws(() => act(r, p.id, { type: 'deck', indices: new Array(deckSize).fill(1) }))
+    assert.throws(() =>
+      act(r, p.id, { type: 'deck', indices: [...v.recommended.slice(1), packSize * 3] }),
+    )
     act(r, p.id, { type: 'deck', indices: v.recommended })
   }
   assert.equal(r.stage, 'battle')
@@ -124,6 +131,26 @@ function playBracket(r: Room) {
   assert.equal(r.players.filter((p) => !p.eliminated).length, 1)
   assert.equal(r.champion, r.players.find((p) => !p.eliminated)?.id)
 }
+
+test('A saved table without an edition keeps the smaller draft, deck and original mana rules', () => {
+  const room = createRoom('LEGACY', host, false, 78)
+  delete room.edition
+  joinRoom(room, guest)
+  act(room, 'a', { type: 'start' }, world)
+  playDraft(room)
+  const d = room.duels[0]
+  assert.equal(d.sides[0].life, 18)
+  assert.equal(d.sides[0].hand.length, 5)
+  assert.equal(d.sides[0].mana, 1)
+  // Old snapshots have no animation history or second-edition resources.
+  const old = JSON.parse(
+    JSON.stringify(room, (key, value) =>
+      ['events', 'lands', 'spent', 'permanents', 'landPlayed'].includes(key) ? undefined : value,
+    ),
+  ) as Room
+  assert.deepEqual(view(old, 'a').battle!.events, [])
+  playBracket(old)
+})
 
 test('Full solo draft against bots resolves to a champion through every world rule', () => {
   for (const rule of ['echo', 'mist', 'bloom', 'embers', 'tide'] as Rule[]) {
