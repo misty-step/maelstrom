@@ -117,7 +117,7 @@ function printed(c: Card, modern: boolean) {
   )[c.art]
   if (c.kind === 'creature') return [base, tag].filter(Boolean).join(' · ')
   if (c.art === 19) return 'Draw one. First creature each turn gets +1/+1.'
-  if (c.art === 20) return 'On entry and your spells, hit your rival for 1.'
+  if (c.art === 20) return '1 damage on entry and on your turn’s noncreature spells.'
   if (c.art === 22) return shortEffect(c) + ' Draw per earlier ' + c.school + ' card.'
   return c.text
 }
@@ -167,7 +167,7 @@ export function fieldStatus(unit: Unit) {
   const state = unit.frozen
     ? 'Frozen. Cannot attack or block.'
     : unit.tapped
-      ? 'Spent. Cannot block until your next turn.'
+      ? 'Spent. Cannot block until refreshed.'
       : unit.sick
         ? 'Resting. Can block, but cannot attack yet.'
         : 'Ready.'
@@ -426,7 +426,9 @@ export function Rule({ world }: { world: World }) {
       ? 'Draw an extra card when you play your third or sixth land.'
       : modern && world.rule === 'echo'
         ? 'When you play a second nonland card of a school in one turn, draw a card. Once per school.'
-        : world.ruleText
+        : modern && world.rule === 'embers'
+          ? 'Your first noncreature spell each turn deals 2 extra damage to your opponent.'
+          : world.ruleText
   return (
     <div className="rule">
       <Sparkles size={22} />

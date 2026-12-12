@@ -718,21 +718,6 @@ textarea::placeholder {
   align-items: center;
   margin: 5px auto 26px;
 }
-.reveal-fan > span {
-  display: block;
-  width: 120px;
-  margin: 0 -18px;
-  transform: rotate(-16deg) translateY(8px);
-  animation: appear 0.45s var(--ease);
-}
-.reveal-fan > span:nth-child(2) {
-  transform: translateY(-9px);
-  z-index: 2;
-}
-.reveal-fan > span:last-child {
-  transform: rotate(16deg) translateY(8px);
-}
-
 @media (min-width: 1800px) {
   .title-body {
     margin-left: 10vw;

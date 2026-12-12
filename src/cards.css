@@ -126,31 +126,12 @@
   font-weight: 700;
   color: #fff2cf;
 }
-.card-face .cost,
 .card-face .school {
   position: absolute;
   display: grid;
   place-items: center;
   color: white;
   z-index: 4;
-}
-.card-face .cost {
-  left: 3.2%;
-  top: 2.4%;
-  width: 20%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  line-height: 1;
-  font: 700 13.7cqw/0.95 var(--display);
-  background: radial-gradient(circle at 35% 22%, #2a819b, #0a425d 53%, #03273c);
-  border: 1cqw solid #eed296;
-  box-shadow: 0 1cqw 4cqw #001016;
-  text-shadow: 0 1px 2px #030e1e;
-}
-.card-face .cost.discount {
-  color: #9affb5;
-}
-.card-face .school {
   top: 1.5%;
   right: 5.5%;
   height: 16%;
@@ -653,9 +634,6 @@
   }
   .reveal-fan {
     height: 140px;
-  }
-  .reveal-fan > span {
-    width: 100px;
   }
 }
 @media (max-width: 370px) {

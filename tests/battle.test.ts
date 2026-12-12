@@ -313,7 +313,7 @@ test('Inspecting a creature distinguishes printed abilities from current protect
   const attacker = unit('rider', 'Shield')
   attacker.ward = false
   attacker.tapped = true
-  assert.match(fieldStatus(attacker), /Spent. Cannot block until your next turn. Shield has broken/)
+  assert.match(fieldStatus(attacker), /Spent. Cannot block until refreshed. Shield has broken/)
   const duel = attacked([unit('rider', 'Shield')], [unit('d', 'Shield')])
   fight(duel, ash.id, { type: 'block', blocks: { rider: 'd' } })
   const lines = battleHistory(duelView(duel, ash.id))
