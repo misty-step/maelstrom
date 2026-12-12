@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { createTestHarness } from 'wrangler'
 import { Client, checkAccounts, playthrough } from './api-driver'
 import type { View } from '../src/engine'
+import { cursor, cursorHeader, expand, type Game } from '../src/snapshot'
 import { FEATURED_ID, featuredWorld } from '../src/featured'
 import type { World } from '../src/world'
 
@@ -163,6 +164,73 @@ test('Wild Magic API with an isolated Workers runtime and real local D1 migratio
       const last = await players[finalists[0]].act(final, { type: 'concede' })
       assert.equal(last.view.stage, 'complete')
       assert.equal(last.view.champion, semis[finalists[1]].view.me)
+    },
+  )
+  await t.test(
+    'A compact cursor saves bytes on picks and polls without granting a seat or overriding a revision',
+    async () => {
+      const a = new Client(origin),
+        b = new Client(origin),
+        stranger = new Client(origin)
+      await Promise.all([a, b, stranger].map((c) => c.call('guest', {})))
+      const { code } = await a.call<Game>('rooms', { worldId: FEATURED_ID })
+      const path = origin + '/api/rooms/' + code
+      await b.call('rooms/' + code + '/join', {})
+      const first = await a.act(await a.table(code), { type: 'start' })
+      const other = await b.table(code)
+      const header = cursor(first)
+      const request = async (client: Client, status: number, post = false, since = first.version) => {
+        const response = await fetch(path + (post ? '' : '?since=' + since), {
+          method: post ? 'POST' : 'GET',
+          headers: {
+            origin,
+            cookie: client.cookie,
+            'content-type': 'application/json',
+            [cursorHeader]: header,
+          },
+          body: post
+            ? JSON.stringify({
+                version: first.version,
+                seq: first.view.seq,
+                action: { type: 'pick', index: 0 },
+              })
+            : undefined,
+        })
+        assert.equal(response.status, status)
+        assert.match(response.headers.get('cache-control') || '', /no-store/)
+        if (status !== 200) assert.equal(response.headers.get(cursorHeader), null)
+        return response
+      }
+      // Membership must be checked even for a caller who knows the current revision.
+      await request(new Client(origin), 401)
+      await request(stranger, 404)
+      await request(stranger, 404, true)
+      assert.deepEqual(await (await request(a, 200)).json(), { unchanged: true })
+      const picked = await request(a, 200, true)
+      assert.equal(picked.headers.get(cursorHeader), '1')
+      const waiting = expand(await picked.text(), first)
+      assert.deepEqual(waiting, await a.table(code))
+      assert.equal(waiting.view.pack.length, 0)
+      assert.equal(waiting.view.pool.length, 1)
+      await request(a, 409, true)
+      // Another legitimate seat supplying the host cursor still receives only its own full view.
+      const mismatched = await request(b, 200)
+      assert.equal(mismatched.headers.get(cursorHeader), null)
+      const bFull = await b.table(code)
+      assert.deepEqual(await mismatched.json(), bFull)
+      assert.equal(bFull.view.pool.length, 0)
+      assert.deepEqual(bFull.view.pack, other.view.pack)
+
+      await b.act(other, { type: 'pick', index: 0 })
+      const updated = await request(a, 200)
+      assert.equal(updated.headers.get(cursorHeader), '1')
+      const body = await updated.text()
+      const full = await a.table(code)
+      assert.ok(Buffer.byteLength(body) < Buffer.byteLength(JSON.stringify(full)) / 5)
+      assert.deepEqual(expand(body, first), full)
+      assert.deepEqual(full.view.pack, other.view.pack.slice(1))
+      await a.call('logout', {})
+      await request(a, 401, false, full.version)
     },
   )
   await t.test(
