@@ -31,3 +31,5 @@ In new duels, an attack can be followed by a second main phase to cast spells or
 ## Responses
 
 At new tables, spend mana and commit targets when casting. Let the other player answer with an instant. Resolve responses newest first, checking each target again without redirecting a spell. Offer both players a chance to act after blockers commit and before damage. A blocked creature stays blocked even if the blocker disappears. Automatically pass when no legal instant is available. Allow a player to choose which lands pay for a spell or accept the suggested payment. The server applies the same decisions to people and bots and preserves pending decisions across reconnects. Existing tables finish with the rules they started with.
+
+Tide rewards a focused draft with Undertow. At tables with responses, its common freeze instants can instead cancel the opponent’s most recent pending spell if its mana cost is no greater than the number of Tide lands the caster controls. This choice uses the same payment as freezing a creature. Interruptions can themselves be answered. A canceled spell stays paid and never resolves.
