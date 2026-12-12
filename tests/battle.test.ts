@@ -133,12 +133,12 @@ test('Impossible blockers never invite pairing and dangerous incoming damage is 
   assert.match(render(duel, ember.id), /Waiting for blocks/)
 })
 
-test('Battle renders ready and resting creatures distinctly without hiding their abilities', () => {
+test('Battle renders ready creatures and summoning sickness distinctly without hiding their abilities', () => {
   const duel = beginDuel(ember, ash, 'echo')
   duel.sides[0].units = [unit('a', 'Vigilance'), { ...unit('b', 'Flying'), ward: true, sick: true }]
   const html = render(duel, ember.id)
   assert.match(html, /Attack with Ivory Moth, 2 power, 2 health, Vigilance/)
-  assert.match(html, /Inspect Ivory Moth, 2 power, 2 health, Flying, Shield, Resting/)
+  assert.match(html, /Inspect Ivory Moth, 2 power, 2 health, Flying, Shield, Summoning sickness/)
   assert.match(html, /View all 5 cards in your hand, 5 playable/)
   assert.match(html, /Select all attackers/)
   assert.match(html, /End turn/)
@@ -204,7 +204,7 @@ test('A bot opening is staged from the deal, with payment, a revealed creature a
     'Hand',
     'Deck',
     'Graveyard',
-    'Tide spent',
+    'Tide tapped',
     'Play land',
     'Guide',
     'Bracket',
@@ -314,7 +314,7 @@ test('Inspecting a creature distinguishes printed abilities from current protect
   const attacker = unit('rider', 'Shield')
   attacker.ward = false
   attacker.tapped = true
-  assert.match(fieldStatus(attacker), /Spent. Cannot block until refreshed. Shield has broken/)
+  assert.match(fieldStatus(attacker), /Tapped. Cannot block until it untaps. Shield has broken/)
   const duel = attacked([unit('rider', 'Shield')], [unit('d', 'Shield')])
   fight(duel, ash.id, { type: 'block', blocks: { rider: 'd' } })
   const lines = battleHistory(duelView(duel, ash.id))
@@ -411,4 +411,67 @@ test('Replay budget over complete solo drafts keeps controls live on every local
     )
     assert.ok(casts > 0 && quick * 7 < detailed)
   }
+})
+
+test('Combat reopens the same turn for casting without offering an attack to a vigilant creature', () => {
+  const duel = beginDuel(ember, ash, 'echo', 2, true)
+  const [us] = duel.sides
+  us.units = [unit('watch', 'Vigilance')]
+  us.hand = [moth, landCard('Tide', 55)]
+  const first = structuredClone(duelView(duel, ember.id))
+  assert.match(render(duel, ember.id), /Select all attackers/)
+  fight(duel, ember.id, { type: 'attack', attackers: ['watch'] })
+  const main = structuredClone(duelView(duel, ember.id))
+  const html = render(duel, ember.id)
+  assert.match(html, /Second main phase/)
+  assert.match(html, /Play a land for mana/)
+  assert.match(html, /End turn/)
+  assert.doesNotMatch(html, /Attack with|Select attackers|Select all attackers|without attacking/)
+  const quick = planPlayback(first, main, 'quick')
+  assert.equal(quick[0].title, 'Clash')
+  assert.equal(quick.at(-1)!.board.afterCombat, true)
+  assert.ok(quick[0].duration > 0)
+  const last = playback(first, main).at(-1)!
+  assert.equal(last.title, 'Second main phase')
+  assert.equal(last.board.priority, ember.id)
+  assert.deepEqual(last.board.attackers, [])
+  assert.equal(last.board.foe.life, 18)
+  fight(duel, ember.id, { type: 'cast', index: 1 })
+  assert.match(render(duel, ember.id), /Cast or end turn/)
+  fight(duel, ember.id, { type: 'cast', index: 0 })
+  const later = structuredClone(duelView(duel, ember.id))
+  assert.ok(later.afterCombat && later.you.creatureCast)
+  assert.equal(planPlayback(main, later, 'quick')[0].duration, 0)
+  fight(duel, ember.id, { type: 'attack', attackers: [] })
+  const next = playback(later, duelView(duel, ember.id)).at(-1)!.board
+  assert.equal(next.afterCombat, false)
+  assert.equal(next.you.creatureCast, false)
+  assert.equal(next.priority, ash.id)
+})
+
+test('Hand previews show whether Cities Relic will apply, including multiple artifacts and a late cast', () => {
+  const duel = beginDuel(ember, ash, 'echo', 2, true)
+  const [us] = duel.sides
+  const relic = { ...frost, id: 'relic', name: 'Cities Relic', art: 19 }
+  us.hand = [relic, relic, moth, relic, moth]
+  us.lands = Array.from({ length: 5 }, () => landCard('Tide', 55))
+  us.mana = us.maxMana = us.lands.length
+  assert.match(render(duel, ember.id), /data-hint="Cast this before your first creature/)
+  fight(duel, ember.id, { type: 'cast', index: 0 })
+  const withOne = render(duel, ember.id)
+  assert.match(withOne, /data-hint="Cities Relic gives this creature \+1\/\+1/)
+  assert.match(withOne, /wm-land-hint">\+1\/\+1/)
+  fight(duel, ember.id, { type: 'cast', index: 0 })
+  assert.match(render(duel, ember.id), /data-hint="Your 2 artifacts give this creature \+2\/\+2/)
+  const before = structuredClone(duelView(duel, ember.id))
+  fight(duel, ember.id, { type: 'cast', index: 0 })
+  const current = duelView(duel, ember.id)
+  const [cast] = planPlayback(before, current, 'quick')
+  assert.equal(cast.duration, 0)
+  assert.equal(cast.effects.filter((e) => e.type === 'grow' && e.target === us.units[0].id).length, 2)
+  assert.equal(us.units[0].attack, 4)
+  assert.equal(us.units[0].maxHealth, 4)
+  const late = render(duel, ember.id)
+  assert.match(late, /data-hint="You already cast a creature this turn. The bonus starts next turn./)
+  assert.doesNotMatch(late, /wm-land-hint">\+/)
 })

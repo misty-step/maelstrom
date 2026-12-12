@@ -87,7 +87,7 @@ function unavailable(b: BattleView, i: number) {
   if (b.priority !== b.you.id) return 'Wait for your turn to act.'
   if (b.edition === 2) {
     if (b.phase === 'block' && cardType(c) !== 'Instant')
-      return 'Only instants can be played while defending.'
+      return 'Only instants can be cast while defending.'
     if (cardType(c) === 'Land' && b.you.landPlayed) return 'You already played a land this turn.'
     if (payment(b, i) === null)
       return 'You need ' + c.cost + ' mana, including ' + pips(c) + ' ' + c.school + '.'
@@ -96,6 +96,29 @@ function unavailable(b: BattleView, i: number) {
   if (castCost(b, i) > b.you.mana) return 'You need ' + castCost(b, i) + ' mana.'
   if (c.kind === 'creature') return 'Your board already has ' + UNIT_LIMIT + ' creatures.'
   return 'No eligible targets in play.'
+}
+
+// The first cast is counted across both main phases, even if that creature died.
+function relicPreview(you: SideView, relics: Card[], card: Card) {
+  if (cardType(card) === 'Artifact')
+    return {
+      hint: you.creatureCast
+        ? 'You already cast a creature this turn. The bonus starts next turn.'
+        : 'Cast this before your first creature this turn to give it +1/+1.',
+    }
+  if (card.kind !== 'creature') return
+  if (!relics.length) return
+  if (you.creatureCast)
+    return {
+      hint: 'You already cast your first creature this turn. No artifact bonus.',
+    }
+  const bonus = '+' + relics.length + '/+' + relics.length
+  const source =
+    relics.length === 1 ? relics[0].name + ' gives' : 'Your ' + relics.length + ' artifacts give'
+  return {
+    bonus,
+    hint: source + ' this creature ' + bonus + ' permanently as it enters.',
+  }
 }
 
 type Frame = {
@@ -110,6 +133,7 @@ type Frame = {
 
 const sounds: Partial<Record<BattleEvent['type'], Parameters<typeof chime>[0]>> = {
   attack: 'clash',
+  postcombat: 'soft',
   block: 'clash',
   land: 'land',
   cast: 'cast',
@@ -185,13 +209,27 @@ export function playback(previous: BattleView, current: BattleView): Frame[] {
       case 'cast':
         line =
           actor + (own ? ' cast ' : ' casts ') + (board.edition === 2 ? cardType(e.card!) : e.card!.kind)
-        if (e.unit) side.units.push({ ...e.unit })
-        else if (board.edition === 2 && ['Artifact', 'Enchantment'].includes(cardType(e.card!)))
+        if (e.unit) {
+          side.units.push({ ...e.unit })
+          side.creatureCast = true
+        } else if (board.edition === 2 && ['Artifact', 'Enchantment'].includes(cardType(e.card!)))
           side.permanents.push(e.card!)
         else side.grave.push(e.card!)
         break
+      case 'postcombat':
+        pairs = {}
+        board.afterCombat = true
+        board.phase = 'main'
+        board.priority = side.id
+        board.attackers = []
+        title = 'Second main phase'
+        line = own ? 'Your turn continues' : actor + ' continues'
+        duration = 270
+        break
       case 'turn':
         pairs = {}
+        if (board.postcombat) board.afterCombat = false
+        side.creatureCast = opposite.creatureCast = false
         board.turn = e.after ?? board.turn + 1
         board.active = board.priority = side.id
         board.phase = 'main'
@@ -270,6 +308,7 @@ export function playback(previous: BattleView, current: BattleView): Frame[] {
         break
       case 'win':
         board.phase = 'finished'
+        if (board.postcombat) board.afterCombat = false
         board.winner = side.id
         board.priority = ''
         board.attackers = []
@@ -329,6 +368,7 @@ export function openingPlayback(live: BattleView) {
       mana: startingMana,
       maxMana: startingMana,
       landPlayed: false,
+      creatureCast: false,
       lands: [],
       spent: [],
       permanents: [],
@@ -341,6 +381,7 @@ export function openingPlayback(live: BattleView) {
     {
       ...live,
       turn: 1,
+      ...(live.postcombat ? { afterCombat: false } : {}),
       active: first.side,
       priority: first.side,
       phase: 'main',
@@ -384,7 +425,8 @@ export function planPlayback(previous: BattleView | null, live: BattleView, pace
       previous?.priority === live.you.id &&
       live.priority === live.you.id &&
       previous.turn === live.turn &&
-      previous.phase === live.phase)
+      previous.phase === live.phase &&
+      previous.afterCombat === live.afterCombat)
   ) {
     return [immediate(live, batch)]
   }
@@ -399,6 +441,7 @@ export function planPlayback(previous: BattleView | null, live: BattleView, pace
     if (
       next &&
       next !== 'turn' &&
+      next !== 'postcombat' &&
       next !== 'win' &&
       !(next === 'attack' && frame.event.type !== 'attack')
     )
@@ -553,7 +596,7 @@ function Crest({
     .flatMap((e) => e.indices ?? [])
   const drew = effects.some((e) => e.side === side.id && e.type === 'draw')
   const ready = lands.length - spent.length
-  const names = lands.map((land, i) => land.school + (spent.includes(i) ? ' spent' : ' ready'))
+  const names = lands.map((land, i) => land.school + (spent.includes(i) ? ' tapped' : ' untapped'))
   const label =
     side.name +
     ', ' +
@@ -607,7 +650,7 @@ function Crest({
             </b>
             {modern && (
               <span>
-                {ready} ready · {spent.length} spent
+                {ready} ready · {spent.length} tapped
               </span>
             )}
           </span>
@@ -742,8 +785,9 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
   const { pending: link, damage, healing } = plan
   const myTurn = priority === you.id
   const blocking = phase === 'block' && myTurn
-  const attacking = phase === 'main' && myTurn
-  const ready = you.units.filter(canAttack).map((u) => u.id)
+  const postcombat = phase === 'main' && !!b.afterCombat
+  const attacking = phase === 'main' && !postcombat && myTurn
+  const ready = attacking ? you.units.filter(canAttack).map((u) => u.id) : []
   const targetList = casting === null ? [] : targets(b, casting)
   const assigned = Object.keys(plan.pairs)
   // Keep visible and keyboard order identical without reindexing a server move.
@@ -754,6 +798,10 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
     cards.sort((x, y) => rank(x.card) - rank(y.card))
   }
   const legal = hand.map((_, i) => !frame && canCast(b, i))
+  const relics = you.permanents.filter((c) => cardType(c) === 'Artifact')
+  const previews = hand.map((card, i) =>
+    modern && legal[i] ? relicPreview(you, relics, card) : undefined,
+  )
   const playable = legal.filter(Boolean).length
   const lethal = blocking && damage >= you.life + healing
   const power = you.units.reduce((n, u) => n + (swing.includes(u.id) ? u.attack : 0), 0)
@@ -786,7 +834,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
   function answer() {
     if (!myTurn || busy || casting !== null) return
     if (blocking && plan.submit) send(plan.submit)
-    if (attacking) send({ type: 'attack', attackers: swing })
+    if (attacking || postcombat) send({ type: 'attack', attackers: attacking ? swing : [] })
   }
   function chooseUnit(unit: Unit, own: boolean) {
     const { id } = unit
@@ -814,7 +862,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
     reset()
     look(null)
     setDetail(null)
-  }, [v.battle!.turn, v.battle!.phase])
+  }, [v.battle!.turn, v.battle!.phase, v.battle!.afterCombat])
   useEffect(() => {
     // Keyboard focus returns to the hand when a card dialog closes. Put it on a
     // legal target so choosing a spell doesn't require tabbing around the board.
@@ -893,7 +941,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
         {side.units.map((unit) => {
           const { id, card } = unit
           const declared = attackers.includes(id)
-          const chosen = swing.includes(id)
+          const chosen = attacking && swing.includes(id)
           const column = front.includes(id) ? front.indexOf(id) : vacancies.shift()!
           const blockingNow = !declared && front.includes(id)
           const forecast = blocking && !frame ? plan.outcomes.get(id) : null
@@ -911,9 +959,9 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
           const status = unit.frozen
             ? 'Frozen'
             : unit.tapped && !declared
-              ? 'Spent'
+              ? 'Tapped'
               : unit.sick
-                ? 'Resting'
+                ? 'Summoning sickness'
                 : 'Ready'
           const keyword = card.keyword === 'Shield' ? null : card.keyword
           const Ability = keyword ? abilityIcon[keyword] : null
@@ -942,13 +990,21 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
             (e) => e.target === id && ['damage', 'shield', 'grow', 'freeze', 'death'].includes(e.type),
           )
           const role = attackNo ? 'Attack ' + attackNo : blockNo ? 'Block ' + blockNo : ''
+          // Quick playback groups the world rule and every artifact trigger.
+          const growth =
+            effect?.type === 'grow'
+              ? effects.reduce(
+                  (n, e) => (e.target === id && e.type === 'grow' ? n + (e.amount ?? 0) : n),
+                  0,
+                )
+              : 0
           const change =
             effect?.type === 'shield'
               ? 'Shield!'
               : effect?.type === 'damage'
                 ? '−' + effect.amount
                 : effect?.type === 'grow'
-                  ? '+' + effect.amount
+                  ? '+' + growth + '/+' + growth
                   : effect?.type === 'freeze'
                     ? 'Frozen'
                     : ''
@@ -1005,7 +1061,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
                 ) : unit.sick ? (
                   <Clock3 size={13} />
                 ) : null}
-                {!role && <span>{status}</span>}
+                {!role && <span>{status === 'Summoning sickness' ? 'New' : status}</span>}
               </span>
               {Ability && keyword && (
                 <span className="wm-tag">
@@ -1055,14 +1111,18 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
             : lethal
               ? 'Lethal damage'
               : 'Defend'
-          : 'Your turn'
+          : postcombat
+            ? 'Second main phase'
+            : 'Your turn'
   const promptDetail =
     casting !== null
       ? targetList.includes(foe.id)
         ? 'Tap enemy life or a gold target'
         : 'Tap a gold target'
       : !myTurn
-        ? b.log.at(-1)
+        ? postcombat
+          ? 'Second main phase'
+          : b.log.at(-1)
         : blocking
           ? link
             ? attackers.includes(link)
@@ -1077,14 +1137,16 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
                   : playable
                     ? 'Cast a defensive spell'
                     : 'No legal blocks'
-          : swing.length
+          : attacking && swing.length
             ? swing.length + ' attacking · ' + power + ' power'
             : modern && !you.landPlayed && hand.some((c) => cardType(c) === 'Land')
               ? 'Play a land for mana'
               : ready.length
                 ? 'Select attackers'
                 : playable
-                  ? 'Play a glowing card'
+                  ? postcombat
+                    ? 'Cast or end turn'
+                    : 'Play a glowing card'
                   : 'Pass to your opponent'
 
   return (
@@ -1173,7 +1235,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
           <>
             <div
               className={'wm-caption ' + (lethal && !link && casting === null ? 'danger' : '')}
-              key={b.turn + phase}
+              key={b.turn + phase + postcombat}
             >
               <span className="wm-turn" aria-label={'Turn ' + b.turn}>
                 Turn {b.turn}
@@ -1216,19 +1278,25 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
                       title={
                         blocking
                           ? 'Resolve combat'
-                          : swing.length
-                            ? 'Attack and end your turn'
-                            : 'End your turn without attacking'
+                          : postcombat
+                            ? 'End your turn'
+                            : swing.length
+                              ? 'Declare attackers'
+                              : 'End your turn without attacking'
                       }
                     >
-                      {blocking ? <Shield size={17} /> : swing.length ? <Swords size={17} /> : null}
+                      {blocking ? (
+                        <Shield size={17} />
+                      ) : attacking && swing.length ? (
+                        <Swords size={17} />
+                      ) : null}
                       {blocking
                         ? assigned.length
                           ? 'Block'
                           : damage
                             ? 'Take ' + damage
                             : 'Continue'
-                        : swing.length
+                        : attacking && swing.length
                           ? 'Attack'
                           : 'End turn'}
                     </button>
@@ -1245,18 +1313,13 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
           {cards.map(({ card, i }, position) => {
             const offset = position - (hand.length - 1) / 2
             const live = legal[i]
+            const land = modern && cardType(card) === 'Land'
+            const preview = previews[i]
+            const hint = frame ? undefined : live ? preview?.hint : unavailable(b, i)
             return (
               <button
                 key={i + '-' + card.id}
-                title={
-                  frame
-                    ? undefined
-                    : live
-                      ? modern && cardType(card) === 'Land'
-                        ? 'Play land'
-                        : 'Cast'
-                      : unavailable(b, i)
-                }
+                data-hint={hint}
                 className={'wm-inhand ' + (live ? 'live' : '')}
                 aria-label={
                   'Inspect ' +
@@ -1267,7 +1330,8 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
                       ? card.school + ' land'
                       : cardType(card) + ' · ' + costLabel(card)
                     : castCost(b, i) + ' mana') +
-                  (live ? ' · playable' : '')
+                  (live ? ' · playable' : '') +
+                  (hint ? ' · ' + hint : '')
                 }
                 style={
                   {
@@ -1281,8 +1345,8 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
                   setDetail(i)
                 }}
               >
-                {live && modern && cardType(card) === 'Land' && (
-                  <span className="wm-land-hint">Play land</span>
+                {live && (land || preview?.bonus) && (
+                  <span className="wm-land-hint">{land ? 'Play land' : preview?.bonus}</span>
                 )}
                 <CardFace card={card} cost={castCost(b, i)} />
               </button>
@@ -1321,6 +1385,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
       {focused && detail !== null && (
         <Detail card={focused} close={end}>
           {!modern && focused.cost !== castCost(b, detail) && <p>Concord reduces the cost by 1 mana.</p>}
+          {previews[detail] && <p className="gold">{previews[detail].hint}</p>}
           {canCast(b, detail) ? (
             <button className="btn primary wm-cast wm-play" onClick={() => cast(detail)} disabled={busy}>
               {modern && cardType(focused) === 'Land' ? (
@@ -1374,7 +1439,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
           {modern ? (
             <p>
               <b>Lands.</b> Play one land from your hand each turn. A land gives one mana of its school
-              and refreshes at the start of your turn. A slash marks a spent land. Colored costs need that
+              and untaps at the start of your turn. A slash marks a tapped land. Colored costs need that
               school. The cast button shows which lands will pay.
             </p>
           ) : (
@@ -1385,21 +1450,29 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
             </p>
           )}
           <p>
-            <b>Attack.</b> Tap ready creatures to bring them forward. Attacking ends your turn. The
-            numbers on each creature show power and health.
+            <b>Attack.</b> Select ready creatures to bring them forward, then confirm your attack. Each
+            creature shows its power and remaining health.
           </p>
+          {b.postcombat && (
+            <p>
+              <b>Second main phase.</b> After combat, spend remaining mana or play a land if you haven’t
+              played one this turn. You can attack only once per turn. If you have no legal plays, the
+              turn ends automatically after combat.
+            </p>
+          )}
           <p>
             <b>Defend.</b> Cast {modern ? 'instants' : 'spells'} with leftover mana. Tap an attacker and a
             blocker in either order to pair them. Tap either again to undo. Matching numbers fight, and
-            unblocked power hits your life. Surviving creatures heal after combat.
+            unblocked power hits your life. Surviving creatures heal at the end of the turn.
           </p>
           <p>
             <b>Shield.</b> Prevents the next hit, then breaks. Trample can still send excess damage
             through.
           </p>
           <p>
-            <b>Resting.</b> Just arrived. Can block but cannot attack yet. <b>Spent.</b> Attacked and
-            cannot block until refreshed. <b>Frozen.</b> Cannot attack or block while frozen.
+            <b>New.</b> Summoning sickness prevents attacking. A new creature can still block.
+            <b> Tapped.</b> Cannot block until it untaps. <b>Frozen.</b> Cannot attack or block while
+            frozen.
           </p>
           <p>
             <b>Win.</b> Bring your opponent to zero life. Each draw from an empty deck deals escalating
@@ -1447,7 +1520,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
                       <button key={i} className="wm-land-row" onClick={() => inspect(c)}>
                         <SchoolIcon school={c.school} />
                         {c.name}
-                        <b>{s.spent.includes(i) ? 'Spent' : 'Ready'}</b>
+                        <b>{s.spent.includes(i) ? 'Tapped' : 'Untapped'}</b>
                       </button>
                     ))}
                   </>
