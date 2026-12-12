@@ -1,3 +1,5 @@
 # Wild Magic
 
 A playable illuminated fantasy book. A bright painterly otherworld in deep blues and leaf greens, warm amber magic, a serif title with custom golden star ornament, dark ink panels with fine brass cut corners and warm ivory UI. The game occupies the window, without a marketing page. One dominant action per scene. Original illustrations fill each card. The card's cost, name, strength and health stay legible at arm's length. Press or tap to inspect. The board faces the player with the opponent across it. Tactile movement, particle trails, and responsive sound celebrate a pick, cast, clash or win. Offer silence and reduced motion. On phones keep the action in reach and let cards scroll or wrap without forcing a landscape orientation.
+
+The welcome scene pairs a moonlit spirit fox with the two-line wordmark. Frame archived worlds with a painted landscape. Keep the world's rule and draft composition accessible during selection. Cards carry the ability name in play and the full explanation on inspection. Restore the same illustration when a card reappears in a later session.
