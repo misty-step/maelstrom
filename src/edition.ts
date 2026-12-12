@@ -52,20 +52,31 @@ export function autoLands(cards: Card[]): School[] {
   }
   return SCHOOLS.flatMap((s, i) => Array<School>(counts[i]).fill(s))
 }
-export function trait(c: Card): string {
+// The same ability supplies a compact face and the complete inspection text.
+export function trait(c: Card, brief = false): string {
   switch (c.art) {
     case 13:
-      return 'When this enters, gain 1 life for each creature you control.'
+      return brief
+        ? 'On entry, gain 1 life per creature you control'
+        : 'When this creature enters, you gain 1 life for each creature you control, including this one.'
     case 14:
-      return 'When this dies, draw two cards.'
+      return brief ? 'On death, draw two' : 'When this creature dies, draw two cards.'
     case 15:
-      return 'When this enters, give your other creatures +1/+1.'
+      return brief
+        ? 'On entry, your other creatures get +1/+1'
+        : 'When this creature enters, each other creature you control gets +1/+1 permanently.'
     case 19:
-      return 'When this enters, draw a card. Your first creature each turn gets +1/+1.'
+      return brief
+        ? 'On entry, draw a card. The first creature you cast each turn gets +1/+1 permanently.'
+        : 'When this artifact enters, draw a card. If it’s in play when you cast your first creature each turn, that creature gets +1/+1 permanently.'
     case 20:
-      return 'Deal 1 damage to your opponent when this enters and whenever you cast another noncreature spell on your turn.'
+      return brief
+        ? 'On entry and whenever you cast a noncreature spell on your turn, deal 1 to your opponent.'
+        : 'When this enchantment enters, it deals 1 damage to your opponent. It does so again whenever you cast another noncreature spell on your turn.'
     case 22:
-      return 'Then draw a card for each other ' + c.school + ' card you played this turn.'
+      return brief
+        ? 'Draw one per prior ' + c.school + ' card.'
+        : 'Then draw a card for each ' + c.school + ' card you played earlier this turn, including lands.'
     default:
       return ''
   }
