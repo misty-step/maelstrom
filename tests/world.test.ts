@@ -77,6 +77,11 @@ test('Lobby ideas contribute to rules and shared names with or without a model',
   assert.ok(frost.cards.some(c=>c.name.startsWith('Tides ')))
   assert.equal(cleanIdeas(Array(10).fill('<hi>')).length,8)
   assert.equal(cleanIdeas(['<hi>  \nthere'])[0],'hi there')
+  const eight = ['Owl','Hearth','Needle','Compass','Quartz','Rust','Wind','Willow']
+  const company = generateWorld(eight,[],9000)
+  for (const term of eight) assert.ok(company.cards.some(c=>c.name.startsWith(term+' ')))
+  const wandering = generateWorld(['Cities growing on the backs of wandering giants'],[],9)
+  assert.match(wandering.name,/Cities.*Giants/)
   const noKey=await createWorld(['Lanterns'])
   assert.equal(noKey.cards.length,115)
   assert.ok(noKey.name.includes('Lanterns'))

@@ -99,7 +99,7 @@ const stories:Record<Rule, [string,string,string,string][]> = {
   ]
 }
 
-const stop = new Set(('a an across after all also and are as at be but by can city do for from has have here how i if in into is it its just like make my of on or our really set some that the their there these they this to us want we when where which who with world would you your').split(' '))
+const stop = new Set(('across after all also and are backs behind between but can create every from has have here how into just like make over our please really set some that the their there these they this under want when where which who with world would you your').split(' '))
 function motifs(s:string):string[] {
   return (s.toLowerCase().match(/[\p{L}]{3,}/gu) || [])
     .filter(word=>word.length<=12 && !stop.has(word))
@@ -127,15 +127,22 @@ function chooseSetting(rng:Dice, ideas:string[], parents:World[]) {
   const rule = inherited.length && roll()<.65 ? pick(inherited)
     : aligned.length && roll()<.8 ? pick(aligned) : pick(candidate)
   const [place,a,b,story] = pick(stories[rule])
-  const roots = [...new Set([...parents.map(p=>p.name), ...ideas].map(motifs).filter(m=>m.length).map(pick))]
+  // Keep one contribution per seat before taking any extra terms from longer
+  // briefs. A family suggesting "clockwork birds" gets both images in the set.
+  const themes = [...parents.map(p=>p.name), ...ideas].map(motifs).filter(m=>m.length)
+  const roots = [...new Set(themes.map(words=>pick(words.length>1?[words[0],words.at(-1)!]:words)))]
   const landmark = place.replace(/^The /,'the ')
   const visitor = pick(['Eri','Sol','Yva','Aev','Avi','Tan','Ily','Ver','Kai','Ysa','Or','Lys','Vel','Nim','Char','An']) +
     pick(['th','rin','ara','is','eth','rian','an','iel','wyn','enna','os','elle','iah','en'])
   const named = roots[0]
-  const name = roots.length>1 ? pick([roots[0]+' & '+roots[1], roots[0]+' of '+roots[1],roots[0]+' Beyond '+roots[1]])
+  const solo = themes.length===1 && themes[0].length>1 ? themes[0] : undefined
+  const name = solo ? pick([
+    solo[0]+' & '+solo.at(-1), solo[0]+' of '+solo.at(-1), solo[0]+' Beyond '+solo.at(-1),
+    solo.length===2 ? solo.join(' ') : solo[0]+' and '+solo.at(-1)
+  ]) : roots.length>1 ? pick([roots[0]+' & '+roots[1], roots[0]+' of '+roots[1],roots[0]+' Beyond '+roots[1]])
     : named ? pick([named+' Rising','The '+named+' Pact', named+' Vale','Echoes of '+named,named+' Requiem',named+' Crossing'])
     : pick([place, visitor+' and '+landmark, visitor+' of '+landmark, 'Beyond '+landmark, 'Return to '+landmark,'Winter in '+landmark,'The Fall of '+landmark])
-  return {rule,name,lore:story,motifs:[...roots,a,b,...motifs(place)],visitor}
+  return {rule,name,lore:story,motifs:[...roots,a,b,...motifs(place),...themes.flatMap(terms=>[terms[0],terms.at(-1)!])],visitor}
 }
 
 const schools:Record<School,{
@@ -284,8 +291,9 @@ function buildCards(seed:number, roots:string[], visitor:string, rng:Dice):Card[
     for(const [art,rarity] of rarities.entries()){
       const effect = kit[art-16]
       const noun = effect ? words.pick(spellNouns[art-16]) : creatures[art]
-      const motif = roots[(art+index)%roots.length]
-      const word = words.roll()<.38 && motif!==noun ? motif : words.pick(prefixes.filter(p=>p!==noun))
+      const cycle = [1,6,13,18,20].indexOf(art)
+      const motif = roots[((cycle>=0 ? cycle*SCHOOLS.length : art)+index)%roots.length]
+      const word = (words.roll()<.38 || cycle>=0) && motif!==noun ? motif : words.pick(prefixes.filter(p=>p!==noun))
       let name=word+' '+noun
       if (rarity==='mythic') name=school===central ? visitor+', the '+noun : noun+' of '+titles[school][(seed+index)%4]
       if(names.has(name)) name=prefixes.find(p=>!names.has(p+' '+noun))+' '+noun
