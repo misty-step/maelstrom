@@ -10,6 +10,10 @@ export function cardType(c: Card): CardType {
     return 'Sorcery'
   return 'Instant'
 }
+export function hasUndertow(c: Card) {
+  return c.school === 'Tide' && c.rarity === 'common' && c.effect === 'frost' && cardType(c) === 'Instant'
+}
+
 export function legendary(c: Card) {
   return c.rarity === 'mythic' || c.art === 22
 }

@@ -93,3 +93,15 @@ test('All five schools are explained visually and basic lands are introduced bef
   assert.match(html, /23 picks/)
   assert.match(html, /one land per turn/)
 })
+
+test('Undertow is discoverable in the gallery and is never promised at an older table', () => {
+  const results = browse(index, 'undertow', all, 0)
+  assert.equal(results.count, 1)
+  const card = results.cards[0].card
+  assert.equal(card.name, 'Starglass Lance')
+  assert.match(results.cards[0].label, /counter the opposing spell/)
+  assert.match(results.cards[0].label, /number of Tide lands you control/)
+  const old = indexSet(world.cards, true, false)
+  assert.equal(browse(old, 'undertow', all, 0).count, 0)
+  assert.match(old.find((entry) => entry.card === card)!.label, /Freeze target opposing creature/)
+})

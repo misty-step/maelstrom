@@ -848,10 +848,10 @@ export function Draft({ v, act, busy }: TableProps) {
       kind +
       ', ' +
       stats +
-      cardRules(c, modern)
+      cardRules(c, modern, !!v.responses)
     )
   }
-  const rules = card && cardRules(card, modern)
+  const rules = card && cardRules(card, modern, !!v.responses)
   return (
     <>
       <main className="draft">

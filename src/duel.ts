@@ -1,5 +1,5 @@
 import type { Card, Rule, School } from './world'
-import { cardType, pips, legendary } from './edition'
+import { cardType, pips, legendary, hasUndertow } from './edition'
 
 export type CombatAction =
   | { type: 'cast'; index: number; target?: string; lands?: number[] }
@@ -108,6 +108,9 @@ export interface BattleView {
 }
 
 export const UNIT_LIMIT = 6
+// No other move removes a pending spell from the middle of the stack.
+// The slot immediately underneath Undertow is its locked target.
+export const UNDERTOW = 'undertow'
 
 export function canAttack(unit: Unit) {
   return !unit.sick && !unit.tapped && !unit.frozen && unit.attack > 0
@@ -133,7 +136,18 @@ function legalTargets(battle: BattleView, card: Card): string[] {
   const effect = card.effect
   if (effect === 'burn') return [battle.foe.id, ...battle.foe.units.map((unit) => unit.id)]
   if (effect === 'grow') return battle.you.units.map((unit) => unit.id)
-  if (effect === 'frost') return battle.foe.units.filter((unit) => !unit.frozen).map((unit) => unit.id)
+  if (effect === 'frost') {
+    const choices = battle.foe.units.filter((unit) => !unit.frozen).map((unit) => unit.id)
+    const top = battle.stack?.at(-1)
+    if (
+      top &&
+      top.side === battle.foe.id &&
+      hasUndertow(card) &&
+      top.card.cost <= battle.you.lands.filter((land) => land.school === 'Tide').length
+    )
+      choices.push(UNDERTOW)
+    return choices
+  }
   return []
 }
 
@@ -708,6 +722,19 @@ function resolvePending(duel: Duel, pending: PendingSpell, legacyText?: string) 
     })
     return
   }
+  if (target === UNDERTOW) {
+    const stopped = duel.stack!.pop()!
+    caster.grave.push(card)
+    foe.grave.push(stopped.card)
+    emit(duel, caster, 'cast', { source: caster.id, target, card, text: card.name + ' resolves.' })
+    emit(duel, foe, 'fizzle', {
+      source: UNDERTOW,
+      card: stopped.card,
+      target: stopped.target,
+      text: 'Undertow counters ' + stopped.card.name + '. It goes to the graveyard.',
+    })
+    return
+  }
   if (card.kind === 'creature') summon(duel, caster, card, first)
   else {
     const chosen = [...caster.units, ...foe.units].find((unit) => unit.id === target)
@@ -769,7 +796,11 @@ function cast(duel: Duel, caster: Side, foe: Side, action: Extract<CombatAction,
     caster.name +
     (land ? ' plays ' : ' casts ') +
     card.name +
-    (target ? ' on ' + (chosen?.card.name ?? foe.name) : '') +
+    (target === UNDERTOW
+      ? ' to counter ' + duel.stack!.at(-1)!.card.name
+      : target
+        ? ' on ' + (chosen?.card.name ?? foe.name)
+        : '') +
     '.'
   if (land) {
     caster.lands.push(card)

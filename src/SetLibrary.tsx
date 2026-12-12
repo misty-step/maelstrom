@@ -49,13 +49,13 @@ const facets = new Set(
 )
 
 // Index the public set once. A search or page change never fetches another snapshot.
-export function indexSet(cards: Card[], modern: boolean) {
+export function indexSet(cards: Card[], modern: boolean, responses = true) {
   return cards
     .map((card) => {
       const kind = modern ? cardType(card) : card.kind === 'creature' ? 'Creature' : 'Spell'
       const type = modern && legendary(card) ? 'Legendary ' + kind : kind
       const cost = modern ? costLabel(card) : card.cost + ' mana'
-      const rules = cardRules(card, modern)
+      const rules = cardRules(card, modern, responses)
       const stats = card.kind === 'creature' ? card.power + ' power, ' + card.health + ' health' : ''
       return {
         card,
@@ -116,8 +116,8 @@ const Painting = memo(function Painting({ item, inspect }: { item: Entry; inspec
 })
 
 export function SetLibrary({ world, inspect }: Props) {
-  const { modern } = useContext(CardContext)
-  const index = useMemo(() => indexSet(world.cards, modern), [world.cards, modern])
+  const { modern, responses } = useContext(CardContext)
+  const index = useMemo(() => indexSet(world.cards, modern, responses), [world.cards, modern, responses])
   const [filters, setFilters] = useState(all)
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)

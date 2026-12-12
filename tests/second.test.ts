@@ -67,8 +67,7 @@ test('A 45-pick draft validates 23 picks and 17 school lands before locking a se
         assert.ok(['mythic', 'rare'].includes(v.pack[0].rarity))
         assert.ok(v.pack.slice(1, 4).every((c) => c.rarity === 'uncommon'))
         assert.ok(v.pack.slice(4).every((c) => c.rarity === 'common'))
-        for (const s of SCHOOLS)
-          assert.ok(v.pack.slice(4).filter((c) => c.school === s).length >= 2)
+        for (const s of SCHOOLS) assert.ok(v.pack.slice(4).filter((c) => c.school === s).length >= 2)
       }
       act(r, seat.id, { type: 'pick', index: draftChoice(v.pack, v.pool, world.rule, 2) })
     }
@@ -80,12 +79,7 @@ test('A 45-pick draft validates 23 picks and 17 school lands before locking a se
   assert.equal(suggested.length, 17)
   for (const index of indices)
     assert.ok(suggested.filter((s) => s === pool[index].school).length >= pips(pool[index]))
-  for (const lands of [
-    [],
-    suggested.slice(1),
-    [...suggested, 'Tide'],
-    ['Fake', ...suggested.slice(1)],
-  ]) {
+  for (const lands of [[], suggested.slice(1), [...suggested, 'Tide'], ['Fake', ...suggested.slice(1)]]) {
     assert.throws(
       () => act(r, 'a', { type: 'deck', indices, lands: lands as School[] }),
       /17 basic lands/,
@@ -337,49 +331,63 @@ test('Both blockers are declared before damage, then all deaths precede the firs
   assert.ok(types.lastIndexOf('death') < types.indexOf('trigger'))
 })
 
-test('Seeded, complete bot duels use the same colored payment rules and both seats win', (t) => {
-  let random = 12341
-  function shuffle<T>(cards: T[]) {
-    for (let i = cards.length - 1; i > 0; i--) {
-      random = (Math.imul(random, 1664525) + 1013904223) >>> 0
-      const j = Math.floor((random / 4294967296) * (i + 1))
-      ;[cards[i], cards[j]] = [cards[j], cards[i]]
-    }
-    return cards
-  }
-  let firstWins = 0
-  let turns = 0
-  let games = 0
-  const worlds = process.env.WILD_MAGIC_BALANCE === 'full' ? 500 : 50
-  for (let n = 0; n < worlds; n++) {
-    const set = generateWorld([], [], n)
-    for (const [i, a] of SCHOOLS.entries())
-      for (const b of SCHOOLS.slice(i + 1)) {
-        const [left, right] = shuffle([shuffle(deck(a, set)), shuffle(deck(b, set))])
-        const d = beginDuel({ ...first, deck: left }, { ...second, deck: right }, set.rule, 2, true)
-        for (let steps = 0; steps < 300 && !d.winner; steps++) {
-          const b = duelView(d, d.priority)
-          const move = botMove(b)
-          if (move.type === 'cast') {
-            assert.ok(canCast(b, move.index))
-            const indices = payment(b, move.index)!
-            const card = b.hand[move.index]
-            assert.equal(indices.length, card.cost)
-            assert.ok(
-              indices.filter((i) => b.you.lands[i].school === card.school).length >= pips(card),
-            )
-          }
-          fight(d, b.you.id, move)
+for (const responses of [false, true])
+  test(
+    'Seeded, complete bot duels use the same colored payment rules and both seats win ' +
+      (responses ? 'with responses' : 'before responses'),
+    (t) => {
+      let random = 12341
+      function shuffle<T>(cards: T[]) {
+        for (let i = cards.length - 1; i > 0; i--) {
+          random = (Math.imul(random, 1664525) + 1013904223) >>> 0
+          const j = Math.floor((random / 4294967296) * (i + 1))
+          ;[cards[i], cards[j]] = [cards[j], cards[i]]
         }
-        assert.ok(d.winner)
-        turns += d.turn
-        games++
-        if (d.winner === 'a') firstWins++
+        return cards
       }
-  }
-  t.diagnostic(JSON.stringify({ games, firstSeat: firstWins / games, meanTurns: turns / games }))
-  assert.ok(firstWins / games > 0.4 && firstWins / games < 0.6)
-})
+      let firstWins = 0
+      let turns = 0
+      let games = 0
+      const worlds = process.env.WILD_MAGIC_BALANCE === 'full' ? 500 : 50
+      for (let n = 0; n < worlds; n++) {
+        const set = generateWorld([], [], n)
+        for (const [i, a] of SCHOOLS.entries())
+          for (const b of SCHOOLS.slice(i + 1)) {
+            const [left, right] = shuffle([shuffle(deck(a, set)), shuffle(deck(b, set))])
+            const d = beginDuel(
+              { ...first, deck: left },
+              { ...second, deck: right },
+              set.rule,
+              2,
+              true,
+              responses,
+            )
+            for (let steps = 0; steps < 300 && !d.winner; steps++) {
+              const b = duelView(d, d.priority)
+              const move = botMove(b)
+              if (move.type === 'cast') {
+                assert.ok(canCast(b, move.index))
+                const indices = payment(b, move.index)!
+                const card = b.hand[move.index]
+                assert.equal(indices.length, card.cost)
+                assert.ok(
+                  indices.filter((i) => b.you.lands[i].school === card.school).length >= pips(card),
+                )
+              }
+              fight(d, b.you.id, move)
+            }
+            assert.ok(d.winner)
+            turns += d.turn
+            games++
+            if (d.winner === 'a') firstWins++
+          }
+      }
+      t.diagnostic(
+        JSON.stringify({ games, responses, firstSeat: firstWins / games, meanTurns: turns / games }),
+      )
+      assert.ok(firstWins / games > 0.4 && firstWins / games < 0.6)
+    },
+  )
 
 test('Combat returns priority to the attacker only for a legal second main phase', () => {
   const d = duel('tide', true)

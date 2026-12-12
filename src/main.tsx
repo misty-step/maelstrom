@@ -154,7 +154,7 @@ const Lights = memo(function Lights() {
     </div>
   )
 })
-function How({ modern = true }: { modern?: boolean }) {
+function How({ modern = true, responses = true }: { modern?: boolean; responses?: boolean }) {
   return (
     <div className="instructions">
       <h3>Draft a world</h3>
@@ -181,7 +181,9 @@ function How({ modern = true }: { modern?: boolean }) {
           </p>
           <p>
             For example, a 2 and two Ember symbols cost four mana total. At least two lands must be Ember.
-            Payment is automatic.
+            {responses
+              ? 'Use the suggested lands or choose which to tap to keep a color ready.'
+              : 'Payment is automatic.'}
           </p>
           <h3>Cast and attack</h3>
           <p>
@@ -194,6 +196,30 @@ function How({ modern = true }: { modern?: boolean }) {
             while defending, before you confirm blocks. Artifacts and enchantments stay on the
             battlefield.
           </p>
+          {responses && (
+            <>
+              <h3>Answer a spell</h3>
+              <p>
+                Mana is spent as you cast. Your opponent can answer with an instant. The newest spell
+                resolves first. Pass to let it resolve, or cast your own instant. If you have no legal
+                response, you pass automatically.
+              </p>
+              <p>
+                For example, your opponent aims 2 damage at your 2/2. Respond with +1/+1. Your creature
+                becomes a 3/3 before the damage hits, so it survives. If a target disappears, the spell
+                goes to the graveyard without hitting anything else.
+              </p>
+              <p>
+                <b>Undertow.</b> With three Tide lands, a common Tide freeze spell can instead counter an
+                opposing spell that costs up to three mana. Count tapped lands too.
+              </p>
+              <h3>After blocks</h3>
+              <p>
+                Both players can cast instants after blocks are locked, before damage. Removing a blocker
+                leaves the attacker blocked. Only Trample can carry damage through.
+              </p>
+            </>
+          )}
           <p>
             In new games, if you still have a legal play after attacking, you get a second main phase. You
             keep your remaining mana. You can still play a land if you haven’t played one this turn. You
@@ -428,9 +454,10 @@ function App() {
     if (visibleBattle && !visibleBattle.winner) watch(fightKey)
     else if (!visibleBattle) watch('')
   }, [fightKey, visibleBattle?.winner])
+  const responses = page === 'world' || !v || !!v.responses
   const context = useMemo(
-    () => ({ modern: page === 'world' || modern, world: page === 'world' ? book : world }),
-    [page === 'world', modern, book, world],
+    () => ({ modern: page === 'world' || modern, responses, world: page === 'world' ? book : world }),
+    [page === 'world', modern, responses, book, world],
   )
   const current = me.rooms.filter((r) => r.phase !== 'complete')
 
@@ -923,7 +950,7 @@ function App() {
         )}
         {page === 'help' && (
           <Modal title="How to play" close={close}>
-            <How modern={modern} />
+            <How modern={modern} responses={responses} />
           </Modal>
         )}
         {(page === 'login' || page === 'signup') && (

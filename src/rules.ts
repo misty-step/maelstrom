@@ -1,4 +1,4 @@
-import { cardType, pips, trait } from './edition'
+import { cardType, hasUndertow, pips, trait } from './edition'
 import type { Card, Keyword } from './world'
 
 // Internal names and printed text belong to the saved set. Translate them at
@@ -43,12 +43,13 @@ function shortEffect(c: Card) {
   }
 }
 
-export function printed(c: Card, modern = true): string {
+export function printed(c: Card, modern = true, responses = true): string {
   if (c.kind === 'creature') {
     const ability = c.keyword ? keywordName(c.keyword) : ''
     return [ability, modern && trait(c, true)].filter(Boolean).join(' · ')
   }
   if (!modern) return c.text
+  if (responses && hasUndertow(c)) return c.text + ' Or use Undertow.'
   if (c.art === 22) return shortEffect(c) + ' ' + trait(c, true)
   return trait(c, true) || c.text
 }
@@ -81,8 +82,12 @@ function spellRules(c: Card) {
   }
 }
 
-export function cardRules(c: Card, modern = true): string {
+export function cardRules(c: Card, modern = true, responses = true): string {
   const ability = c.keyword ? keywordName(c.keyword) + ' · ' + keywordText(c.keyword) : ''
   const base = c.kind === 'creature' ? ability : modern ? spellRules(c) : c.text
-  return [base, modern && trait(c)].filter(Boolean).join(' ')
+  const option =
+    modern && responses && hasUndertow(c)
+      ? 'Undertow · Instead of freezing a creature, you may counter the opposing spell next to resolve if its cost is no greater than the number of Tide lands you control.'
+      : ''
+  return [base, option, modern && trait(c)].filter(Boolean).join(' ')
 }

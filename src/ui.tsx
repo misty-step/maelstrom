@@ -127,7 +127,8 @@ function typeLabel(c: Card, modern: boolean) {
   return modern ? (legendary(c) ? 'Legendary ' : '') + cardType(c) : c.kind
 }
 function CardNotes({ card, modern, world }: { card: Card; modern: boolean; world?: World | null }) {
-  const rules = cardRules(card, modern)
+  const { responses = true } = useContext(CardContext)
+  const rules = cardRules(card, modern, responses)
   const type = modern ? cardType(card) : null
   return (
     <span className="card-notes">
@@ -136,7 +137,11 @@ function CardNotes({ card, modern, world }: { card: Card; modern: boolean; world
       </span>
       {rules && <span className="codex-text">{rules}</span>}
       {type === 'Instant' && (
-        <span className="timing">Cast during your main phase or before you block.</span>
+        <span className="timing">
+          {responses
+            ? 'Cast in your main phase, in response to a spell, before you block or after blocks are locked.'
+            : 'Cast during your main phase or before you block.'}
+        </span>
       )}
       {type === 'Sorcery' && <span className="timing">Cast during your main phase.</span>}
       {type === 'Land' && (
@@ -203,7 +208,7 @@ export const CardFace = memo(function CardFace({
   cost?: number
   full?: boolean
 }) {
-  const { modern, world } = useContext(CardContext)
+  const { modern, world, responses } = useContext(CardContext)
   const preview = full
     ? undefined
     : previewFor(() => (
@@ -214,7 +219,7 @@ export const CardFace = memo(function CardFace({
       ))
   const isLegend = modern && legendary(c)
   const generic = (cost ?? c.cost) - (modern ? pips(c) : 0)
-  const text = printed(c, modern)
+  const text = printed(c, modern, responses)
   const type = typeLabel(c, modern)
   const isLand = modern && c.art === 23
   return (
@@ -436,4 +441,6 @@ export function CardRow({
   )
 }
 
-export const CardContext = createContext<{ modern: boolean; world?: World | null }>({ modern: true })
+export const CardContext = createContext<{ modern: boolean; world?: World | null; responses?: boolean }>({
+  modern: true,
+})

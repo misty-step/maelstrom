@@ -6,11 +6,13 @@ import {
   duelView,
   fight,
   responding,
+  targets,
+  UNDERTOW,
   validPayment,
   type Duel,
   type Unit,
 } from '../src/duel'
-import { landCard } from '../src/edition'
+import { hasUndertow, landCard } from '../src/edition'
 import { generateWorld, type Card, type Effect, type Keyword, type Rule, type School } from '../src/world'
 
 const world = generateWorld(['Cities beyond giants'], [], 821)
@@ -270,4 +272,66 @@ test('No pause for unplayable instants, lands or tables saved before responses e
   assert.equal(old.priority, 'a')
   assert.ok(!old.events.some((e) => e.type === 'queue'))
   assert.throws(() => pass(old))
+})
+
+const lance = world.cards.find(hasUndertow)!
+function tide(d: Duel, side: number, count: number) {
+  const s = d.sides[side]
+  s.lands = s.lands.map((c, i) => (i < count ? land('Tide') : c))
+}
+
+test('Undertow counts even tapped Tide lands, spends mana, and cancels entry without undoing cast effects', () => {
+  const artifact = { ...card(19), cost: 3 }
+  const d = duel([artifact], [lance], 'embers')
+  const [a, b] = d.sides
+  tide(d, 1, 3)
+  b.spent = [0]
+  b.mana--
+  const before = a.deck.length
+  play(d)
+  assert.equal(b.life, 18)
+  assert.deepEqual(targets(duelView(d, 'b'), 0), [UNDERTOW])
+  play(d, UNDERTOW)
+  assert.equal(a.deck.length, before)
+  assert.deepEqual(a.permanents, [])
+  assert.deepEqual(a.grave, [artifact])
+  assert.deepEqual(b.grave, [lance])
+  assert.equal(a.mana, 2)
+  assert.equal(b.mana, 4 - lance.cost)
+  assert.equal(b.life, 18)
+  assert.equal(a.life, 18)
+  assert.deepEqual(d.stack, [])
+  assert.equal(d.events.at(-1)?.source, UNDERTOW)
+})
+
+test('Freezing a creature remains an alternate choice. A forged counter outside the Tide limit fails atomically', () => {
+  const d = duel([{ ...card(0), cost: 4 }], [lance])
+  const [a, b] = d.sides
+  a.units = [unit('fox')]
+  tide(d, 1, 3)
+  play(d)
+  assert.deepEqual(targets(duelView(d, 'b'), 0), ['fox'])
+  const saved = structuredClone(d)
+  assert.throws(() => play(d, UNDERTOW), /valid target/)
+  assert.deepEqual(d, saved)
+  play(d, 'fox')
+  assert.equal(a.units[0].frozen, lance.amount)
+  assert.equal(a.units.length, 2)
+  assert.equal(b.grave.length, 1)
+})
+
+test('An answer to Undertow removes only the counter directly beneath it and preserves the original spell', () => {
+  const d = duel([spell('burn'), lance], [lance])
+  tide(d, 0, 3)
+  tide(d, 1, 3)
+  play(d, 'b')
+  play(d, UNDERTOW)
+  const resumed: Duel = JSON.parse(JSON.stringify(d))
+  assert.equal(resumed.priority, 'a')
+  play(resumed, UNDERTOW)
+  assert.equal(resumed.sides[1].life, 18)
+  assert.deepEqual(resumed.stack, [])
+  assert.equal(resumed.sides[0].grave.length, 2)
+  assert.equal(resumed.sides[1].grave.length, 1)
+  assert.equal(resumed.events.filter((e) => e.type === 'fizzle').length, 1)
 })
