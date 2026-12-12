@@ -143,7 +143,7 @@ test('Wild Magic API with an isolated Workers runtime and real local D1 migratio
       await Promise.all(players.slice(1).map((c) => c.call('rooms/' + code + '/join', {})))
       const read = () => Promise.all(players.map((c) => c.table(code)))
       await host.act(await host.table(code), { type: 'start' })
-      for (let n = 0; n < 30; n++) {
+      for (let n = 0; n < 45; n++) {
         const states = await read()
         await Promise.all(players.map((c, i) => c.act(states[i], { type: 'pick', index: 0 })))
       }

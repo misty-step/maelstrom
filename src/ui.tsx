@@ -1,6 +1,19 @@
-import { useEffect, useRef, type ReactNode, type CSSProperties } from 'react'
+import { type Keyword } from './world'
+import { trait, legendary, cardType, pips } from './edition'
+import { flavor } from './flavor'
+
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useRef,
+  type ReactNode,
+  type CSSProperties,
+} from 'react'
 import { createPortal } from 'react-dom'
 import {
+  Crown,
   Flame,
   Waves,
   Leaf,
@@ -16,6 +29,7 @@ import {
 import { KEYWORDS, SCHOOLS, type Card, type School, type World } from './world'
 import { featuredSeed } from './featured'
 import editions from './editions.json'
+import { chime } from './audio'
 export const sigils = { Ember: Flame, Tide: Waves, Bloom: Leaf, Dusk: Moon, Dawn: Sun }
 export const hues = {
   Ember: '#ff9573',
@@ -65,7 +79,7 @@ export function coverArt(seed: number) {
 export function artPath(card: Card) {
   const seed = parseInt(card.id.split('-')[0], 36) || 0
   const school = card.school.toLowerCase()
-  if ((editions as number[]).includes(seed))
+  if (card.art < 23 && (editions as number[]).includes(seed))
     return '/art/worlds/' + seed + '/' + school + '-' + card.art + '.webp'
   // The first portrait is a named species in each edition. For the other slots
   // select among matching paintings while keeping the palette of the school.
@@ -91,32 +105,183 @@ export function Art({ card }: { card: Card }) {
     </span>
   )
 }
-export function CardFace({ card: c, cost }: { card: Card; cost?: number }) {
+function printed(c: Card, modern: boolean) {
+  if (!modern) return c.kind === 'creature' ? (c.keyword ? keywordName(c.keyword) : '') : c.text
+  const base = c.keyword ? keywordName(c.keyword) : ''
+  const tag = (
+    { 13: 'Gain 1 life per ally', 14: 'Death · draw two', 15: 'Other allies +1/+1' } as Record<
+      number,
+      string
+    >
+  )[c.art]
+  if (c.kind === 'creature') return [base, tag].filter(Boolean).join(' · ')
+  if (c.art === 19) return 'Draw one. First creature each turn gets +1/+1.'
+  if (c.art === 20) return 'On entry and your spells, hit your rival for 1.'
+  if (c.art === 22) return shortEffect(c) + ' Draw per earlier ' + c.school + ' card.'
+  return c.text
+}
+function shortEffect(c: Card) {
+  const n = c.amount
   return (
-    <span className={'card-face ' + c.rarity} style={{ '--school': hues[c.school] } as CSSProperties}>
+    (
+      {
+        blast: 'Hit enemy units for ' + n + '.',
+        burn: 'Deal ' + n + ' damage.',
+        rally: 'All allies +' + n + '/+' + n + '.',
+        heal: 'Heal ' + n + '.',
+      } as Record<string, string>
+    )[c.effect ?? ''] ?? c.text
+  )
+}
+function typeLabel(c: Card, modern: boolean) {
+  return modern ? (legendary(c) ? 'Legendary ' : '') + cardType(c) : c.kind
+}
+function CardNotes({ card, modern, world }: { card: Card; modern: boolean; world?: World | null }) {
+  const rules = cardRules(card, modern)
+  const type = modern ? cardType(card) : null
+  return (
+    <span className="card-notes">
+      <span className="codex-type" style={{ color: hues[card.school] }}>
+        {typeLabel(card, modern)} · {modern ? costLabel(card) : card.cost + ' mana'}
+      </span>
+      {rules && <span className="codex-text">{rules}</span>}
+      {type === 'Instant' && <span className="timing">Cast on your turn or while defending.</span>}
+      {type === 'Sorcery' && <span className="timing">Cast on your turn before combat.</span>}
+      {type === 'Land' && (
+        <span className="timing">
+          Play one land per turn. Spent lands refresh at the start of your turn.
+        </span>
+      )}
+      {(type === 'Artifact' || type === 'Enchantment') && (
+        <span className="timing">Play on your turn. Stays in play.</span>
+      )}
+      {card.effect === 'frost' && type !== 'Artifact' && type !== 'Enchantment' && (
+        <span className="timing">Frozen creatures cannot attack or block.</span>
+      )}
+      <em>{flavor(card, world)}</em>
+    </span>
+  )
+}
+function usePeek() {
+  const root = useRef<HTMLSpanElement>(null)
+  const [where, set] = useState<{ x: number; y: number; host: HTMLElement } | null>(null)
+  useEffect(() => {
+    const el = root.current,
+      button = el?.closest('button')
+    if (!el || !button) return
+    let timer = 0
+    function clear() {
+      window.clearTimeout(timer)
+      set(null)
+    }
+    function wait(event: Event) {
+      if (
+        (event instanceof PointerEvent && event.pointerType !== 'mouse') ||
+        (event.type === 'focus' && !button!.matches(':focus-visible'))
+      )
+        return
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        if (
+          !el!.isConnected ||
+          (!button!.matches(':hover') && !button!.matches(':focus-visible')) ||
+          (document.querySelector('dialog[open]') && !el!.closest('dialog'))
+        )
+          return
+        const r = el!.getBoundingClientRect()
+        const width = Math.min(292, window.innerWidth - 24)
+        const side = r.right + width + 24 < window.innerWidth ? r.right + 12 : r.left - width - 12
+        const x = side > 8 ? side : Math.max(12, Math.min(window.innerWidth - width - 12, r.left))
+        const y = Math.max(10, Math.min(window.innerHeight - 300, r.top + (r.height - 196) / 2))
+        set({ x, y, host: el!.closest('dialog') ?? document.body })
+      }, 230)
+    }
+    button.addEventListener('pointerenter', wait)
+    button.addEventListener('focus', wait)
+    for (const name of ['pointerleave', 'blur', 'pointerdown', 'keydown'])
+      button.addEventListener(name, clear)
+    return () => {
+      window.clearTimeout(timer)
+      button.removeEventListener('pointerenter', wait)
+      button.removeEventListener('focus', wait)
+      for (const name of ['pointerleave', 'blur', 'pointerdown', 'keydown'])
+        button.removeEventListener(name, clear)
+    }
+  }, [])
+  useEffect(() => {
+    if (!where) return
+    const clear = () => set(null)
+    window.addEventListener('scroll', clear, true)
+    window.addEventListener('resize', clear)
+    window.addEventListener('keydown', clear)
+    return () => {
+      window.removeEventListener('scroll', clear, true)
+      window.removeEventListener('resize', clear)
+      window.removeEventListener('keydown', clear)
+    }
+  }, [where])
+  return { root, where }
+}
+export function CardFace({ card: c, cost }: { card: Card; cost?: number }) {
+  const { modern, world } = useContext(CardContext)
+  const { root, where } = usePeek()
+  const isLegend = modern && legendary(c)
+  const generic = (cost ?? c.cost) - (modern ? pips(c) : 0)
+  const text = printed(c, modern)
+  const type = typeLabel(c, modern)
+  const isLand = modern && c.art === 23
+  return (
+    <span
+      ref={root}
+      className={'card-face ' + c.rarity + (isLegend ? ' gilded' : '')}
+      style={{ '--school': hues[c.school] } as CSSProperties}
+    >
       <span className="portrait">
         <Art card={c} />
       </span>
-      <span className={'cost ' + (cost != null && cost !== c.cost ? 'discount' : '')}>
-        {cost ?? c.cost}
+      <span
+        className={'payment-seal ' + (cost != null && cost !== c.cost ? 'discount' : '')}
+        aria-label={modern ? costLabel(c) : generic + ' mana'}
+      >
+        {generic > 0 && <b>{generic}</b>}
+        {modern &&
+          Array.from({ length: isLand ? 1 : pips(c) }, (_, i) => (
+            <i key={i}>
+              <SchoolIcon school={c.school} />
+            </i>
+          ))}
       </span>
-      <span className="school">
-        <SchoolIcon school={c.school} />
-      </span>
+      {!modern && (
+        <span className="school">
+          <SchoolIcon school={c.school} />
+        </span>
+      )}
+      {isLegend && (
+        <span className="legend-stamp">
+          <Crown />
+        </span>
+      )}
       <span className="card-frame">
-        <strong className={c.name.length > 22 ? 'long-name' : ''}>{c.name}</strong>
-        <span className="kind">
+        <strong className={c.name.length > 19 ? 'long-name' : ''}>{c.name}</strong>
+        <span className={'kind ' + (isLegend ? 'regal' : '')}>
           <i />
-          {c.kind}
+          {type}
           <i />
         </span>
-        <span
-          className={'card-text ' + (c.keyword ? 'ability' : c.kind === 'creature' ? 'flavor' : 'effect')}
-        >
-          {c.keyword ? <b>{c.keyword}</b> : c.text}
-        </span>
+        {text ? (
+          <span
+            className={
+              'card-text ' + (text.length > 42 ? 'dense' : c.kind === 'creature' ? 'ability' : 'effect')
+            }
+          >
+            {text}
+          </span>
+        ) : (
+          <span className="card-text flavor">{flavor(c, world)}</span>
+        )}
         <span className="rarity">
           <Gem />
+          {isLand ? 'Basic' : c.rarity}
         </span>
         {c.kind === 'creature' && (
           <span className="stats">
@@ -126,6 +291,14 @@ export function CardFace({ card: c, cost }: { card: Card; cost?: number }) {
           </span>
         )}
       </span>
+      {where &&
+        createPortal(
+          <span role="tooltip" className="card-peek" style={{ top: where.y, left: where.x }}>
+            <strong>{c.name}</strong>
+            <CardNotes card={c} modern={modern} world={world} />
+          </span>,
+          where.host,
+        )}
     </span>
   )
 }
@@ -144,7 +317,11 @@ export function Modal({
   useEffect(() => {
     const dlg = ref.current!
     dlg.showModal()
-    return () => dlg.close()
+    chime('open')
+    return () => {
+      dlg.close()
+      chime('close')
+    }
   }, [])
   return createPortal(
     <dialog
@@ -183,30 +360,36 @@ export function Detail({
   close: () => void
   children?: ReactNode
 }) {
+  const { modern, world } = useContext(CardContext)
   return (
     <Modal title={card.name} close={close}>
       <div className="inspect">
         <CardFace card={card} />
       </div>
-      <div className="row center meta">
-        <SchoolIcon school={card.school} />
-        {card.school} · {card.rarity} {card.kind}
-      </div>
-      {card.keyword && (
-        <p>
-          <b>{card.keyword}.</b> {KEYWORDS[card.keyword]}
-        </p>
-      )}
+      <CardNotes card={card} modern={modern} world={world} />
       {children}
     </Modal>
   )
 }
 export function Rule({ world }: { world: World }) {
+  const { modern } = useContext(CardContext)
+  const rule =
+    modern && world.rule === 'tide'
+      ? 'Draw an extra card when you play your third or sixth land.'
+      : modern && world.rule === 'echo'
+        ? 'When you play a second nonland card of a school in one turn, draw a card. Once per school.'
+        : world.ruleText
   return (
     <div className="rule">
       <Sparkles size={22} />
       <p>
-        <b>{world.ruleName}.</b> {world.ruleText}
+        <b>{world.ruleName}.</b> {rule}
+        {world.rule === 'mist' && (
+          <span className="veil-guide">
+            <b>Shield</b> prevents the next hit, then breaks. Two shielded creatures can clash and both
+            survive.
+          </span>
+        )}
       </p>
     </div>
   )
@@ -248,16 +431,39 @@ export function CardRow({
   click: () => void
   selected?: boolean
 }) {
+  const { modern } = useContext(CardContext)
   return (
     <button className={'card-row ' + (selected ? 'on' : '')} onClick={click}>
       <span className="mini">
         <Art card={card} />
       </span>
-      <b>{card.cost}</b>
+      <b title={modern ? costLabel(card) : undefined}>{card.cost || '–'}</b>
       <SchoolIcon school={card.school} />
       <span>{card.name}</span>
-      <small>{card.kind === 'creature' ? card.power + ' / ' + card.health : 'Spell'}</small>
+      <small>
+        {card.kind === 'creature' ? card.power + ' / ' + card.health : modern ? cardType(card) : 'Spell'}
+      </small>
       <ChevronRight size={16} />
     </button>
   )
+}
+
+export const CardContext = createContext<{ modern: boolean; world?: World | null }>({ modern: true })
+export function keywordName(k: Keyword) {
+  return k === 'Guard' ? 'Reach' : k === 'Venom' ? 'Deathtouch' : k === 'Lifesteal' ? 'Lifelink' : k
+}
+export function keywordText(k: Keyword) {
+  return KEYWORDS[k].replace('Guard', 'Reach')
+}
+export function costLabel(c: Card) {
+  if (cardType(c) === 'Land') return 'Land · free'
+  const colored = pips(c)
+  return colored + ' ' + c.school + (c.cost > colored ? ' + ' + (c.cost - colored) + ' any' : '')
+}
+export function cardRules(c: Card, modern = true) {
+  const type = cardType(c)
+  const ability = c.keyword ? keywordName(c.keyword) + ' · ' + keywordText(c.keyword) : ''
+  const base =
+    c.kind === 'creature' ? ability : modern && ['Artifact', 'Enchantment'].includes(type) ? '' : c.text
+  return [base, modern ? trait(c) : ''].filter(Boolean).join(' ')
 }

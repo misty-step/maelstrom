@@ -4,7 +4,7 @@ import { act, createRoom, joinRoom, view } from './engine'
 import type { Room, Action } from './engine'
 import { createWorld } from './generation'
 import { FEATURED_ID, featuredWorld } from './featured'
-import type { World } from './world'
+import { SCHOOLS, type World } from './world'
 
 interface Env {
   DB: D1Database
@@ -306,7 +306,15 @@ function parseAction(input: unknown): Action {
       if (Number.isInteger(action.index)) return action
       break
     case 'deck':
-      if (Array.isArray(action.indices) && action.indices.every(Number.isInteger)) return action
+      if (
+        Array.isArray(action.indices) &&
+        action.indices.every(Number.isInteger) &&
+        (action.lands === undefined ||
+          (Array.isArray(action.lands) &&
+            action.lands.length === 17 &&
+            action.lands.every((s) => SCHOOLS.includes(s))))
+      )
+        return action
       break
     case 'cast':
       if (Number.isInteger(action.index) && (action.target == null || typeof action.target === 'string'))

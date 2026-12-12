@@ -104,14 +104,19 @@ export async function playthrough(origin: string) {
       results.map((s, i) => (s.version === version ? s : clients[i].table(code))),
     )
   }
-  for (let n = 0; n < 30; n++) {
+  for (let n = 0; n < 45; n++) {
     await advance(
       snapshots.map(({ view }) => {
         assert.equal(view.stage, 'draft')
-        assert.equal(view.pack.length, 10 - (n % 10))
+        assert.equal(view.pack.length, 15 - (n % 15))
         assert.equal(view.pool.length, n)
+        if (n % 15 === 0) {
+          assert.ok(['rare', 'mythic'].includes(view.pack[0].rarity))
+          assert.ok(view.pack.slice(1, 4).every((c) => c.rarity === 'uncommon'))
+          assert.ok(view.pack.slice(4).every((c) => c.rarity === 'common'))
+        }
         assert.ok(view.players.every((p) => !('pool' in p) && !('pack' in p)))
-        return { type: 'pick', index: draftChoice(view.pack, view.pool, world.rule) }
+        return { type: 'pick', index: draftChoice(view.pack, view.pool, world.rule, view.edition) }
       }),
     )
     if (n === 0) await a.act(first, { type: 'pick', index: 0 }, 409)
@@ -119,8 +124,8 @@ export async function playthrough(origin: string) {
   await advance(
     snapshots.map(({ view }) => {
       assert.equal(view.stage, 'build')
-      assert.equal(view.pool.length, 30)
-      assert.equal(view.recommended.length, 20)
+      assert.equal(view.pool.length, 45)
+      assert.equal(view.recommended.length, 23)
       return { type: 'deck', indices: view.recommended }
     }),
   )
@@ -153,7 +158,7 @@ export async function playthrough(origin: string) {
   assert.deepEqual(archive.world, world)
   const redraft = await b.call<Snapshot>('rooms', { solo: true, worldId: world.id })
   assert.deepEqual(redraft.view.world, world)
-  assert.equal(redraft.view.pack.length, 10)
+  assert.equal(redraft.view.pack.length, 15)
   assert.notEqual(redraft.code, code)
   const remix = await a.call<Snapshot>('rooms', { solo: true, remixIds: [world.id] })
   assert.notEqual(remix.view.world!.id, world.id)
@@ -162,7 +167,7 @@ export async function playthrough(origin: string) {
   return {
     players: 2,
     world: world.name,
-    simultaneousPicks: 30,
+    simultaneousPicks: 45,
     casts,
     moves,
     turns: last.view.battle!.turn,

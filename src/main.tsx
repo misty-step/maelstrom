@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useContext } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   BookOpen,
@@ -31,13 +31,28 @@ import '@fontsource/alegreya-sans/latin-500.css'
 import '@fontsource/alegreya-sans/latin-700.css'
 import './style.css'
 import './cards.css'
-import { Sigil, Ornament, Modal, Rule, CardFace, Detail, CardRow, coverArt } from './ui'
+import './folio.css'
+import { showcase, cardType, legendary } from './edition'
+import {
+  Sigil,
+  Ornament,
+  Modal,
+  Rule,
+  CardFace,
+  Detail,
+  CardRow,
+  coverArt,
+  CardContext,
+  cardRules,
+  keywordName,
+  keywordText,
+} from './ui'
 import { Lobby, Bracket, Draft, Builder, Result } from './Table'
 import { Battle } from './Battle'
-import { awaken, chime, soundOn, toggleAudio } from './audio'
+import { listenForAudio, chime, soundOn, toggleAudio } from './audio'
 import type { View, Action } from './engine'
 import { featuredName, FEATURED_ID, featuredSeed } from './featured'
-import { KEYWORDS, type World, type Card } from './world'
+import { KEYWORDS, type Keyword, type World, type Card } from './world'
 import type { User } from './auth'
 type Account = {
   user: User | null
@@ -125,7 +140,7 @@ function Lights() {
     </div>
   )
 }
-function How() {
+function How({ modern = true }: { modern?: boolean }) {
   return (
     <div className="instructions">
       <h3>Draft a world</h3>
@@ -133,32 +148,73 @@ function How() {
         Play solo against a bot or gather up to eight players. Each player can suggest an idea. Your world
         has a special rule that shapes every duel.
       </p>
-      <p>
-        Take one card at a time from three packs of ten. The rest pass around the table. Pick 20 of your
-        30 cards for the duel. Look for a mix of costs and at least a dozen creatures.
-      </p>
-      <h3>Cast and attack</h3>
-      <p>
-        Bring your rival from 18 life to zero. Your mana refills and grows by one each turn, up to ten.
-        The second player gets a bonus mana on their first two turns. Empty deck? Each missed draw hurts
-        more.
-      </p>
-      <p>
-        Play creatures and spells, then choose attackers and end your turn. Creatures usually wait a turn
-        to attack. Keep some ready to defend. Two creatures of the same school discount its cards by one,
-        down to one.
-      </p>
+      {modern ? (
+        <>
+          <p>
+            Draft three packs of 15. Each pack begins with a rare or mythic, then three uncommons and
+            eleven commons. Choose one and pass the pack. Open Picks to plan your deck as you go.
+          </p>
+          <p>
+            Bring 23 picks and 17 lands. Choose two main schools, aim for about 15 creatures and keep some
+            low-cost plays. You can adjust your lands in the deck builder.
+          </p>
+          <h3>Read the cost</h3>
+          <p>
+            Play one land from your hand each turn for free. It supplies one mana immediately and
+            refreshes at the start of your next turn. Every colored symbol needs a matching land. The
+            number is extra mana of any school.
+          </p>
+          <p>
+            For example, a 2 and two Ember symbols cost four mana total. At least two lands must be Ember.
+            Payment is automatic.
+          </p>
+          <h3>Cast and attack</h3>
+          <p>
+            Both players start at 20 life with seven cards, including three lands. The first player skips
+            their first draw. The second player draws twice on their first turn. Later turns begin with
+            one draw. An empty deck deals increasing damage on missed draws.
+          </p>
+          <p>
+            Play creatures, sorceries and lasting artifacts or enchantments on your turn. Instants can
+            also be cast while defending. Legendary creatures strengthen your other creatures. Legendary
+            sorceries reward playing more of their school first.
+          </p>
+        </>
+      ) : (
+        <>
+          <p>
+            This is a first-edition table. Draft three packs of ten. Pick 20 of your 30 cards for the
+            duel. New tables use 15-card packs and colored lands.
+          </p>
+          <h3>Cast and attack</h3>
+          <p>
+            Bring your rival from 18 life to zero. Mana grows automatically up to ten. The second player
+            receives 1 bonus mana on each of their first two turns. Two creatures of the same school
+            discount its cards by one, down to one.
+          </p>
+        </>
+      )}
       <h3>Defend</h3>
       <p>
-        Spend leftover mana on spells as you defend. Pair each attacker with a ready blocker, or take the
-        hit. The left number is damage and the right is health. Survivors heal at the end of the turn.
+        Attackers spend their next chance to block unless they have Vigilance. Pair a ready defender with
+        an attacker to intercept it. Creatures deal their power to each other at the same time. A creature
+        that takes damage equal to its health dies. Survivors heal at the end of the turn.
+      </p>
+      <p>
+        Shield cancels the entire first hit and breaks. Two creatures with Shield can block and both
+        survive. Frozen creatures can neither attack nor block.
       </p>
       <h3>Abilities</h3>
-      {Object.entries(KEYWORDS).map(([word, def]) => (
-        <p key={word}>
-          <b>{word}.</b> {def}
+      {(Object.keys(KEYWORDS) as Keyword[]).map((k) => (
+        <p key={k}>
+          <b>{keywordName(k)}.</b> {keywordText(k)}
         </p>
       ))}
+      <h3>Keyboard</h3>
+      <p>
+        During the draft, use the arrows to choose, Enter to lock, I to inspect and P for picks. In a
+        duel, H opens your hand, A selects attackers, and L opens the log.
+      </p>
       <p>
         In groups, the last duelist standing wins the tournament. Each round starts once all the other
         duels are over.
@@ -307,6 +363,38 @@ function Inspirations({ world }: { world: World }) {
     </details>
   )
 }
+function SetLibrary({ world, inspect }: { world: World; inspect: (c: Card) => void }) {
+  const [search, filter] = useState('')
+  const { modern } = useContext(CardContext)
+  const matches = world.cards.filter((c) =>
+    [
+      c.name,
+      c.school,
+      c.rarity,
+      modern ? cardType(c) : c.kind,
+      cardRules(c, modern),
+      modern && legendary(c) ? 'legendary' : '',
+    ]
+      .join(' ')
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()),
+  )
+  return (
+    <div className="set-library">
+      <h3>{matches.length} cards</h3>
+      <input
+        type="search"
+        value={search}
+        placeholder="Find a card, school or ability"
+        aria-label="Search this set"
+        onChange={(e) => filter(e.target.value)}
+      />
+      {matches.map((c) => (
+        <CardRow key={c.id} card={c} click={() => inspect(c)} />
+      ))}
+    </div>
+  )
+}
 function App() {
   const [me, setMe] = useState<Account>(empty),
     [game, setGame] = useState<Game | null>(null),
@@ -327,9 +415,21 @@ function App() {
   const inFlight = useRef(false),
     v = game?.view,
     world = v?.world
+  // Distinguish advancing from an open table from returning to an existing duel.
+  const [watching, watch] = useState('')
+  const [lastTable, follow] = useState('')
+  useEffect(() => {
+    follow(v?.code ?? '')
+  }, [v?.code])
+  const fightKey = v?.battle ? v.code + '-' + v.round + '-' + v.battle.foe.id : ''
+  const modern = !v || v.edition === 2
   const account = me.user,
     guest = !!account?.guest,
-    playing = v?.stage === 'battle' && v.battle && !v.battle.winner
+    playing = !!v?.battle && (!v.battle.winner || watching === fightKey)
+  useEffect(() => {
+    if (v?.battle && !v.battle.winner) watch(fightKey)
+    else if (!v?.battle) watch('')
+  }, [fightKey, v?.battle?.winner])
   const current = me.rooms.filter((r) => r.phase !== 'complete')
 
   const isReveal = !!(
@@ -355,10 +455,10 @@ function App() {
       return () => clearTimeout(t)
     }
   }, [notice])
+  useEffect(listenForAudio, [])
   useEffect(() => {
-    document.addEventListener('pointerdown', awaken)
-    return () => document.removeEventListener('pointerdown', awaken)
-  }, [])
+    if (err || offline) chime('error')
+  }, [err, offline])
   useEffect(() => {
     let live = true
     const load = async () => {
@@ -407,12 +507,9 @@ function App() {
         if (!live || inFlight.current) return
         disconnected(false)
         if ('view' in next) {
-          if (next.view.stage !== game!.view.stage) chime('reveal')
-          else if (
-            next.view.battle?.priority === next.view.me ||
-            (!game!.view.pack.length && next.view.pack.length)
-          )
-            chime('turn')
+          if (next.view.stage !== game!.view.stage && next.view.stage !== 'complete') chime('reveal')
+          else if (!game!.view.pack.length && next.view.pack.length) chime('deal')
+          else if (next.view.stage === 'lobby') chime('pick')
           setGame((last) => (last?.code === next.code && last.version < next.version ? next : last))
         }
       } catch {
@@ -431,7 +528,7 @@ function App() {
   }, [game])
   useEffect(() => {
     window.scrollTo(0, 0)
-    if (v?.stage === 'build' || v?.stage === 'battle') {
+    if (v?.stage === 'build' || v?.stage === 'battle' || v?.stage === 'complete') {
       see(null)
       open(null)
     }
@@ -495,7 +592,6 @@ function App() {
     setup(p)
     write('')
     open('play')
-    chime()
   }
   function submit() {
     void task(async () => {
@@ -512,17 +608,10 @@ function App() {
         version: game.version,
         seq: game.view.seq,
       })
-      if (next.view.stage !== game.view.stage) chime('reveal')
-      else
-        chime(
-          (action.type === 'attack' && action.attackers.length) || action.type === 'block'
-            ? 'clash'
-            : action.type === 'cast'
-              ? 'cast'
-              : action.type === 'pick'
-                ? 'pick'
-                : 'soft',
-        )
+      if (next.view.stage !== game.view.stage && next.view.stage !== 'complete') chime('reveal')
+      else if (action.type === 'pick')
+        chime(next.view.pick === 1 && next.view.pack.length ? 'deal' : 'pick')
+      else if (action.type === 'idea' || action.type === 'bot') chime('soft')
       setGame(next)
       disconnected(false)
     }, action.type === 'start')
@@ -579,580 +668,599 @@ function App() {
         ? me.worlds.find((w) => w.id === plan.worldId)?.title || world?.name || 'Saved world'
         : null
   return (
-    <div className={'shell ' + (playing ? 'in-duel' : game ? 'in-table' : 'on-title')}>
-      <div className="scenery" />
-      {!playing && <Lights />}
-      <header className="bar">
-        {v ? (
-          <>
-            <button className="icon" onClick={() => open('menu')} aria-label="Game menu">
-              <ArrowLeft />
-            </button>
-            <button className="world-name" onClick={() => open(world ? 'rule' : 'help')}>
-              {world?.name || 'Wild Magic'}
-              <BookOpen size={18} />
-            </button>
-            <div className="row tools">
-              <button className="icon help" aria-label="How to play" onClick={() => open('help')}>
-                <HelpCircle />
+    <CardContext.Provider
+      value={{ modern: page === 'world' || modern, world: page === 'world' ? book : world }}
+    >
+      <div className={'shell ' + (playing ? 'in-duel' : game ? 'in-table' : 'on-title')}>
+        <div className="scenery" />
+        {!playing && <Lights />}
+        <header className="bar">
+          {v ? (
+            <>
+              <button className="icon" onClick={() => open('menu')} aria-label="Game menu">
+                <ArrowLeft />
               </button>
-              {tools}
-            </div>
-          </>
-        ) : (
-          <>
-            <button className="link manual" onClick={() => open('help')}>
-              <BookOpen /> How to play
-            </button>
-            <div className="row tools">{tools}</div>
-          </>
-        )}
-      </header>
-      {nowhere ? (
-        <div className="page-center">
-          <div className="panel">
-            <Sigil />
-            <h1>Lost in the wilds</h1>
-            <p>This path ends here.</p>
-            <button className="btn primary" onClick={home}>
-              Return home
-            </button>
-          </div>
-        </div>
-      ) : !v ? (
-        <main className="title-page">
-          <div className="title-body">
-            <div className="crest">
-              <Ornament />
-            </div>
-            <h1 className="wordmark">
-              <span>Wild</span>
-              <span>Magic</span>
-            </h1>
-            <p className="subtitle">A new world in every draft.</p>
-            <div className="start-actions">
-              {current.length > 0 && (
-                <button className="btn resume" onClick={() => open('games')}>
-                  <Play />
-                  Resume game <ChevronRight />
-                </button>
-              )}
-              <button
-                className="btn primary large"
-                disabled={!loaded || busy}
-                onClick={() => start({ solo: true })}
-              >
-                <Swords />
-                Play solo
+              <button className="world-name" onClick={() => open(world ? 'rule' : 'help')}>
+                {world?.name || 'Wild Magic'}
+                <BookOpen size={18} />
               </button>
-              <button
-                className="btn large"
-                disabled={!loaded || busy}
-                onClick={() => start({ solo: false })}
-              >
-                <Users />
-                Play with friends
-              </button>
-              <div className="title-links">
-                <button
-                  className="link"
-                  onClick={() => {
-                    invite('')
-                    open('join')
-                  }}
-                >
-                  <KeyRound />
-                  Join by code
+              <div className="row tools">
+                <button className="icon help" aria-label="How to play" onClick={() => open('help')}>
+                  <HelpCircle />
                 </button>
-                <i />
-                <button className="link" onClick={archive}>
-                  <LibraryBig />
-                  My worlds
-                </button>
+                {tools}
               </div>
+            </>
+          ) : (
+            <>
+              <button className="link manual" onClick={() => open('help')}>
+                <BookOpen /> How to play
+              </button>
+              <div className="row tools">{tools}</div>
+            </>
+          )}
+        </header>
+        {nowhere ? (
+          <div className="page-center">
+            <div className="panel">
+              <Sigil />
+              <h1>Lost in the wilds</h1>
+              <p>This path ends here.</p>
+              <button className="btn primary" onClick={home}>
+                Return home
+              </button>
             </div>
           </div>
-        </main>
-      ) : game && tableProps ? (
-        <div className={'table-stage stage-' + v.stage}>
-          {v.stage === 'lobby' ? (
-            <Lobby {...tableProps} sourceTitle={game.sourceTitle} redraft={game.redraft} />
-          ) : isReveal && world ? (
-            <div className="page-center">
-              <section className="panel reveal">
-                <div className="reveal-fan">
-                  {[v.pack[1], v.pack[0], v.pack[2]].filter(Boolean).map((c) => (
-                    <span key={c.id}>
-                      <CardFace card={c} />
-                    </span>
-                  ))}
-                </div>
-                <h1>{world.name}</h1>
-                <p className="lore">{world.lore}</p>
-                <Rule world={world} />
+        ) : !v ? (
+          <main className="title-page">
+            <div className="title-body">
+              <div className="crest">
+                <Ornament />
+              </div>
+              <h1 className="wordmark">
+                <span>Wild</span>
+                <span>Magic</span>
+              </h1>
+              <p className="subtitle">A new world in every draft.</p>
+              <div className="start-actions">
+                {current.length > 0 && (
+                  <button className="btn resume" onClick={() => open('games')}>
+                    <Play />
+                    Resume game <ChevronRight />
+                  </button>
+                )}
                 <button
                   className="btn primary large"
-                  onClick={() => {
-                    try {
-                      sessionStorage.setItem('seen-' + game.code, 'yes')
-                    } catch {}
-                    reveal(game.code)
-                    chime('reveal')
-                  }}
+                  disabled={!loaded || busy}
+                  onClick={() => start({ solo: true })}
                 >
-                  <Sparkles />
-                  Open first pack
+                  <Swords />
+                  Play solo
                 </button>
-              </section>
+                <button
+                  className="btn large"
+                  disabled={!loaded || busy}
+                  onClick={() => start({ solo: false })}
+                >
+                  <Users />
+                  Play with friends
+                </button>
+                <div className="title-links">
+                  <button
+                    className="link"
+                    onClick={() => {
+                      invite('')
+                      open('join')
+                    }}
+                  >
+                    <KeyRound />
+                    Join by code
+                  </button>
+                  <i />
+                  <button className="link" onClick={archive}>
+                    <LibraryBig />
+                    My worlds
+                  </button>
+                </div>
+              </div>
             </div>
-          ) : v.stage === 'draft' ? (
-            <Draft {...tableProps} />
-          ) : v.stage === 'build' ? (
-            <Builder {...tableProps} />
-          ) : playing ? (
-            <Battle {...tableProps} showBracket={() => open('bracket')} />
-          ) : (
-            <Result
-              v={v}
-              guest={guest}
-              save={sign}
-              home={home}
-              redraft={() => start({ solo: true, worldId: world?.id })}
-            />
-          )}
-        </div>
-      ) : null}
-      {page === 'menu' && (
-        <Modal title="Game menu" close={close}>
-          <p>Table {v?.code} · Progress saved</p>
-          <button className="btn full primary" onClick={close}>
-            Continue playing
-          </button>
-          <button className="btn full" onClick={() => open('help')}>
-            How to play
-          </button>
-          {world && (
-            <button className="btn full" onClick={() => open('rule')}>
-              World rule
-            </button>
-          )}
-          {v?.bracket.length ? (
-            <button className="btn full" onClick={() => open('bracket')}>
-              Tournament
-            </button>
-          ) : null}
-          <button className="link full" onClick={home}>
-            Save and return to menu
-          </button>
-        </Modal>
-      )}
-      {page === 'bracket' && v && (
-        <Modal title="Tournament" close={close}>
-          <Bracket v={v} />
-        </Modal>
-      )}
-      {page === 'rule' && world && (
-        <Modal title={world.name} close={close}>
-          <p className="lore">{world.lore}</p>
-          <Rule world={world} />
-          <Inspirations world={world} />
-          <p>Control two creatures from one school to pay one less mana for that school’s cards.</p>
-          <button className="btn full" onClick={() => open('help')}>
-            How to play
-          </button>
-        </Modal>
-      )}
-      {page === 'help' && (
-        <Modal title="How to play" close={close}>
-          <How />
-        </Modal>
-      )}
-      {(page === 'login' || page === 'signup') && (
-        <Modal title={page === 'signup' ? 'Create account' : 'Welcome back'} close={close}>
-          {error}
-          <AccountForm
-            mode={page}
-            switchTo={open}
-            guest={guest}
-            busy={busy}
-            submit={(name, password) =>
-              void task(async () => {
-                const a = await api<Account>(page, { name, password })
-                setMe(a)
-                open(null)
-                if (game && a.user?.id !== v?.me) {
-                  setGame(null)
-                  history.replaceState(null, '', '/')
-                }
-                msg('Welcome, ' + a.user!.name + '.')
-                chime('pick')
-                if (query('join') && !game) open('join')
-              })
-            }
-          />
-        </Modal>
-      )}
-      {page === 'recovery-code' && account && (
-        <Modal title="Recovery code" close={close}>
-          {error}
-          <Recovery
-            account={account}
-            busy={busy}
-            done={() => open('account')}
-            issue={(password, display) =>
-              void task(async () => {
-                const { code } = await api<{ code: string }>('recovery-code', { password })
-                setMe((m) => ({ ...m, user: { ...account, hasRecovery: true } }))
-                display(code)
-              })
-            }
-          />
-        </Modal>
-      )}
-      {page === 'recover' && (
-        <Modal title="Reset password" close={close}>
-          {error}
-          <form
-            className="auth"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const fields = new FormData(e.currentTarget)
-              void task(async () => {
-                const recovered = await api<Account>('recover', Object.fromEntries(fields))
-                setMe(recovered)
-                setGame(null)
-                open(null)
-                history.replaceState(null, '', '/')
-                msg('Password changed. Save a new recovery code from your account.')
-              })
-            }}
-          >
-            <p>Your saved code works once. Resetting your password signs out your other devices.</p>
-            <label>
-              Player name
-              <input
-                name="name"
-                autoComplete="username"
-                autoCapitalize="none"
-                required
-                minLength={3}
-                maxLength={24}
+          </main>
+        ) : game && tableProps ? (
+          <div className={'table-stage stage-' + v.stage}>
+            {v.stage === 'lobby' ? (
+              <Lobby {...tableProps} sourceTitle={game.sourceTitle} redraft={game.redraft} />
+            ) : isReveal && world ? (
+              <div className="page-center">
+                <section className="panel reveal">
+                  <div className="reveal-fan">
+                    {showcase(world).map((c) => (
+                      <button key={c.id} aria-label={'Inspect ' + c.name} onClick={() => see(c)}>
+                        <CardFace card={c} />
+                      </button>
+                    ))}
+                  </div>
+                  <h1>{world.name}</h1>
+                  <p className="lore">{world.lore}</p>
+                  <Rule world={world} />
+                  <button
+                    className="btn primary large"
+                    onClick={() => {
+                      try {
+                        sessionStorage.setItem('seen-' + game.code, 'yes')
+                      } catch {}
+                      reveal(game.code)
+                      chime('deal')
+                    }}
+                  >
+                    <Sparkles />
+                    Open first pack
+                  </button>
+                  <button className="link examine" onClick={() => open('rule')}>
+                    <BookOpen size={18} />
+                    Explore all {world.cards.length} cards
+                  </button>
+                </section>
+              </div>
+            ) : v.stage === 'draft' ? (
+              <Draft {...tableProps} />
+            ) : v.stage === 'build' ? (
+              <Builder {...tableProps} />
+            ) : playing ? (
+              <Battle
+                key={fightKey}
+                fresh={lastTable === v.code}
+                {...tableProps}
+                showBracket={() => open('bracket')}
+                onSettled={() => watch('')}
               />
-            </label>
-            <label>
-              Recovery code
-              <input
-                name="code"
-                autoComplete="off"
-                required
-                minLength={30}
-                maxLength={64}
-                spellCheck={false}
+            ) : (
+              <Result
+                v={v}
+                guest={guest}
+                save={sign}
+                home={home}
+                redraft={() => start({ solo: true, worldId: world?.id })}
               />
-            </label>
-            <label>
-              New password
-              <input
-                name="password"
-                type="password"
-                required
-                autoComplete="new-password"
-                minLength={8}
-                maxLength={128}
-              />
-            </label>
-            <button className="btn primary" disabled={busy}>
-              Reset and sign in
+            )}
+          </div>
+        ) : null}
+        {page === 'menu' && (
+          <Modal title="Game menu" close={close}>
+            <p>Table {v?.code} · Progress saved</p>
+            <button className="btn full primary" onClick={close}>
+              Continue playing
             </button>
-            <button type="button" className="link" onClick={() => open('login')}>
-              Back to sign in
+            <button className="btn full" onClick={() => open('help')}>
+              How to play
             </button>
-          </form>
-        </Modal>
-      )}
-      {page === 'account' && account && (
-        <Modal title={account.name} close={close}>
-          <p>Your games and worlds are saved to this account.</p>
-          {error}
-          <button className="btn full" onClick={archive}>
-            <LibraryBig />
-            My worlds
-          </button>
-          <button className="btn full" onClick={() => open('recovery-code')}>
-            <KeyRound />
-            {account.hasRecovery ? 'Replace recovery code' : 'Create recovery code'}
-          </button>
-          <button
-            className="link full"
-            disabled={busy}
-            onClick={() =>
-              void task(async () => {
-                await api('logout', {})
-                setMe(empty)
-                setGame(null)
-                open(null)
-                history.replaceState(null, '', '/')
-              })
-            }
-          >
-            <LogOut />
-            Sign out
-          </button>
-        </Modal>
-      )}
-      {page === 'join' && (
-        <Modal title="Join a table" close={close}>
-          <form
-            className="auth"
-            onSubmit={(e) => {
-              e.preventDefault()
-              void task(async () => {
-                await ensure()
-                enter(await api<Game>('rooms/' + encodeURIComponent(code) + '/join', {}))
-              })
-            }}
-          >
-            <label>
-              Six-character invite code
-              <input
-                placeholder="ABC234"
-                value={code}
-                onChange={(e) =>
-                  invite(
-                    e.target.value
-                      .toUpperCase()
-                      .replace(/[^A-Z2-9]/g, '')
-                      .slice(0, 6),
-                  )
-                }
-                autoComplete="off"
-                maxLength={6}
-              />
-            </label>
-            {error}
-            <button className="btn primary full" disabled={!/^[A-Z2-9]{6}$/.test(code) || busy}>
-              Join table
-            </button>
-            {!account && (
-              <button type="button" className="link full" onClick={sign}>
-                Sign in first
+            {world && (
+              <button className="btn full" onClick={() => open('rule')}>
+                World rule
               </button>
             )}
-          </form>
-        </Modal>
-      )}
-      {page === 'play' && (
-        <Modal
-          title={
-            base
-              ? (plan.worldId === FEATURED_ID ? 'Draft ' : 'Redraft ') + base
-              : plan.remixIds
-                ? 'Remix worlds'
-                : plan.solo
-                  ? 'Solo draft'
-                  : 'Play with friends'
-          }
-          close={close}
-        >
-          <form
-            className="auth"
-            onSubmit={(e) => {
-              e.preventDefault()
-              submit()
-            }}
-          >
-            <p className="intro">
-              {plan.solo
-                ? 'Draft three packs, build a 20-card deck and face a rival mage.'
-                : 'Invite up to seven friends. Draft together, then duel for the crown.'}
-            </p>
-            {plan.worldId === FEATURED_ID && (
-              <div className="observatory">
-                <p>
-                  A star-whale swallowed the moon. Now the astronomers search the flooded sky by the light
-                  of a thousand drifting jellyfish.
-                </p>
-              </div>
-            )}
-            {(base || plan.remixIds) && (
-              <div className="filters center">
-                {[true, false].map((s) => (
-                  <button
-                    key={String(s)}
-                    type="button"
-                    aria-pressed={plan.solo === s}
-                    onClick={() => setup({ ...plan, solo: s })}
-                  >
-                    {s ? 'Solo' : 'With friends'}
-                  </button>
-                ))}
-              </div>
-            )}
-            {!base && (
-              <label>
-                What should this world hold? <small className="muted">Optional</small>
-                <textarea
-                  maxLength={160}
-                  rows={3}
-                  placeholder="Floating gardens, forgotten gods, a little mischief…"
-                  value={idea}
-                  onChange={(e) => write(e.target.value)}
-                />
-                <button
-                  className="link random"
-                  type="button"
-                  onClick={() => {
-                    const pool = prompts.filter((p) => p !== idea)
-                    write(pool[Math.floor(Math.random() * pool.length)])
-                  }}
-                >
-                  <Dices />
-                  Suggest an idea
-                </button>
-                <small className="idea-hint">
-                  Ideas are shared at the table and may be woven together by AI.
-                </small>
-              </label>
-            )}
-            {error}
-            <button className="btn primary full" disabled={busy}>
-              <Sparkles />
-              {plan.solo ? 'Start draft' : 'Create table'}
+            {v?.bracket.length ? (
+              <button className="btn full" onClick={() => open('bracket')}>
+                Tournament
+              </button>
+            ) : null}
+            <button className="link full" onClick={home}>
+              Save and return to menu
             </button>
-            {!base && !plan.remixIds && (
-              <button
-                type="button"
-                className="feature"
-                onClick={() => start({ solo: plan.solo, worldId: FEATURED_ID })}
-              >
-                <img alt="" src={coverArt(featuredSeed)} />
+          </Modal>
+        )}
+        {page === 'bracket' && v && (
+          <Modal title="Tournament" close={close}>
+            <Bracket v={v} />
+          </Modal>
+        )}
+        {page === 'rule' && world && (
+          <Modal title={world.name} close={close}>
+            <p className="lore">{world.lore}</p>
+            <Rule world={world} />
+            <Inspirations world={world} />
+            {modern ? (
+              <p>
+                Play a land from your hand each turn. Each colored symbol costs one matching mana. The
+                number costs additional mana of any school.
+              </p>
+            ) : (
+              <p>First edition · Two creatures from one school discount that school’s cards by one.</p>
+            )}
+            <button className="btn full" onClick={() => open('help')}>
+              How to play
+            </button>
+            <SetLibrary world={world} inspect={see} />
+          </Modal>
+        )}
+        {page === 'help' && (
+          <Modal title="How to play" close={close}>
+            <How modern={modern} />
+          </Modal>
+        )}
+        {(page === 'login' || page === 'signup') && (
+          <Modal title={page === 'signup' ? 'Create account' : 'Welcome back'} close={close}>
+            {error}
+            <AccountForm
+              mode={page}
+              switchTo={open}
+              guest={guest}
+              busy={busy}
+              submit={(name, password) =>
+                void task(async () => {
+                  const a = await api<Account>(page, { name, password })
+                  setMe(a)
+                  open(null)
+                  if (game && a.user?.id !== v?.me) {
+                    setGame(null)
+                    history.replaceState(null, '', '/')
+                  }
+                  msg('Welcome, ' + a.user!.name + '.')
+                  chime('pick')
+                  if (query('join') && !game) open('join')
+                })
+              }
+            />
+          </Modal>
+        )}
+        {page === 'recovery-code' && account && (
+          <Modal title="Recovery code" close={close}>
+            {error}
+            <Recovery
+              account={account}
+              busy={busy}
+              done={() => open('account')}
+              issue={(password, display) =>
+                void task(async () => {
+                  const { code } = await api<{ code: string }>('recovery-code', { password })
+                  setMe((m) => ({ ...m, user: { ...account, hasRecovery: true } }))
+                  display(code)
+                })
+              }
+            />
+          </Modal>
+        )}
+        {page === 'recover' && (
+          <Modal title="Reset password" close={close}>
+            {error}
+            <form
+              className="auth"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const fields = new FormData(e.currentTarget)
+                void task(async () => {
+                  const recovered = await api<Account>('recover', Object.fromEntries(fields))
+                  setMe(recovered)
+                  setGame(null)
+                  open(null)
+                  history.replaceState(null, '', '/')
+                  msg('Password changed. Save a new recovery code from your account.')
+                })
+              }}
+            >
+              <p>Your saved code works once. Resetting your password signs out your other devices.</p>
+              <label>
+                Player name
+                <input
+                  name="name"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  required
+                  minLength={3}
+                  maxLength={24}
+                />
+              </label>
+              <label>
+                Recovery code
+                <input
+                  name="code"
+                  autoComplete="off"
+                  required
+                  minLength={30}
+                  maxLength={64}
+                  spellCheck={false}
+                />
+              </label>
+              <label>
+                New password
+                <input
+                  name="password"
+                  type="password"
+                  required
+                  autoComplete="new-password"
+                  minLength={8}
+                  maxLength={128}
+                />
+              </label>
+              <button className="btn primary" disabled={busy}>
+                Reset and sign in
+              </button>
+              <button type="button" className="link" onClick={() => open('login')}>
+                Back to sign in
+              </button>
+            </form>
+          </Modal>
+        )}
+        {page === 'account' && account && (
+          <Modal title={account.name} close={close}>
+            <p>Your games and worlds are saved to this account.</p>
+            {error}
+            <button className="btn full" onClick={archive}>
+              <LibraryBig />
+              My worlds
+            </button>
+            <button className="btn full" onClick={() => open('recovery-code')}>
+              <KeyRound />
+              {account.hasRecovery ? 'Replace recovery code' : 'Create recovery code'}
+            </button>
+            <button
+              className="link full"
+              disabled={busy}
+              onClick={() =>
+                void task(async () => {
+                  await api('logout', {})
+                  setMe(empty)
+                  setGame(null)
+                  open(null)
+                  history.replaceState(null, '', '/')
+                })
+              }
+            >
+              <LogOut />
+              Sign out
+            </button>
+          </Modal>
+        )}
+        {page === 'join' && (
+          <Modal title="Join a table" close={close}>
+            <form
+              className="auth"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void task(async () => {
+                  await ensure()
+                  enter(await api<Game>('rooms/' + encodeURIComponent(code) + '/join', {}))
+                })
+              }}
+            >
+              <label>
+                Six-character invite code
+                <input
+                  placeholder="ABC234"
+                  value={code}
+                  onChange={(e) =>
+                    invite(
+                      e.target.value
+                        .toUpperCase()
+                        .replace(/[^A-Z2-9]/g, '')
+                        .slice(0, 6),
+                    )
+                  }
+                  autoComplete="off"
+                  maxLength={6}
+                />
+              </label>
+              {error}
+              <button className="btn primary full" disabled={!/^[A-Z2-9]{6}$/.test(code) || busy}>
+                Join table
+              </button>
+              {!account && (
+                <button type="button" className="link full" onClick={sign}>
+                  Sign in first
+                </button>
+              )}
+            </form>
+          </Modal>
+        )}
+        {page === 'play' && (
+          <Modal
+            title={
+              base
+                ? (plan.worldId === FEATURED_ID ? 'Draft ' : 'Redraft ') + base
+                : plan.remixIds
+                  ? 'Remix worlds'
+                  : plan.solo
+                    ? 'Solo draft'
+                    : 'Play with friends'
+            }
+            close={close}
+          >
+            <form
+              className="auth"
+              onSubmit={(e) => {
+                e.preventDefault()
+                submit()
+              }}
+            >
+              <p className="intro">
+                {plan.solo
+                  ? 'Draft three packs of 15, choose 23 cards and add 17 lands. Face a rival mage at 20 life.'
+                  : 'Invite up to seven friends. Draft together, then duel for the crown.'}
+              </p>
+              {plan.worldId === FEATURED_ID && (
+                <div className="observatory">
+                  <p>
+                    A star-whale swallowed the moon. Now the astronomers search the flooded sky by the
+                    light of a thousand drifting jellyfish.
+                  </p>
+                </div>
+              )}
+              {(base || plan.remixIds) && (
+                <div className="filters center">
+                  {[true, false].map((s) => (
+                    <button
+                      key={String(s)}
+                      type="button"
+                      aria-pressed={plan.solo === s}
+                      onClick={() => setup({ ...plan, solo: s })}
+                    >
+                      {s ? 'Solo' : 'With friends'}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {!base && (
+                <label>
+                  What should this world hold? <small className="muted">Optional</small>
+                  <textarea
+                    maxLength={160}
+                    rows={3}
+                    placeholder="Floating gardens, forgotten gods, a little mischief…"
+                    value={idea}
+                    onChange={(e) => write(e.target.value)}
+                  />
+                  <button
+                    className="link random"
+                    type="button"
+                    onClick={() => {
+                      const pool = prompts.filter((p) => p !== idea)
+                      write(pool[Math.floor(Math.random() * pool.length)])
+                    }}
+                  >
+                    <Dices />
+                    Suggest an idea
+                  </button>
+                  <small className="idea-hint">
+                    Ideas are shared at the table and may be woven together by AI.
+                  </small>
+                </label>
+              )}
+              {error}
+              <button className="btn primary full" disabled={busy}>
+                <Sparkles />
+                {plan.solo ? 'Start draft' : 'Create table'}
+              </button>
+              {!base && !plan.remixIds && (
+                <button
+                  type="button"
+                  className="feature"
+                  onClick={() => start({ solo: plan.solo, worldId: FEATURED_ID })}
+                >
+                  <img alt="" src={coverArt(featuredSeed)} />
+                  <span>
+                    <small>Featured world</small>
+                    {featuredName}
+                  </span>
+                  <ChevronRight />
+                </button>
+              )}
+              {!plan.solo && (
+                <button type="button" className="link full" onClick={() => open('join')}>
+                  Join by code
+                </button>
+              )}
+            </form>
+          </Modal>
+        )}
+        {page === 'games' && (
+          <Modal title="Your games" close={close}>
+            {error}
+            {current.map((g) => (
+              <button className="entry" key={g.code} onClick={() => resume(g.code)}>
+                <Sigil />
                 <span>
-                  <small>Featured world</small>
-                  {featuredName}
+                  {g.title}
+                  <small>
+                    {stageLabels[g.phase]} · {g.players} players · {g.code}
+                  </small>
                 </span>
                 <ChevronRight />
               </button>
+            ))}
+          </Modal>
+        )}
+        {page === 'worlds' && (
+          <Modal title="My worlds" close={close}>
+            {error}
+            {!me.worlds.length ? (
+              <div className="empty">
+                <Sigil size={60} />
+                <p>Your first world will appear here when the draft begins.</p>
+                <button className="btn primary" onClick={() => start({ solo: true })}>
+                  Play solo
+                </button>
+              </div>
+            ) : (
+              <>
+                <p className="muted">Open a world to redraft it, or select up to two to remix.</p>
+                <button
+                  className="btn full"
+                  disabled={!parents.length}
+                  onClick={() => start({ solo: true, remixIds: parents })}
+                >
+                  <Shuffle />
+                  Remix {parents.length || ''}
+                </button>
+                {me.worlds.map((w) => (
+                  <div className="row" key={w.id}>
+                    <button
+                      aria-label={'Select ' + w.title}
+                      className="icon"
+                      aria-pressed={parents.includes(w.id)}
+                      disabled={parents.length >= 2 && !parents.includes(w.id)}
+                      onClick={() =>
+                        combine((x) => (x.includes(w.id) ? x.filter((i) => i !== w.id) : [...x, w.id]))
+                      }
+                    >
+                      {parents.includes(w.id) ? <Check /> : <Plus />}
+                    </button>
+                    <button className="entry" onClick={() => viewWorld(w.id)}>
+                      <img loading="lazy" alt="" src={coverArt(w.seed)} />
+                      <span>
+                        {w.title}
+                        <small>
+                          {w.ruleName} · {new Date(w.created).toLocaleDateString()}
+                        </small>
+                      </span>
+                      <ChevronRight />
+                    </button>
+                  </div>
+                ))}
+              </>
             )}
-            {!plan.solo && (
-              <button type="button" className="link full" onClick={() => open('join')}>
-                Join by code
+            {guest && (
+              <button className="link full" onClick={sign}>
+                Keep these worlds with an account
               </button>
             )}
-          </form>
-        </Modal>
-      )}
-      {page === 'games' && (
-        <Modal title="Your games" close={close}>
-          {error}
-          {current.map((g) => (
-            <button className="entry" key={g.code} onClick={() => resume(g.code)}>
-              <Sigil />
-              <span>
-                {g.title}
-                <small>
-                  {stageLabels[g.phase]} · {g.players} players · {g.code}
-                </small>
-              </span>
-              <ChevronRight />
-            </button>
-          ))}
-        </Modal>
-      )}
-      {page === 'worlds' && (
-        <Modal title="My worlds" close={close}>
-          {error}
-          {!me.worlds.length ? (
-            <div className="empty">
-              <Sigil size={60} />
-              <p>Your first world will appear here when the draft begins.</p>
-              <button className="btn primary" onClick={() => start({ solo: true })}>
-                Play solo
+            {!account && (
+              <button className="link full" onClick={sign}>
+                Sign in to your archive
+              </button>
+            )}
+          </Modal>
+        )}
+        {page === 'world' && book && (
+          <Modal title={book.name} close={() => open('worlds')}>
+            <p className="lore">{book.lore}</p>
+            <Rule world={book} />
+            <Inspirations world={book} />
+            <div className="row wrap center">
+              <button className="btn primary" onClick={() => start({ worldId: book.id, solo: true })}>
+                Redraft
+              </button>
+              <button className="btn" onClick={() => start({ remixIds: [book.id], solo: true })}>
+                Remix
               </button>
             </div>
-          ) : (
-            <>
-              <p className="muted">Open a world to redraft it, or select up to two to remix.</p>
-              <button
-                className="btn full"
-                disabled={!parents.length}
-                onClick={() => start({ solo: true, remixIds: parents })}
-              >
-                <Shuffle />
-                Remix {parents.length || ''}
-              </button>
-              {me.worlds.map((w) => (
-                <div className="row" key={w.id}>
-                  <button
-                    aria-label={'Select ' + w.title}
-                    className="icon"
-                    aria-pressed={parents.includes(w.id)}
-                    disabled={parents.length >= 2 && !parents.includes(w.id)}
-                    onClick={() =>
-                      combine((x) => (x.includes(w.id) ? x.filter((i) => i !== w.id) : [...x, w.id]))
-                    }
-                  >
-                    {parents.includes(w.id) ? <Check /> : <Plus />}
-                  </button>
-                  <button className="entry" onClick={() => viewWorld(w.id)}>
-                    <img loading="lazy" alt="" src={coverArt(w.seed)} />
-                    <span>
-                      {w.title}
-                      <small>
-                        {w.ruleName} · {new Date(w.created).toLocaleDateString()}
-                      </small>
-                    </span>
-                    <ChevronRight />
-                  </button>
-                </div>
-              ))}
-            </>
-          )}
-          {guest && (
-            <button className="link full" onClick={sign}>
-              Keep these worlds with an account
-            </button>
-          )}
-          {!account && (
-            <button className="link full" onClick={sign}>
-              Sign in to your archive
-            </button>
-          )}
-        </Modal>
-      )}
-      {page === 'world' && book && (
-        <Modal title={book.name} close={() => open('worlds')}>
-          <p className="lore">{book.lore}</p>
-          <Rule world={book} />
-          <Inspirations world={book} />
-          <div className="row wrap center">
-            <button className="btn primary" onClick={() => start({ worldId: book.id, solo: true })}>
-              Redraft
-            </button>
-            <button className="btn" onClick={() => start({ remixIds: [book.id], solo: true })}>
-              Remix
-            </button>
+            <SetLibrary world={book} inspect={see} />
+          </Modal>
+        )}
+        {inspect && <Detail card={inspect} close={() => see(null)} />}
+        {working && (
+          <Modal title="Weaving your world">
+            <div className="spin">
+              <Sigil size={70} />
+            </div>
+            <p className="muted">Dealing the first packs…</p>
+          </Modal>
+        )}
+        {(notice || offline) && (
+          <div className="toast" role="status">
+            {notice || 'Reconnecting to the table…'}
           </div>
-          <h3>{book.cards.length} cards</h3>
-          {book.cards.map((c) => (
-            <CardRow key={c.id} card={c} click={() => see(c)} />
-          ))}
-        </Modal>
-      )}
-      {inspect && <Detail card={inspect} close={() => see(null)} />}
-      {working && (
-        <Modal title="Weaving your world">
-          <div className="spin">
-            <Sigil size={70} />
-          </div>
-          <p className="muted">Dealing the first packs…</p>
-        </Modal>
-      )}
-      {(notice || offline) && (
-        <div className="toast" role="status">
-          {notice || 'Reconnecting to the table…'}
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </CardContext.Provider>
   )
 }
 createRoot(document.getElementById('root')!).render(<App />)
