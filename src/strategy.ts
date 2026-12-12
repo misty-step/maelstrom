@@ -6,9 +6,11 @@ import {
   canAttack,
   canBlock,
   responding,
+  targets,
+  UNDERTOW,
 } from './duel'
 import { SCHOOLS, type Card, type Rule, type School } from './world'
-import { cardType, pips } from './edition'
+import { cardType, hasUndertow, pips } from './edition'
 
 function merit(card: Card) {
   if (card.kind === 'creature') {
@@ -241,6 +243,30 @@ function boost(unit: Unit, amount: number) {
   return { ...unit, attack: unit.attack + amount, health: unit.health + amount }
 }
 
+// Compare cancellation with the other available plays. Save Undertow for a
+// lasting threat, to protect our own spell or when the next effect is lethal.
+function counterValue({ stack, you, foe, phase }: BattleView, incoming: number) {
+  const top = stack?.at(-1)
+  if (!top || top.side !== foe.id) return 0
+  if (incoming >= you.life) return 400
+  if (top.target === UNDERTOW) return 200
+  const { card, target } = top
+  if (card.kind === 'creature')
+    return card.cost >= 3 || card.power >= 3 || card.power >= you.life ? 20 : 0
+  if (['Artifact', 'Enchantment'].includes(cardType(card))) return 15
+  const hit = card.amount ?? 1
+  if (card.effect === 'blast')
+    return you.units.filter((ally) => !ally.ward && ally.health <= hit).length * 24
+  if (card.effect === 'burn' || card.effect === 'siphon') {
+    const ally = you.units.find((unit) => unit.id === target)
+    return (ally && !ally.ward && ally.health <= hit) || incoming >= 4 ? 8 : 0
+  }
+  if (card.effect === 'rally' && foe.units.length >= 2) return 10
+  if (card.effect === 'draw' && hit >= 2 && foe.deckSize >= hit) return 10
+  if (phase === 'clash' && (card.effect === 'grow' || card.effect === 'frost')) return 5
+  return 0
+}
+
 // Reconsider one pending spell at a time. Once it resolves the engine offers a
 // fresh decision, so don't spend two answers to the same threat.
 function response(battle: BattleView): CombatAction {
@@ -289,6 +315,8 @@ function response(battle: BattleView): CombatAction {
     const n = card.amount ?? 1
     const burn = card.effect === 'burn'
     const drain = card.effect === 'siphon'
+    if (hasUndertow(card) && targets(battle, index).includes(UNDERTOW))
+      consider(index, counterValue(battle, incoming), UNDERTOW)
     if (burn || drain) {
       const target = burn ? foe.id : undefined
       if (n >= foe.life) consider(index, 1000, target)
@@ -388,6 +416,14 @@ export function botMove(battle: BattleView): CombatAction {
         }
         break
       case 'frost':
+        if (
+          tricks &&
+          hasUndertow(card) &&
+          phase === 'main' &&
+          foe.handSize &&
+          (battle.afterCombat || !you.units.some(canAttack))
+        )
+          return
         for (const enemy of foe.units) {
           if (!enemy.frozen && (phase === 'main' ? !enemy.tapped : attackers.includes(enemy.id)))
             consider(index, 0.7 * strength(enemy) + (phase === 'block' ? 3 : 0), enemy.id)

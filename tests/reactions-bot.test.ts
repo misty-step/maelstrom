@@ -1,7 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { beginDuel, canCast, duelView, fight, responding, type Duel, type Unit } from '../src/duel'
-import { landCard, cardType, autoLands } from '../src/edition'
+import {
+  beginDuel,
+  canCast,
+  duelView,
+  fight,
+  responding,
+  UNDERTOW,
+  type Duel,
+  type Unit,
+} from '../src/duel'
+import { landCard, cardType, hasUndertow, autoLands } from '../src/edition'
 import { botMove } from '../src/strategy'
 import { SCHOOLS, generateWorld, type Card, type Effect, type School } from '../src/world'
 
@@ -146,9 +155,54 @@ test('A bot recognizes lethal unblocked damage on both sides of a locked combat'
   assert.equal(d.turn, 2)
 })
 
+const undertow = set.cards.find(hasUndertow)!
+const tide = landCard('Tide', set.seed)
+const cancel = { type: 'cast', index: 0, target: UNDERTOW }
+
+test('Undertow stops lethal damage, dangerous creatures and a board clear', () => {
+  for (const threat of [instant('burn', 3), ember[4], instant('blast', 2)]) {
+    const d = setup([threat], [undertow])
+    const [attacker, defender] = d.sides
+    defender.lands = Array(4).fill(tide)
+    defender.units = [body('sentry', 2), body('fox', 1)]
+    defender.life = 3
+    fight(d, 'a', { type: 'cast', index: 0, target: threat.effect === 'burn' ? 'b' : undefined })
+    assert.deepEqual(move(d), cancel)
+    assert.equal(defender.life, 3)
+    assert.equal(defender.units.length, 2)
+    assert.equal(attacker.units.length, 0)
+    assert.equal(attacker.grave[0], threat)
+  }
+})
+
+test('An affordable freeze cannot cancel an expensive creature without enough Tide lands', () => {
+  const d = setup([ember[4]], [undertow])
+  d.sides[0].units = [body('sentry', 2)]
+  d.sides[1].lands = [tide, land, land, land]
+  fight(d, 'a', { type: 'cast', index: 0 })
+  assert.deepEqual(move(d), { type: 'pass' })
+  assert.equal(d.sides[0].units.length, 2)
+})
+
+test('Both bots can contest the same creature with Undertow even on an empty field', () => {
+  const d = setup([ember[4], undertow], [undertow])
+  const [a, b] = d.sides
+  a.lands = [land, land, land, tide, tide, tide]
+  a.maxMana = a.mana = a.lands.length
+  b.lands = Array(4).fill(tide)
+  fight(d, 'a', { type: 'cast', index: 0 })
+  assert.deepEqual(move(d), cancel)
+  assert.equal(d.stack?.length, 2)
+  assert.deepEqual(move(d), cancel)
+  assert.equal(a.units[0].card, ember[4])
+  assert.deepEqual(a.grave, [undertow])
+  assert.deepEqual(b.grave, [undertow])
+})
+
 test('Seeded duels complete with legal replies, passes and locked combat decisions', (t) => {
   let replies = 0,
     passes = 0,
+    counters = 0,
     clashes = 0
   const games = process.env.WILD_MAGIC_BALANCE === 'full' ? 1000 : 100
   let random = 4291
@@ -180,6 +234,7 @@ test('Seeded duels complete with legal replies, passes and locked combat decisio
         if (b.phase === 'clash') clashes++
         if (action.type === 'cast') {
           replies++
+          if (action.target === UNDERTOW) counters++
           assert.equal(cardType(b.hand[action.index]), 'Instant')
           assert.ok(canCast(b, action.index))
         } else {
@@ -191,6 +246,6 @@ test('Seeded duels complete with legal replies, passes and locked combat decisio
     }
     assert.ok(d.winner)
   }
-  t.diagnostic(JSON.stringify({ games, replies, passes, clashes }))
+  t.diagnostic(JSON.stringify({ games, replies, passes, clashes, counters }))
   assert.ok(replies && passes && clashes)
 })
