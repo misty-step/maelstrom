@@ -11,3 +11,9 @@ Guests can start immediately. A guest can keep their seat and library by registe
 An illustrated featured world can be played immediately, saved alongside the player's own worlds and remixed. New worlds use seed-stable original Nano Banana 3 paintings, with an opt-in publishing step for fully bespoke art. Starting a table never initiates a paid image request.
 
 The storyteller can weave together guest and registered players' suggestions within a shared daily limit. Show the table how its suggestions informed the new world, even when a model is unavailable. Local play and redrafts are independent of hosted inference.
+
+## Second edition
+
+Give a draft real stakes in school selection. New tables open three packs of fifteen with the rare first. Plan the deck while drafting, then bring 23 picks and 17 basic lands to a duel at 20 life. A land played from hand provides its own school each turn. A double school cost should be hard to splash. Creatures, quick and slow spells, artifacts, enchantments and legends create different decisions in familiar combat. The initial deal should be playable. Opponents, including bots, obey the same rules. Previously started tables retain their pack size, deck requirements and duel rules. Saved worlds retain the same cards, names and art.
+
+Show where each resource went, who attacked, who blocked and how a shield, death or trigger changed the outcome. Keep the combat center clear. Each card gets a piece of its world's story and accessible explanations of its terms. A table can inspect the set before the draft. Picks can be arranged by cost while the draft continues.
