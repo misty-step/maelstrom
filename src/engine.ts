@@ -179,6 +179,16 @@ function deal(room: Room) {
       take(group)
     }
     take(commons)
+    // If the normal deal missed the set's mechanic, change one common in
+    // place. Its school count, rarity, and the other fourteen picks survive.
+    if (room.world!.mechanic && !pack.some((c) => c.signature)) {
+      const candidates = commons.filter((c) => c.signature && c.kind === 'creature')
+      if (candidates.length) {
+        const card = candidates[Math.floor(random(room) * candidates.length)]
+        const slot = pack.findIndex((c) => c.rarity === 'common' && c.school === card.school)
+        pack[slot] = card
+      }
+    }
     return [...pack.slice(0, 4), ...shuffle(room, pack.slice(4))].map((c) => c.id)
   }
   for (const school of SCHOOLS) take(commons.filter((c) => c.school === school))
@@ -212,7 +222,13 @@ function advanceDraft(room: Room) {
   if (room.pick === size && room.round === 3) {
     room.stage = 'build'
     for (const p of seats)
-      if (p.bot) p.deck = recommend(cardsOf(room, p.pool), room.world!.rule, room.edition === 2 ? 23 : 20)
+      if (p.bot)
+        p.deck = recommend(
+          cardsOf(room, p.pool),
+          room.world!.rule,
+          room.edition === 2 ? 23 : 20,
+          room.world!.mechanic,
+        )
     return
   }
   if (room.pick === 0 || room.pick === size) {
@@ -232,7 +248,13 @@ function advanceDraft(room: Room) {
     if (p.bot)
       draftOne(
         p,
-        draftChoice(cardsOf(room, p.pack), cardsOf(room, p.pool), room.world!.rule, room.edition),
+        draftChoice(
+          cardsOf(room, p.pack),
+          cardsOf(room, p.pool),
+          room.world!.rule,
+          room.edition,
+          room.world!.mechanic,
+        ),
       )
   }
 }
@@ -295,6 +317,7 @@ function nextRound(room: Room, remaining: Seat[]) {
           room.edition,
           room.postcombat,
           room.responses,
+          room.world!.mechanic,
         ),
       )
     }
@@ -409,7 +432,9 @@ export function view(room: Room, userId: string): View {
     })),
     pack: stage === 'draft' && !p.picked ? cardsOf(room, p.pack) : [],
     recommended:
-      stage === 'build' ? (p.deck ?? recommend(pool, world!.rule, room.edition === 2 ? 23 : 20)) : [],
+      stage === 'build'
+        ? (p.deck ?? recommend(pool, world!.rule, room.edition === 2 ? 23 : 20, world!.mechanic))
+        : [],
     battle: duel ? duelView(duel, p.id) : null,
     ...(previous ? { previousBattle: duelView(previous, p.id) } : {}),
   }

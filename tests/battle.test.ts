@@ -606,3 +606,35 @@ test('Undertow points to the spell under it. A canceled artifact never appears i
   assert.deepEqual(last.board.you.grave, caster.grave)
   assert.deepEqual(last.board.foe.grave, responder.grave)
 })
+
+test('A pending block previews signature growth, Shield and healing exactly once before combat locks.', () => {
+  const m = { name: 'River Watch', timing: 'block', condition: 'always', reward: 'mend' } as const
+  const d = beginDuel(ember, ash, 'embers', 2, true, true, m)
+  const [active, defender] = d.sides
+  active.units = [unit('a', 'Trample'), unit('b')]
+  active.units[0].attack = 4
+  defender.units = [unit('d'), unit('e')]
+  defender.units[0].card.signature = 'grow'
+  defender.units[1].card.signature = 'ward'
+  // Keep a reply open in the locked phase so we can inspect the second forecast.
+  defender.hand = [{ ...moth, kind: 'spell', effect: 'heal', amount: 2, art: 16 }]
+  defender.lands = [landCard('Tide', 1)]
+  defender.mana = defender.maxMana = 1
+  fight(d, ember.id, { type: 'attack', attackers: ['a', 'b'] })
+  const before = duelView(d, ash.id)
+  assert.equal(blockPlan(before, unassigned).healing, 0)
+  const pending = blockPlan(before, { pairs: { a: 'd', b: 'e' }, pending: null })
+  assert.equal(pending.damage, 1)
+  assert.equal(pending.healing, 3)
+  assert.equal(pending.outcomes.get('e'), 'Shield breaks')
+  assert.equal(defender.units[0].attack, 2)
+  assert.equal(defender.units[1].ward, false)
+  fight(d, ash.id, pending.submit!)
+  assert.equal(d.phase, 'clash')
+  const locked = blockPlan(duelView(d, ash.id), unassigned)
+  assert.equal(locked.healing, 0)
+  assert.equal(locked.damage, pending.damage)
+  assert.deepEqual(locked.outcomes, pending.outcomes)
+  fight(d, ash.id, { type: 'pass' })
+  assert.equal(defender.life, before.you.life - pending.damage + pending.healing)
+})

@@ -1,4 +1,5 @@
 import type { Card, Rule, School } from './world'
+import { parseMechanic, readyFor, type Mechanic, type Timing } from './mechanic'
 import { cardType, pips, legendary, hasUndertow } from './edition'
 
 export type CombatAction =
@@ -30,6 +31,8 @@ export interface SideView {
   spent: number[]
   landPlayed: boolean
   creatureCast?: boolean
+  mechanicUsed?: boolean
+  nonlandCasts?: number
   permanents: Card[]
   handSize: number
   deckSize: number
@@ -86,6 +89,7 @@ export interface PendingSpell {
   schoolCount: number
 }
 export interface BattleView {
+  mechanic?: Mechanic
   edition?: number
   events: BattleEvent[]
   you: SideView
@@ -124,6 +128,32 @@ export function canBlock(blocker: Unit, attacker: Unit) {
       blocker.card.keyword === 'Flying' ||
       blocker.card.keyword === 'Guard')
   )
+}
+
+export function worldDamage({ mechanic: m, you }: BattleView) {
+  return (
+    (m?.reward === 'spark' ? 2 : m?.reward === 'drain' ? 1 : 0) +
+    you.units.filter((u) => u.card.signature === 'spark').length
+  )
+}
+
+// The bot and the pending-block forecast need exactly the same view of
+// pre-damage changes. Locked combat already includes the actual reward.
+export function combatBonus(b: BattleView, timing: 'attack' | 'block') {
+  const { mechanic: m, you, foe } = b
+  if (m?.timing !== timing || !readyFor(m, you, foe)) return
+  const units = you.units.map((unit) => {
+    if (unit.card.signature === 'ward') return { ...unit, ward: true }
+    if (unit.card.signature === 'grow')
+      return { ...unit, attack: unit.attack + 1, health: unit.health + 1, maxHealth: unit.maxHealth + 1 }
+    return unit
+  })
+  const healing =
+    (m.reward === 'mend' ? 3 : m.reward === 'drain' ? 1 : 0) +
+    units.filter((u) => u.card.signature === 'mend').length * 2 +
+    units.filter((u) => u.card.signature === 'spark' && u.card.keyword === 'Lifesteal').length
+  const fatigue = m.reward === 'draw' && you.deckSize === 0 ? you.fatigue + 1 : 0
+  return { units, healing, fatigue, wins: worldDamage(b) >= foe.life && healing + you.life > fatigue }
 }
 
 export function targets(battle: BattleView, index: number): string[] {
@@ -300,6 +330,7 @@ export function beginDuel(
   edition?: number,
   postcombat = false,
   responses = false,
+  mechanic?: Mechanic,
 ): Duel {
   function side({ id, name, deck }: Entrant): Side {
     return {
@@ -319,7 +350,10 @@ export function beginDuel(
       counts: {},
     }
   }
+  const design = edition === 2 && mechanic ? parseMechanic(mechanic) : undefined
+  if (edition === 2 && mechanic && !design) throw Error('Invalid world mechanic.')
   const duel: Duel = {
+    ...(design && { mechanic: design }),
     sides: [side(a), side(b)],
     events: [],
     edition,
@@ -357,6 +391,7 @@ export function duelView(duel: Duel, id: string): BattleView {
       spent: side.spent ?? [],
       landPlayed: side.landPlayed ?? false,
       creatureCast: !!counts?.creature,
+      ...(duel.mechanic && { nonlandCasts: (counts.creature ?? 0) + (counts.spell ?? 0) }),
       permanents: side.permanents ?? [],
       handSize: hand.length,
       deckSize: deck.length,
@@ -365,6 +400,7 @@ export function duelView(duel: Duel, id: string): BattleView {
   return {
     phase,
     edition: duel.edition,
+    ...(duel.mechanic && { mechanic: duel.mechanic }),
     ...(duel.postcombat ? { postcombat: true, afterCombat: !!duel.afterCombat } : {}),
     ...(duel.stack ? { stack: duel.stack, passes: duel.passes, blocks: duel.blocks } : {}),
     events: duel.events ?? [],
@@ -444,8 +480,14 @@ function mana(duel: Duel, side: Side, amount: number, indices: number[] = []) {
   if (amount !== 0) emit(duel, side, 'mana', { before, after: side.mana, amount, indices })
 }
 
+// The old rule key is retained in the archive for world generation. Only one
+// rule system may award bonuses in any given match.
+function legacyRule(duel: Duel, rule: Rule) {
+  return !duel.mechanic && duel.rule === rule
+}
+
 function twinMoons(duel: Duel, side: Side) {
-  if (duel.rule === 'tide' && [3, 6].includes(side.maxMana)) {
+  if (legacyRule(duel, 'tide') && [3, 6].includes(side.maxMana)) {
     emit(duel, side, 'trigger', { text: 'Twin Moons gives ' + side.name + ' an extra draw.' })
     draw(duel, side, 1)
   }
@@ -455,6 +497,7 @@ function endTurn(duel: Duel) {
   const [previous, next] = getSides(duel, duel.active)
   for (const side of duel.sides) {
     side.counts = {}
+    delete side.mechanicUsed
     for (const unit of side.units) {
       unit.health = unit.maxHealth
       if (side === previous && unit.frozen > 0) unit.frozen--
@@ -498,6 +541,79 @@ function growth(duel: Duel, side: Side, unit: Unit, amount: number) {
   })
 }
 
+// All event handlers are closed over the engine's fixed reward vocabulary.
+// Set the latch before paying out. Rewards and creature bonuses are not casts.
+function triggerWorld(duel: Duel, timing: Timing, ...actors: Side[]) {
+  const m = duel.mechanic
+  if (!m || m.timing !== timing) return
+  // Simultaneous casualties share a condition snapshot. One player's reward
+  // must never change whether the other player earned the same death trigger.
+  const eligible = actors.filter((side) => readyFor(m, side, getSides(duel, side.id)[1]))
+  for (const side of eligible) {
+    const foe = getSides(duel, side.id)[1]
+    side.mechanicUsed = true
+    const label = m.name + ' · ' + side.name
+    switch (m.reward) {
+      case 'draw':
+        emit(duel, side, 'trigger', { text: label + ' draws a card.' })
+        draw(duel, side, 1)
+        break
+      case 'mend':
+        emit(duel, side, 'trigger', { text: label + ' gains 3 life.' })
+        life(duel, side, 3, side.id)
+        break
+      case 'spark':
+        emit(duel, side, 'trigger', { text: label + ' deals 2 damage to ' + foe.name + '.' })
+        life(duel, foe, -2, side.id)
+        break
+      case 'drain':
+        emit(duel, side, 'trigger', {
+          text: label + ' deals 1 damage to ' + foe.name + ' and gains 1 life.',
+        })
+        life(duel, foe, -1, side.id)
+        life(duel, side, 1, side.id)
+        break
+    }
+    for (const u of side.units) {
+      const source = { source: u.id, card: u.card }
+      const title = m.name + ' · ' + u.card.name
+      switch (u.card.signature) {
+        case 'grow':
+          emit(duel, side, 'trigger', { ...source, target: u.id, text: title + ' gets +1/+1.' })
+          growth(duel, side, u, 1)
+          break
+        case 'ward':
+          if (u.ward) break
+          u.ward = true
+          emit(duel, side, 'trigger', {
+            ...source,
+            target: u.id,
+            unit: { ...u },
+            text: title + ' gains Shield.',
+          })
+          break
+        case 'spark':
+          emit(duel, side, 'trigger', {
+            ...source,
+            target: foe.id,
+            text: title + ' deals 1 damage to ' + foe.name + '.',
+          })
+          life(duel, foe, -1, u.id)
+          if (u.card.keyword === 'Lifesteal') life(duel, side, 1, u.id)
+          break
+        case 'mend':
+          emit(duel, side, 'trigger', {
+            ...source,
+            target: side.id,
+            text: title + ' gives ' + side.name + ' 2 life.',
+          })
+          life(duel, side, 2, u.id)
+          break
+      }
+    }
+  }
+}
+
 function hurt(duel: Duel, side: Side, unit: Unit, damage: number, source: string, venom = false): number {
   if (damage <= 0) return 0
   if (unit.ward) {
@@ -524,7 +640,9 @@ function hurt(duel: Duel, side: Side, unit: Unit, damage: number, source: string
 
 function clearDead(duel: Duel) {
   const lastWords: [Side, Unit][] = []
+  const bereaved: Side[] = []
   for (const side of duel.sides) {
+    const count = side.units.length
     side.units = side.units.filter((unit) => {
       if (unit.health > 0) return true
       emit(duel, side, 'death', {
@@ -536,8 +654,10 @@ function clearDead(duel: Duel) {
       if (duel.edition === 2 && unit.card.art === 14) lastWords.push([side, unit])
       return false
     })
+    if (side.units.length < count) bereaved.push(side)
   }
   // All casualties leave together before any death triggers resolve.
+  if (bereaved.length) triggerWorld(duel, 'fall', ...bereaved)
   for (const [side, unit] of lastWords) {
     emit(duel, side, 'trigger', {
       source: unit.id,
@@ -562,7 +682,7 @@ function summon(duel: Duel, caster: Side, card: Card, first: boolean) {
     tapped: false,
     sick: card.keyword !== 'Haste',
     frozen: 0,
-    ward: card.keyword === 'Shield' || (duel.rule === 'mist' && first),
+    ward: card.keyword === 'Shield' || (legacyRule(duel, 'mist') && first),
   }
   emit(duel, caster, 'cast', {
     source: unit.id,
@@ -570,19 +690,20 @@ function summon(duel: Duel, caster: Side, card: Card, first: boolean) {
     card,
     text: duel.stack ? card.name + ' enters the battlefield.' : caster.name + ' casts ' + card.name + '.',
   })
-  if (first && duel.rule === 'bloom') {
+  if (first && legacyRule(duel, 'bloom')) {
     emit(duel, caster, 'trigger', {
       target: unit.id,
       text: 'Heartwood gives ' + card.name + ' +1/+1.',
     })
     growth(duel, caster, unit, 1)
   }
-  if (first && duel.rule === 'mist' && card.keyword !== 'Shield')
+  if (first && legacyRule(duel, 'mist') && card.keyword !== 'Shield')
     emit(duel, caster, 'trigger', {
       target: unit.id,
       text: 'Silver Veil shields ' + card.name + '.',
     })
   caster.units.push(unit)
+  triggerWorld(duel, 'enter', caster)
   if (duel.edition === 2) {
     if (first)
       for (const relic of caster.permanents) {
@@ -695,11 +816,11 @@ function resolveSpell(
 }
 
 function castBonuses(duel: Duel, caster: Side, foe: Side, { card, first, schoolCount }: PendingSpell) {
-  if (card.kind === 'spell' && first && duel.rule === 'embers') {
+  if (card.kind === 'spell' && first && legacyRule(duel, 'embers')) {
     emit(duel, caster, 'trigger', { target: foe.id, text: 'Starfall hits ' + foe.name + ' for 2.' })
     life(duel, foe, -2, caster.id)
   }
-  if (duel.rule === 'echo' && schoolCount === 2) {
+  if (legacyRule(duel, 'echo') && schoolCount === 2) {
     emit(duel, caster, 'trigger', { text: 'Resonance gives ' + caster.name + ' an extra draw.' })
     draw(duel, caster, 1)
   }
@@ -810,7 +931,8 @@ function cast(duel: Duel, caster: Side, foe: Side, action: Extract<CombatAction,
     emit(duel, caster, 'land', { source: caster.id, card, indices, text })
     mana(duel, caster, 1, indices)
     twinMoons(duel, caster)
-    if (caster.life <= 0) finish(duel, foe)
+    triggerWorld(duel, 'land', caster)
+    checkLife(duel, caster, foe)
     return
   }
   if (modern) caster.spent.push(...paid)
@@ -818,17 +940,24 @@ function cast(duel: Duel, caster: Side, foe: Side, action: Extract<CombatAction,
   const kindCount = (caster.counts[card.kind] = (caster.counts[card.kind] ?? 0) + 1)
   const schoolCount = (caster.counts[card.school] = (caster.counts[card.school] ?? 0) + 1)
   const pending = { side: caster.id, card, target, first: kindCount === 1, schoolCount }
+  if (duel.stack) {
+    duel.stack.push(pending)
+    emit(duel, caster, 'queue', {
+      source: caster.id,
+      card,
+      target,
+      text,
+      first: pending.first,
+      schoolCount,
+    })
+  }
+  if (duel.mechanic) {
+    if (card.kind === 'spell') triggerWorld(duel, 'spell', caster)
+    if ((caster.counts.creature ?? 0) + (caster.counts.spell ?? 0) === 2)
+      triggerWorld(duel, 'second', caster)
+    if (duel.stack && duel.stack.length > 1) triggerWorld(duel, 'answer', caster)
+  }
   if (!duel.stack) return resolvePending(duel, pending, text)
-
-  duel.stack.push(pending)
-  emit(duel, caster, 'queue', {
-    source: caster.id,
-    card,
-    target,
-    text,
-    first: pending.first,
-    schoolCount,
-  })
   // Cast triggers happen once even if the target disappears before resolution.
   if (card.kind === 'spell') enchantments(duel, caster, foe)
   castBonuses(duel, caster, foe, pending)
@@ -860,6 +989,9 @@ function attack(duel: Duel, attackers: string[]) {
     })
   }
   note(duel, you.name + ' attacks with ' + ready.map((unit) => unit.card.name).join(', ') + '.')
+  triggerWorld(duel, 'attack', you)
+  checkLife(duel, you, foe)
+  if (duel.winner) return
   const defender = duelView(duel, foe.id)
   if (
     !ready.some((unit) => foe.units.some((b) => canBlock(b, unit))) &&
@@ -891,6 +1023,11 @@ function block(duel: Duel, blocks: Record<string, string>) {
         card: blocker.card,
         text: blocker.card.name + ' blocks ' + attacker.card.name + '.',
       })
+  }
+  if (pairs.size) {
+    triggerWorld(duel, 'block', foe)
+    checkLife(duel, foe, you)
+    if (duel.winner) return
   }
   if (!duel.stack || !attackers.length) return combatDamage(duel, blocks)
   duel.phase = 'clash'

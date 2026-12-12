@@ -3,7 +3,10 @@ import {
   type BattleView,
   type CombatAction,
   canCast,
+  payment,
   canAttack,
+  combatBonus,
+  worldDamage,
   canBlock,
   responding,
   targets,
@@ -11,6 +14,7 @@ import {
 } from './duel'
 import { SCHOOLS, type Card, type Rule, type School } from './world'
 import { cardType, hasUndertow, pips } from './edition'
+import { readyFor, type Mechanic, type Timing } from './mechanic'
 
 function merit(card: Card) {
   if (card.kind === 'creature') {
@@ -53,7 +57,23 @@ function modernMerit(card: Card) {
   return merit(card) + bonus - Math.max(0, card.cost - 3) * 0.36
 }
 
-function pickValue(card: Card, pool: Card[], rule: Rule, modern = false) {
+function synergy(card: Card, m?: Mechanic) {
+  if (!m) return 0
+  const creature = card.kind === 'creature'
+  let score = card.signature ? 1.15 : 0
+  if (m.condition === 'company' && creature && card.cost <= 3) score += 0.3
+  if (m.timing === 'answer' && cardType(card) === 'Instant') score += card.cost <= 2 ? 2.6 : 1.5
+  if (m.timing === 'second' && card.cost <= 2) score += 0.55
+  if (m.timing === 'spell' && !creature) score += 0.7
+  if (m.timing === 'enter' && creature) score += 0.45
+  if (m.timing === 'fall' && creature && card.art === 14) score += 1
+  if (m.timing === 'attack' && (card.keyword === 'Haste' || card.keyword === 'Flying')) score += 0.85
+  if (m.timing === 'block' && (card.keyword === 'Guard' || card.keyword === 'Vigilance')) score += 0.85
+  return score
+}
+
+function pickValue(card: Card, pool: Card[], legacy: Rule, modern = false, mechanic?: Mechanic) {
+  const rule = mechanic ? undefined : legacy
   const creatures = pool.filter((c) => c.kind === 'creature')
   const early = creatures.filter((c) => c.cost <= 2).length
   const school = creatures.filter((c) => c.school === card.school).length
@@ -64,6 +84,7 @@ function pickValue(card: Card, pool: Card[], rule: Rule, modern = false) {
   const unit = card.kind === 'creature'
   return (
     (modern ? modernMerit(card) : merit(card)) +
+    synergy(card, mechanic) +
     Math.min(school, 6) * (rule === 'echo' ? 0.24 : 0.13) -
     duplicate * 0.4 +
     (unit && needsUnits ? 1.6 : 0) +
@@ -71,26 +92,28 @@ function pickValue(card: Card, pool: Card[], rule: Rule, modern = false) {
     (unit && (rule === 'bloom' || rule === 'mist') ? 0.45 : 0) +
     (!unit && rule === 'embers' ? 0.6 : 0) -
     (card.cost >= 5 && costly >= 4 ? 1.7 : 0) -
-    ((card.effect === 'grow' || card.effect === 'rally') && creatures.length < pool.length / 2
-      ? 0.9
-      : 0)
+    ((card.effect === 'grow' || card.effect === 'rally') && creatures.length < pool.length / 2 ? 0.9 : 0)
   )
 }
 
-export function draftChoice(pack: Card[], pool: Card[], rule: Rule, edition?: number) {
+export function draftChoice(
+  pack: Card[],
+  pool: Card[],
+  rule: Rule,
+  edition?: number,
+  mechanic?: Mechanic,
+) {
   let best = -Infinity,
     choice = 0
   for (let i = 0; i < pack.length; i++) {
     const card = pack[i]
     const modern = edition === 2
-    let score = pickValue(card, pool, rule, modern)
+    let score = pickValue(card, pool, rule, modern, mechanic)
     if (modern) {
       const support = pool.filter((c) => c.school === card.school).length
       // Stay open during early picks, then defend the two schools that can
       // support the most double-symbol spells without forcing a third color.
-      const ahead = SCHOOLS.filter(
-        (s) => pool.filter((c) => c.school === s).length > support,
-      ).length
+      const ahead = SCHOOLS.filter((s) => pool.filter((c) => c.school === s).length > support).length
       score += Math.min(support, 5) * 0.18
       if (ahead >= 2) score -= Math.min(2.6, pool.length * 0.18) + 0.4 * (pips(card) - 1)
     }
@@ -103,7 +126,7 @@ export function draftChoice(pack: Card[], pool: Card[], rule: Rule, edition?: nu
 }
 
 /** Allocate early creatures and reliable interaction, then fill gaps by value. */
-export function recommend(pool: Card[], rule: Rule, size = 20): number[] {
+export function recommend(pool: Card[], rule: Rule, size = 20, mechanic?: Mechanic): number[] {
   const result: number[] = []
   const chosen: Card[] = []
   const modern = size === 23
@@ -114,7 +137,7 @@ export function recommend(pool: Card[], rule: Rule, size = 20): number[] {
       for (const b of SCHOOLS.slice(i + 1)) {
         const options = pool.filter((c) => c.school === a || c.school === b)
         const quality = options
-          .map(modernMerit)
+          .map((card) => modernMerit(card) + synergy(card, mechanic))
           .sort((x, y) => y - x)
           .slice(0, size)
         const early = options.filter((c) => c.kind === 'creature' && c.cost <= 2).length
@@ -133,7 +156,7 @@ export function recommend(pool: Card[], rule: Rule, size = 20): number[] {
         if (result.includes(i) || !predicate(pool[i])) continue
         const card = pool[i]
         if (modern && !splash && !preferred.includes(card.school)) continue
-        const score = pickValue(card, chosen, rule, modern) - (splash && pips(card) > 1 ? 1 : 0)
+        const score = pickValue(card, chosen, rule, modern, mechanic) - (splash && pips(card) > 1 ? 1 : 0)
         if (score > best) {
           best = score
           index = i
@@ -146,6 +169,7 @@ export function recommend(pool: Card[], rule: Rule, size = 20): number[] {
   }
   add((card) => card.kind === 'creature' && card.cost <= 2, modern ? 7 : 5)
   add((card) => card.kind === 'creature' && card.cost <= 4, modern ? 12 : 9)
+  if (modern && mechanic?.timing === 'answer') add((card) => cardType(card) === 'Instant', 5)
   add((card) => card.kind === 'creature', modern ? 15 : 12)
   add(
     (card) =>
@@ -172,14 +196,18 @@ function kills(a: Unit, b: Unit) {
 }
 
 function exchange(a: Unit, b: Unit) {
-  return (
-    (kills(a, b) ? strength(b) : b.ward ? 1.5 : 0) - (kills(b, a) ? strength(a) : a.ward ? 1.5 : 0)
-  )
+  return (kills(a, b) ? strength(b) : b.ward ? 1.5 : 0) - (kills(b, a) ? strength(a) : a.ward ? 1.5 : 0)
+}
+
+function wouldTrigger(b: BattleView, timing: Timing) {
+  return b.mechanic?.timing === timing && readyFor(b.mechanic, b.you, b.foe)
 }
 
 function defensivePlan(battle: BattleView) {
   const { you, foe, attackers } = battle
   const enemies = foe.units.filter((u) => attackers.includes(u.id))
+  const bonus = combatBonus(battle, 'block')
+  const defenders = bonus?.units ?? you.units
   let best = -Infinity,
     bestBlocks: Record<string, string> = {}
   const plan: Record<string, string> = {}
@@ -187,7 +215,12 @@ function defensivePlan(battle: BattleView) {
   // awkward flying attacker cannot steal the last blocker from a more lethal one.
   function assign(i: number, used: number, remaining: number, score: number) {
     if (i === enemies.length) {
-      const total = score + Math.min(0, remaining - 5) * 0.8 + (remaining <= 0 ? -1000 : 0)
+      if (used && bonus) remaining += bonus.healing - bonus.fatigue
+      const total =
+        score +
+        Math.min(0, remaining - 5) * 0.8 +
+        (remaining <= 0 ? -1000 : 0) +
+        (used && bonus ? (bonus.wins ? 2000 : 2) : 0)
       if (total > best) {
         best = total
         bestBlocks = { ...plan }
@@ -196,11 +229,10 @@ function defensivePlan(battle: BattleView) {
     }
     const enemy = enemies[i]
     assign(i + 1, used, remaining - enemy.attack, score)
-    for (let j = 0; j < you.units.length; j++) {
-      const defender = you.units[j]
+    for (let j = 0; j < defenders.length; j++) {
+      const defender = defenders[j]
       if (used & (1 << j) || !canBlock(defender, enemy)) continue
-      const overflow =
-        enemy.card.keyword === 'Trample' ? Math.max(0, enemy.attack - defender.health) : 0
+      const overflow = enemy.card.keyword === 'Trample' ? Math.max(0, enemy.attack - defender.health) : 0
       const gain = defender.card.keyword === 'Lifesteal' && !enemy.ward ? defender.attack : 0
       plan[enemy.id] = defender.id
       assign(
@@ -302,6 +334,10 @@ function response(battle: BattleView): CombatAction {
   const incoming =
     effect === 'siphon' || (effect === 'burn' && spell?.target === you.id) ? hit : attacking ? 0 : damage
 
+  const trigger =
+    (top && wouldTrigger(battle, 'answer')) ||
+    wouldTrigger(battle, 'spell') ||
+    (you.nonlandCasts === 1 && wouldTrigger(battle, 'second'))
   let best = 0
   let move: CombatAction = { type: 'pass' }
   function consider(index: number, score: number, target?: string) {
@@ -315,6 +351,11 @@ function response(battle: BattleView): CombatAction {
     const n = card.amount ?? 1
     const burn = card.effect === 'burn'
     const drain = card.effect === 'siphon'
+    if (trigger) {
+      const target = targets(battle, index)[0]
+      const worthwhile = worldDamage(battle) >= foe.life ? 1500 : 2
+      consider(index, worthwhile, target)
+    }
     if (hasUndertow(card) && targets(battle, index).includes(UNDERTOW))
       consider(index, counterValue(battle, incoming), UNDERTOW)
     if (burn || drain) {
@@ -372,6 +413,18 @@ function response(battle: BattleView): CombatAction {
   return move
 }
 
+// In worlds powered by replies, hold the cheapest live answer. Keep
+// developing the board when no defender is in play or an attack is lethal.
+function reserveAnswer(b: BattleView) {
+  if (b.mechanic?.timing !== 'answer' || !b.foe.handSize || !b.you.units.length) return -1
+  let choice = -1
+  for (const [index, card] of b.hand.entries()) {
+    if (cardType(card) !== 'Instant' || !canCast(b, index)) continue
+    if (choice < 0 || b.hand[choice].cost > card.cost) choice = index
+  }
+  return choice
+}
+
 /** Uses the same redacted information a player sees. */
 export function botMove(battle: BattleView): CombatAction {
   const { you, foe, hand, phase, attackers } = battle
@@ -380,11 +433,29 @@ export function botMove(battle: BattleView): CombatAction {
   const tricks = battle.stack !== undefined
   if (modern && phase === 'main' && !you.landPlayed) {
     const land = landChoice(battle)
-    if (land >= 0) return { type: 'cast', index: land }
+    if (land >= 0) {
+      // Set up a signature creature first when the land would immediately
+      // reward it. A land that wins the game now takes precedence.
+      if (battle.mechanic?.timing === 'land' && worldDamage(battle) < foe.life) {
+        const signature = hand.findIndex((card, i) => card.signature && canCast(battle, i))
+        if (signature >= 0) return { type: 'cast', index: signature }
+      }
+      return { type: 'cast', index: land }
+    }
   }
   let best = 0.01,
     play: CombatAction | null = null
+  const reserve = phase === 'main' ? reserveAnswer(battle) : -1
   const consider = (index: number, score: number, target?: string) => {
+    if (reserve >= 0 && score < 7 && you.life > 5) {
+      if (reserve === index) return
+      const paid = payment(battle, index)!
+      const next = {
+        ...battle,
+        you: { ...you, mana: you.mana - paid.length, spent: [...you.spent, ...paid] },
+      }
+      if (!payment(next, reserve)) score -= 4
+    }
     if (score > best) {
       best = score
       play = { type: 'cast', index, target }
@@ -395,16 +466,28 @@ export function botMove(battle: BattleView): CombatAction {
     const n = card.amount ?? 1
     if (modern) {
       const type = cardType(card)
+      if (
+        type !== 'Land' &&
+        ((type !== 'Creature' && wouldTrigger(battle, 'spell')) ||
+          (you.nonlandCasts === 1 && wouldTrigger(battle, 'second')))
+      ) {
+        const amount = worldDamage(battle)
+        if (
+          amount >= foe.life ||
+          (amount && card.effect === 'burn' && amount + n >= foe.life && type === 'Instant')
+        )
+          consider(index, 130, targets(battle, index)[0])
+      }
       if (type === 'Land') return
       if (type === 'Artifact')
-        return consider(
-          index,
-          you.deckSize ? modernMerit(card) + (you.mana > card.cost ? 3 : 0) : 0,
-        )
+        return consider(index, you.deckSize ? modernMerit(card) + (you.mana > card.cost ? 3 : 0) : 0)
       if (type === 'Enchantment') return consider(index, foe.life <= 1 ? 100 : modernMerit(card))
     }
     if (card.kind === 'creature')
-      return consider(index, (modern ? modernMerit(card) : merit(card)) + card.cost * 0.55)
+      return consider(
+        index,
+        (modern ? modernMerit(card) : merit(card)) + card.cost * 0.55 + synergy(card, battle.mechanic),
+      )
     switch (card.effect) {
       case 'siphon':
         return consider(index, foe.life <= n ? 100 : you.life <= 7 ? 7 : 2)
@@ -451,10 +534,7 @@ export function botMove(battle: BattleView): CombatAction {
       case 'blast':
         consider(
           index,
-          foe.units.reduce(
-            (value, u) => value + (u.ward ? 0.8 : u.health <= n ? strength(u) : 0),
-            0,
-          ),
+          foe.units.reduce((value, u) => value + (u.ward ? 0.8 : u.health <= n ? strength(u) : 0), 0),
         )
         break
     }
@@ -462,7 +542,9 @@ export function botMove(battle: BattleView): CombatAction {
   if (play) return play
   if (phase === 'block') return { type: 'block', blocks: defensivePlan(battle) }
   if (battle.afterCombat) return { type: 'attack', attackers: [] }
-  const ready = you.units.filter(canAttack)
+  const bonus = combatBonus(battle, 'attack')
+  const ready = (bonus?.units ?? you.units).filter(canAttack)
+  if (bonus?.wins && ready.length) return { type: 'attack', attackers: [ready[0].id] }
   const blockers = foe.units.filter((unit) => !unit.tapped && !unit.frozen)
   const overwhelming = ready.length > blockers.length + 1
   let growth = 0
