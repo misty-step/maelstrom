@@ -1,0 +1,75 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createTestHarness } from 'wrangler'
+import { Client, checkAccounts, playthrough } from './api-driver'
+import type { View } from '../src/engine'
+
+test('Wild Magic API with an isolated Workers runtime and real local D1 migrations', async t => {
+  const server = createTestHarness({ workers:[{ config:{
+    name:'wildmagic-test', main:'src/worker.ts', compatibility_date:'2026-10-05',
+    d1_databases:[{
+      binding:'DB',database_name:'wildmagic-test',database_id:'00000000-0000-4000-9000-000000000000',
+      migrations_dir:'migrations'
+    }]
+  } }] })
+  t.after(()=>server.close())
+  const {url:{origin}}=await server.listen()
+  await server.getWorker().applyD1Migrations('DB')
+
+  await t.test('Guest upgrade retains the archive and rotates the session. Logout revokes it.', async()=>{
+    await checkAccounts(origin)
+  })
+  await t.test('Concurrent human seats can pick and build together, duel, then redraft and remix.', async()=>{
+    await playthrough(origin)
+  })
+  await t.test('Two simultaneous matches do not invalidate each other. Old moves cannot cross rounds.',async()=>{
+    const players = Array.from({length:4}, () => new Client(origin))
+    await Promise.all(players.map(c => c.call('guest',{})))
+    const host = players[0]
+    const { code } = await host.call<{code:string}>('rooms',{})
+    await Promise.all(players.slice(1).map(c => c.call('rooms/'+code+'/join',{})))
+    const read = () => Promise.all(players.map(c => c.table(code)))
+    await host.act(await host.table(code),{type:'start'})
+    for (let n=0;n<30;n++) {
+      const states = await read()
+      await Promise.all(players.map((c,i) => c.act(states[i],{type:'pick',index:0})))
+    }
+    const decks = await read()
+    await Promise.all(players.map((c,i) => c.act(decks[i],{type:'deck',indices:decks[i].view.recommended})))
+    const semis = await read()
+    const rounds = semis[0].view.bracket
+    assert.equal(rounds.length,2)
+    const eliminated = rounds.map(m => semis.findIndex(t => t.view.me===m.a))
+    await Promise.all(eliminated.map(i => players[i].act(semis[i],{type:'concede'})))
+    const finalists = [0,1,2,3].filter(i => !eliminated.includes(i))
+    const final=await players[finalists[0]].table(code)
+    assert.equal(final.view.round,2)
+    await players[finalists[0]].act(semis[finalists[0]],{type:'concede'},409)
+    const last = await players[finalists[0]].act(final,{type:'concede'})
+    assert.equal(last.view.stage,'complete')
+    assert.equal(last.view.champion,semis[finalists[1]].view.me)
+  })
+  await t.test('Actions require a private session, valid origin, seat, world access and revision.',async()=>{
+    const a = new Client(origin), b = new Client(origin)
+    await b.call('rooms',{},401)
+    const crossSite=await fetch(origin+'/api/guest',{method:'POST',body:'{}',headers:{
+      'content-type':'application/json',origin:'https://invalid.example'
+    }})
+    assert.equal(crossSite.status,403)
+    await a.call('guest',{})
+    await b.call('guest',{})
+    const initial=await a.call<{code:string; version:number; view:View}>('rooms',{solo:true})
+    const id=initial.view.world!.id
+    await b.call('worlds/'+id,undefined,404)
+    await b.call('rooms',{solo:true,worldId:id},404)
+    await b.call('rooms',{solo:true,remixIds:[id]},404)
+    await b.act(initial,{type:'pick',index:0},404)
+    await a.act(initial,{type:'pick',index:70},400)
+    const moves = await Promise.all([0,1].map(index => fetch(origin+'/api/rooms/'+initial.code,{
+      method:'POST',headers:{origin,cookie:a.cookie,'content-type':'application/json'},
+      body:JSON.stringify({version:initial.version, seq:initial.view.seq, action:{type:'pick',index}})
+    })))
+    assert.deepEqual(moves.map(r=>r.status).sort(),[200,409])
+    assert.equal((await a.table(initial.code)).view.pool.length,1)
+  })
+})
