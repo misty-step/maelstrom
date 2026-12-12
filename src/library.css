@@ -20,6 +20,16 @@
   gap: 5px;
   font-weight: 700;
 }
+.school-key b {
+  line-height: 1.08;
+  text-align: center;
+}
+.school-key small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  text-transform: capitalize;
+}
 .school-guide p {
   text-align: center;
   text-wrap: pretty;

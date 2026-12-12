@@ -98,7 +98,18 @@ export function thumbnail(card: Card) {
 
 export const Art = memo(function Art({ card, full = false }: { card: Card; full?: boolean }) {
   return (
-    <span className="art">
+    <span
+      className="art"
+      style={
+        full
+          ? {
+              backgroundImage: 'url(' + thumbnail(card) + ')',
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+            }
+          : undefined
+      }
+    >
       <img
         alt=""
         width={full ? 440 : 224}

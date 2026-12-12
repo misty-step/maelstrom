@@ -11,7 +11,11 @@ export function SchoolGuide() {
       <div className="school-key" aria-label="Five schools of mana">
         {SCHOOLS.map((school) => (
           <span key={school} style={{ color: hues[school] }}>
-            <SchoolIcon school={school} size={17} /> {school}
+            <SchoolIcon school={school} size={17} />
+            <b>
+              {school}
+              <small>{colors[school]}</small>
+            </b>
           </span>
         ))}
       </div>

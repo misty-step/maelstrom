@@ -86,6 +86,8 @@ test('All five schools are explained visually and basic lands are introduced bef
   const html = render(h(SchoolGuide))
   assert.equal(html.match(/<svg /g)?.length, 5)
   for (const school of SCHOOLS) assert.ok(html.includes(school))
+  for (const color of ['red', 'blue', 'green', 'black', 'white'])
+    assert.ok(html.includes('<small>' + color + '</small>'))
   assert.match(html, /mana color/)
   assert.match(html, /17 basic lands/)
   assert.match(html, /23 picks/)

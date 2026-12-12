@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, useMemo, memo } from 'react'
 import { createRoot } from 'react-dom/client'
+import { preload } from 'react-dom'
 import {
   BookOpen,
   Volume2,
@@ -81,6 +82,7 @@ type Page =
   | 'worlds'
   | 'world'
   | 'rule'
+  | 'gallery'
   | 'bracket'
   | 'menu'
   | null
@@ -675,6 +677,18 @@ function App() {
       : plan.worldId
         ? me.worlds.find((w) => w.id === plan.worldId)?.title || world?.name || 'Saved world'
         : null
+  // A table link should never render the home screen or fetch its background.
+  if (!loaded && query('table'))
+    return (
+      <main className="shell in-table" aria-busy="true" aria-label="Reopening your table">
+        <div className="scenery" />
+        <div className="page-center">
+          <div className="spin">
+            <Sigil size={56} />
+          </div>
+        </div>
+      </main>
+    )
   return (
     <CardContext.Provider value={context}>
       <div className={'shell ' + (playing ? 'in-duel' : game ? 'in-table' : 'on-title')}>
@@ -686,7 +700,7 @@ function App() {
               <button className="icon" onClick={() => open('menu')} aria-label="Game menu">
                 <ArrowLeft />
               </button>
-              <button className="world-name" onClick={() => open(world ? 'rule' : 'help')}>
+              <button className="world-name" onClick={() => open(world ? 'gallery' : 'help')}>
                 {world?.name || 'Wild Magic'}
                 <BookOpen size={18} />
               </button>
@@ -802,7 +816,7 @@ function App() {
                     <Sparkles />
                     Open first pack
                   </button>
-                  <button className="link examine" onClick={() => open('rule')}>
+                  <button className="link examine" onClick={() => open('gallery')}>
                     <BookOpen size={18} />
                     Explore all {world.cards.length} cards
                   </button>
@@ -868,9 +882,9 @@ function App() {
             <Bracket v={v} />
           </Modal>
         )}
-        {page === 'rule' && world && (
+        {(page === 'rule' || page === 'gallery') && world && (
           <Modal title={world.name} close={close} wide>
-            <details className="world-notes">
+            <details className="world-notes" open={page === 'rule'}>
               <summary>
                 {world.ruleName} · World rule {modern && ' & mana'}
               </summary>
@@ -1290,4 +1304,5 @@ function App() {
     </CardContext.Provider>
   )
 }
+preload(query('table') ? '/art/arena.webp' : '/art/portal.webp', { as: 'image' })
 createRoot(document.getElementById('root')!).render(<App />)
