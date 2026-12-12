@@ -1449,3 +1449,125 @@
     font-size: 12px;
   }
 }
+
+/* Keep responses beside the action button, outside the card lanes. */
+.battle .wm-pending {
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 8px;
+  background: linear-gradient(160deg, #071823b3, #1d3d4bba);
+  border: 1px solid #93cfd65e;
+  border-radius: 5px;
+  text-align: center;
+}
+.battle .wm-pending:is(:hover, :focus-visible) {
+  border-color: var(--gold);
+}
+.battle .wm-next-art {
+  display: block;
+  position: relative;
+  flex: none;
+  width: 54px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50% 50% 7px 7px;
+  border: 1px solid var(--tone);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--tone) 25%, transparent);
+}
+.battle .wm-next-text {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  line-height: 1.08;
+  font-size: 16px;
+  color: #c9e8ea;
+  overflow-wrap: anywhere;
+}
+.battle .wm-next-heading {
+  font-weight: 600;
+  color: var(--gold);
+}
+.battle .wm-next-text b {
+  color: var(--ivory);
+  font: 600 21px/1.04 var(--serif);
+}
+.battle .wm-next-count {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--gold);
+  font-size: 15px;
+}
+.battle .wm-reply-hint {
+  color: #e4d6b9;
+  font-size: 16px;
+  line-height: 1.1;
+}
+.battle .wm-unit.wm-marked {
+  outline: 2px solid #bbf6ff;
+  outline-offset: 2px;
+}
+.wm-spell-order {
+  padding: 0;
+  list-style: none;
+}
+.wm-spell-order li + li {
+  margin-top: 14px;
+}
+.wm-spell-order li > span {
+  color: var(--gold);
+}
+@media (min-width: 871px) and (min-height: 541px) {
+  .battle .wm-commands:has(.wm-pending) {
+    margin: 72px 0 0;
+    padding: 12px;
+    gap: 10px;
+  }
+}
+@media (max-width: 870px), (max-height: 540px) {
+  .battle .wm-pending {
+    flex-direction: row;
+    padding: 0 3px;
+    gap: 6px;
+    min-height: 46px;
+    text-align: left;
+    border-color: transparent;
+  }
+  .battle .wm-next-art {
+    width: 39px;
+  }
+  .battle .wm-next-text {
+    font-size: 14px;
+    gap: 0;
+  }
+  .battle .wm-next-text b {
+    font-size: 17px;
+  }
+  .battle .wm-next-text > * {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .battle .wm-next-count {
+    flex-direction: column;
+    margin-left: auto;
+    gap: 1px;
+  }
+  .battle .wm-next-count span,
+  .battle .wm-reply-hint {
+    display: none;
+  }
+}
+@media (max-width: 410px) {
+  .battle .wm-next-art {
+    width: 29px;
+  }
+  .battle .wm-commands:has(.wm-pending) .wm-choices .btn {
+    min-width: 66px;
+  }
+}

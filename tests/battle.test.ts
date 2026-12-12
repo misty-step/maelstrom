@@ -475,3 +475,110 @@ test('Hand previews show whether Cities Relic will apply, including multiple art
   assert.match(late, /data-hint="You already cast a creature this turn. The bonus starts next turn./)
   assert.doesNotMatch(late, /wm-land-hint">\+/)
 })
+
+const burn: Card = { ...frost, id: 'cinder', name: 'Cinder', effect: 'burn', amount: 2 }
+const growth: Card = { ...frost, id: 'veil', name: 'Veil', effect: 'grow', amount: 2 }
+function responses(left: Card[], right: Card[]) {
+  const d = beginDuel(ember, ash, 'mist', 2, true, true)
+  d.sides[0].hand = left
+  d.sides[1].hand = right
+  for (const s of d.sides) {
+    s.lands = Array.from({ length: 3 }, () => landCard('Tide', 55))
+    s.maxMana = s.mana = s.lands.length
+  }
+  return d
+}
+
+test('Pending spells show the current caster and target, with Pass only for the responding player', () => {
+  const d = responses([burn, burn, moth], [growth, moth, landCard('Tide', 55)])
+  d.sides[1].units = [unit('target')]
+  d.sides[0].units = [unit('ready')]
+  const initial = structuredClone(duelView(d, ember.id))
+  fight(d, ember.id, { type: 'cast', index: 0, target: 'target', lands: [2] })
+  const defender = render(d, ash.id)
+  assert.match(
+    defender,
+    /Your response. View 1 pending spell. Next to resolve, Cinder · Ember → Ivory Moth/,
+  )
+  assert.match(defender, /Target of Cinder/)
+  assert.match(defender, /Only instants can be cast in response/)
+  assert.match(defender, /View all 3 cards in your hand, 1 playable/)
+  assert.match(defender, />Pass<\/button>/)
+  assert.doesNotMatch(defender, /End turn|Attack with|Play a land for mana/)
+  const waiting = render(d, ember.id)
+  assert.match(waiting, /Waiting for Ash/)
+  assert.doesNotMatch(waiting, />Pass<\/button>|Select all attackers|End turn/)
+  const one = structuredClone(duelView(d, ember.id))
+  const paid = playback(initial, one).at(-1)!.board
+  assert.deepEqual(paid.stack, one.stack)
+  assert.deepEqual(paid.you.spent, [2])
+  assert.deepEqual(paid.hand, one.hand)
+  assert.equal(paid.you.grave.length, 0)
+  fight(d, ash.id, { type: 'cast', index: 0, target: 'target' })
+  const two = structuredClone(duelView(d, ember.id))
+  const reply = render(d, ember.id)
+  assert.match(reply, /Your response. View 2 pending spells. Next to resolve, Veil · Ash → Ivory Moth/)
+  assert.doesNotMatch(reply, /Select all attackers|End turn/)
+  fight(d, ember.id, { type: 'cast', index: 0, target: 'target' })
+  const live = duelView(d, ember.id)
+  const frames = playback(two, live)
+  assert.deepEqual(
+    frames.filter((f) => f.event.type === 'fizzle').map((f) => f.title),
+    ['Veil', 'Cinder'],
+  )
+  assert.equal(frames.find((f) => f.event.type === 'queue')!.board.stack!.length, 3)
+  assert.equal(two.stack!.length, 2)
+  const end = frames.at(-1)!.board
+  for (const side of ['you', 'foe'] as const) {
+    assert.equal(end[side].handSize, live[side].handSize)
+    assert.deepEqual(end[side].grave, live[side].grave)
+  }
+  assert.deepEqual(end.hand, live.hand)
+  assert.deepEqual(end.stack, [])
+  assert.match(render(d, ember.id), /Cinder lost its target/)
+  assert.match(render(d, ember.id), /Select all attackers/)
+  assert.equal(planPlayback(two, live, 'quick')[0].duration, 0)
+})
+
+test('Locked combat keeps numbered pairs and a live forecast for both players without offering a new block', () => {
+  const d = responses([burn, growth], [growth])
+  d.sides[0].units = [unit('attacker')]
+  d.sides[1].units = [unit('guard')]
+  fight(d, ember.id, { type: 'attack', attackers: ['attacker'] })
+  const initial = structuredClone(duelView(d, ember.id))
+  fight(d, ash.id, { type: 'block', blocks: { attacker: 'guard' } })
+  const committed = structuredClone(duelView(d, ember.id))
+  assert.equal(committed.phase, 'clash')
+  const frames = playback(initial, committed)
+  assert.deepEqual(frames.at(-1)!.board.blocks, { attacker: 'guard' })
+  for (const id of [ember.id, ash.id]) {
+    const html = render(d, id)
+    assert.match(html, /Attack 1, Falls/)
+    assert.match(html, /Block 1, Falls/)
+    assert.match(html, /Blocks locked/)
+    assert.doesNotMatch(html, /Assign Ivory Moth|Clear blocks|Resolve combat|End turn/)
+    assert.equal(blockPlan(duelView(d, id), unassigned).submit, null)
+  }
+  fight(d, ember.id, { type: 'cast', index: 0, target: 'guard' })
+  assert.match(render(d, ash.id), /Block 1, Target of Cinder/)
+  fight(d, ash.id, { type: 'pass' })
+  const after = duelView(d, ember.id)
+  assert.equal(after.phase, 'clash')
+  assert.match(render(d, ember.id), /Attack 1, Blocked/)
+  assert.equal(blockPlan(after, unassigned).damage, 0)
+  assert.deepEqual(playback(committed, after).at(-1)!.pairs, { attacker: 'guard' })
+  fight(d, ember.id, { type: 'pass' })
+  assert.equal(d.sides[1].life, 20)
+  assert.match(render(d, ember.id), /Second main phase/)
+})
+
+test('A concession sends pending spells to their owners’ graveyards in the last replay frame', () => {
+  const d = responses([burn], [burn])
+  fight(d, ember.id, { type: 'cast', index: 0, target: ash.id })
+  const queued = structuredClone(duelView(d, ash.id))
+  fight(d, ash.id, { type: 'concede' })
+  const live = duelView(d, ash.id)
+  const end = playback(queued, live).at(-1)!.board
+  assert.deepEqual(end.stack, [])
+  assert.deepEqual(end.foe.grave, live.foe.grave)
+})
