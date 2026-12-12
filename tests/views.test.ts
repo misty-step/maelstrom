@@ -64,3 +64,9 @@ test('A saved card keeps its painting and every illustrated slot has a local ass
     assert.doesNotMatch(html, /undefined|NaN/)
   }
 })
+
+test('The illustrated edition stays identical to its published card list', async () => {
+  const { createHash } = await import('node:crypto')
+  const hash = createHash('sha256').update(JSON.stringify(featuredWorld())).digest('hex')
+  assert.equal(hash, '4851da8bb45dbab47596debc4c61c0a06e979f9e801500ed1d95ada90c8d4531')
+})

@@ -93,7 +93,7 @@ test('Lobby ideas contribute to rules and shared names with or without a model',
 test('Validated AI direction can supply worldbuilding, never unsafe text or executable rules', async () => {
   const direction = {
     name: 'Prismatic Midwinter',
-    lore: 'A lantern swung. The first hundred windows froze into amethyst.',
+    lore: 'A lantern swung in the snow. The first hundred windows froze into amethyst.',
     motifs: ['Rime', 'Lantern', 'Jade', 'Lapis', 'Ruby'],
     rule: 'untrusted',
     cards: [{ name: 'Bad data' }],
@@ -119,6 +119,31 @@ test('Validated AI direction can supply worldbuilding, never unsafe text or exec
     const mechanics = (world: World) => world.cards.map(({ name, ...card }) => card)
     assert.deepEqual(mechanics(w), mechanics(generateWorld(w.ideas, [], w.seed)))
   }
+})
+
+test('An unrelated generated story gives way to the players’ ideas', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const ideas = ['Moon divers', 'Lantern constellations']
+  const w = await createWorld(ideas, [], {
+    run: async () => ({
+      response: {
+        name: 'Starfall',
+        lore: 'Dreamers meet, earth shatters. A crystal squid appears.',
+        motifs: ['Ash', 'Brine'],
+      },
+    }),
+  })
+  assert.notEqual(w.name, 'Starfall')
+  for (const idea of ideas) assert.ok(w.lore.includes(idea))
+  const grounded = {
+    name: 'The Drowned Bells',
+    lore: 'Librarians ride silver koi through a drowned cloister. Every bell tolls underwater.',
+    motifs: ['Silver', 'Tide'],
+  }
+  const real = await createWorld(['Librarians ride koi', 'A monastery of bells'], [], {
+    run: async () => ({ response: grounded }),
+  })
+  assert.equal(real.lore, grounded.lore)
 })
 
 test('Provider refusal, invalid output and timeout preserve a playable private draft', async (t) => {

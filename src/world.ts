@@ -179,7 +179,7 @@ const stories: Record<Rule, [string, string, string, string][]> = {
 }
 
 const stop = new Set(
-  'across after all also and are backs behind between but can create every from has have here how into just like make over our please really set some that the their there these they this under want when where which who with world would you your'.split(
+  'across after all also and are backs behind between but can create every from has have here how into just like make over our please really set some that the their there these they this through under want when where which who with world would you your'.split(
     ' ',
   ),
 )
@@ -202,6 +202,57 @@ export function cleanIdeas(ideas: readonly string[]): string[] {
         : '',
     )
     .filter(Boolean)
+}
+
+// Require a concrete connection to each brief. If a model ignores the table,
+// keep the players' imagery and let the world rule supply the twist.
+export function reflectsTable(direction: Direction, ideas: string[]) {
+  const story = (direction.name + ' ' + direction.lore).toLowerCase()
+  const groups = ideas.map(motifs).filter((words) => words.length)
+  const covered = groups.filter((words) => words.some((word) => story.includes(word.toLowerCase())))
+  return covered.length >= Math.min(groups.length, 3)
+}
+
+const twists: Record<Rule, string[]> = {
+  tide: [
+    'By dawn, the second moon has pulled the sea into the sky.',
+    'The tide recedes, leaving two sets of footprints for every traveler.',
+  ],
+  bloom: [
+    'When the first seed splits, a sleeping city unfolds from its shell.',
+    'A single root has cracked the palace floor. An hour later it wears the crown.',
+  ],
+  embers: [
+    'Tonight, a falling star strikes the great bell and cracks the sky.',
+    'At sunset, every hearth sends a fiery bird to the capital.',
+  ],
+  echo: [
+    'Yesterday has started happening again. This time, the children remember.',
+    'A voice from the next century has begun answering the bells.',
+  ],
+  mist: [
+    'When the fog lifts, every shadow is wearing a silver mask.',
+    'At the first light of day, every door opens onto the same garden.',
+  ],
+}
+
+function localLore(ideas: string[], rule: Rule, story: string, pick: Dice['pick']) {
+  const lines = ideas.map((s) => s.replace(/[.?!]+$/u, '').trim()).filter(Boolean)
+  if (!lines.length) return story
+  const twist = pick(twists[rule])
+  const terms = lines
+    .map(motifs)
+    .filter((a) => a.length)
+    .slice(0, 5)
+    .map((a) => a[0])
+  if (!terms.length) return story
+  const opening =
+    lines.length === 1
+      ? lines[0][0].toUpperCase() + lines[0].slice(1)
+      : lines.length === 2 && lines.join('').length <= 135
+        ? 'The two pages of the prophecy read “' + lines[0] + '” and “' + lines[1] + '”'
+        : 'The archivists have found a map marked with ' + terms.join(', ')
+  return opening + '. ' + twist
 }
 
 function chooseSetting(rng: Dice, ideas: string[], parents: World[]) {
@@ -286,7 +337,7 @@ function chooseSetting(rng: Dice, ideas: string[], parents: World[]) {
   return {
     rule,
     name,
-    lore: story,
+    lore: localLore(ideas, rule, story, dice(visitor.charCodeAt(0) + name.length).pick),
     motifs: [...roots, a, b, ...motifs(place), ...themes.flatMap((terms) => [terms[0], terms.at(-1)!])],
     visitor,
   }

@@ -1,4 +1,4 @@
-import { cleanIdeas, generateWorld, type World, type Direction } from './world'
+import { cleanIdeas, generateWorld, reflectsTable, type World, type Direction } from './world'
 
 const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
 const SCHEMA = {
@@ -88,20 +88,21 @@ export async function createWorld(
           {
             role: 'user',
             content: JSON.stringify({
-              rule: foundation.ruleName,
+              assignment: 'Use at least one exact vivid noun from each suggestion in the story.',
               parents: parents.slice(0, 2).map((p) => p.name),
               suggestions,
             }),
           },
         ],
         max_tokens: 220,
-        temperature: 0.9,
+        temperature: 0.72,
         response_format: { type: 'json_schema', json_schema: SCHEMA },
       },
       { signal: controller.signal },
     )
     const result = direction(await Promise.race([pending, timeout]))
-    if (result) return generateWorld(suggestions, parents, foundation.seed, result)
+    if (result && reflectsTable(result, suggestions))
+      return generateWorld(suggestions, parents, foundation.seed, result)
     console.warn('World direction unavailable. Using the procedural setting.')
   } catch {
     console.warn('World direction failed. Using the procedural setting.')
