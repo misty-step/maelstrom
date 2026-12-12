@@ -1117,8 +1117,8 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
   const promptDetail =
     casting !== null
       ? targetList.includes(foe.id)
-        ? 'Tap enemy life or a gold target'
-        : 'Tap a gold target'
+        ? 'Choose enemy life or a gold target'
+        : 'Choose a gold target'
       : !myTurn
         ? postcombat
           ? 'Second main phase'
@@ -1126,8 +1126,8 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
         : blocking
           ? link
             ? attackers.includes(link)
-              ? 'Tap a glowing blocker'
-              : 'Tap a glowing attacker'
+              ? 'Choose a glowing blocker'
+              : 'Choose a glowing attacker'
             : !attackers.length
               ? 'All attacks stopped'
               : assigned.length
@@ -1461,9 +1461,9 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
             </p>
           )}
           <p>
-            <b>Defend.</b> Cast {modern ? 'instants' : 'spells'} with leftover mana. Tap an attacker and a
-            blocker in either order to pair them. Tap either again to undo. Matching numbers fight, and
-            unblocked power hits your life. Surviving creatures heal at the end of the turn.
+            <b>Defend.</b> Cast {modern ? 'instants' : 'spells'} with leftover mana. Select an attacker
+            and a blocker in either order to pair them. Select either again to undo. Matching numbers
+            fight, and unblocked power hits your life. Surviving creatures heal at the end of the turn.
           </p>
           <p>
             <b>Shield.</b> Prevents the next hit, then breaks. Trample can still send excess damage

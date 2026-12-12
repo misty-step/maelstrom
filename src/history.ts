@@ -16,6 +16,8 @@ export function battleHistory(b: BattleView) {
     const target = e.target && e.target !== side.id ? (names.get(e.target) ?? 'Creature') : actor
     const change = e.before + ' → ' + e.after
     switch (e.type) {
+      case 'postcombat':
+        return actor + ' · Second main phase'
       case 'turn':
         return 'Turn ' + e.after + ' · ' + actor
       case 'mana': {

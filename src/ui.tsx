@@ -1,13 +1,14 @@
-import { type Keyword } from './world'
+import { previewFor } from './preview'
+import { printed, cardRules, costLabel } from './rules'
+export { keywordName, keywordText, costLabel, cardRules } from './rules'
 import type { Unit } from './duel'
-import { trait, legendary, cardType, pips } from './edition'
+import { legendary, cardType, pips } from './edition'
 import { flavor } from './flavor'
 
 import {
   memo,
   createContext,
   useContext,
-  useState,
   useEffect,
   useRef,
   type ReactNode,
@@ -28,7 +29,7 @@ import {
   Swords,
   Shield,
 } from 'lucide-react'
-import { KEYWORDS, SCHOOLS, type Card, type School, type World } from './world'
+import { SCHOOLS, type Card, type School, type World } from './world'
 import { featuredSeed } from './featured'
 import editions from './editions.json'
 import { chime } from './audio'
@@ -122,34 +123,6 @@ export const Art = memo(function Art({ card, full = false }: { card: Card; full?
     </span>
   )
 })
-function printed(c: Card, modern: boolean) {
-  if (!modern) return c.kind === 'creature' ? (c.keyword ? keywordName(c.keyword) : '') : c.text
-  const base = c.keyword ? keywordName(c.keyword) : ''
-  const tag = (
-    { 13: 'Gain 1 life per ally', 14: 'Death · draw two', 15: 'Other allies +1/+1' } as Record<
-      number,
-      string
-    >
-  )[c.art]
-  if (c.kind === 'creature') return [base, tag].filter(Boolean).join(' · ')
-  if (c.art === 19) return 'Draw one. First creature each turn gets +1/+1.'
-  if (c.art === 20) return '1 damage on entry and on your turn’s noncreature spells.'
-  if (c.art === 22) return shortEffect(c) + ' Draw per earlier ' + c.school + ' card.'
-  return c.text
-}
-function shortEffect(c: Card) {
-  const n = c.amount
-  return (
-    (
-      {
-        blast: 'Hit enemy units for ' + n + '.',
-        burn: 'Deal ' + n + ' damage.',
-        rally: 'All allies +' + n + '/+' + n + '.',
-        heal: 'Heal ' + n + '.',
-      } as Record<string, string>
-    )[c.effect ?? ''] ?? c.text
-  )
-}
 function typeLabel(c: Card, modern: boolean) {
   return modern ? (legendary(c) ? 'Legendary ' : '') + cardType(c) : c.kind
 }
@@ -162,15 +135,15 @@ function CardNotes({ card, modern, world }: { card: Card; modern: boolean; world
         {typeLabel(card, modern)} · {modern ? costLabel(card) : card.cost + ' mana'}
       </span>
       {rules && <span className="codex-text">{rules}</span>}
-      {type === 'Instant' && <span className="timing">Cast on your turn or while defending.</span>}
-      {type === 'Sorcery' && <span className="timing">Cast on your turn before combat.</span>}
+      {type === 'Instant' && (
+        <span className="timing">Cast during your main phase or before you block.</span>
+      )}
+      {type === 'Sorcery' && <span className="timing">Cast during your main phase.</span>}
       {type === 'Land' && (
-        <span className="timing">
-          Play one land per turn. Spent lands refresh at the start of your turn.
-        </span>
+        <span className="timing">Play one land per turn. Lands untap at the start of your turn.</span>
       )}
       {(type === 'Artifact' || type === 'Enchantment') && (
-        <span className="timing">Play on your turn. Stays in play.</span>
+        <span className="timing">Cast during your main phase. Stays on the battlefield.</span>
       )}
       {card.effect === 'frost' && type !== 'Artifact' && type !== 'Enchantment' && (
         <span className="timing">Frozen creatures cannot attack or block.</span>
@@ -183,9 +156,9 @@ export function fieldStatus(unit: Unit) {
   const state = unit.frozen
     ? 'Frozen. Cannot attack or block.'
     : unit.tapped
-      ? 'Spent. Cannot block until refreshed.'
+      ? 'Tapped. Cannot block until it untaps.'
       : unit.sick
-        ? 'Resting. Can block, but cannot attack yet.'
+        ? 'Summoning sickness. Can block, but cannot attack yet.'
         : 'Ready.'
   const protection = unit.ward
     ? ' Shield prevents the next hit.'
@@ -194,91 +167,29 @@ export function fieldStatus(unit: Unit) {
       : ''
   return unit.attack + ' power · ' + unit.health + ' health. ' + state + protection
 }
-function usePeek() {
-  const root = useRef<HTMLSpanElement>(null)
-  const [where, set] = useState<{ x: number; y: number; host: HTMLElement } | null>(null)
-  useEffect(() => {
-    const el = root.current,
-      button = el?.closest('button')
-    if (!el || !button) return
-    let timer = 0
-    function clear() {
-      window.clearTimeout(timer)
-      set(null)
-    }
-    function wait(event: Event) {
-      if (
-        (event instanceof PointerEvent && event.pointerType !== 'mouse') ||
-        (event.type === 'focus' && !button!.matches(':focus-visible'))
-      )
-        return
-      window.clearTimeout(timer)
-      timer = window.setTimeout(() => {
-        if (
-          !el!.isConnected ||
-          button!.disabled ||
-          (!button!.matches(':hover') && !button!.matches(':focus-visible')) ||
-          (document.querySelector('dialog[open]') && !el!.closest('dialog'))
-        )
-          return
-        const r = el!.getBoundingClientRect()
-        const width = Math.min(292, window.innerWidth - 24)
-        const side = r.right + width + 24 < window.innerWidth ? r.right + 12 : r.left - width - 12
-        const x = side > 8 ? side : Math.max(12, Math.min(window.innerWidth - width - 12, r.left))
-        const y = Math.max(10, Math.min(window.innerHeight - 300, r.top + (r.height - 196) / 2))
-        set({ x, y, host: el!.closest('dialog') ?? document.body })
-      }, 125)
-    }
-    button.addEventListener('pointerenter', wait)
-    button.addEventListener('focus', wait)
-    for (const name of ['pointerleave', 'blur', 'pointerdown', 'keydown'])
-      button.addEventListener(name, clear)
-    return () => {
-      window.clearTimeout(timer)
-      button.removeEventListener('pointerenter', wait)
-      button.removeEventListener('focus', wait)
-      for (const name of ['pointerleave', 'blur', 'pointerdown', 'keydown'])
-        button.removeEventListener(name, clear)
-    }
-  }, [])
-  useEffect(() => {
-    if (!where) return
-    const clear = () => set(null)
-    window.addEventListener('scroll', clear, true)
-    window.addEventListener('resize', clear)
-    window.addEventListener('keydown', clear)
-    return () => {
-      window.removeEventListener('scroll', clear, true)
-      window.removeEventListener('resize', clear)
-      window.removeEventListener('keydown', clear)
-    }
-  }, [where])
-  return { root, where }
-}
 export const FieldArt = memo(function FieldArt({ unit }: { unit: Unit }) {
-  const { root, where } = usePeek()
   const { modern } = useContext(CardContext)
   const c = unit.card
-  const rules = cardRules(c, modern)
-  return (
-    <span className="wm-art" ref={root}>
-      <Art card={c} />
-      {where &&
-        createPortal(
-          <span role="tooltip" className="card-peek" style={{ top: where.y, left: where.x }}>
-            <strong>{c.name}</strong>
-            <span className="card-notes">
-              <span className="field-status">{fieldStatus(unit)}</span>
-              {rules && (
-                <span>
-                  {c.keyword === 'Shield' ? 'Printed ability · ' : ''}
-                  {rules}
-                </span>
-              )}
+  const preview = previewFor(() => {
+    const rules = cardRules(c, modern)
+    return (
+      <>
+        <strong>{c.name}</strong>
+        <span className="card-notes">
+          <span className="field-status">{fieldStatus(unit)}</span>
+          {rules && (
+            <span>
+              {c.keyword === 'Shield' ? 'Printed ability · ' : ''}
+              {rules}
             </span>
-          </span>,
-          where.host,
-        )}
+          )}
+        </span>
+      </>
+    )
+  })
+  return (
+    <span className="wm-art" ref={preview}>
+      <Art card={c} />
     </span>
   )
 })
@@ -293,7 +204,14 @@ export const CardFace = memo(function CardFace({
   full?: boolean
 }) {
   const { modern, world } = useContext(CardContext)
-  const { root, where } = usePeek()
+  const preview = full
+    ? undefined
+    : previewFor(() => (
+        <>
+          <strong>{c.name}</strong>
+          <CardNotes card={c} modern={modern} world={world} />
+        </>
+      ))
   const isLegend = modern && legendary(c)
   const generic = (cost ?? c.cost) - (modern ? pips(c) : 0)
   const text = printed(c, modern)
@@ -301,7 +219,7 @@ export const CardFace = memo(function CardFace({
   const isLand = modern && c.art === 23
   return (
     <span
-      ref={root}
+      ref={preview}
       className={'card-face ' + c.rarity + (isLegend ? ' gilded' : '')}
       style={{ '--school': hues[c.school] } as CSSProperties}
     >
@@ -360,14 +278,6 @@ export const CardFace = memo(function CardFace({
           </span>
         )}
       </span>
-      {where &&
-        createPortal(
-          <span role="tooltip" className="card-peek" style={{ top: where.y, left: where.x }}>
-            <strong>{c.name}</strong>
-            <CardNotes card={c} modern={modern} world={world} />
-          </span>,
-          where.host,
-        )}
     </span>
   )
 })
@@ -451,8 +361,12 @@ export function Rule({ world }: { world: World }) {
       : modern && world.rule === 'echo'
         ? 'When you play a second nonland card of a school in one turn, draw a card. Once per school.'
         : modern && world.rule === 'embers'
-          ? 'Your first noncreature spell each turn deals 2 extra damage to your opponent.'
-          : world.ruleText
+          ? 'When you cast your first noncreature spell each turn, deal 2 damage to your opponent.'
+          : modern && world.rule === 'bloom'
+            ? 'The first creature you cast each turn gets +1/+1 permanently.'
+            : modern && world.rule === 'mist'
+              ? 'The first creature you cast each turn gains Shield.'
+              : world.ruleText
   return (
     <div className="rule">
       <Sparkles size={22} />
@@ -523,21 +437,3 @@ export function CardRow({
 }
 
 export const CardContext = createContext<{ modern: boolean; world?: World | null }>({ modern: true })
-export function keywordName(k: Keyword) {
-  return k === 'Guard' ? 'Reach' : k === 'Venom' ? 'Deathtouch' : k === 'Lifesteal' ? 'Lifelink' : k
-}
-export function keywordText(k: Keyword) {
-  return KEYWORDS[k].replace('Guard', 'Reach')
-}
-export function costLabel(c: Card) {
-  if (cardType(c) === 'Land') return 'Land · free'
-  const colored = pips(c)
-  return colored + ' ' + c.school + (c.cost > colored ? ' + ' + (c.cost - colored) + ' any' : '')
-}
-export function cardRules(c: Card, modern = true) {
-  const type = cardType(c)
-  const ability = c.keyword ? keywordName(c.keyword) + ' · ' + keywordText(c.keyword) : ''
-  const base =
-    c.kind === 'creature' ? ability : modern && ['Artifact', 'Enchantment'].includes(type) ? '' : c.text
-  return [base, modern ? trait(c) : ''].filter(Boolean).join(' ')
-}

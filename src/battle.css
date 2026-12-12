@@ -865,7 +865,7 @@
 }
 .battle .wm-land-hint {
   position: absolute;
-  top: 3%;
+  top: 26%;
   left: 50%;
   transform: translateX(-50%);
   background: #c1ffdc;
@@ -908,16 +908,15 @@
   transform: translateY(var(--lower)) rotate(var(--tilt));
   transform-origin: 50% 100%;
   transition: transform 0.18s cubic-bezier(0.18, 0.83, 0.25, 1);
-  box-shadow: 0 5px 10px #07101cba;
 }
-.battle .wm-inhand.live {
+.battle .wm-inhand.live > .card-face {
   box-shadow:
     0 0 0 2px #89d4bd,
     0 0 11px #6bebc88c,
     0 6px 10px #07101cce;
 }
 .battle .wm-inhand:not(.live) .card-face {
-  filter: brightness(0.8) saturate(0.71);
+  opacity: 0.76;
 }
 .battle .wm-empty {
   color: #d2c6b1;
@@ -947,19 +946,28 @@
   bottom: 8px;
   z-index: 2;
 }
-@media (hover: hover) {
-  .battle .wm-unit:not(.striking):not(.paired):hover {
-    transform: translateY(-3px) scale(1.045);
-    z-index: 2;
+@media (hover: hover) and (pointer: fine) {
+  .battle .wm-inhand:not(.live):is(:hover, :focus-visible) .card-face {
+    opacity: 1;
   }
-  .battle .wm-inhand:hover,
-  .battle .wm-inhand:focus-visible {
-    transform: translateY(-5px) rotate(0);
-    z-index: 2;
+  .battle .wm-unit:is(:hover, :focus-visible) .wm-title {
+    color: #ffdf9b;
   }
-  .battle .wm-inhand:not(.live):hover .card-face {
-    filter: none;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .battle .wm-unit .wm-art {
+    transition: translate 155ms cubic-bezier(0.21, 0.77, 0.35, 1);
   }
+  .battle .wm-unit:enabled:not(.striking, .paired):is(:hover, :focus-visible) .wm-art {
+    translate: 0 -2px;
+  }
+}
+.battle[data-pace='instant'] .wm-inhand > .card-face,
+.battle[data-pace='instant'] .wm-unit .wm-art {
+  translate: none !important;
+}
+.battle[data-pace='instant'] .wm-inhand > .card-face {
+  transform: none;
 }
 
 @media (min-width: 621px) and (max-width: 1000px) {

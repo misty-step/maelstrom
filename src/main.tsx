@@ -33,6 +33,7 @@ import '@fontsource/alegreya-sans/latin-700.css'
 import './style.css'
 import './cards.css'
 import './folio.css'
+import { CardPreview } from './preview'
 import { SetLibrary, SchoolGuide } from './SetLibrary'
 import { expand, cursor, cursorHeader, type Game } from './snapshot'
 import { showcase } from './edition'
@@ -189,9 +190,19 @@ function How({ modern = true }: { modern?: boolean }) {
             one draw. An empty deck deals increasing damage on missed draws.
           </p>
           <p>
-            Play creatures, sorceries and lasting artifacts or enchantments on your turn. Instants can
-            also be cast while defending. Legendary creatures strengthen your other creatures. Legendary
-            sorceries reward playing more of their school first.
+            During your main phase, play a land and cast spells in any order. You can also cast instants
+            while defending, before you confirm blocks. Artifacts and enchantments stay on the
+            battlefield.
+          </p>
+          <p>
+            In new games, if you still have a legal play after attacking, you get a second main phase. You
+            keep your remaining mana. You can still play a land if you haven’t played one this turn. You
+            can’t attack twice.
+          </p>
+          <p>
+            “The first creature you cast” means the first creature you play from your hand that turn. For
+            example, cast a relic, then a 2/2 creature. It becomes a 3/3. If you cast the creature first,
+            the relic waits until your next turn.
           </p>
         </>
       ) : (
@@ -210,9 +221,9 @@ function How({ modern = true }: { modern?: boolean }) {
       )}
       <h3>Defend</h3>
       <p>
-        Attackers spend their next chance to block unless they have Vigilance. Pair a ready defender with
-        an attacker to intercept it. Creatures deal their power to each other at the same time. A creature
-        that takes damage equal to its health dies. Survivors heal at the end of the turn.
+        Attacking taps a creature unless it has Vigilance. Pair an untapped defender with an attacker to
+        intercept it. Creatures deal their power to each other at the same time. A creature that takes
+        damage equal to or greater than its toughness dies. Survivors heal at the end of the turn.
       </p>
       <p>
         Shield cancels the entire first hit and breaks. Two creatures with Shield can block and both
@@ -691,6 +702,7 @@ function App() {
     )
   return (
     <CardContext.Provider value={context}>
+      <CardPreview />
       <div className={'shell ' + (playing ? 'in-duel' : game ? 'in-table' : 'on-title')}>
         <div className="scenery" />
         {(!game || isReveal) && <Lights />}

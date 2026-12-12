@@ -156,8 +156,7 @@
   color: var(--muted);
 }
 @media (hover: hover) {
-  .set-painting:hover {
-    transform: translateY(-4px);
+  .set-painting:hover > .card-face {
     outline: 1px solid var(--gold);
     outline-offset: 2px;
   }

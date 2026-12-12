@@ -137,8 +137,8 @@
 .card-peek {
   position: fixed;
   z-index: 100;
-  width: min(292px, 100vw - 24px);
-  max-height: min(290px, 100dvh - 20px);
+  width: min(304px, 100vw - 24px);
+  max-height: min(344px, 100dvh - 24px);
   overflow: hidden;
   display: block;
   pointer-events: none;
@@ -147,8 +147,36 @@
   text-align: left;
   border: 1px solid #c5a770;
   border-radius: 7px;
-  box-shadow: 0 6px 36px #000a;
-  animation: appear 0.14s var(--ease);
+  box-shadow: 0 5px 18px #0009;
+  contain: layout paint;
+  animation: preview-in 125ms ease-out;
+}
+@keyframes preview-in {
+  from {
+    opacity: 0;
+  }
+}
+.preview-hint {
+  display: block;
+  color: #b7e5da;
+  font-size: 16px;
+  line-height: 1.12;
+  margin-bottom: 6px;
+}
+.card-peek .card-notes {
+  gap: 5px;
+}
+.card-peek .card-notes em {
+  font-size: 16px;
+  padding-top: 5px;
+}
+.card-peek .preview-hint ~ .card-notes em {
+  display: none;
+}
+@media (max-height: 465px) {
+  .card-peek .card-notes em {
+    display: none;
+  }
 }
 .card-peek > strong {
   display: block;
@@ -212,7 +240,6 @@
 }
 .reveal-fan > button:focus-visible,
 .reveal-fan > button:hover {
-  transform: translateY(-13px) scale(1.09);
   z-index: 3;
 }
 .reveal .reveal-fan {
