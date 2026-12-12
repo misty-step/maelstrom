@@ -81,6 +81,9 @@ test('A set generated without inference connects the prompt to the story and the
   assert.match(kitchens.lore, /baking/)
   assert.match(cities.name, /Cities.*Giants/)
   assert.match(cities.lore, /footfall/)
+  const clocks = await createWorld(['A city of clocks carried by a family of hungry cloud giants'])
+  assert.equal(clocks.name, 'The City of Clocks')
+  assert.ok(clocks.cards.every((c) => !c.name.includes('Carried')))
   for (const world of [kitchens, cities]) {
     assert.ok(world.cards.every((c) => !/^(And|Riding|Growing|Stealing) /.test(c.name)))
     assert.equal(world.cards.filter((c) => c.name.length > 32).length, 0)

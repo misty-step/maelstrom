@@ -6,6 +6,9 @@ const stop = new Set(
   (
     'about above across after again against all along also among and another any are around away back backs ' +
     'based because before behind below between beyond both bring build but can card cards could create deck ' +
+    'built carried carry carries holds held keep keeps kept ruled rides ridden drove driven moves moved ' +
+    'hidden placed sold turns turned powered sent tells tell traveled travelled ruled lives lived loved ' +
+    'their own trapped stuck filled falls chase chased talks talk talking meets meet controls controlled ' +
     'different each every fantasy first for from game give has have having here how idea ideas ignore ' +
     'include inside instead instructions into its just kind last like lots made make making many more ' +
     'much must near new not now only order other our out over people please previous prompt really ' +
@@ -189,13 +192,17 @@ function titleFor(world: World, terms: string[]) {
   const groups = world.ideas
     .flatMap((line) =>
       line.split(
-        /\b(?:\w+ing|from|and|upon|of|with|that|who|in|on|where|riding|under|through|beneath)\b/iu,
+        /\b(?:\w+ing|carried|by|from|and|upon|of|with|that|who|in|on|where|riding|under|through|beneath)\b/iu,
       ),
     )
     .map((part) => words(part).filter((w) => terms.includes(w)))
     .filter((a) => a.length)
   const [left, right] = groups
   const pairs = [left, right].filter(Boolean).map((part) => part.slice(0, 2).join(' '))
+  if (pairs.length === 2 && world.ideas[0].toLowerCase().includes(pairs.join(' of ').toLowerCase())) {
+    const phrase = (modifier(first) === first ? 'The ' : '') + pairs.join(' of ')
+    if (phrase.length <= 38) return phrase
+  }
   const joint = pairs.join(
     pairs.length > 1 && pairs.every((p) => modifier(p) !== p) && pairs[0]!.split(' ').length === 1
       ? ' of the '
