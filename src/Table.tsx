@@ -98,6 +98,9 @@ export function Lobby({
                 Save
               </button>
             </div>
+            <small className="idea-hint">
+              Everyone at the table can see your idea. AI may help write the story.
+            </small>
           </form>
         )}
         {host ? (

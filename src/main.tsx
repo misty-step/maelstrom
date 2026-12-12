@@ -296,6 +296,17 @@ function Recovery({
     </form>
   )
 }
+function Inspirations({ world }: { world: World }) {
+  if (!world.ideas.length || world.id === FEATURED_ID) return null
+  return (
+    <details className="ideas">
+      <summary>Ideas from the table · {world.ideas.length}</summary>
+      {world.ideas.map((text, i) => (
+        <p key={i}>{text}</p>
+      ))}
+    </details>
+  )
+}
 function App() {
   const [me, setMe] = useState<Account>(empty),
     [game, setGame] = useState<Game | null>(null),
@@ -744,6 +755,7 @@ function App() {
         <Modal title={world.name} close={close}>
           <p className="lore">{world.lore}</p>
           <Rule world={world} />
+          <Inspirations world={world} />
           <p>Control two creatures from one school to pay one less mana for that school’s cards.</p>
           <button className="btn full" onClick={() => open('help')}>
             How to play
@@ -997,6 +1009,9 @@ function App() {
                   <Dices />
                   Suggest an idea
                 </button>
+                <small className="idea-hint">
+                  Ideas are shared at the table and may be woven together by AI.
+                </small>
               </label>
             )}
             {error}
@@ -1108,6 +1123,7 @@ function App() {
         <Modal title={book.name} close={() => open('worlds')}>
           <p className="lore">{book.lore}</p>
           <Rule world={book} />
+          <Inspirations world={book} />
           <div className="row wrap center">
             <button className="btn primary" onClick={() => start({ worldId: book.id, solo: true })}>
               Redraft

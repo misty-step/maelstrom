@@ -9,3 +9,5 @@ Preserve familiar costs, creature combat, tactical blocking and combat tricks. A
 Guests can start immediately. A guest can keep their seat and library by registering with a name and password. Account holders can create a single-use offline recovery code. Resetting the password invalidates old sessions and the code.
 
 An illustrated featured world can be played immediately, saved alongside the player's own worlds and remixed. New worlds use seed-stable original Nano Banana 3 paintings, with an opt-in publishing step for fully bespoke art. Starting a table never initiates a paid image request.
+
+The storyteller can weave together guest and registered players' suggestions within a shared daily limit. Show the table how its suggestions informed the new world, even when a model is unavailable. Local play and redrafts are independent of hosted inference.

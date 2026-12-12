@@ -67,8 +67,7 @@ const abilityIcon = {
 function unavailable(b: BattleView, i: number) {
   const c = b.hand[i]
   if (b.priority !== b.you.id) return 'Wait for your turn to act.'
-  if (b.phase === 'block' && c.kind === 'creature')
-    return 'Only spells can be played while defending.'
+  if (b.phase === 'block' && c.kind === 'creature') return 'Only spells can be played while defending.'
   if (castCost(b, i) > b.you.mana) return 'You need ' + castCost(b, i) + ' mana.'
   if (c.kind === 'creature') return 'Your board already has ' + UNIT_LIMIT + ' creatures.'
   return 'No eligible targets in play.'
@@ -574,12 +573,7 @@ export function Battle({ v, act, busy, inspect, showBracket }: Props) {
                   </button>
                 )}
                 {blocking && assigned.length > 0 && (
-                  <button
-                    className="icon"
-                    disabled={busy}
-                    aria-label="Clear blocks"
-                    onClick={reset}
-                  >
+                  <button className="icon" disabled={busy} aria-label="Clear blocks" onClick={reset}>
                     <Undo2 size={18} />
                   </button>
                 )}
@@ -643,12 +637,7 @@ export function Battle({ v, act, busy, inspect, showBracket }: Props) {
                 key={i + '-' + card.id}
                 className={'wm-inhand ' + (live ? 'live' : '')}
                 aria-label={
-                  'Inspect ' +
-                  card.name +
-                  ' · ' +
-                  castCost(b, i) +
-                  ' mana' +
-                  (live ? ' · playable' : '')
+                  'Inspect ' + card.name + ' · ' + castCost(b, i) + ' mana' + (live ? ' · playable' : '')
                 }
                 style={
                   {
@@ -699,11 +688,7 @@ export function Battle({ v, act, busy, inspect, showBracket }: Props) {
         <Detail card={focused} close={end}>
           {focused.cost !== castCost(b, detail) && <p>Concord reduces the cost by 1 mana.</p>}
           {canCast(b, detail) ? (
-            <button
-              className="btn primary wm-cast wm-play"
-              onClick={() => cast(detail)}
-              disabled={busy}
-            >
+            <button className="btn primary wm-cast wm-play" onClick={() => cast(detail)} disabled={busy}>
               <Sparkles size={18} />
               {targets(b, detail).length ? 'Choose target' : 'Cast'} · {castCost(b, detail)} mana
             </button>
@@ -716,27 +701,25 @@ export function Battle({ v, act, busy, inspect, showBracket }: Props) {
         <Modal title="Duel guide" close={end}>
           <Rule world={v.world!} />
           <p>
-            <b>Mana.</b> Refill and gain one capacity each turn, up to 10. The second player gets 1
-            bonus mana on their first two turns. Control two creatures of a school to reduce its
-            costs by 1, down to 1.
+            <b>Mana.</b> Refill and gain one capacity each turn, up to 10. The second player gets 1 bonus
+            mana on their first two turns. Control two creatures of a school to reduce its costs by 1,
+            down to 1.
           </p>
           <p>
-            <b>Attack.</b> Play cards from your hand, then tap your ready creatures to send them
-            into combat. Attacking ends your turn. Creatures usually rest on entry and after
-            attacking.
+            <b>Attack.</b> Play cards from your hand, then tap your ready creatures to send them into
+            combat. Attacking ends your turn. Creatures usually rest on entry and after attacking.
           </p>
           <p>
-            <b>Defend.</b> Spend leftover mana on spells. Pair an attacker with a blocker, one to
-            one. Tap a pair to undo. Unblocked power hits your life. Surviving creatures heal after
-            combat.
+            <b>Defend.</b> Spend leftover mana on spells. Pair an attacker with a blocker, one to one. Tap
+            a pair to undo. Unblocked power hits your life. Surviving creatures heal after combat.
           </p>
           <p>
-            <b>Win.</b> Bring your opponent to zero life. Each draw from an empty deck deals
-            escalating damage.
+            <b>Win.</b> Bring your opponent to zero life. Each draw from an empty deck deals escalating
+            damage.
           </p>
           <p>
-            Tap either life portrait to see that field and graveyard. Use the hand icon to see all
-            your cards. Its green number counts playable cards.
+            Tap either life portrait to see that field and graveyard. Use the hand icon to see all your
+            cards. Its green number counts playable cards.
           </p>
           <p className="muted">1–9 inspect · H hand · A select all · L log · Esc cancel</p>
         </Modal>

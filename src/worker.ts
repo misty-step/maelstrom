@@ -144,9 +144,13 @@ async function start(env: Env, user: User, room: Room, setup: Setup, parents: Wo
     throw new RequestError(400, 'The host can start with at least two seats filled.')
   }
   const ideas = room.players.map((p) => p.idea).filter(Boolean)
-  // The whole site shares a hard limit. Guests, empty briefs and redrafts never invoke AI.
+  // A few first-time tables can try storytelling. Keep the remaining calls for registered players.
   const ai =
-    env.AI && !user.guest && !setup.worldId && ideas.length && (await reserve(env.DB, 'world-ai', 8))
+    env.AI &&
+    !setup.worldId &&
+    ideas.length &&
+    (!user.guest || (await reserve(env.DB, 'guest-world-ai', 3))) &&
+    (await reserve(env.DB, 'world-ai', 8))
       ? env.AI
       : undefined
   const world = setup.worldId ? parents[0] : await createWorld(ideas, parents, ai)
@@ -359,6 +363,7 @@ async function move(env: Env, user: User, body: Body, code: string) {
 
 async function handle(req: Request, env: Env) {
   const url = new URL(req.url)
+  if (url.hostname !== 'wildmagic.mistystep.io') env = { DB: env.DB, ASSETS: env.ASSETS }
   if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req)
   const route = url.pathname.slice(5)
   const db = env.DB

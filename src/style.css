@@ -1036,3 +1036,25 @@ textarea::placeholder {
   color: #fff7e4;
   text-shadow: 0 2px 4px #02101a;
 }
+.idea-hint {
+  display: block;
+  margin-top: 10px;
+  font-size: 0.85rem;
+  font-weight: 400;
+  text-align: left;
+  color: #acbfbe;
+}
+.ideas {
+  text-align: left;
+  color: var(--gold);
+}
+.ideas summary {
+  cursor: pointer;
+  min-height: 36px;
+  padding: 6px 0;
+}
+.ideas p {
+  margin: 5px 0;
+  color: var(--ivory);
+  font: italic 400 1.03rem/1.4 var(--serif);
+}

@@ -8,8 +8,7 @@
     61px,
     min(
       31vw,
-      (100svh - var(--wm-nav) - var(--wm-head) * 2 - var(--wm-console) - var(--wm-hand) - 58px) *
-        0.36
+      (100svh - var(--wm-nav) - var(--wm-head) * 2 - var(--wm-console) - var(--wm-hand) - 58px) * 0.36
     ),
     152px
   );
@@ -21,9 +20,9 @@
   height: calc(100svh - var(--wm-nav));
   min-height: calc(var(--wm-head) * 2 + var(--wm-console) + var(--wm-hand) + 201px);
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: var(--wm-head) minmax(0, 1fr) var(--wm-console) minmax(0, 1fr) var(
-      --wm-head
-    ) var(--wm-hand);
+  grid-template-rows:
+    var(--wm-head) minmax(0, 1fr) var(--wm-console) minmax(0, 1fr) var(--wm-head)
+    var(--wm-hand);
   font-variant-numeric: tabular-nums;
   background: linear-gradient(
     180deg,
@@ -734,9 +733,7 @@
     --wm-unit: clamp(60px, calc((100svh - var(--wm-nav) - 164px) * 0.34), 102px);
     min-height: 334px;
     grid-template-columns: minmax(0, 1fr) 110px;
-    grid-template-rows: var(--wm-head) minmax(0, 1fr) var(--wm-console) minmax(0, 1fr) var(
-        --wm-head
-      );
+    grid-template-rows: var(--wm-head) minmax(0, 1fr) var(--wm-console) minmax(0, 1fr) var(--wm-head);
   }
   .battle .wm-crystals {
     display: none;
