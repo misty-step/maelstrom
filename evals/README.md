@@ -33,6 +33,20 @@ After both ballots, record paired decisions in a JSON array. One synthetic row i
 }]
 ```
 
+## Reproduce an iteration
+
+A writing trial uses a dedicated OpenRouter key with a provider-side limit. Export it as `NEON_KEY` from a private store in the operator shell. Each invocation with a new directory starts a billable design. It creates no paintings or public game. The first command below is the only billed step. The ideas file must contain a JSON array of suggestion strings. The seed is fixed in the trial runner. Keep generated checkpoints and anonymous ballots outside the application directory.
+
+```sh
+node --import tsx evals/run.mts "$HOME/ideas.json" "$HOME/one-trial"
+node --import tsx scripts/examine.mts 1024 90741 "$HOME/one-trial"/turn*.json
+node --import tsx scripts/examine.mts 4096 4219801 "$HOME/one-trial/result.json"
+```
+
+For a before-and-after comparison, use the first fully compiling file and the final file at the same game count and seed. Skip unplanned checkpoints with no accepted proposal. Retain compiler errors as part of the record. The number of independently drafted pods equals the requested number of games divided by 16 for these runs. Examine sample sizes and pod-level uncertainty alongside each deck win rate. Sparse pairs can have extreme rates. A change to the cards can change which decks get drafted.
+
+The pilot used the optional third argument to reuse a recorded development proposal, including its price. Add the proposal's recorded duration to the trial time. Never reuse one arm’s answers as the other arm’s data. For further development collect new holdouts before changing the candidate. Preserve a dated snapshot of each prompt, tools, game engine and provider configuration. Compare a change against a fixed alternative on equal budgets and include order swaps. Repeat promising runs across several generations. Distinct seeds on a saved file test play variation only.
+
 ## What each diagnostic means
 
 * Count inherited Bell slots directly. Normalize cast names, law labels and token plurals before comparing rule text as multisets. A renamed, shuffled edition should match its parent. Scripts reveal timing and effect combinations even if numbers and mode order change. Repeated text can serve a real strategy. Ask which decks want the redundant cards.
@@ -44,6 +58,7 @@ After both ballots, record paired decisions in a JSON array. One synthetic row i
 
 - [Anthropic on evaluating agents](https://www.anthropic.com/research/demystifying-evals-for-ai-agents) separates a run's observable result from the path taken to reach it. We inspect actual matches and count abandoned commissions. Report how often every attempt works when a group only gets one evening.
 - [OpenAI on evaluation design](https://developers.openai.com/api/docs/guides/evaluation-best-practices) motivates real-world examples, adversarial cases and tests for ordering bias. The holdout stresses a sparse idea, a crowded table and untrusted text.
+- [Anthropic on long-running agents](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents) informs the checkpointed file, explicit work log and tests before a handoff. Completed requests can survive a lost room lease.
 - [Anthropic on building tools](https://www.anthropic.com/research/writing-tools-for-agents) supports concise, actionable results. The designer gets bounded examples of suspect slot pairs and aggregate comparisons without prior private briefs.
 - [Hamel Husain's applied workflow](https://hamel.dev/blog/posts/evals/) starts with reading actual interactions. The abbreviated flavor lines, Bell reskin and repeated train background became targeted controls. His [judge calibration walkthrough](https://hamel.dev/blog/posts/llm-judge/) motivates written critiques and measuring missed problems separately from false alarms on player-labeled examples.
 - [Eugene Yan and collaborators on applied LLMs](https://eugeneyan.com/writing/llm-lessons/) note that pairwise judgments can help with direction even when magnitudes are noisy. We use anonymous, reversed comparisons and count wins, losses and ties. A score gap is not a percentage improvement in fun.

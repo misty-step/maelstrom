@@ -376,3 +376,26 @@ test('Large block menus preserve Menace commitments and suppress legacy extra bl
     true,
   )
 })
+
+test('Stolen Rail-Rig supports both the single durable blocker and the three hasty tokens', () => {
+  for (const [choice, tokens] of [
+    ['Rail Colossus', [128]],
+    ['Rabbit Scout', [127, 127, 127]],
+  ] as const) {
+    const { g, p, ref, unit, card, act } = table()
+    Object.assign(g.card(127), { name: 'Rabbit Scout', power: 1, health: 1, keyword: 'Haste' })
+    Object.assign(g.card(128), { name: 'Rail Colossus', power: 2, health: 2, keyword: undefined })
+    const rig = card(68, 'beast/summon3', 'Sorcery')
+    Object.assign(rig, { name: 'Stolen Rail-Rig', cost: 5, symbols: ['Bloom', 'Bloom'] })
+    p.hand = [ref(68)]
+    for (let i = 0; i < 5; i++) unit(75)
+    act((m) => m.kind === 'cast' && m.label.includes(choice))
+    const made = p.field.filter((u) => u.n >= 127)
+    assert.deepEqual(
+      made.map((u) => u.n),
+      tokens,
+    )
+    assert.equal(g.health(made[0]), choice === 'Rail Colossus' ? 2 : 1)
+    assert.equal(g.has(made[0], 'Haste'), choice === 'Rabbit Scout')
+  }
+})
