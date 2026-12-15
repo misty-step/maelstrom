@@ -67,7 +67,9 @@ export async function paintSheet(world: World, sheet: number, key: string) {
   const prompt = sheetPrompt(world, sheet)
   const res = await fetch(endpoint, {
     method: 'POST',
-    redirect: 'error',
+    // Workers reject redirect:error on the pinned compatibility date. Returning
+    // redirects as responses preserves the no-follow guarantee for the API key.
+    redirect: 'manual',
     headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model,

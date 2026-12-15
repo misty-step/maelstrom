@@ -195,7 +195,7 @@ function makeSetting(ideas: string[], seed: number, design?: Record<string, unkn
   const suffix = ['Exchange', 'Embassy', 'Festival', 'Court', 'Tribunal', 'Frontier'][seed % 6]
   const partnership = [
     lead + ' & ' + co,
-    lead + ' of ' + co,
+    'The ' + lead + ' ' + co,
     'The ' + lead + ' ' + modifier(co ?? lead) + ' ' + suffix,
   ]
   const localName =

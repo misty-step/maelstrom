@@ -201,6 +201,7 @@ test('The six bounded Nano Banana sheets cover exactly 128 unique subjects and a
   const result = await paintSheet(world, 2, 'unit-test-token')
   assert.equal(result.mime, 'image/png')
   assert.equal(new TextDecoder().decode(result.bytes), 'ABCD')
+  assert.equal(requests[0].redirect, 'manual')
   assert.equal(requests[0].url, 'https://openrouter.ai/api/v1/chat/completions')
   const request = (await requests[0].json()) as { model: string; image_config: unknown }
   assert.equal(request.model, 'google/gemini-nano-banana-3')

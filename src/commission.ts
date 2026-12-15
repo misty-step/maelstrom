@@ -57,7 +57,11 @@ async function illustrate(env: StudioEnv, code: string, world: World, sheet: num
       stage = 'save'
       await db.prepare("UPDATE paintings SET result='ready', image=? WHERE id=?").bind(data, id).run()
     } catch (error) {
-      console.warn('Sheet unavailable', sheet, error instanceof Error ? error.name : 'Error')
+      const status = error instanceof Error && /^Studio unavailable \((\d{3})\)$/.exec(error.message)
+      if (status) stage += '-' + status[1]
+      else if (error instanceof TypeError) stage += '-type'
+      else if (error instanceof Error && error.name === 'TimeoutError') stage += '-timeout'
+      console.warn('Sheet unavailable', sheet, stage)
       await db
         .prepare('UPDATE paintings SET result=? WHERE id=?')
         .bind('fallback-' + stage, id)
