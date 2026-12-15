@@ -1,0 +1,343 @@
+import { beginBell, best } from './bell'
+import type { Beat, Group, Item, Option } from './bell/model'
+import { Game, shuffle } from './bell/runtime'
+import { decision, settle } from './bell/turn'
+import { autoLands, basic } from './edition'
+import { act, createRoom, joinRoom } from './engine'
+import { draftChoice, recommend } from './strategy'
+import { SCHOOLS, type World } from './world'
+
+// One independently seeded draft supplies two rounds of four pairings. Play
+// each pairing twice with the play/draw seats reversed and the same opening
+// decks. Use a fresh PRNG per stream so longer games don't shift later trials.
+const perDraft = 16
+function stream(seed: number) {
+  return () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+    return seed / 2 ** 32
+  }
+}
+
+const round = (n: number) => Math.round(n * 1000) / 1000
+const ratio = (n: number, total: number) => (total ? round(n / total) : null)
+const letter = (s: string) => 'ETBDA'[SCHOOLS.findIndex((school) => school === s)]
+const lanes = SCHOOLS.flatMap((s, i) => SCHOOLS.slice(i + 1).map((t) => letter(s) + letter(t)))
+
+// Games within a pod share decks. Estimate sampling error by independent
+// draft, not by game, and withhold the estimate until eight pods contribute.
+class Results {
+  pods = new Map<number, { wins: number; games: number }>()
+  games = 0
+  wins = 0
+  add(pod: number, won: boolean) {
+    const cluster = this.pods.get(pod) ?? { wins: 0, games: 0 }
+    this.games++
+    cluster.games++
+    this.wins += Number(won)
+    cluster.wins += Number(won)
+    this.pods.set(pod, cluster)
+  }
+  report() {
+    const { wins, games, pods } = this
+    const n = pods.size
+    const residual = Array.from(pods.values()).reduce(
+      (sum, p) => sum + (p.wins - (p.games * wins) / games) ** 2,
+      0,
+    )
+    const draftSE = n < 8 ? null : round(Math.sqrt((n * residual) / (n - 1)) / games)
+    return { games, wins, rate: ratio(wins, games), drafts: n, draftSE }
+  }
+}
+
+function draft(world: World, seed: number) {
+  const player = (i: number) => ({ id: String(i), name: 'Seat ' + i })
+  const byId = new Map(world.cards.map((c) => [c.id, c]))
+  const room = createRoom('TEST', player(0), false, seed)
+  for (let i = 1; i < 8; i++) joinRoom(room, player(i))
+  act(room, '0', { type: 'start' }, world)
+  const pools = room.players.map(() => [] as World['cards'])
+  for (let pick = 0; pick < 45; pick++)
+    for (const [i, seat] of room.players.entries()) {
+      const pack = seat.pack.map((id) => byId.get(id)!)
+      const index = draftChoice(pack, pools[i], world.rule, room.edition, world.mechanic)
+      act(room, seat.id, { type: 'pick', index })
+      pools[i].push(pack[index])
+    }
+  if (room.stage !== 'build') throw Error('Draft did not reach deck construction')
+  return pools.map((pool, i) => {
+    const picks = recommend(pool, world.rule, 23, world.mechanic).map((j) => pool[j])
+    const sources = autoLands(picks)
+    if (picks.length !== 23 || sources.length !== 17)
+      throw Error('Deck does not have 23 spells and 17 lands')
+    const lands = SCHOOLS.map((s) => ({ s, count: sources.filter((l) => l === s).length }))
+    const primary = lands
+      .filter((l) => l.count)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 2)
+    const lane = SCHOOLS.filter((s) => primary.some((l) => l.s === s))
+      .map(letter)
+      .join('')
+    const deck = picks.concat(sources.map((s) => basic(world, s)))
+    return { ...player(i), deck, lane, pool, picks, slots: new Set(picks.map((c) => c.bell!)) }
+  })
+}
+
+// Observe actual committed events even during automatic phase advancement.
+// Game, decision and settle are the same resolver and choices used by stepBellBot.
+class Match extends Game {
+  casts = new Map<number, number>()
+  reached = new Set<string>()
+  early = new Set<string>()
+  events = 0
+  responses = 0
+  forks = 0
+  actions = 0
+  triggers = 0
+  choices = 0
+  alternatives = 0
+  override record(beat: Beat) {
+    if (++this.events > 6000) throw Error('Event limit exceeded')
+    if (beat.kind === 'cast' && beat.payment) {
+      this.casts.set(beat.n, (this.casts.get(beat.n) ?? 0) + 1)
+      if (this.d.turn <= 6) this.early.add(beat.seat)
+      if (this.d.stack.length) this.responses++
+    }
+    super.record(beat)
+  }
+  override finish(item: Item) {
+    // Count branches reaching resolution, including an effect that loses
+    // its last target. A cast alone cannot establish use of a death trigger.
+    if (item.mode === 'script' && item.data) {
+      this.reached.add([item.source.n, ...item.data].join('/'))
+    }
+    super.finish(item)
+  }
+  override queue(group: Group, opt: Option) {
+    if (opt.mode === 'world-law') {
+      this.triggers++
+      if (group.opts.length > 1) this.choices++
+      if (opt.data?.[1]) this.alternatives++
+    }
+    super.queue(group, opt)
+  }
+  play() {
+    while (!this.d.winner) {
+      if (++this.actions > 2500 || this.d.turn > 120) throw Error('Game limit exceeded')
+      const legal = decision(this)
+      // Count different sources of spells or activated abilities. Extra
+      // payment plans, pass buttons and repeated target menus don't qualify.
+      let source: string | undefined
+      for (const move of legal) {
+        if (move.kind !== 'cast' && move.kind !== 'activate') continue
+        if (source && source !== move.source) {
+          this.forks++
+          break
+        }
+        source = move.source
+      }
+      legal[best(legal)].go()
+      settle(this)
+    }
+    return this.d.winner
+  }
+}
+
+export function simulate(world: World, games: number, seed: number) {
+  if (!Number.isInteger(games) || games < 1 || games > 10000) throw Error('Choose 1 to 10000 games')
+  if (!Number.isSafeInteger(seed)) throw Error('Use an integer seed')
+  if (!world.bell || world.cards.length !== 120 || new Set(world.cards.map((c) => c.bell)).size !== 120)
+    throw Error('Simulation needs an authored edition with 120 distinct slots')
+  const cards = new Map(
+    world.cards.map((c) => [
+      c.bell!,
+      { slot: c.bell!, picked: 0, decks: 0, casts: 0, games: 0, wins: 0 },
+    ]),
+  )
+  const pairs = new Map(lanes.map((lane) => [lane, { decks: 0, record: new Results() }]))
+  const first = new Results()
+  const random = stream(seed)
+  const nextSeed = () => Math.floor(random() * 2 ** 32)
+  const law = { triggers: 0, games: 0, choices: 0, alternatives: 0 }
+  const reached = new Set<string>()
+  const turns: number[] = []
+  const failures: { game: number; draftSeed: number; reason: string }[] = []
+  let drafts = 0,
+    draws = 0,
+    actions = 0,
+    forks = 0,
+    responses = 0,
+    slow = 0,
+    mono = 0
+  for (let start = 0; start < games; start += perDraft) {
+    const draftSeed = nextSeed()
+    const order = stream(nextSeed())
+    const deals = Array.from({ length: perDraft / 2 }, nextSeed)
+    const failed = (game: number, error: unknown, state = '') => {
+      if (failures.length < 5)
+        failures.push({
+          game,
+          draftSeed,
+          reason: (error instanceof Error ? error.message : 'Unknown error') + state,
+        })
+    }
+    let seats: ReturnType<typeof draft>
+    try {
+      seats = draft(world, draftSeed)
+    } catch (error) {
+      failed(start + 1, error)
+      continue
+    }
+    drafts++
+    shuffle(seats, order)
+    for (const seat of seats) {
+      const stats = pairs.get(seat.lane)
+      if (stats) stats.decks++
+      else mono++
+      for (const card of seat.pool) cards.get(card.bell!)!.picked++
+      for (const n of seat.slots) cards.get(n)!.decks++
+    }
+    for (let i = 0; i < perDraft && i + start < games; i++) {
+      const match = Math.floor(i / 2)
+      const a = seats[match % 4]
+      const b = seats[4 + ((match + Math.floor(match / 4)) % 4)]
+      let g: Match | undefined
+      try {
+        const d = beginBell(a, b, world, stream(deals[match]))
+        if (i % 2) {
+          d.sides.reverse()
+          d.active = d.priority = b.id
+          d.log = [b.name + ' plays first.']
+        }
+        g = new Match(d, world)
+        const winner = g.play()
+        first.add(start, d.sides[0].id === winner)
+        draws += Number(winner === 'draw')
+        turns.push(d.turn)
+        actions += g.actions
+        forks += g.forks
+        responses += g.responses
+        slow += 2 - g.early.size
+        for (const branch of g.reached) reached.add(branch)
+        law.triggers += g.triggers
+        law.choices += g.choices
+        law.alternatives += g.alternatives
+        law.games += Number(g.triggers > 0)
+        for (const [n, count] of g.casts) {
+          const sample = cards.get(n)
+          if (sample) sample.casts += count
+        }
+        for (const seat of [a, b]) {
+          pairs.get(seat.lane)?.record.add(start, seat.id === winner)
+          for (const n of seat.slots) {
+            const sample = cards.get(n)!
+            sample.games++
+            sample.wins += Number(seat.id === winner)
+          }
+        }
+      } catch (error) {
+        failed(start + i + 1, error, g ? ' at turn ' + g.d.turn + ' ' + g.d.phase : '')
+      }
+    }
+  }
+  const completed = turns.length
+  turns.sort((a, b) => a - b)
+  const quantile = (q: number) => turns[Math.ceil(completed * q) - 1] ?? null
+  const rows = Array.from(cards.values())
+  const branches = world.cards.flatMap(
+    (c) =>
+      c.script?.rules.flatMap((r, i) =>
+        r.modes.map((_, j) => ({
+          slot: c.bell!,
+          timing: r.when,
+          branch: j + 1,
+          seen: reached.has([c.bell, i, j].join('/')),
+          casts: cards.get(c.bell!)!.casts,
+        })),
+      ) ?? [],
+  )
+
+  const stats = Array.from(pairs, ([lane, p]) => {
+    const commons = world.cards.filter(
+      (c) =>
+        c.rarity === 'common' &&
+        lane.includes(letter(c.school)) &&
+        c.symbols?.every((s) => lane.includes(letter(s))),
+    )
+    const early = commons.filter((c) => c.cost <= 2 && c.kind === 'creature').length
+    const tagged = commons.filter((c) => c.lanes?.includes(lane)).length
+    return { lane, decks: p.decks, early, tagged, ...p.record.report() }
+  })
+  const rates = stats.flatMap((p) => (p.rate === null || p.draftSE === null ? [] : [p.rate]))
+  const warnings: string[] = []
+  if (completed < games) warnings.push('Inspect failures before publication.')
+  if (drafts < 8) warnings.push('Small probe. Repeat on more independent draft pods before balancing.')
+  if (world.bellLaw && !law.games) warnings.push('The set rule never triggered. Check common enablers.')
+  if (slow > completed * 0.4)
+    warnings.push('Over 20% of seats cast nothing through turn six. Check costs and sources.')
+  for (const row of stats) {
+    if (row.early < 3) warnings.push(row.lane + ' has fewer than three cheap common creatures.')
+    if (drafts >= 8 && !row.decks) warnings.push(row.lane + ' went undrafted by the bots.')
+    if (
+      row.rate !== null &&
+      row.draftSE !== null &&
+      Math.abs(row.rate - 0.5) > Math.max(0.1, 2 * row.draftSE)
+    )
+      warnings.push('Review ' + row.lane + ' balance across seeds and with human drafters.')
+  }
+  const sampled = rows.filter((c) => c.decks >= 8 && c.games > 0)
+  // Associations with inclusion in the starting deck avoid the survivor
+  // bias of measuring games where a late bomb actually made it onto the stack.
+  const leaders = sampled.sort((a, b) => b.wins / b.games - a.wins / a.games)
+  return {
+    seed,
+    games,
+    drafts,
+    completed,
+    failed: games - completed,
+    failures,
+    draws,
+    firstSeat: first.report(),
+    turns: {
+      mean: ratio(
+        turns.reduce((a, b) => a + b, 0),
+        completed,
+      ),
+      median: quantile(0.5),
+      p90: quantile(0.9),
+    },
+    decisions: {
+      actions,
+      multiSourceMenus: forks,
+      spellsInResponse: responses,
+      noCastByTurnSix: ratio(slow, 2 * completed),
+    },
+    law,
+    monoDecks: mono,
+    pairs: stats,
+    pairSpread: rates.length < 2 ? null : round(Math.max(...rates) - Math.min(...rates)),
+    cards: {
+      drafted: rows.filter((c) => c.picked).length,
+      inDecks: rows.filter((c) => c.decks).length,
+      cast: rows.filter((c) => c.casts).length,
+      scriptBranches: {
+        total: branches.length,
+        reached: branches.filter((b) => b.seen).length,
+        unseenOnCastCards: branches
+          .filter((b) => !b.seen && b.casts > 0)
+          .sort((a, b) => b.casts - a.casts)
+          .slice(0, 5),
+      },
+      stranded: rows
+        .filter((c) => c.games && !c.casts)
+        .sort((a, b) => b.games - a.games)
+        .slice(0, 5),
+      passedOver: rows
+        .filter((c) => c.picked && !c.decks)
+        .sort((a, b) => b.picked - a.picked)
+        .slice(0, 5),
+      highestDeckWinRates: leaders.slice(0, 4),
+      lowestDeckWinRates: leaders.slice(-4).reverse(),
+    },
+    warnings,
+  }
+}
