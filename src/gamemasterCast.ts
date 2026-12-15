@@ -110,6 +110,7 @@ export function designTokens(
 const paintings = catalog.map((a) => ({
   ...a,
   words: (a.subject.toLowerCase() + ' ' + a.tags).split(' '),
+  subjectWords: a.subject.toLowerCase().split(/[^a-z]+/),
 }))
 const related = new Map(
   Object.entries({
@@ -170,7 +171,27 @@ export function castLibrary(w: World, motifs: string[], recent: World[]) {
     const noun = c.name.toLowerCase().split(' ').at(-1)!
     let best = -Infinity,
       art: (typeof paintings)[number] | undefined
-    for (const p of pool.get(kind)!) {
+    // Reserve close subject matches for their authored characters, even when a
+    // matching painting lives in another school or the other creature pool.
+    const species =
+      c.script && role
+        ? (c.subtype ?? '')
+            .toLowerCase()
+            .split(/[^a-z]+/)
+            .filter((w) => w.length > 2 && w !== 'legendary')
+        : []
+    const scene = c.script
+      ? new Set(
+          (c.name + ' ' + c.subject)
+            .toLowerCase()
+            .split(/[^a-z]+/)
+            .filter((w) => w.length > 3),
+        )
+      : null
+    const candidates = species.length
+      ? [...pool.get('creature')!, ...pool.get('legend')!]
+      : pool.get(kind)!
+    for (const p of candidates) {
       if (
         used.has(p.id) ||
         (p.words.some((t) => /^moths?$/.test(t)) && !keywords.has('moth')) ||
@@ -179,6 +200,14 @@ export function castLibrary(w: World, motifs: string[], recent: World[]) {
         continue
       const airborne = /\b(wing|wings|winged|flying|fly|bird|angel|sky|soaring)\b/.test(p.tags)
       const fit =
+        (species.length && p.subjectWords.includes(species[0])
+          ? 150
+          : species.some((w) => p.subjectWords.includes(w))
+            ? 65
+            : species.some((w) => p.words.includes(w))
+              ? 38
+              : 0) +
+        (scene ? p.words.filter((w) => scene.has(w)).length * 10 + (p.kind === kind ? 9 : 0) : 0) +
         (p.school === c.school ? 6 : 0) +
         (role && flying === airborne ? 6 : 0) +
         (p.words.some((k) => keywords.has(k)) ? 10 : 0) +

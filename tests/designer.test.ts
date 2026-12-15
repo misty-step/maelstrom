@@ -1,4 +1,5 @@
 import test from 'node:test'
+import catalog from '../src/themeArt.json'
 import assert from 'node:assert/strict'
 import { applyEdit, designTurn, exhausted, openStudio } from '../src/studioAgent'
 import { compileFile, signposts, validatePlan } from '../src/designFile'
@@ -186,4 +187,15 @@ test('Medium Neon call receipts retain only public output and actual provider co
     } as LedgerItem),
     'Reported',
   )
+})
+test('A library substitution uses the written creature subject, even outside its school', () => {
+  const input = file()
+  input.rows[0] = input.rows[0].replace('|Crab|', '|Owl Warden|')
+  input.rows[1] = input.rows[1].replace('|Crab|', '|Angel Warden|')
+  const { world } = compileFile(input)
+  assert.ok(world)
+  for (const [i, name] of ['Owl', 'Angel'].entries()) {
+    const tag = catalog.find((p) => p.id === world.cards[i].illustration)
+    assert.ok(tag?.subject.includes(name), tag?.subject)
+  }
 })
