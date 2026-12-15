@@ -1,5 +1,5 @@
 import { digest, nonce, RequestError, throttle, type Body } from './auth'
-import { launchCap } from './commission'
+import { balances, type StudioKeys } from './allowance'
 import type { Entry, Index, LedgerItem, Stage } from './ledger'
 
 // Find the generating table once, even after redrafts. Never return its invite
@@ -55,18 +55,16 @@ ORDER BY coalesce(e.opened,e.finished,0) DESC, e.id LIMIT ? OFFSET ?`
 async function index(db: D1Database, offset: number, expires: number): Promise<Index> {
   const [rows, stats] = await db.batch([
     db.prepare(indexSQL).bind(pageSize + 1, offset),
-    db.prepare(`SELECT (SELECT coalesce(sum(reserved_cents),0) FROM commissions) AS held,
-      count(distinct run) AS unlinked,coalesce(sum(nanodollars),0) AS unlinkedNano FROM generation_events g
+    db.prepare(`SELECT count(distinct run) AS unlinked,coalesce(sum(nanodollars),0) AS unlinkedNano FROM generation_events g
       WHERE NOT EXISTS(SELECT 1 FROM rooms r WHERE json_extract(r.setup,'$.runId') IS NOT NULL AND json_extract(r.setup,'$.runId')=g.run)`),
   ])
-  const info = stats.results[0] as { held: number; unlinked: number; unlinkedNano: number }
+  const info = stats.results[0] as { unlinked: number; unlinkedNano: number }
   return {
     items: rows.results.slice(0, pageSize).map((value) => {
       const row = value as Omit<LedgerItem, 'sample'> & { sample: string | null }
       return { ...row, sample: row.sample ? JSON.parse(row.sample) : null }
     }),
     more: rows.results.length > pageSize,
-    cap: launchCap,
     sessionMs: Math.max(0, expires - Date.now()),
     ...info,
   }
@@ -103,7 +101,14 @@ async function detail(db: D1Database, id: string): Promise<Entry> {
 
 type Respond = (data: unknown, status?: number, cookie?: string) => Response
 const hours = 8 * 60 * 60
-export async function admin(db: D1Database, req: Request, route: string, body: Body, json: Respond) {
+export async function admin(
+  db: D1Database,
+  req: Request,
+  route: string,
+  body: Body,
+  json: Respond,
+  keys: StudioKeys,
+) {
   const url = new URL(req.url)
   const secure = url.protocol === 'https:'
   if (!secure && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
@@ -160,7 +165,11 @@ export async function admin(db: D1Database, req: Request, route: string, body: B
   if (route === 'admin') {
     const offset = Number(url.searchParams.get('offset'))
     if (!Number.isSafeInteger(offset) || offset < 0) throw new RequestError(400, 'Invalid page.')
-    return json(await index(db, offset, expires))
+    const [page, limits] = await Promise.all([
+      index(db, offset, expires),
+      offset === 0 ? balances(keys) : undefined,
+    ])
+    return json({ ...page, balances: limits })
   }
   const match = route.match(/^admin\/sets\/([\w-]{1,64})$/)
   if (!match) throw new RequestError(404, 'Set unavailable.')

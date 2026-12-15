@@ -1,5 +1,10 @@
 import type { Card, World } from './world'
+import type { Allowance } from './allowance'
 import type { Evidence } from './trace'
+export const designMinimum = 1.8
+export const sheetCents = 14
+export const sheetCount = 6
+export const artMinimum = (sheetCents * sheetCount) / 100
 export type LedgerItem = {
   id: string
   title: string
@@ -32,9 +37,8 @@ export type LedgerItem = {
 export interface Index {
   items: LedgerItem[]
   more: boolean
-  cap: number
+  balances?: { design: Allowance; art: Allowance }
   sessionMs: number
-  held: number
   unlinked: number
   unlinkedNano: number
 }

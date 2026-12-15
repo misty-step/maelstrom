@@ -804,7 +804,7 @@ async function handle(req: Request, env: Env) {
   const art = route.match(/^paintings\/([0-9a-f-]{36})$/)
   if (art && !post) return painting(db, art[1])
   const body = post ? await readBody(req) : {}
-  if (route === 'admin' || route.startsWith('admin/')) return admin(db, req, route, body, json)
+  if (route === 'admin' || route.startsWith('admin/')) return admin(db, req, route, body, json, env)
   if (post && ['login', 'signup', 'guest', 'logout', 'recover'].includes(route)) {
     const result = await authenticate(db, req, route, body)
     return home(db, result.user, result.cookie)

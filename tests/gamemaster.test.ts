@@ -189,7 +189,7 @@ test('The six bounded Nano Banana sheets cover exactly 128 unique subjects and a
   const cards = Array.from({ length: SHEET_COUNT }, (_, i) => sheetCards(world, i)).flat()
   assert.equal(cards.length, 128)
   assert.equal(new Set(cards.map((c) => c.bell)).size, 128)
-  assert.equal(SHEET_COUNT * SHEET_CENTS, 72)
+  assert.equal(SHEET_COUNT * SHEET_CENTS, 84)
   assert.throws(() => sheetCards(world, 6))
   for (let i = 0; i < 6; i++) {
     const prompt = sheetPrompt(world, i)

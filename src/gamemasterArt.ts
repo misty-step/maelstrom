@@ -1,8 +1,8 @@
 import { composition } from './gamemasterScenes'
 import type { World } from './world'
 
-export const SHEET_COUNT = 6
-export const SHEET_CENTS = 12
+import { sheetCount as SHEET_COUNT, sheetCents as SHEET_CENTS } from './ledger'
+export { SHEET_COUNT, SHEET_CENTS }
 import { illustrator as model, type Receipt } from './trace'
 const endpoint = 'https://openrouter.ai/api/v1/chat/completions'
 

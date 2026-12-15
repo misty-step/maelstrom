@@ -98,13 +98,24 @@ test('A frozen brief survives racing players. Studio reservations and six sheets
   assert.deepEqual((await a.table(code)).view.world, first.view.world)
   const codes = [code]
   for (let i = 0; i < 10; i++) codes.push((await a.call<Game>('rooms', {})).code)
-  assert.ok(await book(DB, code))
-  const seats = await Promise.all(codes.map((c) => book(DB, c)))
+  assert.equal(await book(DB, code, 83), false)
+  assert.ok(await book(DB, code, 840))
+  const seats = await Promise.all(codes.map((c) => book(DB, c, 840)))
   assert.equal(seats.filter(Boolean).length, 10)
   assert.equal(
     await DB.prepare('SELECT SUM(reserved_cents) FROM commissions').first('SUM(reserved_cents)'),
-    720,
+    840,
   )
+  // A completed historic commission does not eat into next month's available credit.
+  await DB.prepare('UPDATE commissions SET created=1 WHERE code=?').bind(code).run()
+  assert.ok(
+    await book(
+      DB,
+      codes.find((_, i) => !seats[i])!,
+      840,
+    ),
+  )
+  assert.equal(await DB.prepare('SELECT COUNT(*) FROM commissions').first('COUNT(*)'), 11)
   let calls = 0
   const image = readFileSync('design/thirteenth-bell/art/001.webp')
   const work: Work = { step: 1, proof: first.view.world!, painting: true }

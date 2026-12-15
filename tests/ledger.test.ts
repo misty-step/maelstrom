@@ -84,6 +84,7 @@ test('Operator isolation, incomplete receipts, live work and one edition across 
   const make = () => host.call<Game>('rooms', { solo: true, studio: true, idea: 'Timekeeping otters' })
   const next = await make()
   const waiting = await desk.call<Index>('admin')
+  assert.deepEqual(waiting.balances, { design: { status: 'offline' }, art: { status: 'offline' } })
   assert.equal(waiting.items[0].drafting, 1)
   assert.ok(!JSON.stringify(waiting).includes(next.code))
   await host.call('rooms/' + next.code, { forge: true })

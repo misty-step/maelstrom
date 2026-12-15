@@ -18,7 +18,18 @@ import {
 } from 'lucide-react'
 import { Art, CardContext, Detail, Sigil, coverArt, artPath } from './ui'
 import { SetLibrary } from './SetLibrary'
-import { coverage, dollars, total, type Entry, type LedgerItem, type Index, type Stage } from './ledger'
+import {
+  artMinimum,
+  designMinimum,
+  coverage,
+  dollars,
+  total,
+  type Entry,
+  type LedgerItem,
+  type Index,
+  type Stage,
+} from './ledger'
+import type { Allowance } from './allowance'
 import type { Card, World } from './world'
 import './admin.css'
 
@@ -112,6 +123,32 @@ function Unlock({ open }: { open: () => void }) {
   )
 }
 
+function Budget({ label, balance, floor }: { label: string; balance?: Allowance; floor: number }) {
+  const available = balance?.status === 'ready' ? balance : null
+  if (!available)
+    return (
+      <div>
+        <label>{label}</label>
+        <strong>{balance?.status === 'offline' ? 'Offline' : 'Unavailable'}</strong>
+        <small>{balance?.status === 'uncapped' ? 'Set a key limit to resume' : 'Paid work paused'}</small>
+      </div>
+    )
+  const period = available.reset ? 'Resets ' + available.reset + ' · UTC' : 'No automatic reset'
+  return (
+    <div>
+      <label>{label} left</label>
+      <strong>
+        ${available.left.toFixed(2)} <span>of ${available.cap.toFixed(2)}</span>
+      </strong>
+      <progress aria-label={label + ' remaining'} value={available.left} max={available.cap || 1} />
+      <small>
+        {available.left < floor && <b className="ld-warning">Fallback · </b>}
+        {period}
+      </small>
+    </div>
+  )
+}
+
 function Totals({ data }: { data: Index }) {
   const archived = data.items.filter((s) => !s.drafting)
   const measured = data.items.filter((s) => s.measured)
@@ -127,7 +164,8 @@ function Totals({ data }: { data: Index }) {
           <label>Saved sets</label>
           <strong>{archived.length}</strong>
           <small>
-            {complete} fully tracked · {data.items.length - archived.length} in progress
+            {complete} tracked · {data.items.length - archived.length} active ·{' '}
+            {data.items.filter(attention).length} to review
           </small>
         </div>
         <div>
@@ -137,18 +175,8 @@ function Totals({ data }: { data: Index }) {
             {sum('priced')} of {sum('calls')} tracked calls priced
           </small>
         </div>
-        <div>
-          <label>Art reservations</label>
-          <strong>
-            {dollars(data.held * 1e7)} <span>of {dollars(data.cap * 1e7)}</span>
-          </strong>
-          <progress aria-label="Art budget reserved" value={data.held} max={data.cap} />
-        </div>
-        <div>
-          <label>Needs review</label>
-          <strong>{data.items.filter(attention).length}</strong>
-          <small>Fallbacks or partial costs</small>
-        </div>
+        <Budget label="Design" balance={data.balances?.design} floor={designMinimum} />
+        <Budget label="Illustration" balance={data.balances?.art} floor={artMinimum} />
       </section>
       {!!data.unlinked && (
         <p className="ld-note">
@@ -304,7 +332,10 @@ function Pricing() {
       <p>
         OpenRouter reports the cost of each Gemini 4 Neon design turn and Nano Banana 3 sheet. Each image
         receipt already includes its prompt and image tokens. A reservation only limits what the studio
-        may attempt.
+        may attempt. Balances come from separate production keys and may lag active calls. New designs
+        need ${designMinimum.toFixed(2)} available. Six sheets need ${artMinimum.toFixed(2)} after other
+        reservations. Below those levels, the studio uses backup writing or library prints. These limits
+        exclude Workers AI.
       </p>
       <p>
         For Llama 3.3 70B on Workers AI we estimate costs from stored rates of $0.293 per million input

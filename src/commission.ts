@@ -10,16 +10,16 @@ import {
 import type { World } from './world'
 import { proofTiles, samples } from './proofArt'
 import { reserve } from './auth'
+import { designMinimum } from './ledger'
+import { allowance, type StudioKeys } from './allowance'
 import { designTurn, exhausted, openStudio, type StudioState } from './studioAgent'
 import { provider } from './director'
 import { artReview } from './artEditor'
 
-export interface StudioEnv {
+export interface StudioEnv extends StudioKeys {
   DB: D1Database
   AI?: Ai
   IMAGES?: ImagesBinding
-  BELL_STUDIO_KEY?: string
-  NEON_KEY?: string
 }
 export interface Work {
   step: number
@@ -31,16 +31,19 @@ export interface Work {
   retakes?: number[]
 }
 const cents = SHEET_COUNT * SHEET_CENTS
-export const launchCap = 720
-
-/** Idempotent and global. Never reset the allowance on redeploy or at midnight. */
-export async function book(db: D1Database, code: string) {
+// The provider enforces the money limit. Reserve only outstanding work and
+// briefly cover reporting lag. Completed historical rows remain audit evidence.
+export async function book(db: D1Database, code: string, availableCents: number) {
+  if (!Number.isSafeInteger(availableCents) || availableCents < cents) return false
+  const now = Date.now()
   await db
     .prepare(
       `INSERT OR IGNORE INTO commissions(code,reserved_cents,created)
-    SELECT ?,?,? WHERE (SELECT COALESCE(SUM(reserved_cents),0) FROM commissions) + ? <= ?`,
+    SELECT ?,?,? WHERE (SELECT COALESCE(SUM(c.reserved_cents),0)
+      FROM commissions c JOIN rooms r ON r.code=c.code
+      WHERE c.created>=? OR (r.phase='lobby' AND json_extract(r.setup,'$.job') IS NOT NULL)) + ? <= ?`,
     )
-    .bind(code, cents, Date.now(), cents, launchCap)
+    .bind(code, cents, now, now - 5 * 60_000, cents, availableCents)
     .run()
   return !!(await db.prepare('SELECT 1 FROM commissions WHERE code=?').bind(code).first())
 }
@@ -182,15 +185,27 @@ export async function advanceWork(
       .bind(code)
       .all<{ data: string }>()
     const prior = recent.results.map((row) => JSON.parse(row.data) as World)
-    if (neon && !work.designer && (await reserve(env.DB, 'neon-pilot', 8))) {
-      work.designer = openStudio(ideas)
-      await trace?.step(
-        'Game Master',
-        'Gemini 4 Neon · medium effort · ' + prior.length + ' prior editions available.',
-      )
-      // Commit the seed and reservation before making a billable request.
-      delete work.lease
-      return
+    if (neon && !work.designer) {
+      const funds = await allowance(neon)
+      if (funds.status !== 'ready' || funds.left < designMinimum) {
+        await trace?.step(
+          'Design allowance',
+          funds.status === 'ready'
+            ? 'Less than $' + designMinimum.toFixed(2) + ' available for a new design.'
+            : 'Cannot verify a capped design key. Using the backup writer.',
+          'fallback',
+        )
+      } else if (await reserve(env.DB, 'neon-pilot', 8)) {
+        work.designer = openStudio(ideas)
+        await trace?.step(
+          'Game Master',
+          'Gemini 4 Neon · medium effort · ' + prior.length + ' prior editions available.',
+        )
+        // Commit the seed and reservation before making a billable request.
+        delete work.lease
+        return
+      } else
+        await trace?.step('Design allowance', 'Daily limit of eight new designs reached.', 'fallback')
     }
     const state = work.designer
     if (state && neon && !exhausted(state)) {
@@ -244,14 +259,17 @@ export async function advanceWork(
         [],
         expected,
       )
-    work.painting = !!(env.BELL_STUDIO_KEY && env.IMAGES && (await book(env.DB, code)))
+    const funds = await allowance(env.IMAGES ? env.BELL_STUDIO_KEY : undefined)
+    work.painting = funds.status === 'ready' && (await book(env.DB, code, Math.floor(funds.left * 100)))
     await trace?.step(
       'Art direction',
       work.painting
         ? 'Six sheets reserved. Each sheet is claimed once.'
-        : env.BELL_STUDIO_KEY && env.IMAGES
-          ? 'Art allowance exhausted. Library paintings assigned.'
-          : 'Studio offline. Library paintings assigned.',
+        : funds.status === 'ready'
+          ? 'Insufficient art allowance after reservations. Library paintings assigned.'
+          : funds.status === 'offline'
+            ? 'Studio offline. Library paintings assigned.'
+            : 'Cannot verify a capped art key. Library paintings assigned.',
       work.painting ? 'ok' : 'local',
       [work.proof.design?.style ?? ''],
     )
