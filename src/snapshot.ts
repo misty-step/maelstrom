@@ -21,9 +21,9 @@ export function cursor({ view: v }: Game) {
     v.code,
     v.world?.id,
     v.me,
-    v.battle?.foe.id,
-    v.battle?.events.at(-1)?.seq || 0,
-    v.previousBattle?.foe.id,
+    v.battle?.foe.id ?? v.bell?.foe.id,
+    v.battle?.events.at(-1)?.seq || v.bell?.moments?.at(-1)?.seq || 0,
+    v.previousBattle?.foe.id ?? v.previousBell?.foe.id,
   ].join(',')
 }
 
@@ -53,9 +53,16 @@ export function compact(game: Game, header: string | null) {
   if (code !== game.code || worldId !== v.world.id || me !== v.me) return
   const seq = Number(count)
   if (!Number.isSafeInteger(seq) || seq < 0) return
+  function bellDelta(d: NonNullable<View['bell']>) {
+    if (d.foe.id !== foe || !seq || seq > (d.moments.at(-1)?.seq ?? 0)) return d
+    return { ...d, since: seq, moments: d.moments.filter((m) => m.seq > seq) }
+  }
   const view = {
     ...v,
     world: undefined,
+    bell: v.bell && bellDelta(v.bell),
+    previousBell:
+      v.previousBell && (v.previousBell.foe.id === previous ? true : bellDelta(v.previousBell)),
     battle: v.battle && changes(v.battle, foe, seq),
     previousBattle:
       v.previousBattle &&
@@ -73,6 +80,10 @@ export function expand(text: string, base: Game): Game {
   const world = base.view.world!
   const cards = catalog(world)
   const next: Game = JSON.parse(text, (_key, value) => {
+    if (_key === 'previousBell' && value === true) {
+      if (!base.view.previousBell) throw Error('Missing previous duel')
+      return base.view.previousBell
+    }
     if (_key === 'previousBattle' && value === true) {
       if (!base.view.previousBattle) throw Error('Missing previous duel')
       return base.view.previousBattle
@@ -82,6 +93,13 @@ export function expand(text: string, base: Game): Game {
       const card = cards.get(value.$card)
       if (!card) throw Error('Unknown card reference')
       return card
+    }
+    if (typeof value.since === 'number' && Array.isArray(value.moments)) {
+      const prior = base.view.bell
+      if (!prior || value.foe.id !== prior.foe.id || prior.moments.at(-1)?.seq !== value.since)
+        throw Error('Missing duel history')
+      value.moments = [...prior.moments, ...value.moments].slice(-48)
+      delete value.since
     }
     if (typeof value.after === 'number' && Array.isArray(value.events)) {
       const prior = base.view.battle

@@ -8,6 +8,7 @@ import { legendary } from '../edition'
 function startTurn(g: Game, p: Side) {
   const d = g.d
   d.turn++
+  g.record({ kind: 'turn', seat: p.id })
   d.active = d.priority = p.id
   d.phase = 'Upkeep'
   d.delayed = []
@@ -51,6 +52,7 @@ function advance(g: Game) {
       const hours = p.field.filter((u) => u.n === 126)
       if (hours.length) {
         p.mana += hours.length
+        g.record({ kind: 'bank', seat: p.id, amount: hours.length })
         g.log(p.name + ' banks ' + hours.length + ' generic mana for the first main phase.')
         g.remove(hours, 'sacrifice')
       }
@@ -174,11 +176,16 @@ function opening(g: Game, p: Side): Move[] {
   return moves
 }
 
+export function costOf(g: Game, p: Side, r: Ref) {
+  const c = g.card(r)
+  return Math.max(c.symbols?.length ?? 0, c.cost - discount(g, p, r))
+}
+
 function price(g: Game, p: Side, r: Ref, kind: 'ability' | 'spell', opt: Option) {
   if (kind === 'ability') return g.plans(p, opt.cost ?? 0)
   const c = g.card(r)
   const symbols = c.symbols ?? []
-  return g.plans(p, Math.max(symbols.length, c.cost - discount(g, p, r)), symbols)
+  return g.plans(p, costOf(g, p, r), symbols)
 }
 
 function commit(g: Game, p: Side, r: Ref, kind: 'spell' | 'ability', opt: Option, plan: Payment) {
@@ -186,6 +193,13 @@ function commit(g: Game, p: Side, r: Ref, kind: 'spell' | 'ability', opt: Option
   delete d.payment
   d.passed = false
   g.apply(p, plan)
+  g.record({
+    kind: kind === 'spell' ? 'cast' : 'ability',
+    seat: p.id,
+    n: r.n,
+    targets: g.publicTargets(opt.targets),
+    payment: { taps: plan.taps, hours: plan.hours },
+  })
   const source = kind === 'spell' ? g.take(r.id) : ref(r)
   const item: Item = {
     ...opt,
@@ -267,6 +281,7 @@ function actions(g: Game, p: Side): Move[] {
       .join(' · ')
     moves.push({
       kind: kind === 'spell' ? 'cast' : 'activate',
+      payment: plans.length === 1 ? { taps: plans[0].taps, hours: plans[0].hours } : undefined,
       source: r.id,
       targets: opt.targets,
       label,
@@ -385,6 +400,7 @@ export function decision(g: Game): Move[] {
       source,
       label: 'Pay ' + plan.label,
       targets: plan.taps,
+      payment: { taps: plan.taps, hours: plan.hours },
       score: plan.score,
       go: () => commit(g, p, r, kind, opt, plan),
     }))
@@ -406,6 +422,8 @@ export function decision(g: Game): Move[] {
         kind: 'choice',
         label: opt.label,
         source: r?.id,
+        payment:
+          opt.payment ?? (opt.mode === 'tapLands' ? { taps: opt.data ?? [], hours: 0 } : undefined),
         targets: opt.targets,
         card: r ? g.card(r) : undefined,
         score: opt.score ?? 1,

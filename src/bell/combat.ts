@@ -61,6 +61,7 @@ export function declare(g: Game, p: Side): Move[] {
         delete d.selecting
         if (units.length) {
           d.phase = 'After attacks'
+          g.record({ kind: 'attack', ids: units.map((u) => u.id) })
           g.log(p.name + ' attacks with ' + units.map((u) => g.card(u).name).join(', ') + '.')
           g.emit({ kind: 'attack', p, units })
         } else d.phase = 'Second main'
@@ -103,6 +104,7 @@ export function declare(g: Game, p: Side): Move[] {
         label: picks.length ? 'Lock blocks' : 'Take the attack',
         score: 0,
         go: () => {
+          if (picks.length) g.record({ kind: 'block', pairs: picks })
           for (const [x, y] of picks) {
             const b = g.unit(x)!
             b.blocks.push(y)
@@ -251,7 +253,7 @@ export function assign(g: Game, p: Side) {
 
 /** Preview declared damage without exposing a rival's uncommitted choices or
  * modifying the server board. Responses and later death triggers may change it. */
-export function project(game: Game, viewer: string): string[] {
+export function project(game: Game, viewer: string, incoming: Record<string, number> = {}): string[] {
   if (!['After attacks', 'Blockers', 'After blocks', 'First strike'].includes(game.d.phase)) return []
   const g = new Game(structuredClone(game.d), game.world)
   const d = g.d
@@ -270,7 +272,10 @@ export function project(game: Game, viewer: string): string[] {
   const wave = () => {
     const packets = hits(d.assigns!, g)
     const previous = new Map(packets.map(({ target }) => [target, g.unit(target)?.damage]))
+    const start = d.moments?.at(-1)?.seq ?? 0
     g.batch(packets, true)
+    for (const e of d.moments ?? [])
+      if (e.seq > start && e.kind === 'hit') incoming[e.id] = (incoming[e.id] ?? 0) + e.amount
     for (const { target, source, amount } of packets) {
       const u = g.unit(target)
       const name = u ? g.card(u).name : g.side(target).name

@@ -161,6 +161,7 @@ test('Declarations stay private, Menace requires two legal blockers and one guar
   d.selecting = []
   play((m) => m.source === menace.id)
   play((m) => m.source === wing.id)
+  assert.deepEqual(bellView(d, b.id, world).moments, [])
   assert.equal(
     bellView(d, b.id, world).foe.field.some((u) => u.attack),
     false,
@@ -169,6 +170,10 @@ test('Declarations stay private, Menace requires two legal blockers and one guar
   assert.ok(!bellView(d, b.id, world).legal.some((m) => m.source === mouse.id))
   play((m) => m.source === guard.id && m.targets?.[0] === menace.id)
   assert.equal(bellView(d, a.id, world).foe.field[0].blocks.length, 0)
+  assert.deepEqual(
+    bellView(d, a.id, world).moments.map((e) => e.kind),
+    ['attack'],
+  )
   assert.ok(!bellView(d, b.id, world).legal.some((m) => m.kind === 'pass'))
   play((m) => m.source === guard.id && m.targets?.[0] === wing.id)
   play((m) => m.source === bird.id && m.targets?.[0] === menace.id)
@@ -177,6 +182,10 @@ test('Declarations stay private, Menace requires two legal blockers and one guar
   play('pass')
   assert.equal(g.d.assigning, b.id)
   assert.equal(guard.blocks.length, 2)
+  assert.equal(
+    bellView(d, a.id, world).moments.some((e) => e.kind === 'block' && e.pairs.length === 3),
+    true,
+  )
   play('pass')
   assert.equal(b.life, 20)
 })
@@ -281,7 +290,9 @@ test('Uncommitted double strike preview accounts for the first wave and leaves t
   d.phase = 'After blocks'
   d.turn = 3
   const before = JSON.stringify(d)
-  const forecast = bellView(d, a.id, world).projection
+  const { projection: forecast, incoming } = bellView(d, a.id, world)
+  assert.equal(incoming[target.id], 1)
+  assert.equal(incoming[b.id], 2 * g.power(striker) - 1)
   assert.ok(forecast.some((line) => line.startsWith('First') && line.includes('lethal')))
   assert.equal(forecast.filter((line) => line.includes('to Lark')).length, 2)
   assert.equal(
@@ -371,4 +382,51 @@ test('Active player orders simultaneous triggers first and the other side resolv
   )
   assert.equal(d.priority, a.id)
   assert.equal(g.unit(target.id)?.damage, 0)
+})
+
+test('Public playback follows the real payment, preserves mana previews and hides the hand and draw', () => {
+  const { d, world, g, a, b, hand, play } = fixture()
+  d.phase = 'First main'
+  d.turn = 3
+  hand(a, 25, 3)
+  a.mana = 1
+  const hidden = a.hand.map((c) => c.id)
+  play('play')
+  const land = a.field[0].id
+  const me = bellView(d, a.id, world)
+  assert.ok(me.me.land)
+  const plan = me.legal.find((m) => m.kind === 'cast')!.payment
+  assert.deepEqual(plan, { taps: [land], hours: 1 })
+  play('cast')
+  const drawn = a.library[0].id
+  g.draw(a)
+  const foe = bellView(d, b.id, world)
+  const cast = foe.moments.find((m) => m.kind === 'cast')
+  assert.ok(cast && cast.payment)
+  assert.deepEqual(cast.payment, plan)
+  assert.deepEqual(
+    foe.moments.map((e) => e.kind),
+    ['enter', 'cast', 'enter', 'draw'],
+  )
+  assert.deepEqual(foe.moments.at(-1), { kind: 'draw', seat: a.id, seq: 4 })
+  for (const id of [...hidden, drawn]) assert.ok(!JSON.stringify(foe.moments).includes('"' + id + '"'))
+})
+
+test('Playback is bounded and survives old saves, damage prevention, a death and healing', () => {
+  const { d, g, a, b, field, world } = fixture()
+  delete d.moments
+  assert.deepEqual(bellView(d, b.id, world).moments, [])
+  const u = field(a, 1)
+  u.shield = 2
+  for (let i = 0; i < 70; i++) g.record({ kind: 'turn', seat: b.id })
+  g.damage(u.id, 3)
+  g.remove([u], 'die')
+  g.gain(a, 1)
+  const beats = bellView(JSON.parse(JSON.stringify(d)), a.id, world).moments
+  assert.equal(beats.length, 48)
+  assert.equal(beats.at(-1)?.seq, 74)
+  assert.deepEqual(
+    beats.slice(-4).map((e) => e.kind),
+    ['guard', 'hit', 'leave', 'heal'],
+  )
 })

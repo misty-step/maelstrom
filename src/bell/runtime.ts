@@ -1,5 +1,5 @@
 import type { Card, School, World } from '../world'
-import type { BellDuel, Event, Group, Item, Option, Ref, Side, Unit } from './model'
+import type { Beat, BellDuel, Event, Group, Item, Option, Ref, Side, Unit } from './model'
 import * as effects from './effects'
 
 export const ref = (r: Ref): Ref => ({ id: r.id, n: r.n, owner: r.owner })
@@ -63,6 +63,16 @@ export class Game {
       'Damage',
     ].includes(this.d.phase)
   }
+  record(beat: Beat) {
+    const moments = (this.d.moments ??= [])
+    moments.push({ ...beat, seq: (moments.at(-1)?.seq ?? 0) + 1 })
+    if (moments.length > 48) moments.shift()
+  }
+  publicTargets(ids?: string[]) {
+    return (ids ?? []).filter(
+      (id) => this.unit(id) || this.side(id) || this.d.stack.some((i) => i.id === id),
+    )
+  }
   log(msg: string) {
     this.d.log.push(msg)
     if (this.d.log.length > 28) this.d.log.shift()
@@ -106,9 +116,14 @@ export class Game {
       }
     throw new Error('Card no longer available.')
   }
+  lose(p: Side, amount: number, source?: Ref) {
+    p.life -= amount
+    this.record({ kind: 'hit', id: p.id, amount, source: source && this.unit(source.id)?.id })
+  }
   gain(p: Side, n: number) {
     if (n > 0) {
       p.life += n
+      this.record({ kind: 'heal', id: p.id, amount: n })
       p.gained = true
       this.log(`${p.name} gains ${n} life.`)
     }
@@ -121,6 +136,7 @@ export class Game {
         break
       }
       p.hand.push(r)
+      this.record({ kind: 'draw', seat: p.id })
     }
   }
   mill(p: Side, n: number) {
@@ -162,6 +178,7 @@ export class Game {
   enter(p: Side, r: Ref, tapped = false, spell?: Item) {
     const u = this.object(r, tapped)
     p.field.push(u)
+    this.record({ kind: 'enter', seat: p.id, n: u.n, id: u.id })
     if (!basic(u) && u.n < 126) this.log(`${this.card(u).name} enters for ${p.name}.`)
     this.emit({ kind: 'enter', p, units: [u], spell })
     return u
@@ -178,6 +195,7 @@ export class Game {
   counter(u: Unit, n = 1, p = this.controller(u)) {
     if (n <= 0) return
     u.counters += n
+    this.record({ kind: 'boost', id: u.id, amount: n })
     this.emit({ kind: 'counter', p, units: [u] })
   }
 
@@ -193,6 +211,7 @@ export class Game {
     for (const { p, removed } of old) {
       p.field = p.field.filter((u) => !wanted.has(u.id))
       for (const u of removed) {
+        this.record({ kind: 'leave', seat: p.id, n: u.n, id: u.id, how })
         if (u.n < 126) {
           const r = { id: this.uid(), n: u.n, owner: u.owner }
           const owner = this.side(u.owner)
@@ -237,16 +256,19 @@ export class Game {
         if (this.has(u, 'Shield') && !u.used.includes('shield')) {
           u.used.push('shield')
           shielded.add(target)
+          this.record({ kind: 'guard', id: target, amount })
           this.log(`${this.card(u).name} prevents the damage.`)
           continue
         }
         const absorbed = Math.min(u.shield, n)
+        if (absorbed) this.record({ kind: 'guard', id: target, amount: absorbed })
         u.shield -= absorbed
         n -= absorbed
         if (!n) continue
         u.damage += n
+        this.record({ kind: 'hit', id: target, amount: n, source: source && this.unit(source.id)?.id })
       } else if (player) {
-        player.life -= n
+        this.lose(player, n, source)
         this.log(`${player.name} takes ${n}${source ? ' from ' + this.card(source).name : ''}.`)
       } else continue
       const attacker = source && this.unit(source.id)
@@ -302,6 +324,12 @@ export class Game {
   }
   queue(group: Group, opt: Option) {
     const { source, controller } = group
+    this.record({
+      kind: 'trigger',
+      seat: controller,
+      n: source.n,
+      targets: this.publicTargets(opt.targets),
+    })
     this.d.stack.push({
       ...opt,
       id: this.uid(),
@@ -315,12 +343,19 @@ export class Game {
   }
   copy(item: Item, opt: Option) {
     this.d.stack.push({ ...item, ...opt, id: this.uid(), kind: 'spell', copy: true })
+    this.record({
+      kind: 'cast',
+      seat: item.controller,
+      n: item.source.n,
+      targets: this.publicTargets(opt.targets ?? item.targets),
+    })
     this.log(`${this.card(item.source).name} is copied.`)
   }
   cancel(item: Item, hand = false) {
     const idx = this.d.stack.findIndex((i) => i.id === item.id)
     if (idx < 0) return
     this.d.stack.splice(idx, 1)
+    this.record({ kind: 'cancel', seat: item.controller, n: item.source.n, targets: [] })
     const p = this.side(item.source.owner)
     if (item.kind === 'spell' && !item.copy)
       (hand ? p.hand : p.grave).push({ ...item.source, id: this.uid() })
@@ -334,7 +369,7 @@ export class Game {
       this.log(this.world.ruleName + ' resolves.')
       if (reward === 'heal') this.gain(p, 2)
       if (reward === 'hour') this.bottle(p, 1)
-      if (reward === 'drain') this.foe(p).life--
+      if (reward === 'drain') this.lose(this.foe(p), 1)
       if (reward === 'mill') this.mill(p, 2)
       return
     }

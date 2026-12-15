@@ -85,6 +85,7 @@ export interface View {
   bell?: BellView
   battle: BattleView | null
   previousBattle?: BattleView
+  previousBell?: BellView
 }
 
 import { SCHOOLS } from './world'
@@ -516,6 +517,7 @@ export function view(room: Room, userId: string): View {
   // The final action can advance two bot-filled rounds in the same transaction.
   // Keep the advancing seat's last victory available for the last few seconds of playback.
   const previous = round > 1 && duel && room.duels.findLast((d) => d !== duel && d.winner === p.id)
+  const previousBell = room.bellDuels?.findLast((d) => d !== duel && d.winner === p.id)
   const pool = world ? cardsOf(room, p.pool) : []
   return {
     code,
@@ -543,6 +545,7 @@ export function view(room: Room, userId: string): View {
     recommended: stage === 'build' ? (p.deck ?? suggestedDeck(room, pool)) : [],
     ...(duel && world?.bell ? { bell: bellView(duel as BellDuel, p.id, world) } : {}),
     battle: duel && !world?.bell ? duelView(duel as Duel, p.id) : null,
+    ...(previousBell && world?.bell ? { previousBell: bellView(previousBell, p.id, world) } : {}),
     ...(previous ? { previousBattle: duelView(previous, p.id) } : {}),
   }
 }

@@ -55,7 +55,31 @@ export interface Side {
   law: boolean
 }
 
+export interface Spend {
+  taps: string[]
+  hours: number
+}
+
+// Only committed, public actions. Never put a hand/library instance, a pending
+// choice or the contents of a draw in the shared history.
+export type Beat =
+  | { kind: 'turn' | 'draw'; seat: string }
+  | { kind: 'bank'; seat: string; amount: number }
+  | { kind: 'enter'; seat: string; n: number; id: string }
+  | { kind: 'leave'; seat: string; n: number; id: string; how: 'die' | 'return' | 'sacrifice' | 'exile' }
+  | {
+      kind: 'cast' | 'ability' | 'trigger' | 'cancel'
+      seat: string
+      n: number
+      targets: string[]
+      payment?: Spend
+    }
+  | { kind: 'attack'; ids: string[] }
+  | { kind: 'block'; pairs: string[][] }
+  | { kind: 'hit' | 'heal' | 'guard' | 'boost'; id: string; source?: string; amount: number }
+export type Moment = Beat & { seq: number }
 export interface Option {
+  payment?: Spend
   label: string
   mode?: string
   targets?: string[]
@@ -129,6 +153,7 @@ export interface BellDuel {
   stack: Item[]
   winner: string | null
   seq: number
+  moments?: Moment[]
   entropy: number
   log: string[]
   pending: Group[]
@@ -158,6 +183,12 @@ export interface Face {
   attack: boolean
   blocks: string[]
   blocked: boolean
+  freeze: boolean
+  noBlock: boolean
+  shield: number
+  holding: boolean
+  temporary: string[]
+  cost: number
   used: string[]
 }
 export interface Board {
@@ -169,6 +200,8 @@ export interface Board {
   grave: Face[]
   exile: Face[]
   field: Face[]
+  land: boolean
+  reduction: number
   mana: number
   spells: number
 }
@@ -180,19 +213,22 @@ export interface Play {
   targets?: string[]
   score: number
   index: number
+  payment?: Spend
   card?: Card
 }
 export interface BellView {
   winner: string | null
   priority: string
   active: string
-  phase: string
+  phase: Phase
   turn: number
   me: Board
   foe: Board
   hand: Face[]
   legal: Play[]
-  stack: { card: Card; label: string; controller: string }[]
+  moments: Moment[]
+  incoming: Record<string, number>
+  stack: { id: string; targets: string[]; card: Card; label: string; controller: string }[]
   log: string[]
   prompt: string
   projection: string[]

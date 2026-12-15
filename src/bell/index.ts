@@ -3,7 +3,7 @@ import { project } from './combat'
 import { traits } from './effects'
 import type { BellAction, BellDuel, BellView, Board, Face, Ref, Side, Unit } from './model'
 import { Game, shuffle } from './runtime'
-import { decision, prompt, settle } from './turn'
+import { costOf, decision, prompt, settle } from './turn'
 export type { BellAction, BellDuel, BellView, Board, Face, Play } from './model'
 
 interface Entrant {
@@ -97,6 +97,12 @@ export function bellView(d: BellDuel, actor: string, world: World): BellView {
     return {
       id: r.id,
       card,
+      cost: me.hand.includes(r) ? costOf(g, me, r) : card.cost,
+      freeze: !!u?.freeze,
+      noBlock: !!u?.noBlock,
+      shield: u?.shield ?? 0,
+      holding: !!u?.keep,
+      temporary: u?.traits ?? [],
       power: u ? g.power(u) : card.power,
       health: u ? g.health(u) : card.health,
       counters: u?.counters ?? 0,
@@ -123,8 +129,11 @@ export function bellView(d: BellDuel, actor: string, world: World): BellView {
     grave: p.grave.map(face),
     exile: p.exile.map(face),
     mana: p.mana,
+    land: p.land,
+    reduction: p.nextReduction,
     spells: p.spells,
   })
+  const incoming: Record<string, number> = {}
   return {
     active: d.active,
     priority: d.priority,
@@ -136,13 +145,17 @@ export function bellView(d: BellDuel, actor: string, world: World): BellView {
     hand: me.hand.map(face),
     legal: actor === d.priority ? decision(g).map(({ go, ...play }, index) => ({ ...play, index })) : [],
     stack: d.stack.map((i) => ({
+      id: i.id,
+      targets: g.publicTargets(i.targets),
       card: g.card(i.source),
       controller: i.controller,
       label: i.label || g.card(i.source).name,
     })),
     log: d.log.slice(),
     prompt: prompt(g, actor),
-    projection: project(g, actor),
+    moments: d.moments?.slice() ?? [],
+    projection: project(g, actor, incoming),
+    incoming,
   }
 }
 

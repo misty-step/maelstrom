@@ -798,7 +798,10 @@ function counterspell(t: Table, item: Item, spell: Item, pay?: string) {
   const plans = g.plans(payer, cost)
   if (pay === undefined && plans.length) {
     g.choose(payer, item, [
-      ...plans.map((plan, i) => yes('Pay ' + plan.label, 'defend', [String(i)], plan.score)),
+      ...plans.map(({ hours, taps, label, score }, i) => ({
+        ...yes('Pay ' + label, 'defend', [String(i)], score),
+        payment: { hours, taps },
+      })),
       yes('Allow the counter', 'defend', ['no'], 0),
     ])
     return
@@ -806,6 +809,13 @@ function counterspell(t: Table, item: Item, spell: Item, pay?: string) {
   const chosen = plans[Number(pay)]
   if (chosen) {
     g.apply(payer, chosen)
+    g.record({
+      kind: 'ability',
+      seat: payer.id,
+      n: spell.source.n,
+      targets: [],
+      payment: { taps: chosen.taps, hours: chosen.hours },
+    })
     if (!rain) g.draw(p)
   } else g.cancel(spell)
   if (rain) g.bottle(p, 1)
@@ -908,6 +918,14 @@ function resume(t: Table, item: Item) {
       g.draw(p)
       return
     case 'tapLands':
+      if (data.length)
+        g.record({
+          kind: 'ability',
+          seat: p.id,
+          n: item.source.n,
+          targets: [],
+          payment: { taps: data, hours: 0 },
+        })
       for (const id of data) {
         const land = g.unit(id)!
         land.tapped = true
@@ -976,7 +994,7 @@ export function resolve(g: Game, item: Item): void {
     if (opts.length) choose([...opts, skip()])
   }
   const drain = () => {
-    q.life--
+    g.lose(q, 1)
     g.gain(p, 1)
   }
   const tokens = (count: number, k = 127) => Array.from({ length: count }, () => g.token(p, k))
@@ -1038,6 +1056,7 @@ export function resolve(g: Game, item: Item): void {
     case 4: {
       const u = g.token(p, 127)
       u.tapped = u.attack = true
+      g.record({ kind: 'attack', ids: [u.id] })
       g.d.delayed.push([lastKnown(u)])
       return
     }
@@ -1339,7 +1358,7 @@ export function resolve(g: Game, item: Item): void {
       drain()
       return
     case 79:
-      q.life--
+      g.lose(q, 1)
       return
     case 81:
       if (p.sacrificed)
