@@ -63,6 +63,7 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   const paid: string[] = []
   let order = ''
   let editor = 0
+  let balance = 8
   const personal = 'sk-or-v1-' + nonce()
   globalThis.fetch = async (url, init) => {
     if (String(url).startsWith('https://api.stripe.com/')) {
@@ -87,7 +88,7 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
     if (!String(url).startsWith('https://openrouter.ai/')) return original(url, init)
     const token = new Headers(init?.headers).get('authorization')!
     if (String(url).endsWith('/key'))
-      return Response.json({ data: { limit: 10, limit_remaining: 8, limit_reset: null } })
+      return Response.json({ data: { limit: 10, limit_remaining: balance, limit_reset: null } })
     paid.push(token)
     const body = JSON.parse(String(init?.body))
     const input = body.messages[1]?.content
@@ -214,6 +215,19 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   const { code } = await operator('recovery-code', { password })
   await operator('recover', { name: 'Staff', code, password: nonce() })
   assert.equal((await operator('funding')).studio, false)
+  // Two buyers compete for the final provider-funded slot. Exactly one can reserve it.
+  const buyers = [client(), client()]
+  for (const [i, buyer] of buyers.entries()) await buyer('signup', { name: 'Buyer' + i, password })
+  cleared = false
+  balance = 4.5 // pending unspent host credit plus one last checkout
+  const attempts = await Promise.allSettled(buyers.map((b) => b('funding', { action: 'checkout' })))
+  assert.equal(attempts.filter((x) => x.status === 'fulfilled').length, 1)
+  assert.equal(
+    await DB.prepare('SELECT count(*) n FROM purchases WHERE paid IS NULL AND expired IS NULL').first(
+      'n',
+    ),
+    1,
+  )
   const evidence = await DB.prepare('SELECT detail FROM generation_events').all()
   assert.ok(!JSON.stringify(evidence).includes('operator-art'))
 })

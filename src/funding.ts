@@ -37,19 +37,28 @@ export async function cappedKeys(keys: StudioKeys): Promise<StudioKeys> {
     BELL_STUDIO_KEY: art.status === 'ready' && art.left > 0 ? keys.BELL_STUDIO_KEY : undefined,
   }
 }
-async function capacity(env: FundingEnv, selling = false) {
+// Count an order exactly once, including the transition from paid to in progress.
+// This expression runs inside the checkout INSERT to arbitrate the last slot.
+const held = `(SELECT count(*) FROM purchases p WHERE expired IS NULL AND (paid IS NULL OR (${unspent})))+
+ (SELECT count(*) FROM rooms WHERE json_extract(setup,'$.job') IS NOT NULL AND json_extract(setup,'$.sponsor') IS NOT NULL)`
+
+async function slots(env: FundingEnv) {
   const { design, art } = await balances(env)
-  if (design.status !== 'ready' || art.status !== 'ready') return false
-  // Before selling, account for open checkouts, unused credits and active jobs.
-  const n = selling
-    ? await env.DB.prepare(
-        `SELECT
- (SELECT count(*) FROM purchases p WHERE expired IS NULL AND (paid IS NULL OR (${unspent})))+
- (SELECT count(*) FROM rooms WHERE json_extract(setup,'$.job') IS NOT NULL AND json_extract(setup,'$.sponsor') IS NOT NULL) AS held`,
-      ).first<number>('held')
-    : 0
-  const count = 1 + (n ?? 0)
-  return design.left >= count * (selling ? 2.2 : designMinimum) && art.left >= count * artMinimum
+  if (design.status !== 'ready' || art.status !== 'ready') return 0
+  return Math.floor(Math.min(design.left / 2.2, art.left / artMinimum))
+}
+async function capacity(env: FundingEnv, selling = false) {
+  if (selling) {
+    const n = await env.DB.prepare('SELECT ' + held + ' AS held').first<number>('held')
+    return (n ?? 0) < (await slots(env))
+  }
+  const { design, art } = await balances(env)
+  return (
+    design.status === 'ready' &&
+    art.status === 'ready' &&
+    design.left >= designMinimum &&
+    art.left >= artMinimum
+  )
 }
 export async function approve(env: FundingEnv, user: User, choice: unknown): Promise<Sponsor> {
   if (user.guest) throw new RequestError(403, 'Sign in to commission a set.')
@@ -140,13 +149,19 @@ export async function funding(env: FundingEnv, req: Request, user: User, body: B
   let o = await open()
   const prior = await credit(db, user.id)
   if (buy && !studio && !prior && !o) {
-    if (!env.CHECKOUT || !(await capacity(env, true)))
-      throw new RequestError(409, 'Custom orders are paused. Try a free set.')
+    const limit = await slots(env)
+    if (!env.CHECKOUT || !limit) throw new RequestError(409, 'Custom orders are paused. Try a free set.')
     await db
-      .prepare('INSERT OR IGNORE INTO purchases(id,owner,created,amount) VALUES(?,?,?,?)')
-      .bind(crypto.randomUUID(), user.id, Date.now(), price)
+      .prepare(
+        `INSERT OR IGNORE INTO purchases(id,owner,created,amount)
+      SELECT ?,?,?,? WHERE (${held}) < ? AND NOT EXISTS
+      (SELECT 1 FROM purchases p WHERE owner=? AND ${unspent})
+      AND NOT EXISTS (SELECT 1 FROM rooms WHERE json_extract(setup,'$.sponsor.owner')=? AND json_extract(setup,'$.job') IS NOT NULL)`,
+      )
+      .bind(crypto.randomUUID(), user.id, Date.now(), price, limit, user.id, user.id)
       .run()
     o = await open()
+    if (!o) throw new RequestError(409, 'Availability changed. Check your order status.')
   }
   const url = o ? await reconcile(env, o, body.table) : undefined
   const available = !!(prior || (await credit(db, user.id)))
