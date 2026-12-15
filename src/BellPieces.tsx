@@ -47,7 +47,8 @@ import type { Card, School } from './world'
 
 export const schoolStyle = (c: Card) => ({ '--school': hues[c.school] }) as CSSProperties
 export const land = (f: Face) => cardType(f.card) === 'Land'
-export const source = (f: Face) => land(f) || f.card.bell === 62
+const prism = (f: Face) => f.card.bell === 62 && !f.card.script
+export const source = (f: Face) => land(f) || prism(f)
 export const available = (b: Board) => b.field.filter((f) => source(f) && !f.tapped)
 const traits: Record<string, LucideIcon> = {
   Flying: Feather,
@@ -74,7 +75,7 @@ export function Marks({ f }: { f: Face }) {
   if (f.holding) badges.push([Link, 'Holding an exiled card'])
   if (f.used.includes('activate')) badges.push([Check, 'Activated this turn'])
   if (f.card.bell === 126) badges.push([Hourglass, 'Bottled until your next first main phase'])
-  if (f.card.bell === 62) badges.push([Gem, 'One mana of any school'])
+  if (prism(f)) badges.push([Gem, 'One mana of any school'])
   if (f.shield > 0) badges.push([ShieldCheck, 'Prevent the next ' + f.shield + ' damage', 'cold'])
   for (const t of f.traits) badges.push([traits[t] ?? Sparkles, t, f.temporary.includes(t) ? 'boon' : ''])
   return (
@@ -110,7 +111,7 @@ export function Paid({ plan, me }: { plan: Spend; me: Board }) {
       ))}
       {plan.taps.map((id) => {
         const f = me.field.find((u) => u.id === id)
-        return !f ? null : f.card.bell === 62 ? (
+        return !f ? null : prism(f) ? (
           <Gem key={id} size={15} />
         ) : (
           <SchoolIcon key={id} school={f.card.school} size={16} />
@@ -127,7 +128,7 @@ export function shortfall(f: Face, b: Board) {
   const missing: School[] = []
   for (const s of f.card.symbols ?? []) {
     let i = pool.findIndex((u) => land(u) && u.card.school === s)
-    if (i === -1) i = pool.findIndex((u) => u.card.bell === 62)
+    if (i === -1) i = pool.findIndex(prism)
     if (i < 0) missing.push(s)
     else pool.splice(i, 1)
   }

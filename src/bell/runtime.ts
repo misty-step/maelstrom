@@ -69,7 +69,7 @@ export class Game {
       // The next turn can refresh these same sources before the client sees a
       // new board. Snapshot the meter while this specific payment is current.
       const p = this.side(beat.seat)
-      const sources = p.field.filter((u) => basic(u) || u.n === 62)
+      const sources = p.field.filter((u) => basic(u) || (u.n === 62 && !this.card(u).script))
       const { taps } = beat.payment
       beat.balance = {
         ready: p.mana + sources.filter((u) => !u.tapped && !taps.includes(u.id)).length,
@@ -96,17 +96,17 @@ export class Game {
     let value = this.card(u).health + u.counters + u.dh
     if (this.card(u).kind === 'creature' && this.power(u) <= 2)
       for (const marshal of this.controller(u).field)
-        if (marshal.n === 114 && marshal.id !== u.id) value++
+        if (marshal.n === 114 && !this.card(marshal).script && marshal.id !== u.id) value++
     return value
   }
   has(u: Unit, k: string) {
     return (
       u.traits.includes(k) ||
-      effects.traits(u.n, this.card(u).keyword).includes(k) ||
+      (this.card(u).script?.keywords ?? effects.traits(u.n, this.card(u).keyword)).includes(k) ||
       this.card(u).keyword === k ||
       (k === 'Vigilance' &&
         u.counters > 0 &&
-        this.controller(u).field.some((r) => r.n === 116 && r.id !== u.id))
+        this.controller(u).field.some((r) => r.n === 116 && !this.card(r).script && r.id !== u.id))
     )
   }
   find(id: string): Ref | undefined {
@@ -309,7 +309,8 @@ export class Game {
     for (const u of e.before ?? p.field) effects.triggers(this, p, u, e)
     if (kind === 'upkeep')
       for (const r of p.grave)
-        if (r.n === 22) effects.triggers(this, p, { ...this.objectVirtual(r), id: r.id }, e)
+        if (r.n === 22 && !this.card(r).script)
+          effects.triggers(this, p, { ...this.objectVirtual(r), id: r.id }, e)
     if (kind === 'cast' && p.jarUntil.length)
       effects.triggers(this, p, this.objectVirtual({ id: 'jar', n: 67, owner: p.id }), e)
     checkLaw(this, e)
@@ -363,7 +364,10 @@ export class Game {
     const p = this.side(item.controller)
     const c = this.card(item.source)
     if (item.mode === 'world-law' || item.mode === 'law-bottom') return resolveLaw(this, p, item)
-    if (item.kind === 'spell' && c.subtype !== 'Sorcery' && c.subtype !== 'Instant') {
+    if (
+      item.kind === 'spell' &&
+      (c.kind === 'creature' || (c.subtype !== 'Sorcery' && c.subtype !== 'Instant'))
+    ) {
       this.enter(p, item.source, false, item)
       return
     }
@@ -391,7 +395,7 @@ export class Game {
     const groups = new Map<string, Unit[]>()
     let mana = p.mana
     for (const u of p.field)
-      if (!u.tapped && (basic(u) || u.n === 62)) {
+      if (!u.tapped && (basic(u) || (u.n === 62 && !this.card(u).script))) {
         const school = u.n === 62 ? 'Prism' : this.card(u).school
         const group = groups.get(school) ?? []
         group.push(u)

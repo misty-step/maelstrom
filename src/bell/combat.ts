@@ -6,7 +6,7 @@ function canBlock(g: Game, b: Unit, a: Unit) {
     g.card(b).kind === 'creature' &&
     !b.tapped &&
     !b.noBlock &&
-    (b.n !== 63 || g.power(a) > 2) &&
+    (b.n !== 63 || g.card(b).script || g.power(a) > 2) &&
     (!g.has(a, 'Flying') || g.has(b, 'Flying') || g.has(b, 'Reach') || g.has(b, 'Guard'))
   )
 }
@@ -77,7 +77,7 @@ export function declare(g: Game, p: Side): Move[] {
     for (const b of options)
       for (const a of group) {
         const i = picks.findIndex(([x, y]) => x === b.id && y === a.id)
-        const cap = (u: Unit) => (u.n === 52 && u.counters > 0 ? 2 : 1)
+        const cap = (u: Unit) => (u.n === 52 && !g.card(u).script && u.counters > 0 ? 2 : 1)
         const free = (u: Unit) => picks.filter(([x]) => x === u.id).length < cap(u)
         if (i < 0 && (!free(b) || !canBlock(g, b, a))) continue
         const n = chosen(a.id).length

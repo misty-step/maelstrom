@@ -9,6 +9,7 @@ export type Keyword =
 export type LawReward = 'heal' | 'hour' | 'drain' | 'mill' | 'summon' | 'study' | 'discount'
 export type Invocation = LawReward | 'grow' | 'ready'
 export interface Card {
+  script?: import('./bell/script').Script
   invocation?: Invocation
   bell?: number
   symbols?: School[]

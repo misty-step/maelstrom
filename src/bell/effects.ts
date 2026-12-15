@@ -1,3 +1,4 @@
+import { scriptAbilities, scriptCasts, scriptResolve, scriptTriggers } from './script'
 import { one } from './words'
 import { cardType } from '../edition'
 import type { Event, Item, Option, Ref, Side, Unit } from './model'
@@ -55,14 +56,16 @@ const later = (g: Game, p: Side) => g.d.turn + (p.id === g.d.active ? 2 : 1)
 const hours = (p: Side) => p.field.filter((r) => r.n === 126)
 const anyDied = (g: Game) => g.d.sides.some((s) => s.died)
 const archive = (g: Game, r: Ref) => ['Instant', 'Sorcery'].includes(cardType(g.card(r)))
-const osa = (g: Game, p: Side, r: Ref) => g.card(r).kind === 'creature' && p.field.some((u) => u.n === 49)
+const osa = (g: Game, p: Side, r: Ref) =>
+  g.card(r).kind === 'creature' && p.field.some((u) => u.n === 49 && !g.card(u).script)
 
 export function ambush(g: Game, p: Side, r: Ref): boolean {
-  return traits(r.n).includes('Ambush') || osa(g, p, r)
+  return (g.card(r).script?.keywords ?? traits(r.n)).includes('Ambush') || osa(g, p, r)
 }
 
 export function discount(g: Game, p: Side, r: Ref): number {
   let n = p.nextReduction
+  if (g.card(r).script) return n
   if (r.n === 58 && p.died) n++
   if (r.n === 83) n += Math.min(3, p.grave.filter((c) => g.card(c).kind === 'creature').length)
   if (p.id !== g.d.active && !p.creatures && osa(g, p, r)) n++
@@ -184,6 +187,8 @@ class Table {
 }
 
 export function casts(g: Game, p: Side, card: Ref): Option[] {
+  const script = g.card(card).script
+  if (script) return scriptCasts(g, p, script)
   const t = new Table(g, p)
   switch (card.n) {
     case 9:
@@ -252,6 +257,11 @@ export function casts(g: Game, p: Side, card: Ref): Option[] {
 }
 
 export function abilities(g: Game, p: Side, source: Ref): Option[] {
+  const script = g.card(source).script
+  if (script) {
+    const unit = g.unit(source.id)
+    return unit ? scriptAbilities(g, p, unit, script) : []
+  }
   const t = new Table(g, p)
   const u = g.unit(source.id)
   if (!u)
@@ -353,6 +363,8 @@ export function abilities(g: Game, p: Side, source: Ref): Option[] {
 // simultaneous deaths see the whole old battlefield and choose surviving heirs.
 export function triggers(g: Game, p: Side, s: Unit, e: Event): void {
   if (p.id !== e.p.id) return
+  const script = g.card(s).script
+  if (script) return scriptTriggers(g, p, s, e, script)
   const n = s.n
   const seen = e.units.some((u) => u.id === s.id)
   const other = (r: Ref) => r.id !== s.id
@@ -605,7 +617,8 @@ export function triggers(g: Game, p: Side, s: Unit, e: Event): void {
         }
         if (bequest[n]) pass(bequest[n])
         if (!token(s) && t.creature(s))
-          for (const nim of e.before ?? p.field) if (nim.n === 74 && other(nim)) pass(1)
+          for (const nim of e.before ?? p.field)
+            if (nim.n === 74 && !g.card(nim).script && other(nim)) pass(1)
         switch (n) {
           case 7:
             plain('Deal 2 to your rival')
@@ -981,6 +994,8 @@ function resume(t: Table, item: Item) {
 
 /** Resolve a top item against the current, possibly changed, battlefield. */
 export function resolve(g: Game, item: Item): void {
+  const script = g.card(item.source).script
+  if (script) return scriptResolve(g, item, script)
   const p = g.side(item.controller)
   const t = new Table(g, p)
   const q = t.q

@@ -18,7 +18,8 @@ function startTurn(g: Game, p: Side) {
     side.jarUntil = side.jarUntil.filter((t) => t >= d.turn)
     for (const u of side.field) {
       u.used =
-        g.card(u).keyword === 'Shield' && u.used.some((k) => k === 'shield' || k === 'temporaryShield')
+        (g.card(u).keyword === 'Shield' || g.card(u).script?.keywords.includes('Shield')) &&
+        u.used.some((k) => k === 'shield' || k === 'temporaryShield')
           ? ['shield']
           : []
       u.blockedThisTurn = false
@@ -244,6 +245,7 @@ function castScore(g: Game, p: Side, r: Ref, opt: Option) {
   const threat = g.d.stack.some(
     (i) => i.controller !== p.id && i.targets?.some((id) => opt.targets?.includes(id)),
   )
+  if (c.script) return threat ? 18 : (opt.score ?? 0) < 0 ? opt.score! : 3 + c.cost + (opt.score ?? 0)
   const battle = opt.targets?.some((id) => g.unit(id)?.attack || g.unit(id)?.blocks.length)
   if ([11, 59, 109, 117].includes(r.n) && !threat && (!battle || g.d.phase !== 'After blocks')) return -2
   if ([11, 59, 109, 117].includes(r.n) && threat) return 18
@@ -313,15 +315,17 @@ function actions(g: Game, p: Side): Move[] {
       }
       continue
     }
-    if (!slow && c.subtype !== 'Instant' && !ambush(g, p, r)) continue
+    if (!slow && (c.kind === 'creature' || c.subtype !== 'Instant') && !ambush(g, p, r)) continue
     const plans = price(g, p, r, 'spell', { label: '' })
     if (!plans.length) continue
     for (const opt of casts(g, p, r)) include(r, 'spell', opt, plans)
   }
-  for (const r of [...p.field, ...p.grave.filter((r) => r.n === 88)]) {
+  for (const r of [...p.field, ...p.grave.filter((r) => r.n === 88 && !g.card(r).script)]) {
     const u = g.unit(r.id)
-    if (u?.used.includes('activate') && u.n !== 62 && u.n !== 92 && u.n !== 121) continue
-    if (![3, 17, 31, 44, 46, 62, 82, 88, 89, 90, 92, 104, 118, 121].includes(r.n)) continue
+    if (!g.card(r).script) {
+      if (u?.used.includes('activate') && u.n !== 62 && u.n !== 92 && u.n !== 121) continue
+      if (![3, 17, 31, 44, 46, 62, 82, 88, 89, 90, 92, 104, 118, 121].includes(r.n)) continue
+    }
     for (const opt of abilities(g, p, r)) include(r, 'ability', opt, price(g, p, r, 'ability', opt))
   }
   const label = d.stack.length

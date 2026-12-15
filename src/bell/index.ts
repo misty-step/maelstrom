@@ -12,7 +12,12 @@ interface Entrant {
   deck: Card[]
 }
 
-export function beginBell(a: Entrant, b: Entrant, world: World): BellDuel {
+export function beginBell(
+  a: Entrant,
+  b: Entrant,
+  world: World,
+  random: () => number = Math.random,
+): BellDuel {
   let seq = 0
   const valid = new Set([...world.cards, ...(world.extras ?? [])].map((c) => c.bell))
   const seat = ({ id, name, deck }: Entrant): Side => {
@@ -21,7 +26,7 @@ export function beginBell(a: Entrant, b: Entrant, world: World): BellDuel {
         throw new Error('This card is outside the edition.')
       return c.bell
     })
-    shuffle(numbers)
+    shuffle(numbers, random)
     const library = numbers.map((n) => ({ n, id: 'b' + (++seq).toString(36), owner: id }))
     return {
       id,
@@ -52,7 +57,7 @@ export function beginBell(a: Entrant, b: Entrant, world: World): BellDuel {
   return {
     sides: [seat(a), seat(b)],
     seq,
-    entropy: Math.floor(Math.random() * 4294967295) + 1,
+    entropy: Math.floor(random() * 4294967295) + 1,
     phase: 'Opening',
     priority: a.id,
     active: a.id,
@@ -90,7 +95,7 @@ export function bellView(d: BellDuel, actor: string, world: World): BellView {
   const face = (r: Ref): Face => {
     const u = 'tapped' in r ? (r as Unit) : undefined
     const card = g.card(r)
-    const keys = new Set([...traits(r.n, card.keyword), ...(u?.traits ?? [])])
+    const keys = new Set([...(card.script?.keywords ?? traits(r.n, card.keyword)), ...(u?.traits ?? [])])
     if (card.keyword) keys.add(card.keyword)
     if (u && g.has(u, 'Vigilance')) keys.add('Vigilance')
     if (u?.used.includes('shield')) keys.delete('Shield')
@@ -160,7 +165,7 @@ export function bellView(d: BellDuel, actor: string, world: World): BellView {
   }
 }
 
-function best(legal: { score: number }[]) {
+export function best(legal: { score: number }[]) {
   if (!legal.length) throw new Error('No legal decision for this seat.')
   let index = 0
   for (let i = 1; i < legal.length; i++)
