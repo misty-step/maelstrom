@@ -526,6 +526,69 @@ function parseAction(input: unknown): Action {
   throw invalid()
 }
 
+// During a bracket, four pairs can be playing continuously. An ordinary move
+// changes only one duel and its two seat sequences. Compare those seats in D1
+// so unrelated turns can't starve this pair of a successful room write.
+function parallelDuel(room: Room, actor: string, action: Action) {
+  if (
+    room.stage !== 'battle' ||
+    !['cast', 'pass', 'attack', 'block'].includes(action.type) ||
+    room.bracket.filter((m) => !m.winner).length < 2
+  )
+    return
+  const index = room.duels.findIndex((d) => !d.winner && d.sides.some((s) => s.id === actor))
+  if (index < 0) return
+  const duel = room.duels[index]
+  const [a, b] = duel.sides.map(({ id }) => {
+    const i = room.players.findIndex((p) => p.id === id)
+    return { path: `$.players[${i}]`, id, seq: room.players[i].seq }
+  })
+  return { index, duel, a, b }
+}
+
+async function persistDuel(
+  db: D1Database,
+  table: Table,
+  { index, duel, a, b }: NonNullable<ReturnType<typeof parallelDuel>>,
+) {
+  const { room, version } = table
+  const result = await db
+    .prepare(
+      `UPDATE rooms SET updated=?, version=version+1,
+       state=json_set(state, ?, json(?), ?, ?, ?, ?)
+     WHERE code=? AND phase='battle' AND json_extract(state,'$.round')=?
+       AND json_extract(state,?)=? AND json_extract(state,?)=?
+       AND json_extract(state,?)=? AND json_extract(state,?)=?
+     RETURNING version, CASE WHEN version!=? THEN state END AS merged`,
+    )
+    .bind(
+      Date.now(),
+      `$.duels[${index}]`,
+      JSON.stringify(duel),
+      a.path + '.seq',
+      a.seq + 1,
+      b.path + '.seq',
+      b.seq + 1,
+      room.code,
+      room.round,
+      a.path + '.id',
+      a.id,
+      a.path + '.seq',
+      a.seq,
+      b.path + '.id',
+      b.id,
+      b.path + '.seq',
+      b.seq,
+      version + 1,
+    )
+    .first<{ version: number; merged: string | null }>()
+  if (!result) return false
+  // Return the committed bracket even if a different match finished meanwhile.
+  if (result.merged) table.room = { ...JSON.parse(result.merged), world: room.world }
+  table.version = result.version
+  return true
+}
+
 async function move(
   env: Env,
   user: User,
@@ -541,7 +604,8 @@ async function move(
     action.type,
   )
   if (!Number.isSafeInteger(body.version) || (body.version as number) < 1) throw invalid()
-  for (let attempt = 0; attempt < 8; attempt++) {
+  const attempts = initial.room.stage === 'battle' ? 16 : 8
+  for (let attempt = 0; attempt < attempts; attempt++) {
     const table = attempt === 0 ? initial : await loadTable(env.DB, initial.room.code, user.id)
     const room = table.room
     const seat = room.players.find((p) => p.id === user.id)
@@ -552,6 +616,7 @@ async function move(
     ) {
       throw stale()
     }
+    const pair = body.seq === seat.seq ? parallelDuel(room, user.id, action) : undefined
     const priorHost = room.host
     const removal =
       action.type === 'leave'
@@ -572,7 +637,13 @@ async function move(
       )
       if (room.host !== priorHost && table.setup.sourceTitle) table.setup.sourceOwner ??= priorHost
     }
-    if (await persist(env.DB, table, null, action.type === 'start', removal)) {
+    // A win can eliminate a player or start the next round. Always commit
+    // those transitions, including the entire bracket, in one transaction.
+    const saved =
+      pair && !pair.duel.winner
+        ? await persistDuel(env.DB, table, pair)
+        : await persist(env.DB, table, null, action.type === 'start', removal)
+    if (saved) {
       if (action.type === 'leave') return json({ left: true })
       return tableResponse(table, user, cursor, presence ? connected : undefined)
     }

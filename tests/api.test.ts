@@ -320,9 +320,25 @@ test('Wild Magic API with an isolated Workers runtime and real local D1 migratio
       await Promise.all(
         players.map((c, i) => c.act(decks[i], { type: 'deck', indices: decks[i].view.recommended })),
       )
-      const semis = await read()
-      const rounds = semis[0].view.bracket
+      const opening = await read()
+      const rounds = opening[0].view.bracket
       assert.equal(rounds.length, 2)
+      const active = opening.flatMap(({ view }, i) => (view.me === view.battle!.priority ? [i] : []))
+      assert.equal(active.length, 2)
+      const turns = await Promise.all(
+        active.map((i) => players[i].act(opening[i], { type: 'attack', attackers: [] })),
+      )
+      assert.deepEqual(
+        turns.map((s) => s.version).sort((a, b) => a - b),
+        [opening[0].version + 1, opening[0].version + 2],
+      )
+      const semis = await read()
+      for (const [i, state] of semis.entries()) {
+        assert.equal(state.view.seq, opening[i].view.seq + 1)
+        assert.equal(state.view.battle!.turn, opening[i].view.battle!.turn + 1)
+        assert.notEqual(state.view.battle!.priority, opening[i].view.battle!.priority)
+      }
+      await players[active[0]].act(opening[active[0]], { type: 'concede' }, 409)
       const eliminated = rounds.map((m) => semis.findIndex((t) => t.view.me === m.a))
       await Promise.all(eliminated.map((i) => players[i].act(semis[i], { type: 'concede' })))
       const finalists = [0, 1, 2, 3].filter((i) => !eliminated.includes(i))

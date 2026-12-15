@@ -69,7 +69,7 @@ The tests include a real local Workers runtime with isolated migrated D1, parall
 
 ## Operations
 
-The Worker serves the built assets and routes `/api/*` to the game. It owns move validation, private views, bot decisions, and atomic updates. Tables poll for a new revision while visible. Each seat also has an action sequence so simultaneous picks from different devices can safely advance the same room. A returning user receives the server snapshot. Multiplayer waits for human picks, deck locks and turns, with no automatic timeout or bot takeover.
+The Worker serves the built assets and routes `/api/*` to the game. It owns move validation, private views, bot decisions, and atomic updates. Tables poll for a new revision while visible. Each seat also has an action sequence so simultaneous picks from different devices can safely advance the same room. During simultaneous duels, a move checks both seats and saves only their duel. Wins and round transitions commit the whole bracket atomically. A returning user receives the server snapshot. Multiplayer waits for human picks, deck locks and turns, with no automatic timeout or bot takeover.
 
 The custom hostname, D1 binding and AI binding live in [wrangler.jsonc](wrangler.jsonc). Authenticate Wrangler for the intended account. Use new bindings and a different hostname before creating a separate installation. Apply compatible database migrations before deploying.
 
