@@ -33,3 +33,7 @@ Bring the study’s readable printed cards, illustrated set identity, pair guida
 ## The moving table
 
 Give each player a bank of illustrated lands. Color, number and orientation show ready and spent mana. Trace payment from the selected sources into the card. Lift attackers toward the center line, brace defenders and draw their connections. Keep wounds, counters, protection, restrictions and legal plays legible in a still frame. Pair short sounds with physical actions. Preserve a quiet mode and reduced motion. Leave decisions available during playback.
+
+## Reading a new set
+
+Pair the world rule with an actual card from this edition. Put the choice in the card text, the set filter, the duel and its record. Let players see the set’s three token faces and their exact stats before committing to a deck. Distinguish an available rule from one already used this turn. Compose art across school boundaries, reserving distinct visual moments for the legends. A shared medium and palette should tie together very different scenes.

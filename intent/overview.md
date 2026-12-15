@@ -59,3 +59,9 @@ Bring all 120 draftable Thirteenth Bell designs, their lands and tokens to live 
 ## Reading a duel
 
 As a player at a Bell or generated table, I can see each land I play, what it can pay for, which sources a spell uses and when they refresh. I can read the board, hand, threats, defenses, changes of control and damage in motion or at rest. I can follow automatic moves and the final blow. My private decisions stay private until committed. Sound and movement respect my preferences.
+
+## A different game at each table
+
+The Thirteenth Bell is one authored set. A commissioned set gets its own cast, tokens, token abilities and strategic choices, even if the storyteller is offline. The set rule should change which cards I draft and give me a real decision during play. Show what triggers it, the normal reward, and a specific card that lets me take a different reward. Preserve the same rules and illustrations across seats and redrafts. Keep earlier worlds intact.
+
+Illustrate the consequences of the players’ ideas. In one set, two creatures should never share a staged backdrop with just the animal swapped. Vary the action, scale, point of view, setting and silhouette across the full collection. Keep existing spending limits and clearly identify library art when a commission is unavailable.
