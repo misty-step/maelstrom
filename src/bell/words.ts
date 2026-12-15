@@ -23,7 +23,8 @@ export function tokenText(text: string, cast: Cast) {
 }
 export function bankHelp(world?: World | null) {
   return tokenText(
-    'Bottle creates an Hour. Your Hours break together at your next first main phase for one generic mana each until that phase ends. Crack spends an Hour early, once per ability each turn.',
+    'Bottle creates an Hour. Your Hours break together at your next first main phase for one generic mana each until that phase ends.' +
+      (world?.cards[0]?.script ? '' : ' Crack spends an Hour early, once per ability each turn.'),
     castOf(world),
   )
 }
@@ -64,7 +65,8 @@ export function lawExample(world: World) {
     (usesBank
       ? ' Bottle 1 creates ' +
         one(castOf(world)[0]) +
-        ' for 1 generic mana next turn or a Crack ability now.'
+        ' for 1 generic mana next turn' +
+        (world.cards[0]?.script ? '.' : ' or a Crack ability now.')
       : '')
   )
 }

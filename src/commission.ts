@@ -188,6 +188,9 @@ export async function advanceWork(
         'Game Master',
         'Gemini 4 Neon · medium effort · ' + prior.length + ' prior editions available.',
       )
+      // Commit the seed and reservation before making a billable request.
+      delete work.lease
+      return
     }
     const state = work.designer
     if (state && neon && !exhausted(state)) {
@@ -208,15 +211,16 @@ export async function advanceWork(
         return
       }
     }
+    let expected = state?.calls ?? 0
     if (!work.proof) {
       if (state)
         await trace?.step(
           'Design fallback',
-          'A tested file was unavailable. Preparing an older-format edition.',
+          (state.stopped ? 'Provider status ' + state.stopped + '. ' : '') +
+            'A tested file was unavailable. Preparing an older-format edition.',
           'fallback',
         )
-      const ai =
-        !state && env.AI && ideas.length && (await reserve(env.DB, 'bell-ai', 8)) ? env.AI : undefined
+      const ai = env.AI && ideas.length && (await reserve(env.DB, 'bell-ai', 8)) ? env.AI : undefined
       await trace?.step(
         'Game Master',
         ai
@@ -228,7 +232,9 @@ export async function advanceWork(
               : 'Writer offline. Using local writing.',
         ai ? 'ok' : 'local',
       )
+      const before = trace?.calls ?? 0
       work.proof = await commissionWorld(ideas, ai, undefined, prior, trace)
+      expected += (trace?.calls ?? 0) - before
     }
     if (state)
       await trace?.step(
@@ -236,7 +242,7 @@ export async function advanceWork(
         work.proof.name,
         state.log.at(-1)?.startsWith('publish') ? 'ok' : 'fallback',
         [],
-        state.calls,
+        expected,
       )
     work.painting = !!(env.BELL_STUDIO_KEY && env.IMAGES && (await book(env.DB, code)))
     await trace?.step(

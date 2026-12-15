@@ -3,6 +3,7 @@ import type { Trace } from './trace'
 import { events, rewards } from './gamemasterGame'
 import { SCHOOLS, type World } from './world'
 
+const designEvents = Object.fromEntries(Object.entries(events).filter(([k]) => k !== 'sale'))
 export const neon = 'google/gemini-4-neon'
 export const pairs = ['ET', 'EB', 'ED', 'EA', 'TB', 'TD', 'TA', 'BD', 'BA', 'DA']
 export const goal =
@@ -60,7 +61,7 @@ export function invent(ideas: string[], history: Lens[], seed: number) {
       scout: 'Flying or Haste or Vigilance or Lifesteal',
       lanes: 'array of ten distinct short draft instructions, in order ' + pairs.join(' '),
     },
-    events: Object.fromEntries(Object.entries(events).filter(([k]) => k !== 'sale')),
+    events: designEvents,
     rewards,
     restrictions:
       'No bottle + hour or muster + summon. Avoid previous rules, tokens and backdrops. Use strings for all array entries.',
@@ -89,7 +90,7 @@ export function writeFile(plan: Plan, index: number, context: string[] = []) {
   }
 }
 
-export type Meter = { calls: number; nano: number; unknown: number }
+export type Meter = { calls: number; nano: number; unknown: number; stopped?: number }
 export type Ask = (stage: string, data: object, max: number, images?: string[]) => Promise<unknown>
 export function provider(
   key: string,
@@ -100,16 +101,30 @@ export function provider(
 ): Ask {
   return async (stage, data, max, images = []) => {
     const prompt = JSON.stringify(data)
-    if (meter.calls >= 16 || meter.nano >= 2200000000 || meter.unknown >= 4 || prompt.length > 85000)
+    if (
+      meter.stopped ||
+      meter.calls >= 16 ||
+      meter.nano >= 2200000000 ||
+      meter.unknown >= 4 ||
+      prompt.length > 85000
+    )
       throw Error('Design budget reached')
     meter.calls++
-    const receipt = await trace?.begin(stage, 'writing', {
+    const claim = await trace?.claimDesign(stage, {
       model: neon,
       summary: 'Gemini 4 Neon · medium effort',
       instructions: system,
       prompt,
       maxTokens: max,
     })
+    if (claim?.replay) {
+      const { nano, content } = claim.replay
+      if (nano === null) meter.unknown++
+      else meter.nano += nano
+      if (!content) throw Error('No usable saved response')
+      return JSON.parse(content)
+    }
+    const receipt = claim?.receipt
     let price: number | undefined
     let started = Date.now()
     try {
@@ -137,6 +152,7 @@ export function provider(
         }),
         signal: AbortSignal.timeout(280000),
       })
+      if ([401, 402, 403, 404].includes(r.status)) meter.stopped = r.status
       if (!r.ok) throw Error('Provider status ' + r.status)
       const body = (await r.json()) as {
         usage?: { cost?: number; prompt_tokens?: number; completion_tokens?: number }
@@ -190,7 +206,7 @@ export function review(plan: Plan, rows: string[], feedback: object, log: string
     round,
     game: anatomy,
     syntax: grammar,
-    events,
+    events: designEvents,
     rewards,
     file: rows.map((s, i) => [Math.floor(i / 24) * 25 + (i % 24) + 1, s]),
     objectives:

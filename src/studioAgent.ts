@@ -218,5 +218,7 @@ export async function designTurn(s: StudioState, ask: Ask, prior: World[], trace
   if (pick.tool === 'publish') return world
 }
 export function exhausted(s: StudioState) {
-  return s.turn >= 10 || s.round >= 5 || s.calls >= 16 || s.unknown >= 4 || s.nano >= 2200000000
+  return (
+    !!s.stopped || s.turn >= 10 || s.round >= 5 || s.calls >= 16 || s.unknown >= 4 || s.nano >= 2200000000
+  )
 }

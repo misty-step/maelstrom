@@ -83,6 +83,34 @@ export class Trace {
       console.warn('Trace step unavailable'),
     )
   }
+  // A worker may finish one chapter, then lose the room lease before its
+  // siblings finish. Only restore matching, successful outputs for this run.
+  // Even an unusable answer still counts toward its design budget.
+  async claimDesign(stage: string, request: Evidence) {
+    try {
+      return { receipt: await this.begin(stage, 'writing', request) }
+    } catch (error) {
+      const row = await this.db
+        .prepare(
+          `SELECT b.detail AS request, e.detail AS result, e.nanodollars AS nano
+         FROM generation_events b LEFT JOIN generation_events e
+           ON b.call_id=e.call_id AND e.kind='end' AND e.run=b.run
+         WHERE b.run=? AND b.kind='begin' AND b.call_id=?`,
+        )
+        .bind(this.run, this.run + '/neon/' + stage)
+        .first<{ request: string; result: string | null; nano: number | null }>()
+      if (!row) throw error
+      const prev: Evidence = JSON.parse(row.request)
+      const result: Evidence | null = row.result && JSON.parse(row.result)
+      const same =
+        prev.model === request.model &&
+        prev.prompt === request.prompt &&
+        prev.instructions === request.instructions &&
+        prev.maxTokens === request.maxTokens
+      const content = same && result?.status === 'ok' ? result.selected?.[0] : undefined
+      return { replay: { nano: row.nano, content } }
+    }
+  }
   async begin(stage: string, service: Service, request: Evidence) {
     const reported = service === 'writing' && request.model === 'google/gemini-4-neon'
     // Stable identity across a lost room lease. A second claimant cannot bill

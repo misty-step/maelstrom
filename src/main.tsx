@@ -129,7 +129,9 @@ async function api<T>(path: string, body?: unknown, base?: Game, seat = base?.vi
       ...(base?.view.world ? { [cursorHeader]: cursor(base) } : {}),
     },
     ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
-    signal: AbortSignal.timeout((body as { forge?: boolean })?.forge ? 125000 : 18000),
+    // Allow a studio turn to finish within its 330-second lease. Response
+    // heartbeats keep the connection open but do not reset AbortSignal.
+    signal: AbortSignal.timeout((body as { forge?: boolean })?.forge ? 365_000 : 18_000),
   })
   if (r.ok && base && r.headers.get(cursorHeader) === '1') {
     const text = await r.text()

@@ -7,6 +7,8 @@ import type { Game } from '../src/snapshot'
 import { compact, cursor, expand } from '../src/snapshot'
 import { bellWorld } from '../src/bellSet'
 import { autoLands, cardType, symbolsOf } from '../src/edition'
+import { provider } from '../src/director'
+import { openStudio, exhausted } from '../src/studioAgent'
 import { Trace } from '../src/trace'
 import { advanceWork, book, painting, type StudioEnv, type Work } from '../src/commission'
 import { sheetCards } from '../src/gamemaster'
@@ -162,4 +164,45 @@ test('A frozen brief survives racing players. Studio reservations and six sheets
   }
   const raw = compact(data, cursor(data))
   assert.deepEqual(expand(raw!, data).view.pack, data.view.pack)
+  await t.test(
+    'Lost leases restore matching chapters and their charges without another call',
+    async () => {
+      const run = crypto.randomUUID()
+      let fetches = 0
+      globalThis.fetch = (async () => {
+        fetches++
+        if (fetches === 2) return new Response('', { status: 402 })
+        return Response.json({
+          usage: { cost: 0.145 },
+          choices: [{ message: { content: '{"rows":["chapter"]}' } }],
+        })
+      }) as typeof fetch
+      const state = () => openStudio(['silk'])
+      const ask = (s = state()) => provider('synthetic', s, new Trace(DB, run))
+      const chapter = (s: ReturnType<typeof state>) => ask(s)('Dawn · 2', { school: 'Dawn' }, 16000)
+      const before = state(),
+        after = state()
+      assert.deepEqual(await chapter(before), { rows: ['chapter'] })
+      assert.deepEqual(await chapter(after), { rows: ['chapter'] })
+      assert.equal(after.nano, 145000000)
+      assert.equal(after.calls, 1)
+      assert.equal(fetches, 1)
+      const changed = state()
+      await assert.rejects(ask(changed)('Dawn · 2', { school: 'Tide' }, 16000), /No usable saved/)
+      assert.equal(changed.nano, 145000000)
+      await new Trace(DB, run).begin('Pending', 'writing', {
+        model: 'google/gemini-4-neon',
+        summary: 'Waiting',
+      })
+      const pending = state()
+      await assert.rejects(ask(pending)('Pending', {}, 14000))
+      assert.equal(pending.unknown, 1)
+      assert.equal(fetches, 1)
+      const stopped = state()
+      await assert.rejects(ask(stopped)('Worlds · 1', {}, 14000), /402/)
+      assert.equal(exhausted(stopped), true)
+      await assert.rejects(ask(stopped)('Worlds · 2', {}, 14000))
+      assert.equal(fetches, 2)
+    },
+  )
 })

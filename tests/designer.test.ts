@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { applyEdit, designTurn, exhausted, openStudio } from '../src/studioAgent'
 import { compileFile, signposts, validatePlan } from '../src/designFile'
 import { invent, pairs, provider, type Plan } from '../src/director'
+import { bankHelp, lawExample } from '../src/bell/words'
 import { bellWorld } from '../src/bellSet'
 import { selectRetakes } from '../src/artEditor'
 import { sheetPrompt } from '../src/gamemasterArt'
@@ -53,6 +54,9 @@ test('A complete model-authored file carries no inherited draft abilities. Rules
   assert.equal(world.cards.filter((c) => c.invocation).length, 15)
   assert.equal(world.cards.filter((c) => c.symbols?.length === 2).length, 10)
   assert.equal(world.extras?.[7].name, 'Tuba Fish')
+  assert.doesNotMatch(bankHelp(world), /Crack/)
+  assert.match(bankHelp(bellWorld()), /Crack/)
+  assert.doesNotMatch(lawExample({ ...world, bellLaw: { ...world.bellLaw!, event: 'bottle' } }), /Crack/)
   assert.deepEqual(selectRetakes(world, [1, 1, 25, '34', -1, 200]).slice(0, 2), [1, 22])
   assert.ok(sheetPrompt(world, 5, [1]).includes('Shrimp 1 —'))
   assert.equal(selectRetakes(world, []).length, 16)
@@ -195,7 +199,7 @@ test('A library substitution uses the written creature subject, even outside its
   const { world } = compileFile(input)
   assert.ok(world)
   for (const [i, name] of ['Owl', 'Angel'].entries()) {
-    const tag = catalog.find((p) => p.id === world.cards[i].illustration)
+    const tag: { subject: string } | undefined = catalog.find((p) => p.id === world.cards[i].illustration)
     assert.ok(tag?.subject.includes(name), tag?.subject)
   }
 })
