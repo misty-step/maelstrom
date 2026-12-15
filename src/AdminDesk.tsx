@@ -750,7 +750,7 @@ function Overlap({ a, b }: { a: World; b: World }) {
           rules.
         </p>
         <p>
-          <b>{commonArt.length} shared paintings</b> · {repeats} duplicate assignments inside {a.name}.
+          <b>{commonArt.length} shared painting IDs</b> · {repeats} duplicate assignments inside {a.name}.
         </p>
         <p>
           <b>{commonNames.length} shared card names</b>

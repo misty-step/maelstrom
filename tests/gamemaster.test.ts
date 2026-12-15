@@ -216,3 +216,47 @@ test('The six bounded Nano Banana sheets cover exactly 128 unique subjects and a
   await assert.rejects(paintSheet(world, 5, 'unit-test-token'))
   assert.equal(requests.length, 2)
 })
+
+test('A writer that always chooses the first strategy still receives different legal draft plans', async () => {
+  const menus = new Set<string>()
+  const outcomes = new Set<string>()
+  for (const seed of [101, 102, 103, 104]) {
+    const schools = new Set<string>()
+    const expected: string[] = []
+    const w = await commissionWorld(
+      ideas.slice(0, 2),
+      {
+        run: async (_, query) => {
+          const input = JSON.parse(String(query.messages![1].content))
+          const schema = (query as any).response_format.json_schema
+          if (input.suggestions && input.pairs) {
+            const allowed = schema.properties.strategies
+            assert.deepEqual(allowed.required, Object.keys(routes))
+            const selected = Object.fromEntries(
+              Object.entries(routes).map(([code, options]) => {
+                assert.deepEqual(
+                  new Set(allowed.properties[code].enum),
+                  new Set(options.map((o) => o[0])),
+                )
+                assert.equal(allowed.properties[code].enum[0], input.pairs[code][0][0])
+                expected.push(code + ' · ' + input.pairs[code][0][1])
+                return [code, input.pairs[code][0][0]]
+              }),
+            )
+            menus.add(JSON.stringify(selected))
+            return { response: { ...design, strategies: selected } }
+          }
+          schools.add(input.school)
+          assert.equal(input.cards.length, 25)
+          return { response: { cards: [] } }
+        },
+      },
+      seed,
+    )
+    assert.equal(schools.size, 5)
+    assert.deepEqual(w.design?.lanes, expected)
+    outcomes.add(JSON.stringify(w.design?.lanes))
+  }
+  assert.equal(menus.size, 4)
+  assert.equal(outcomes.size, 4)
+})
