@@ -1,0 +1,99 @@
+import type { World } from './world'
+
+export const SHEET_COUNT = 6
+export const SHEET_CENTS = 12
+const model = 'google/gemini-nano-banana-3'
+const endpoint = 'https://openrouter.ai/api/v1/chat/completions'
+
+// The first five sheets cover the whole draft. The last sheet holds the five
+// basics and three tokens, with alternate scenes in its unassigned cells.
+export function sheetCards(world: World, sheet: number) {
+  if (!Number.isInteger(sheet) || sheet < 0 || sheet >= SHEET_COUNT) throw Error('Unknown art sheet')
+  const cards = (sheet === 5 ? [...(world.extras ?? [])] : [...world.cards]).sort(
+    (a, b) => a.bell! - b.bell!,
+  )
+  if (!world.bell || cards.length !== (sheet === 5 ? 8 : 120)) throw Error('Incomplete edition')
+  return sheet === 5 ? cards : cards.slice(sheet * 24, sheet * 24 + 24)
+}
+
+const details = [
+  'aerial cutaway',
+  'at the edge of a waterfall',
+  'seen at night',
+  'after the rain',
+  'at sunset',
+  'inside a glass dome',
+  'hatching from a pearl',
+  'a giant silhouette',
+  'winter landscape',
+  'far below the waves',
+  'after an eclipse',
+  'framed by clouds',
+  'at dawn',
+  'lit from within',
+  'unfolding luminous wings',
+  'first day of spring',
+]
+
+export function sheetPrompt(world: World, sheet: number) {
+  const cards = sheetCards(world, sheet)
+  const cells = Array.from({ length: 24 }, (_, i) => {
+    const c = cards[i % cards.length]
+    const detail = i >= cards.length ? ', ' + details[i - cards.length] : ''
+    return c.name + ' — ' + c.subject + detail
+  })
+  // No account data, history, original player messages or private deck info.
+  return [
+    'Create one 3:2 landscape atlas. EXACTLY SIX COLUMNS BY FOUR ROWS, 24 different square paintings. Fill a mathematically even grid edge to edge with zero gutters, no labels, no letters, no frames, no logos and no numbers.',
+    'Original fantasy world ' + world.name + '. ' + world.design?.style,
+    'Bright legible silhouettes and a single monumental subject filling the center of each square. Dynamic viewpoints. Make each scene a discovery. No existing characters. The following are visual descriptions only. Never draw the titles.',
+    ...Array.from(
+      { length: 4 },
+      (_, i) => 'Row ' + (i + 1) + ' from left to right: ' + cells.slice(i * 6, (i + 1) * 6).join(' | '),
+    ),
+    'Six panels across, four panels down. No margins.',
+  ].join('\n')
+}
+
+interface Generation {
+  choices?: { message?: { images?: { image_url?: { url?: string }; url?: string }[] } }[]
+}
+
+// One invocation = one previously reserved sheet in the caller's D1 ledger.
+// Never retry an uncertain charge, switch model, fetch a returned URL or
+// include raw upstream error text (it can echo request headers).
+export async function paintSheet(world: World, sheet: number, key: string) {
+  if (!key.trim()) throw Error('The studio is closed')
+  const prompt = sheetPrompt(world, sheet)
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    redirect: 'error',
+    headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model,
+      modalities: ['image', 'text'],
+      image_config: { aspect_ratio: '3:2', image_size: '4K' },
+      messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }],
+    }),
+    signal: AbortSignal.timeout(95_000),
+  })
+  if (!res.ok) throw Error('Studio unavailable (' + res.status + ')')
+  const result = (await res.json()) as Generation
+  const image = result.choices?.[0]?.message?.images?.[0]
+  const url = image?.image_url?.url ?? image?.url
+  const prefix = typeof url === 'string' && /^data:(image\/(?:png|jpeg|webp));base64,/.exec(url)
+  if (!prefix || !url || url.length > 32_000_000) throw Error('Expected an inline studio painting')
+  const data = url.slice(prefix[0].length)
+  // Decode in bounded slices. Converting an entire atlas to a JS character
+  // array or spread-argument list can exceed the Worker memory limit.
+  const bytes = new Uint8Array(
+    Math.floor((data.length * 3) / 4) - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0),
+  )
+  let offset = 0
+  for (let i = 0; i < data.length; i += 32_768) {
+    const chunk = atob(data.slice(i, i + 32_768))
+    for (let j = 0; j < chunk.length; j++) bytes[offset++] = chunk.charCodeAt(j)
+  }
+  if (!offset || offset !== bytes.length) throw Error('Invalid painting size')
+  return { bytes, mime: prefix[1] }
+}
