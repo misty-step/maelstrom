@@ -19,3 +19,5 @@ Show the world mechanic in plain language with a concrete example of what to dra
 ## A table for friends
 
 Open on the painted portal with solo play, hosting and joining within easy reach. Let the player see the cards they can draft. Treat the invite as a ticket to a particular table. Show its readable six-character code beside the share action and give each seat a distinct illustrated portrait, name, role and connection state. Keep the roster visible next to the host controls on wide screens and use a single scrollable column on phones. Show who is still choosing during draft and deck building. Give a reconnecting player a clear way back. Keep leaving the table distinct from closing it for later.
+
+On wide screens, put a small fan of illustrated cards near the foot of the portal painting. It opens the featured collection directly. Give the first pack a two-page reveal, with portraits and story across from the playable rule, mana key and pack control. On narrow screens keep the pack control above the extra explanation. In the lobby, lead with a shareable invitation and let a phone scan the host’s QR code.
