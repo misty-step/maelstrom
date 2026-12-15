@@ -1,0 +1,49 @@
+# Evaluating the Game Master
+
+The [frozen protocol](protocol.md) defines the experiment. [Six draft-night cases](briefs.json) are a first screen for regressions. They cannot certify that a game is fun or that a rare failure is absent. Players' private commission files stay out of this repository.
+
+## Try it offline
+
+From the repository root, use two saved editions made from the same ideas and world seed. Commands accept a World, a wrapped world or a private dashboard receipt. Run on a trusted machine and keep the output directory private. The replay tools do not contact providers.
+
+```sh
+node --import tsx --test tests/quality.test.ts
+node --import tsx scripts/simulate.mts candidate.json 1024 2505695731
+node --import tsx evals/blind.mts ./new-pair incumbent.json candidate.json 128 2505695731
+node --import tsx evals/score.mts votes.json
+```
+
+Send only the relevant round file to each isolated reviewer, with the same rubric and same-resolution art previews. Use benchmark commissions only. The files include the ideas and creative work. Each order includes the full card file and fresh gameplay measurements, with provider and tool metadata stripped. Scene descriptions alone support a writing review only. Keep the mapping in private.json away from both reviewers.
+
+After both ballots, record paired decisions in a JSON array. One synthetic row illustrating the format follows. For an attempted generation that failed, use an outcome such as `{"missing":"challenger"}`, retain zero completions against the scheduled games, and log the failure. Omit unrun cases. The scorer reports missing evidence and exits nonzero if the candidate cannot advance. The operator checks disqualifications, matched conditions and painted evidence separately.
+
+```json
+[{
+  "id":"salt",
+  "disqualified":false,
+  "incumbent":{"games":128,"completed":128},
+  "challenger":{"games":128,"completed":128},
+  "outcome":{
+    "firstChallenger":"A",
+    "ballots":[
+      {"A":{"strategy":2,"original":2,"brief":2,"craft":1},"B":{"strategy":1,"original":1,"brief":2,"craft":1}},
+      {"A":{"strategy":1,"original":1,"brief":2,"craft":1},"B":{"strategy":2,"original":2,"brief":2,"craft":1}}
+    ]
+  }
+}]
+```
+
+## What each diagnostic means
+
+* Count inherited Bell slots directly. Normalize cast names, law labels and token plurals before comparing rule text as multisets. A renamed, shuffled edition should match its parent. Scripts reveal timing and effect combinations even if numbers and mode order change. Repeated text can serve a real strategy. Ask which decks want the redundant cards.
+* Compare card lines, openings and scene briefs. The foreground-swap control catches a repeated train behind two actors. Compare exact library IDs or sheet tiles separately. Confirm actual visual similarity by looking at the art. Distinct files may be nearly indistinguishable.
+* Check contribution evidence for each seat only in card names, scenes and flavor. An absent literal term is worth inspecting. A paraphrase can work beautifully and repeated nouns can still be hollow.
+* Inspect gameplay results by pair, opening seat and independent draft pod. Read failed matches first. A bot's preference for a deck and a card's observed game win rate can both be selection effects. Pressure-test an outlier by changing only the suspect card, rerunning mirrored games and asking human drafters to attempt the exploit.
+
+## Research behind the choices
+
+- [Anthropic on evaluating agents](https://www.anthropic.com/research/demystifying-evals-for-ai-agents) separates a run's observable result from the path taken to reach it. We inspect actual matches and count abandoned commissions. Report how often every attempt works when a group only gets one evening.
+- [OpenAI on evaluation design](https://developers.openai.com/api/docs/guides/evaluation-best-practices) motivates real-world examples, adversarial cases and tests for ordering bias. The holdout stresses a sparse idea, a crowded table and untrusted text.
+- [Anthropic on building tools](https://www.anthropic.com/research/writing-tools-for-agents) supports concise, actionable results. The designer gets bounded examples of suspect slot pairs and aggregate comparisons without prior private briefs.
+- [Hamel Husain's applied workflow](https://hamel.dev/blog/posts/evals/) starts with reading actual interactions. The abbreviated flavor lines, Bell reskin and repeated train background became targeted controls. His [judge calibration walkthrough](https://hamel.dev/blog/posts/llm-judge/) motivates written critiques and measuring missed problems separately from false alarms on player-labeled examples.
+- [Eugene Yan and collaborators on applied LLMs](https://eugeneyan.com/writing/llm-lessons/) note that pairwise judgments can help with direction even when magnitudes are noisy. We use anonymous, reversed comparisons and count wins, losses and ties. A score gap is not a percentage improvement in fun.
