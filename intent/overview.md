@@ -49,3 +49,5 @@ Let a guest choose a recognizable table name and enter by code or invite link, t
 Explore a new set as a network of competing decks. Let a player recognize what each school wants, find several uses for a common and discover a different reason to pick it in another deck. Every new set should have its own card designs, interactions, story and newly commissioned paintings specific to each individual design. Separate a card’s rules from its art. Archive a finished set intact. A new draft night should default to a fresh design. A deliberate redraft remains available.
 
 The Thirteenth Bell is a standalone design study. Its draft table, proposed rules and one-time art budget leave existing games, generation, billing and player accounts untouched.
+
+See the [set, rules and generation proposal](../design/thirteenth-bell/README.md) for the worked example and the second world’s twelve-card sampler.
