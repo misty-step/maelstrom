@@ -1,4 +1,12 @@
-import { commissionWorld, SHEET_COUNT, SHEET_CENTS, paintSheet, sheetCards } from './gamemaster'
+import { Trace, type Receipt } from './trace'
+import {
+  commissionWorld,
+  sheetPrompt,
+  SHEET_COUNT,
+  SHEET_CENTS,
+  paintSheet,
+  sheetCards,
+} from './gamemaster'
 import type { World } from './world'
 import { proofTiles, samples } from './proofArt'
 import { reserve } from './auth'
@@ -17,7 +25,7 @@ export interface Work {
   samples?: string[]
 }
 const cents = SHEET_COUNT * SHEET_CENTS
-const launchCap = 720
+export const launchCap = 720
 
 /** Idempotent and global. Never reset the allowance on redeploy or at midnight. */
 export async function book(db: D1Database, code: string) {
@@ -30,7 +38,14 @@ export async function book(db: D1Database, code: string) {
     .run()
   return !!(await db.prepare('SELECT 1 FROM commissions WHERE code=?').bind(code).first())
 }
-async function illustrate(env: StudioEnv, code: string, world: World, sheet: number, history: string[]) {
+async function illustrate(
+  env: StudioEnv,
+  code: string,
+  world: World,
+  sheet: number,
+  history: string[],
+  trace?: Trace,
+) {
   const id = crypto.randomUUID()
   const db = env.DB
   const lock = await db
@@ -43,8 +58,17 @@ async function illustrate(env: StudioEnv, code: string, world: World, sheet: num
   let saved: ArrayBuffer | undefined
   if (lock.meta.changes === 1) {
     let stage = 'provider'
+    let receipt: Receipt | undefined
     try {
-      const { bytes } = await paintSheet(world, sheet, env.BELL_STUDIO_KEY!)
+      if (trace)
+        receipt = await trace.begin('Art sheet ' + (sheet + 1), 'art', {
+          summary:
+            sheet === 5
+              ? 'Five lands and three tokens.'
+              : 'Illustrate designs ' + (24 * sheet + 1) + '–' + (24 * sheet + 24) + '.',
+          prompt: sheetPrompt(world, sheet),
+        })
+      const { bytes } = await paintSheet(world, sheet, env.BELL_STUDIO_KEY!, receipt)
       const input = () => new Response(bytes as Uint8Array<ArrayBuffer>).body!
       stage = 'dimensions'
       const info = await env.IMAGES!.info(input())
@@ -60,11 +84,13 @@ async function illustrate(env: StudioEnv, code: string, world: World, sheet: num
       stage = 'save'
       saved = data
       await db.prepare("UPDATE paintings SET result='ready', image=? WHERE id=?").bind(data, id).run()
+      await receipt?.finish('ok', 'Painting delivered and saved.')
     } catch (error) {
       const status = error instanceof Error && /^Studio unavailable \((\d{3})\)$/.exec(error.message)
       if (status) stage += '-' + status[1]
       else if (error instanceof TypeError) stage += '-type'
       else if (error instanceof Error && error.name === 'TimeoutError') stage += '-timeout'
+      await receipt?.finish('fallback', 'Library art used. Failed at ' + stage + '.')
       console.warn('Sheet unavailable', sheet, stage)
       await db
         .prepare('UPDATE paintings SET result=? WHERE id=?')
@@ -102,6 +128,22 @@ async function illustrate(env: StudioEnv, code: string, world: World, sheet: num
       console.warn('Sheet comparison unavailable', sheet)
     }
   }
+  if (lock.meta.changes === 1) {
+    const repeats = approved.filter((v) => !v).length
+    await trace?.step(
+      'Proof ' + (sheet + 1),
+      approved.length
+        ? cards.length -
+            repeats +
+            ' of ' +
+            cards.length +
+            ' paintings retained. ' +
+            repeats +
+            ' likely repeats replaced.'
+        : 'Comparison unavailable. Kept the saved sheet.',
+      !approved.length || repeats ? 'fallback' : 'ok',
+    )
+  }
   cards.forEach((card, tile) => {
     // A repeated tile falls back to the unique library print chosen for this card.
     if (approved[tile] !== false) card.sheet = { id: row.id, tile }
@@ -110,7 +152,13 @@ async function illustrate(env: StudioEnv, code: string, world: World, sheet: num
 
 // Each committed step can be resumed by any seated client or a scheduled worker.
 // Only the finished manifest ever becomes a draft or appears in the archive.
-export async function advanceWork(env: StudioEnv, code: string, work: Work, ideas: string[]) {
+export async function advanceWork(
+  env: StudioEnv,
+  code: string,
+  work: Work,
+  ideas: string[],
+  trace?: Trace,
+) {
   if (!work.proof) {
     const ai = env.AI && ideas.length && (await reserve(env.DB, 'bell-ai', 8)) ? env.AI : undefined
     // Cool down only this table's recent editions. No other group's prompts or identities reach the model.
@@ -121,16 +169,38 @@ export async function advanceWork(env: StudioEnv, code: string, work: Work, idea
     )
       .bind(code)
       .all<{ data: string }>()
+    await trace?.step(
+      'Game Master',
+      ai
+        ? 'Writing enabled for ' + ideas.length + ' player ideas.'
+        : !ideas.length
+          ? 'No player ideas. Using seeded writing.'
+          : env.AI
+            ? 'Daily writing allowance reached. Using local writing.'
+            : 'Writer offline. Using local writing.',
+      ai ? 'ok' : 'local',
+    )
     work.proof = await commissionWorld(
       ideas,
       ai,
       undefined,
       recent.results.map((row) => JSON.parse(row.data) as World),
+      trace,
     )
     work.painting = !!(env.BELL_STUDIO_KEY && env.IMAGES && (await book(env.DB, code)))
+    await trace?.step(
+      'Art direction',
+      work.painting
+        ? 'Six sheets reserved. Each sheet is claimed once.'
+        : env.BELL_STUDIO_KEY && env.IMAGES
+          ? 'Art allowance exhausted. Library paintings assigned.'
+          : 'Studio offline. Library paintings assigned.',
+      work.painting ? 'ok' : 'local',
+      [work.proof.design?.style ?? ''],
+    )
     if (!work.painting) return work.proof
   } else if (work.painting) {
-    await illustrate(env, code, work.proof, work.step - 1, (work.samples ??= []))
+    await illustrate(env, code, work.proof, work.step - 1, (work.samples ??= []), trace)
     if (work.step >= SHEET_COUNT) return work.proof
   } else return work.proof
   work.step++

@@ -7,6 +7,7 @@ import type { Game } from '../src/snapshot'
 import { compact, cursor, expand } from '../src/snapshot'
 import { bellWorld } from '../src/bellSet'
 import { autoLands, cardType, symbolsOf } from '../src/edition'
+import { Trace } from '../src/trace'
 import { advanceWork, book, painting, type StudioEnv, type Work } from '../src/commission'
 import { sheetCards } from '../src/gamemaster'
 import lines from '../src/bellSheets.json'
@@ -124,6 +125,7 @@ test('A frozen brief survives racing players. Studio reservations and six sheets
     calls++
     if (calls === 4) return new Response('unavailable', { status: 503 })
     return Response.json({
+      usage: { cost: 0.083, prompt_tokens: 1300, completion_tokens: 100 },
       choices: [
         {
           message: {
@@ -133,14 +135,21 @@ test('A frozen brief survives racing players. Studio reservations and six sheets
       ],
     })
   }) as typeof fetch
+  const trace = new Trace(DB, crypto.randomUUID())
   let final
   for (let i = 0; i < 6; i++) {
     const retry = structuredClone(work)
-    final = await advanceWork(env, code, work, [])
-    await advanceWork(env, code, retry, [])
+    final = await advanceWork(env, code, work, [], trace)
+    await advanceWork(env, code, retry, [], trace)
     assert.equal(calls, i + 1)
   }
   assert.ok(final)
+  const usage = await DB.prepare(
+    "SELECT count(*) calls,count(nanodollars) priced,sum(nanodollars) charge FROM generation_events WHERE run=? AND kind='end' AND service='art'",
+  )
+    .bind(trace.run)
+    .first()
+  assert.deepEqual(usage, { calls: 6, priced: 5, charge: 415000000 })
   assert.equal(final.cards.filter((c) => c.sheet).length, 96)
   assert.equal(sheetCards(final, 3).filter((c) => c.sheet).length, 0)
   assert.ok(final.extras?.every((c) => c.sheet))

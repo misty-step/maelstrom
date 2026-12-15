@@ -3,7 +3,7 @@ import type { World } from './world'
 
 export const SHEET_COUNT = 6
 export const SHEET_CENTS = 12
-const model = 'google/gemini-nano-banana-3'
+import { illustrator as model, type Receipt } from './trace'
 const endpoint = 'https://openrouter.ai/api/v1/chat/completions'
 
 // The first five sheets cover the whole draft. The last sheet holds the five
@@ -64,7 +64,7 @@ interface Generation {
 // One invocation = one previously reserved sheet in the caller's D1 ledger.
 // Never retry an uncertain charge, switch model, fetch a returned URL or
 // include raw upstream error text (it can echo request headers).
-export async function paintSheet(world: World, sheet: number, key: string) {
+export async function paintSheet(world: World, sheet: number, key: string, receipt?: Receipt) {
   if (!key.trim()) throw Error('The studio is closed')
   const prompt = sheetPrompt(world, sheet)
   const res = await fetch(endpoint, {
@@ -83,6 +83,7 @@ export async function paintSheet(world: World, sheet: number, key: string) {
   })
   if (!res.ok) throw Error('Studio unavailable (' + res.status + ')')
   const result = (await res.json()) as Generation
+  receipt?.read(result)
   const image = result.choices?.[0]?.message?.images?.[0]
   const url = image?.image_url?.url ?? image?.url
   const prefix = typeof url === 'string' && /^data:(image\/(?:png|jpeg|webp));base64,/.exec(url)

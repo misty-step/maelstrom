@@ -4,7 +4,7 @@ import { illustrate } from './illustration'
 import { writeSet, themeTerms } from './setwriting'
 import { cleanIdeas, generateWorld, reflectsTable, type World, type Direction } from './world'
 
-const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
+import { writer as MODEL, type Trace, type Receipt } from './trace'
 function designSchema({ timings, rewards }: ReturnType<typeof designChoices>) {
   return {
     type: 'object',
@@ -99,11 +99,29 @@ async function requestDesign(
   parents: World[],
   ai: Storyteller,
   recent: Mechanic[],
+  trace?: Trace,
 ) {
+  let receipt: Receipt | undefined
+  let proposed: string[] | undefined
+  let status: 'failed' | 'ok' | 'invalid' = 'failed'
   const choices = designChoices(suggestions, recent)
   const controller = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
+    const prompt = JSON.stringify({
+      assignment: 'Use at least one exact vivid noun from each suggestion in the story.',
+      parents: parents.slice(0, 2).map((p) => p.name),
+      suggestions,
+      cues: choices.cues,
+    })
+    if (trace)
+      receipt = await trace.begin('Classic proposal', 'writing', {
+        summary: 'Propose a story, factions and a mechanic.',
+        instructions: BRIEF,
+        prompt,
+        temperature: 0.72,
+        maxTokens: designTokens,
+      })
     const timeout = new Promise<undefined>((resolve) => {
       timer = setTimeout(() => {
         controller.abort()
@@ -117,12 +135,7 @@ async function requestDesign(
           { role: 'system', content: BRIEF },
           {
             role: 'user',
-            content: JSON.stringify({
-              assignment: 'Use at least one exact vivid noun from each suggestion in the story.',
-              parents: parents.slice(0, 2).map((p) => p.name),
-              suggestions,
-              cues: choices.cues,
-            }),
+            content: prompt,
           },
         ],
         max_tokens: designTokens,
@@ -131,9 +144,18 @@ async function requestDesign(
       },
       { signal: controller.signal },
     )
-    const result = direction(await Promise.race([pending, timeout]))
+    const raw = await Promise.race([pending, timeout])
+    receipt?.read(raw)
+    status = 'invalid'
+    const result = direction(raw)
     if (result && reflectsTable(result, suggestions)) {
+      status = 'ok'
       const m = result.mechanic
+      proposed = [
+        result.name,
+        result.lore,
+        ...(m ? [m.name + ' · ' + m.timing + ' · ' + m.condition + ' · ' + m.reward] : []),
+      ]
       if (m && (!choices.timings.includes(m.timing) || !choices.rewards.includes(m.reward))) {
         return { ...result, mechanic: undefined }
       }
@@ -144,6 +166,13 @@ async function requestDesign(
     console.warn('World direction failed. Using the procedural setting.')
   } finally {
     clearTimeout(timer)
+    await receipt?.finish(
+      controller.signal.aborted ? 'timeout' : status,
+      status === 'ok'
+        ? 'The story passed validation.'
+        : 'The proposal was unavailable or failed review. Used local writing.',
+      proposed,
+    )
   }
 }
 
@@ -176,6 +205,7 @@ export async function createWorld(
   parents: World[] = [],
   ai?: Storyteller,
   recent: World[] = [],
+  trace?: Trace,
 ): Promise<World> {
   const suggestions = cleanIdeas(ideas)
   const result = ai
@@ -184,8 +214,21 @@ export async function createWorld(
         parents,
         ai,
         [...parents, ...recent].flatMap((w) => (w.mechanic ? [w.mechanic] : [])),
+        trace,
       )
     : undefined
   const base = generateWorld(suggestions, parents, undefined, result)
-  return authorSet(base, result, recent, parents)
+  const world = authorSet(base, result, recent, parents)
+  await trace?.step(
+    'Classic design',
+    world.ruleName + ' · ' + world.ruleText,
+    result ? 'ok' : 'local',
+    [
+      world.cards.length + ' designs matched to library paintings.',
+      'Previous editions considered · ' + recent.length,
+      'Mechanic · ' + (world.design?.source === 'model' ? 'proposal kept' : 'engine selected'),
+    ],
+    trace.calls,
+  )
+  return world
 }

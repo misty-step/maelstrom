@@ -18,7 +18,7 @@ import { cleanIdeas, SCHOOLS, type Card, type World } from './world'
 
 export { SHEET_COUNT, SHEET_CENTS, paintSheet, sheetCards, sheetPrompt } from './gamemasterArt'
 
-const model = '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
+import { writer as model, type Receipt, type Trace } from './trace'
 type Author = {
   run(
     slug: typeof model,
@@ -70,10 +70,27 @@ async function ask(
   properties: object,
   tokens: number,
   ms: number,
+  trace?: Trace,
+  stage = 'World proposal',
 ) {
+  let proposed: string[] | undefined
+  let receipt: Receipt | undefined
+  let status: 'failed' | 'ok' | 'invalid' = 'failed'
+  const temperature = system === brief ? 0.97 : 1.06
   const controller = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
+    if (trace)
+      receipt = await trace.begin(stage, 'writing', {
+        summary:
+          system === brief
+            ? 'Propose a world, cast, rule and ten strategies.'
+            : 'Write titles, scenes and flavor for 25 designs.',
+        instructions: system,
+        prompt: JSON.stringify(data, null, 2),
+        temperature,
+        maxTokens: tokens,
+      })
     const timeout = new Promise<undefined>((resolve) => {
       timer = setTimeout(() => {
         controller.abort()
@@ -87,7 +104,7 @@ async function ask(
           { role: 'system', content: system },
           { role: 'user', content: JSON.stringify(data) },
         ],
-        temperature: system === brief ? 0.97 : 1.06,
+        temperature,
         max_tokens: tokens,
         response_format: {
           type: 'json_schema',
@@ -101,18 +118,50 @@ async function ask(
       { signal: controller.signal },
     )
     const out = await Promise.race([pending, timeout])
+    receipt?.read(out)
+    status = 'invalid'
     if (!out || typeof out !== 'object' || !('response' in out)) return
     let value = out.response
     if (typeof value === 'string') {
       if (value.length > 16_000) return
       value = JSON.parse(value.replace(/^```(?:json)?\s*|\s*```$/gi, ''))
     }
-    if (value && typeof value === 'object' && !Array.isArray(value))
-      return { ...value } as Record<string, unknown>
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      status = 'ok'
+      const response = { ...value } as Record<string, unknown>
+      // Inspect only declared creative fields, never raw provider metadata.
+      if (receipt)
+        proposed = Object.keys(properties).flatMap((key) => {
+          const field = response[key]
+          if (key === 'cards' && Array.isArray(field))
+            return field.slice(0, 25).flatMap((value) => {
+              if (typeof value !== 'string') return []
+              const parts = value.split('|')
+              return parts.length === 4 && parts.every((s) => clean(s, 1, 140)) ? [parts.join(' · ')] : []
+            })
+          const parts = (Array.isArray(field) ? field.slice(0, 12) : [field])
+            .map((s) => clean(s, 1, 240))
+            .filter(Boolean)
+          return parts.length ? [key + ' · ' + parts.join(', ')] : []
+        })
+      return response
+    }
   } catch {
     // Local writing uses the same manifest. A provider outage cannot block a lobby.
   } finally {
     clearTimeout(timer)
+    const timed = controller.signal.aborted
+    await receipt?.finish(
+      timed ? 'timeout' : status,
+      timed
+        ? 'Deadline reached. Used local writing.'
+        : status === 'ok'
+          ? 'Structured response received. See validation below.'
+          : status === 'invalid'
+            ? 'Unusable response. Used local writing.'
+            : 'Writer unavailable. Used local writing.',
+      proposed,
+    )
   }
 }
 
@@ -266,6 +315,7 @@ function makeSetting(
     'The ' + factions[0] + ' built a staircase for a sleeping giant. Last night the top step cracked.',
   ][Object.keys(events).indexOf(law.event)]
   return {
+    proposedStory: !!survives,
     name: survives ? name : subjects.length ? localName : place,
     lore: survives ? lore : subjects.length ? localLore : story,
     law,
@@ -412,6 +462,7 @@ export async function commissionWorld(
   ai?: Author,
   seed = crypto.getRandomValues(new Uint32Array(1))[0],
   recent: World[] = [],
+  trace?: Trace,
 ): Promise<World> {
   const ideas = cleanIdeas(input)
   const allowedEvents = Object.fromEntries(
@@ -441,6 +492,7 @@ export async function commissionWorld(
       { ...proposal, event: { ...field, enum: Object.keys(allowedEvents) } },
       960,
       15_000,
+      trace,
     ))
   if (design?.reward === 'bank') design.reward = 'hour'
   if (Array.isArray(design?.alternatives))
@@ -477,6 +529,30 @@ export async function commissionWorld(
   designTokens(world, setting.motifs, design, recent)
   buildInvocations(world, design?.alternatives)
   castLibrary(world, setting.motifs, recent)
+  await trace?.step(
+    'Rules & archetypes',
+    world.ruleName + ' · ' + world.ruleText,
+    !design
+      ? 'local'
+      : valid &&
+          setting.proposedStory &&
+          design.event === world.bellLaw.event &&
+          design.reward === world.bellLaw.reward
+        ? 'ok'
+        : 'fallback',
+    [
+      'Story · ' + (setting.proposedStory ? 'proposed title and lore kept' : 'local title and lore'),
+      'Trigger · ' + (design?.event === world.bellLaw.event ? 'proposal kept' : 'engine selected'),
+      'Reward · ' + (design?.reward === world.bellLaw.reward ? 'proposal kept' : 'engine selected'),
+      'Routes · ' + (valid ? 'ten proposed plans accepted' : 'ten seeded plans selected'),
+      'Cast · ' +
+        world
+          .extras!.slice(5)
+          .map((c) => c.name)
+          .join(', '),
+      'Previous editions considered · ' + recent.length,
+    ],
+  )
   // Keep camera notes out of the prose. The illustrator gets them separately.
   // Only the validated title, art brief and flavor can be changed by that pass.
   const schools = await Promise.all(
@@ -505,6 +581,8 @@ export async function commissionWorld(
           { cards: list },
           2400,
           29_000,
+          trace,
+          s + ' writing',
         ))
       return { cards, drafts, scenes: parseScenes(response?.cards, drafts) }
     }),
@@ -522,7 +600,40 @@ export async function commissionWorld(
       c.subject = s.toLowerCase().includes(c.name.toLowerCase()) ? s : c.name + ' ' + s
     else fresh(c.subject!)
   }
-  for (const { cards, drafts, scenes } of schools) present(cards, drafts, scenes, used, fresh, lines)
+  const results = schools.map(({ cards, drafts, scenes }, i) => {
+    present(cards, drafts, scenes, used, fresh, lines)
+    const kept = cards.filter((c, j) => c.name === scenes.get(drafts[j].number)?.name).length
+    const art = cards.filter((c, j) => c.subject !== drafts[j].subject).length
+    const linesKept = cards.filter((c, j) => c.flavor !== drafts[j].line).length
+    return {
+      kept,
+      art,
+      linesKept,
+      label:
+        SCHOOLS[i] +
+        ' · ' +
+        kept +
+        ' titles, ' +
+        art +
+        ' scenes, ' +
+        linesKept +
+        ' flavor lines from the writer out of ' +
+        cards.length,
+    }
+  })
+  const titles = results.reduce((sum, r) => sum + r.kept, 0)
+  await trace?.step(
+    'Editorial review',
+    titles +
+      ' of 125 titles kept from the writer. Missing, invalid or repeated material uses local writing.',
+    !design
+      ? 'local'
+      : results.some((r) => Math.min(r.kept, r.art, r.linesKept) < 25)
+        ? 'fallback'
+        : 'ok',
+    results.map((r) => r.label),
+    trace.calls,
+  )
   if (schools.some((s) => s.scenes.size) || (design && title(design.name) === world.name))
     world.design.source = 'model'
   return world

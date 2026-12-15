@@ -1,3 +1,5 @@
+import { Trace } from './trace'
+import { admin } from './admin'
 import { compact, cursorHeader } from './snapshot'
 import {
   authenticate,
@@ -23,6 +25,8 @@ interface Env extends StudioEnv {
   AI?: Ai
 }
 interface Setup {
+  runId?: string
+  started?: number
   studio?: boolean
   job?: Work
   worldId?: string
@@ -176,6 +180,10 @@ async function start(env: Env, user: User, room: Room, setup: Setup, parents: Wo
   if (user.id !== room.host || room.stage !== 'lobby' || room.players.length < 2) {
     throw new RequestError(400, 'The host can start with at least two seats filled.')
   }
+  if (!setup.worldId) {
+    setup.runId = crypto.randomUUID()
+    setup.started = Date.now()
+  }
   if (setup.studio) {
     setup.job = { step: 0 }
     return
@@ -197,11 +205,24 @@ async function start(env: Env, user: User, room: Room, setup: Setup, parents: Wo
       (await reserve(env.DB, 'world-ai', 24))
         ? env.AI
         : undefined
+    const trace = new Trace(env.DB, setup.runId!)
+    await trace.step(
+      'Quick Classic',
+      ai
+        ? 'Writing enabled for ' + ideas.length + ' player ideas.'
+        : !ideas.length
+          ? 'No ideas submitted. Using local writing.'
+          : env.AI
+            ? 'Daily writing allowance reached. Using local writing.'
+            : 'Writer offline. Using local writing.',
+      ai ? 'ok' : 'local',
+    )
     world = await createWorld(
       ideas,
       parents,
       ai,
       recent.results.map((r) => JSON.parse(r.data) as World),
+      trace,
     )
   }
   rules(() => act(room, user.id, { type: 'start' }, world))
@@ -695,7 +716,13 @@ async function progress(env: Env, table: Table) {
     .run()
   if (!claim.meta.changes) return
   table.version++
-  const world = await advanceWork(env, room.code, job, room.players.map((p) => p.idea).filter(Boolean))
+  const world = await advanceWork(
+    env,
+    room.code,
+    job,
+    room.players.map((p) => p.idea).filter(Boolean),
+    table.setup.runId ? new Trace(env.DB, table.setup.runId) : undefined,
+  )
   if (world) {
     act(room, room.host, { type: 'start' }, world)
     delete table.setup.job
@@ -705,6 +732,19 @@ async function progress(env: Env, table: Table) {
 async function handle(req: Request, env: Env) {
   const url = new URL(req.url)
   if (url.hostname !== 'wildmagic.mistystep.io') env = { DB: env.DB, ASSETS: env.ASSETS }
+  if (/^\/admin\/?$/.test(url.pathname)) {
+    const page = await env.ASSETS.fetch(req)
+    const headers = new Headers(page.headers)
+    headers.set(
+      'content-security-policy',
+      "frame-ancestors 'none'; base-uri 'none'; form-action 'self'; connect-src 'self'; script-src 'self'; object-src 'none'; img-src 'self' data:",
+    )
+    headers.set('x-frame-options', 'DENY')
+    headers.set('x-robots-tag', 'noindex, nofollow')
+    headers.set('referrer-policy', 'no-referrer')
+    headers.set('cache-control', 'private, no-store')
+    return new Response(page.body, { status: page.status, headers })
+  }
   if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req)
   const route = url.pathname.slice(5)
   const db = env.DB
@@ -717,6 +757,7 @@ async function handle(req: Request, env: Env) {
   const art = route.match(/^paintings\/([0-9a-f-]{36})$/)
   if (art && !post) return painting(db, art[1])
   const body = post ? await readBody(req) : {}
+  if (route === 'admin' || route.startsWith('admin/')) return admin(db, req, route, body, json)
   if (post && ['login', 'signup', 'guest', 'logout', 'recover'].includes(route)) {
     const result = await authenticate(db, req, route, body)
     return home(db, result.user, result.cookie)

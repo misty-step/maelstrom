@@ -1,0 +1,184 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createTestHarness } from 'wrangler'
+import { digest, nonce } from '../src/auth'
+import { commissionWorld } from '../src/gamemaster'
+import { createWorld } from '../src/generation'
+import { measure, Trace } from '../src/trace'
+import { coverage, total, type Index, type Entry } from '../src/ledger'
+import type { Game } from '../src/snapshot'
+import { Client } from './api-driver'
+
+test('Charge only returned art cost, estimate text from both counts, distinguish zero and missing', () => {
+  assert.equal(
+    measure('writing', { usage: { prompt_tokens: 1000, completion_tokens: 100 } }).nano,
+    518300,
+  )
+  assert.equal(measure('writing', { usage: { input_tokens: 0, output_tokens: 0 } }).nano, 0)
+  assert.equal(measure('writing', { usage: { prompt_tokens: 1000 } }).nano, null)
+  assert.equal(measure('art', { usage: { cost: 0.0799999, prompt_tokens: 9999 } }).nano, 79999900)
+  assert.equal(measure('art', { usage: { cost: 0 } }).nano, 0)
+  for (const cost of [undefined, null, -1, NaN, Infinity, '0.5'])
+    assert.equal(measure('art', { usage: { cost } }).nano, null)
+})
+
+test('Operator isolation, incomplete receipts, live work and one edition across many tables', async (t) => {
+  const harness = createTestHarness({
+    workers: [
+      {
+        config: {
+          name: 'ledger-test',
+          main: 'src/worker.ts',
+          compatibility_date: '2026-10-05',
+          d1_databases: [
+            {
+              binding: 'DB',
+              database_name: 'ledger-test',
+              database_id: '00000000-0000-4000-9000-000000000000',
+              migrations_dir: 'migrations',
+            },
+          ],
+        },
+      },
+    ],
+  })
+  t.after(() => harness.close())
+  const {
+    url: { origin },
+  } = await harness.listen()
+  const worker = harness.getWorker<{ DB: D1Database }>()
+  await worker.applyD1Migrations('DB')
+  const { DB } = await worker.getEnv()
+  const host = new Client(origin),
+    desk = new Client(origin)
+  await desk.call('admin', undefined, 401)
+  await host.call('guest', {})
+  await host.call('admin', undefined, 401)
+  const player = await host.call('signup', { name: 'Administrator', password: nonce() })
+  await host.call('admin/sets/bell', undefined, 401)
+  const key = nonce()
+  await DB.prepare('INSERT INTO studio_operators VALUES(?,0)')
+    .bind(await digest(key))
+    .run()
+  await desk.call('admin/unlock', { key: 'wrong' }, 401)
+  const unlock = await fetch(origin + '/api/admin/unlock', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: 'https://another.invalid' },
+    body: JSON.stringify({ key }),
+  })
+  assert.equal(unlock.status, 403)
+  const session = await fetch(origin + '/api/admin/unlock', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin },
+    body: JSON.stringify({ key }),
+  })
+  assert.equal(session.status, 200)
+  const cookie = session.headers.get('set-cookie')!
+  assert.match(cookie, /HttpOnly; SameSite=Strict/)
+  assert.ok(!cookie.includes(key))
+  desk.cookie = cookie.split(';')[0]
+  assert.equal((await desk.call('me')).user, null)
+  assert.equal((await desk.call<Index>('admin')).items.length, 0)
+  await desk.call('admin?offset=-2', undefined, 400)
+  await desk.call('admin', {}, 405)
+  const make = () => host.call<Game>('rooms', { solo: true, studio: true, idea: 'Timekeeping otters' })
+  const next = await make()
+  const waiting = await desk.call<Index>('admin')
+  assert.equal(waiting.items[0].drafting, 1)
+  assert.ok(!JSON.stringify(waiting).includes(next.code))
+  await host.call('rooms/' + next.code, { forge: true })
+  const world = (await host.table(next.code)).view.world!
+  await host.call('rooms', { solo: true, worldId: world.id })
+  const snapshot = async () => (await desk.call<Index>('admin')).items.find((x) => x.id === world.id)!
+  const item = await snapshot()
+  assert.equal(item.tables, 2)
+  assert.equal(item.cards, 128)
+  assert.equal(coverage(item), 'Local')
+  assert.equal(total(item), '$0.00')
+  const detail = () => desk.call<Entry>('admin/sets/' + world.id)
+  const saved = await detail()
+  assert.equal(saved.world!.name, world.name)
+  assert.equal(saved.steps.length, 4)
+  for (const secret of [
+    key,
+    next.code,
+    player.user!.id,
+    player.user!.name,
+    host.cookie,
+    '"password"',
+    '"recovery_digest"',
+  ])
+    assert.ok(!JSON.stringify(saved).includes(secret), secret)
+  const run = await DB.prepare("SELECT json_extract(setup,'$.runId') id FROM rooms WHERE code=?")
+    .bind(next.code)
+    .first<string>('id')
+  const trace = new Trace(DB, run!)
+  let calls = 0
+  const ai = {
+    run: async () => {
+      calls++
+      return {
+        usage: { prompt_tokens: 1000, completion_tokens: 100 },
+        response: calls === 1 ? { name: 'A Shore' } : 'bad response',
+        reasoning: 'HIDDEN_TEXT',
+        other: 'PROVIDER_SECRET',
+      }
+    },
+  }
+  await commissionWorld(['Timekeeping otters'], ai, 101, [], trace)
+  assert.equal(calls, 6)
+  const art = await trace.begin('Art sheet 1', 'art', { summary: 'Issue this sheet' })
+  await DB.prepare('INSERT INTO commissions VALUES(?,72,5)').bind(next.code).run()
+  await DB.prepare("INSERT INTO paintings(code,sheet,id,created,result) VALUES(?,0,'test',5,'started')")
+    .bind(next.code)
+    .run()
+  const incomplete = await snapshot()
+  assert.equal(incomplete.writing, 6 * 518300)
+  assert.equal(incomplete.input, 6000)
+  assert.equal(incomplete.output, 600)
+  assert.equal(incomplete.held, 72)
+  assert.equal(incomplete.priced, 6)
+  assert.equal(incomplete.art, 0)
+  assert.equal(coverage(incomplete), 'Partial')
+  art.read({ usage: { cost: 0.092, prompt_tokens: 28, completion_tokens: 900 } })
+  await art.finish('fallback', 'Invalid dimensions')
+  assert.equal((await snapshot()).art, 92000000)
+  assert.equal((await snapshot()).input, 6000)
+  const log = await detail()
+  assert.ok(!/HIDDEN_TEXT|PROVIDER_SECRET|bad response/.test(JSON.stringify(log)))
+  assert.equal(log.steps.filter((s) => s.result?.status === 'invalid').length, 5)
+  assert.equal(log.steps.find((s) => s.service === 'art')?.output, 900)
+  const quick = await host.call<Game>('rooms', { solo: true, idea: 'Wild peaches' })
+  const classic = quick.view.world!
+  const classicId = await DB.prepare("SELECT json_extract(setup,'$.runId') id FROM rooms WHERE code=?")
+    .bind(quick.code)
+    .first<string>('id')
+  await createWorld(['Wild peaches'], [], ai, [], new Trace(DB, classicId!))
+  const row = (await desk.call<Index>('admin')).items.find((s) => s.id === classic.id)!
+  assert.equal(coverage(row), 'Estimated')
+  assert.equal(row.writing, 518300)
+  await DB.prepare("UPDATE rooms SET setup='{}' WHERE code=?").bind(quick.code).run()
+  const old = await desk.call<Index>('admin')
+  assert.equal(coverage(old.items.find((s) => s.id === classic.id)!), 'Historical')
+  assert.equal(old.unlinkedNano, 518300)
+  await desk.call('admin/sets/absent', undefined, 404)
+  const stolen = new Client(origin)
+  stolen.cookie = desk.cookie
+  const revoke = await fetch(origin + '/api/admin/lock', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin, cookie: desk.cookie },
+    body: '{}',
+  })
+  assert.equal(revoke.status, 200)
+  assert.match(revoke.headers.get('set-cookie')!, /Max-Age=0/)
+  await stolen.call('admin', undefined, 401)
+  const again = await fetch(origin + '/api/admin/unlock', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin },
+    body: JSON.stringify({ key }),
+  })
+  desk.cookie = again.headers.get('set-cookie')!.split(';')[0]
+  await DB.prepare('UPDATE studio_sessions SET expires=0').run()
+  await desk.call('admin', undefined, 401)
+  await host.call('admin', undefined, 401)
+})

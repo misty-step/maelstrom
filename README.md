@@ -98,6 +98,21 @@ Only seated clients may request the next step. A two-minute scheduled worker als
 - Classic tables use existing illustrations. The [illustration planner](art-direction/theme-library.md) can prepare a sheet for the five legends and nineteen weakest matches. The [full illustration guide](art-direction/render-world.md) covers bespoke sets. The launch ledger estimates $2.64 for the initial 22 renders, $0.60 for the five featured school sheets and $0.36 for three more sheets. Hosting and [text inference](https://developers.cloudflare.com/workers-ai/platform/pricing/) use the connected Cloudflare account.
 - The image manifest and artwork must ship together. See [the public edition](src/featured.ts) and [its card list](https://wildmagic.mistystep.io/api/worlds/moonfall).
 
+## Private generation ledger
+
+Open [/admin](https://wildmagic.mistystep.io/admin) with a dedicated operator key. Game logins have no operator privileges. A successful unlock issues a separate eight-hour HttpOnly session. **Lock** revokes it and clears other tabs on this origin. The Worker serves the register, edition detail and private JSON download with the same session check.
+
+For a new installation, apply migrations through 0005. On the trusted operator machine run `node scripts/ledger-key.mjs --local` for local D1, or `node scripts/ledger-key.mjs --remote` for the deployed database. It creates a random key under the operator’s private configuration directory and installs only its SHA-256 digest in D1. Repeating the command retains that key. Keep the original file private. To revoke an operator, delete the matching digest from `studio_operators` using a trusted D1 administrator. Linked sessions expire with the credential. After any database restoration, invalidate both game and studio sessions.
+
+Use the register to find a title or rule. Older worlds retain their actual artwork assignments and any recorded sheet outcomes. Their original inference usage was never stored. The trace for a new run records the creative messages, proposed fields, validation outcomes, elapsed times and per-call usage. Creative inputs and exports can contain private player ideas. Keep this data in the protected database and treat a downloaded copy like a private backup. Never expose a trace in a player response.
+
+- **Costs** sums [OpenRouter’s reported art charges](https://openrouter.ai/docs/cookbook/administration/usage-accounting) and writing valued at [Workers AI list prices](https://developers.cloudflare.com/workers-ai/platform/pricing/). Receipts store integer billionths of a dollar. Writing uses the returned input and output counts and snapshots both rates for the specific model. Shared allowances, storage, image transformations, CPU and other infrastructure are outside this figure. A sheet charge already covers the provider’s token usage.
+- **Historical** means the run predates tracking. **Partial** means a receipt or expected step is missing. An unfinished call may have been billed. The register counts an edition once across all its tables. It lists costs of unattached attempts separately. The global art reservation remains independent of per-call cost.
+- **Agent trace** shows the proposal, concurrent school chapters, engine decisions, art generation and proofing. A Classic draft has a shorter path. The trace persists separately in the append-only `generation_events` table. The origin table links the run to its finished world. Reopening a set never repeats a call.
+- **Set** opens the ideas, design notes, lands, tokens and searchable gallery. **Compare** checks the saved rule, shared plans, card names, token names and exact illustration assignments across two editions. Different image files can still contain similar scenes.
+
+The operator API has no game actions. The only writes are session issuance, expiry, rate limiting and sign-out. Keep the migration additions and cost history with database backups.
+
 ## Operations
 
 The Worker serves the built assets and routes `/api/*` to the game. It owns move validation, private views, bot decisions, and atomic updates. Tables poll for a new revision while visible. Each seat also has an action sequence so simultaneous picks from different devices can safely advance the same room. During simultaneous duels, a move checks both seats and saves only their duel. Wins and round transitions commit the whole bracket atomically. A returning user receives the server snapshot. Multiplayer waits for human picks, deck locks and turns, with no automatic timeout or bot takeover.
@@ -124,4 +139,3 @@ npx wrangler d1 export wildmagic --remote --output "$HOME/.wildmagic-backups/wil
 ```
 
 Keep encrypted off-device copies. Verify a backup by importing it into a separate, empty local D1 database. Check the accounts, seats, worlds, library and rooms counts, run `PRAGMA foreign_key_check`, then play a disposable table there. Use [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) or a reviewed replacement database to recover production. A restore can revive old sessions and superseded account credentials. Invalidate sessions and reconcile account changes before reopening play.
-

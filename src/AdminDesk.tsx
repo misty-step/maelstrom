@@ -1,0 +1,1112 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronRight,
+  Download,
+  LockKeyhole,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  BookOpen,
+  Coins,
+  ScrollText,
+  GitCompareArrows,
+  Feather,
+  Palette,
+  Layers3,
+} from 'lucide-react'
+import { Art, CardContext, Detail, Sigil, coverArt, artPath } from './ui'
+import { SetLibrary } from './SetLibrary'
+import { coverage, dollars, total, type Entry, type LedgerItem, type Index, type Stage } from './ledger'
+import type { Card, World } from './world'
+import './admin.css'
+
+const date = (ms: number | null) =>
+  ms
+    ? new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    : 'Date unavailable'
+const clock = (ms: number) => new Date(ms).toLocaleTimeString('en-GB')
+function elapsed(ms: number) {
+  if (ms < 1000) return ms + ' ms'
+  if (ms < 60000) return (ms / 1000).toFixed(1) + ' s'
+  return Math.floor(ms / 60000) + 'm ' + Math.floor((ms % 60000) / 1000) + 's'
+}
+const num = (n: number) => n.toLocaleString('en-US')
+const cards = (w: World) => [...w.cards, ...(w.extras ?? [])]
+const tokens = (w: World) => w.extras?.filter((c) => c.bell! > 125) ?? []
+const plates = (w: World) =>
+  w.design?.preview
+    ?.map((id) => w.cards.find((c) => c.id === id)!)
+    .filter(Boolean)
+    .slice(0, 3)
+const cover = (w: World) =>
+  plates(w)?.length === 3
+    ? plates(w)!
+    : [w.cards[0], w.cards[Math.floor(w.cards.length / 3)], w.cards[w.cards.length - 1]].filter(Boolean)
+const attention = (s: LedgerItem) => s.sheets > s.ready || s.warnings > 0 || coverage(s) === 'Partial'
+const message = (e: unknown) => (e instanceof Error ? e.message : 'Connection interrupted.')
+class Locked extends Error {}
+async function api<T>(path = '', body?: Record<string, string>): Promise<T> {
+  const response = await fetch('/api/admin' + path, {
+    method: body ? 'POST' : 'GET',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(20000),
+    ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  })
+  if (response.status === 401) throw new Locked('Unlock the generation ledger.')
+  if (!response.ok)
+    throw Error(((await response.json()) as { error?: string }).error || 'Ledger unavailable.')
+  return response.json()
+}
+
+function Unlock({ open }: { open: () => void }) {
+  const [pending, setPending] = useState(false),
+    [error, show] = useState('')
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = e.currentTarget
+    const key = String(new FormData(form).get('key') || '').trim()
+    if (!key || pending) return
+    setPending(true)
+    show('')
+    try {
+      await api('/unlock', { key })
+      form.reset()
+      open()
+    } catch (e) {
+      show(e instanceof Locked ? 'Check your operator key and try again.' : message(e))
+    } finally {
+      setPending(false)
+    }
+  }
+  return (
+    <div className="wm-unlock">
+      <form onSubmit={submit} autoComplete="off">
+        <Sigil size={68} />
+        <div className="ld-label">Wild Magic · Private archive</div>
+        <h1>Generation ledger</h1>
+        <label>
+          Operator key
+          <input
+            name="key"
+            type="password"
+            autoComplete="current-password"
+            required
+            spellCheck={false}
+            placeholder="Enter your private key"
+          />
+        </label>
+        <button disabled={pending}>
+          {pending ? 'Unlocking…' : 'Unlock ledger'} <ArrowRight size={18} />
+        </button>
+        {error && <p role="alert">{error}</p>}
+        <small>
+          <ShieldCheck size={16} /> Read-only access for eight hours
+        </small>
+        <a href="/">Return to Wild Magic</a>
+      </form>
+    </div>
+  )
+}
+
+function Totals({ data }: { data: Index }) {
+  const archived = data.items.filter((s) => !s.drafting)
+  const measured = data.items.filter((s) => s.measured)
+  const sum = (field: 'writing' | 'art' | 'priced' | 'calls') =>
+    measured.reduce((a, b) => a + b[field], 0)
+  const writing = sum('writing'),
+    art = sum('art'),
+    complete = measured.filter((s) => !['Partial', 'In progress'].includes(coverage(s))).length
+  return (
+    <>
+      <section className="ld-stats" aria-label="All editions">
+        <div>
+          <label>Saved sets</label>
+          <strong>{archived.length}</strong>
+          <small>
+            {complete} fully tracked · {data.items.length - archived.length} in progress
+          </small>
+        </div>
+        <div>
+          <label>Known generation cost</label>
+          <strong>{sum('priced') || complete ? '≈ ' + dollars(writing + art) : 'Unknown'}</strong>
+          <small>
+            {sum('priced')} of {sum('calls')} tracked calls priced
+          </small>
+        </div>
+        <div>
+          <label>Art reservations</label>
+          <strong>
+            {dollars(data.held * 1e7)} <span>of {dollars(data.cap * 1e7)}</span>
+          </strong>
+          <progress aria-label="Art budget reserved" value={data.held} max={data.cap} />
+        </div>
+        <div>
+          <label>Needs review</label>
+          <strong>{data.items.filter(attention).length}</strong>
+          <small>Fallbacks or partial costs</small>
+        </div>
+      </section>
+      {!!data.unlinked && (
+        <p className="ld-note">
+          {data.unlinked} attempts with no saved table are separate from these totals. Known cost{' '}
+          {dollars(data.unlinkedNano)}.
+        </p>
+      )}
+    </>
+  )
+}
+
+function Register({ data, active, pick }: { data: Index; active?: string; pick: (id: string) => void }) {
+  const [q, search] = useState(''),
+    [filter, setFilter] = useState('All sets')
+  const shown = data.items.filter(
+    (i) =>
+      (filter === 'All sets' ||
+        filter === i.family ||
+        filter === coverage(i) ||
+        (filter === 'Needs review' && attention(i)) ||
+        (filter === 'Tracked' && i.measured)) &&
+      [i.title, i.ruleName, i.id].join(' ').toLowerCase().includes(q.trim().toLowerCase()),
+  )
+  return (
+    <aside className="ld-register" aria-label="Set register">
+      <div className="ld-tools">
+        <label>
+          <Search size={17} />
+          <input
+            type="search"
+            aria-label="Search title or rule"
+            value={q}
+            onChange={(e) => search(e.target.value)}
+            placeholder="Search sets or rules"
+          />
+        </label>
+        <div>
+          <select aria-label="Filter sets" value={filter} onChange={(e) => setFilter(e.target.value)}>
+            {[
+              'All sets',
+              'Studio',
+              'Classic',
+              'Published',
+              'Tracked',
+              'Historical',
+              'Needs review',
+              'In progress',
+            ].map((f) => (
+              <option key={f}>{f}</option>
+            ))}
+          </select>
+          <span aria-live="polite">
+            {shown.length} of {data.items.length}
+          </span>
+        </div>
+      </div>
+      <div className="ld-list">
+        {!shown.length && (
+          <div className="ld-empty">
+            No matching sets.
+            <button
+              onClick={() => {
+                search('')
+                setFilter('All sets')
+              }}
+            >
+              Clear filters
+            </button>
+          </div>
+        )}
+        {shown.map((item) => (
+          <button
+            className="ld-entry"
+            aria-current={item.id === active ? 'true' : undefined}
+            key={item.id}
+            onClick={() => pick(item.id)}
+          >
+            <span className="ld-sample">
+              {item.sample ? (
+                <Art card={item.sample} />
+              ) : (
+                <img loading="lazy" width="52" height="62" alt="" src={coverArt(item.seed)} />
+              )}
+            </span>
+            <span>
+              <b>{item.title}</b>
+              <small>
+                {item.family} · {date(item.opened || item.finished)}
+              </small>
+              <span className={attention(item) ? 'ld-warning' : ''}>
+                {attention(item) ? 'Review · ' : ''}
+                {coverage(item)}
+                {item.measured
+                  ? ' · ' + total(item)
+                  : item.held
+                    ? ' · ' + item.ready + '/' + item.sheets + ' sheets'
+                    : ''}
+              </span>
+            </span>
+            <ChevronRight size={17} />
+          </button>
+        ))}
+      </div>
+    </aside>
+  )
+}
+
+function Hero({
+  item,
+  world,
+  inspect,
+}: {
+  item: LedgerItem
+  world: World | null
+  inspect: (c: Card) => void
+}) {
+  return (
+    <section className="ld-hero">
+      <div>
+        <div className="ld-label">
+          {item.family === 'Studio'
+            ? 'Game Master'
+            : item.family === 'Classic'
+              ? 'Quick Classic'
+              : 'Published set'}{' '}
+          <span>✦</span> {date(item.opened || item.finished)}
+        </div>
+        <h2>{item.title}</h2>
+        <p>
+          {item.drafting ? 'In progress' : item.ruleName}
+          {item.cards ? ' · ' + item.cards + ' designs' : ''} · {item.tables}{' '}
+          {item.tables === 1 ? 'table' : 'tables'}
+          {item.opened && item.finished ? ' · ' + elapsed(item.finished - item.opened) : ''}
+        </p>
+      </div>
+      {world && (
+        <div className="ld-triptych">
+          {cover(world).map((c) => (
+            <button key={c.id} onClick={() => inspect(c)} aria-label={'Inspect ' + c.name}>
+              <Art card={c} />
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Pricing() {
+  return (
+    <details className="ld-explain">
+      <summary>How costs are calculated</summary>
+      <p>
+        The total adds the cost reported by OpenRouter for each Nano Banana 3 sheet to the list-price
+        estimate for writing. Each image receipt already includes its prompt and image tokens. A
+        reservation only limits what the studio may attempt.
+      </p>
+      <p>
+        Writing uses Llama 3.3 70B on Workers AI. Each call stores its rates. Today the estimate uses
+        $0.293 per million input tokens and $2.253 per million output tokens, before shared allowances.
+        Hosting, image conversion and database overhead are outside this calculation.
+      </p>
+      <p>
+        Missing receipts remain unknown, even on a failed sheet. A redraft reuses the edition. The
+        original generation counts once.
+      </p>
+      <a
+        href="https://developers.cloudflare.com/workers-ai/platform/pricing/"
+        target="_blank"
+        rel="noreferrer"
+      >
+        Workers AI pricing ↗
+      </a>{' '}
+      ·{' '}
+      <a
+        href="https://openrouter.ai/docs/cookbook/administration/usage-accounting"
+        target="_blank"
+        rel="noreferrer"
+      >
+        OpenRouter usage ↗
+      </a>
+    </details>
+  )
+}
+
+function Sheets({ entry }: { entry: Entry }) {
+  if (!entry.sheets.length) return null
+  return (
+    <section className="ld-sheets">
+      <h3>Art sheets</h3>
+      <div>
+        {entry.sheets.map((s) => (
+          <div key={s.sheet} data-ok={s.result === 'ready'}>
+            <small>Sheet {s.sheet + 1}</small>
+            <b>{s.result === 'ready' ? 'Saved' : s.result === 'started' ? 'Unconfirmed' : 'Fallback'}</b>
+            <small>{s.result.startsWith('fallback-') ? s.result.slice(9) : clock(s.created)}</small>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function Costs({ item, entry, trace }: { item: LedgerItem; entry: Entry; trace: () => void }) {
+  const w = entry.world
+  const status = coverage(item)
+  const fresh = w ? cards(w).filter((c) => c.sheet).length : 0
+  const art = entry.steps.filter((e) => e.service === 'art'),
+    text = entry.steps.filter((e) => e.service === 'writing')
+  const priced = (steps: Stage[]) => steps.filter((e) => e.nano !== null).length
+  const amount = (steps: Stage[], n: number, expected: number | null) =>
+    priced(steps)
+      ? dollars(n) +
+        (steps.length > priced(steps) || (expected !== null && expected > steps.length) ? ' + ?' : '')
+      : steps.length || expected !== 0 || !item.measured || item.drafting
+        ? 'Unknown'
+        : '$0.00'
+  const missing = text.some((t) => t.input === null || t.output === null)
+  return (
+    <div className="ld-section">
+      <div className="ld-line">
+        <div>
+          <div className="ld-label">Set generation</div>
+          <strong className="ld-sum">{total(item)}</strong>
+        </div>
+        <span className="ld-badge">{status}</span>
+      </div>
+      {status === 'Published' ? (
+        <p>
+          This edition was published before play. Opening another table reuses its cards and paintings.
+        </p>
+      ) : (
+        <>
+          {status === 'Historical' && (
+            <p className="ld-note">
+              This set predates per-call tracking. Its saved rule, cards and{' '}
+              {item.sheets ? 'sheet records remain available.' : 'art remain available.'} Writing usage
+              and provider charges were never recorded.
+            </p>
+          )}
+          {status === 'Partial' && (
+            <p className="ld-note">
+              Some usage is missing. The subtotal includes only priced calls. Failed requests can still
+              incur a charge.
+            </p>
+          )}
+          {status === 'Local' && (
+            <p>This run used local writing and existing art. No generation providers were called.</p>
+          )}
+          {status === 'In progress' && (
+            <p>Costs are still arriving. This view refreshes while the edition is being made.</p>
+          )}
+          {item.writing > 0 && item.art > 0 && (
+            <div className="ld-mix">
+              <div>
+                <span style={{ width: (100 * item.writing) / (item.writing + item.art) + '%' }} />
+              </div>
+              <small>
+                Writing {((100 * item.writing) / (item.writing + item.art)).toFixed(1)}% · Illustration{' '}
+                {((100 * item.art) / (item.writing + item.art)).toFixed(1)}% of known cost
+              </small>
+            </div>
+          )}
+          <div className="ld-cost">
+            <div>
+              <Feather />
+              <span>
+                <b>Writing &amp; design</b>
+                <small>
+                  {item.measured
+                    ? text.length
+                      ? num(item.input) +
+                        ' in · ' +
+                        num(item.output) +
+                        ' out' +
+                        (missing ? ' · partial counts' : '') +
+                        ' · ' +
+                        text.length +
+                        ' calls'
+                      : 'No writing calls recorded'
+                    : 'Token counts unavailable'}
+                </small>
+              </span>
+              <span>
+                <b>{amount(text, item.writing, item.expected)}</b>
+                <small>
+                  {priced(text)
+                    ? 'List price'
+                    : text.length
+                      ? 'Usage missing'
+                      : item.measured
+                        ? 'Local'
+                        : 'Untracked'}
+                </small>
+              </span>
+            </div>
+            <div>
+              <Palette />
+              <span>
+                <b>Illustration</b>
+                <small>
+                  {item.sheets
+                    ? item.ready + ' of ' + item.sheets + ' sheets saved · ' + fresh + ' new paintings'
+                    : item.drafting
+                      ? 'Awaiting sheets'
+                      : 'Library paintings'}
+                </small>
+              </span>
+              <span>
+                <b>{amount(art, item.art, item.sheets)}</b>
+                <small>
+                  {priced(art)
+                    ? 'Reported'
+                    : item.sheets
+                      ? 'No receipts'
+                      : item.measured
+                        ? 'Reused'
+                        : 'Untracked'}
+                </small>
+              </span>
+            </div>
+          </div>
+          {!!item.held && (
+            <p className="ld-sub">
+              {dollars(item.held * 1e7)} reserved for art. Reservations are excluded from the total.
+            </p>
+          )}
+          <Sheets entry={entry} />
+          <button className="ld-next" onClick={trace}>
+            Inspect agent trace <ArrowRight size={16} />
+          </button>
+        </>
+      )}
+      {item.family !== 'Published' && (
+        <details className="ld-explain">
+          <summary>How this set was made</summary>
+          {item.family === 'Studio' ? (
+            <>
+              <p>
+                The Game Master starts with the players’ ideas. A writer can propose a setting, a rule and
+                ten two-school draft plans. The game engine validates these choices and adapts a shared
+                pool of 120 card designs. It sets the timing, stats, keywords and costs locally.
+              </p>
+              <p>
+                In current sets, five parallel chapters each cover 24 draft cards and a land. The writer
+                also proposes three tokens in the opening brief. The editor checks titles, flavor and
+                scenes. Missing or invalid material falls back to local writing.
+              </p>
+              <p>
+                When the studio is funded, one call paints 24 scenes at a time. Five sheets cover the
+                draft. The sixth supplies five lands and three tokens. Library paintings cover gaps. The
+                finished set is saved once for every player.
+              </p>
+            </>
+          ) : (
+            <p>
+              Quick Classic can ask a writer for one proposal. The engine composes the rules and cards
+              locally, then chooses existing paintings. Older editions may use earlier rules. Redrafts
+              reopen the original set.
+            </p>
+          )}
+        </details>
+      )}
+      <Pricing />
+    </div>
+  )
+}
+
+function Event({ e, base }: { e: Stage; base: number }) {
+  const isCall = !!e.service
+  const result = isCall ? e.result : e.request
+  const label = result?.status || 'pending'
+  const detail = e.request
+  const timing = base <= e.at ? '+' + elapsed(e.at - base) : clock(e.at)
+  return (
+    <details className="ld-event" data-status={label}>
+      <summary>
+        <span>
+          <b>{e.stage}</b>{' '}
+          <i>
+            {label === 'ok'
+              ? 'Complete'
+              : label === 'pending'
+                ? 'Unconfirmed'
+                : label === 'fallback'
+                  ? 'Fallback'
+                  : label}
+          </i>
+          <small>{result?.summary || 'The request started. No receipt yet.'}</small>
+        </span>
+        <span>
+          <b>
+            {isCall
+              ? e.nano === null
+                ? 'Unknown'
+                : (e.service === 'writing' ? '≈ ' : '') + dollars(e.nano)
+              : timing}
+          </b>
+          <small>{result?.duration != null ? elapsed(result.duration) : isCall ? timing : ''}</small>
+        </span>
+      </summary>
+      <div>
+        <p>
+          {clock(e.at)} · {timing}
+          {detail.model ? ' · ' + detail.model : ''}
+        </p>
+        {isCall && (
+          <>
+            <p>{detail.summary}</p>
+            <p>
+              {e.input ?? 'Unknown'} input tokens · {e.output ?? 'Unknown'} output tokens
+              {detail.maxTokens
+                ? ' · ' + detail.maxTokens + ' token limit · temperature ' + detail.temperature
+                : ''}
+            </p>
+          </>
+        )}
+        {detail.rates && (
+          <p>
+            Per million tokens · ${detail.rates[0]} input · ${detail.rates[1]} output
+          </p>
+        )}
+        {detail.selected?.map((s, i) => (
+          <p key={i}>{s}</p>
+        ))}
+        {e.result?.selected?.length ? (
+          <details>
+            <summary>Proposed content</summary>
+            {e.result.selected.map((s, i) => (
+              <p key={i}>{s}</p>
+            ))}
+          </details>
+        ) : null}
+        {detail.instructions && (
+          <details>
+            <summary>Instructions</summary>
+            <p>{detail.instructions}</p>
+          </details>
+        )}
+        {detail.prompt && (
+          <details>
+            <summary>Creative input</summary>
+            <pre>{detail.prompt}</pre>
+          </details>
+        )}
+      </div>
+    </details>
+  )
+}
+function Timeline({ item, entry }: { item: LedgerItem; entry: Entry }) {
+  return (
+    <div className="ld-section">
+      <h3>Agent trace</h3>
+      <p>
+        {entry.steps.length
+          ? 'Open a step for inputs, timing, usage and validation. Five school chapters can run at the same time.'
+          : item.drafting
+            ? 'Waiting for the first step.'
+            : item.family === 'Published'
+              ? 'Published edition. No inference ran when a table opened.'
+              : 'Only the saved edition and any sheet records survive. This run predates tracing.'}
+      </p>
+      <div className="ld-timeline">
+        {entry.steps.map((e, i) => (
+          <Event key={i} e={e} base={item.opened ?? entry.steps[0].at} />
+        ))}
+        {item.finished && (
+          <div className="ld-end">
+            <b>Saved to archive</b> · {date(item.finished)} · {clock(item.finished)}
+          </div>
+        )}
+      </div>
+      <Sheets entry={entry} />
+    </div>
+  )
+}
+
+function Edition({ world: w, inspect }: { world: World; inspect: (c: Card) => void }) {
+  const [show, choose] = useState<'Set' | 'Gallery'>('Set')
+  return (
+    <div className="ld-section">
+      <div className="ld-line">
+        <h3>{show === 'Set' ? 'Design notes' : cards(w).length + ' designs'}</h3>
+        <button className="ld-next" onClick={() => choose(show === 'Set' ? 'Gallery' : 'Set')}>
+          {show === 'Set' ? 'Browse all cards' : 'Design notes'} <ArrowRight size={16} />
+        </button>
+      </div>
+      {show === 'Gallery' ? (
+        <div className="ld-gallery">
+          <SetLibrary world={{ ...w, cards: cards(w) }} inspect={inspect} />
+        </div>
+      ) : (
+        <>
+          <div className="ld-brief">
+            {w.ideas.length ? (
+              w.ideas.map((idea, i) => <p key={i}>“{idea}”</p>)
+            ) : (
+              <p>No player ideas recorded.</p>
+            )}
+          </div>
+          <p>{w.lore}</p>
+          <h3>{w.ruleName}</h3>
+          <p>{w.ruleText}</p>
+          {w.design?.style && (
+            <>
+              <h3>Art direction</h3>
+              <p>{w.design.style}</p>
+            </>
+          )}
+          {w.design?.motifs && <p className="ld-sub">{w.design.motifs.join(' · ')}</p>}
+          {!!w.extras?.length && (
+            <>
+              <h3>Tokens &amp; lands</h3>
+              <div className="ld-cast">
+                {w.extras.map((c) => (
+                  <button key={c.id} onClick={() => inspect(c)}>
+                    <span>
+                      <Art card={c} />
+                    </span>
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {!!w.design?.lanes?.length && (
+            <>
+              <h3>Draft plans</h3>
+              <ol className="ld-plans">
+                {w.design.lanes.map((plan, i) => (
+                  <li key={i}>{plan}</li>
+                ))}
+              </ol>
+            </>
+          )}
+          <p className="ld-sub">
+            Seed {w.seed} · Edition {w.id}
+          </p>
+        </>
+      )}
+    </div>
+  )
+}
+
+function identity(w: World) {
+  return w.bellLaw
+    ? [w.bellLaw.event, w.bellLaw.reward].join('/')
+    : w.mechanic
+      ? [w.mechanic.timing, w.mechanic.condition, w.mechanic.reward].join('/')
+      : w.bell
+        ? w.ruleText
+        : w.rule
+}
+const normalized = (s: string) => s.trim().toLocaleLowerCase()
+const shared = (a: string[], b: string[]) => {
+  const set = new Set(b.map(normalized))
+  return [...new Set(a.filter((s) => set.has(normalized(s))))]
+}
+function painting(c: Card) {
+  return artPath(c) + (c.sheet ? '#' + c.sheet.tile : '')
+}
+function Overlap({ a, b }: { a: World; b: World }) {
+  const match = (fn: (w: World) => string[]) => shared(fn(a), fn(b))
+  const commonArt = match((w) => cards(w).map(painting))
+  const commonNames = match((w) => w.cards.map((c) => c.name))
+  const commonTokens = match((w) => tokens(w).map((c) => c.name))
+  const commonPlans = match((w) => w.design?.lanes ?? [])
+  const repeats = cards(a).length - new Set(cards(a).map(painting)).size
+  const same = identity(a) === identity(b)
+  return (
+    <>
+      <div className="ld-pair">
+        {[a, b].map((w) => (
+          <div key={w.id}>
+            <div>
+              {cover(w).map((c) => (
+                <span key={c.id}>
+                  <Art card={c} />
+                </span>
+              ))}
+            </div>
+            <h3>{w.name}</h3>
+            <p>
+              <b>{w.ruleName}</b> · {w.ruleText}
+            </p>
+            {tokens(w).length > 0 && (
+              <p className="ld-sub">
+                {tokens(w)
+                  .map((c) => c.name)
+                  .join(' · ')}
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="ld-similar">
+        <p>
+          <b>{same ? 'Same rule' : 'Different rules'}</b> · Compares triggers and rewards across named
+          rules.
+        </p>
+        <p>
+          <b>{commonArt.length} shared paintings</b> · {repeats} duplicate assignments inside {a.name}.
+        </p>
+        <p>
+          <b>{commonNames.length} shared card names</b>
+          {commonNames.length
+            ? ' · ' + commonNames.slice(0, 10).join(', ') + (commonNames.length > 10 ? '…' : '')
+            : ''}
+        </p>
+        {!!tokens(a).length && !!tokens(b).length && (
+          <p>
+            <b>{commonTokens.length} shared token names</b>
+            {commonTokens.length ? ' · ' + commonTokens.join(', ') : ''}
+          </p>
+        )}
+        {a.design?.lanes && b.design?.lanes && (
+          <details>
+            <summary>{commonPlans.length} matching draft plans</summary>
+            {commonPlans.map((p) => (
+              <p key={p}>{p}</p>
+            ))}
+          </details>
+        )}
+      </div>
+      <p className="ld-sub">
+        Painting matches use exact print or sheet tile IDs. Similar scenes with different files can escape
+        this check.
+      </p>
+    </>
+  )
+}
+function Compare({ world: w, items, lock }: { world: World; items: LedgerItem[]; lock: () => void }) {
+  const options = items.filter((i) => i.id !== w.id && !i.drafting)
+  const [id, pick] = useState(
+    options.find((i) => i.family === (w.bell ? 'Studio' : 'Classic'))?.id ?? options[0]?.id,
+  )
+  const [other, set] = useState<World | null>(null),
+    [error, fail] = useState('')
+  useEffect(() => {
+    let valid = true
+    set(null)
+    fail('')
+    if (id)
+      void api<Entry>('/sets/' + id)
+        .then((d) => {
+          if (valid) set(d.world)
+        })
+        .catch((e) => {
+          if (valid) {
+            if (e instanceof Locked) lock()
+            else fail(message(e))
+          }
+        })
+    return () => {
+      valid = false
+    }
+  }, [id, lock])
+  return (
+    <div className="ld-section">
+      <h3>Compare editions</h3>
+      {options.length ? (
+        <>
+          <select aria-label="Compare with" value={id} onChange={(e) => pick(e.target.value)}>
+            {options.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.title} · {date(x.finished)} · {x.id.slice(0, 5)}
+              </option>
+            ))}
+          </select>
+          {other ? <Overlap a={w} b={other} /> : <p>{error || 'Opening comparison…'}</p>}
+        </>
+      ) : (
+        <p>A second saved edition is needed for comparison.</p>
+      )}
+    </div>
+  )
+}
+function save(item: LedgerItem, entry: Entry) {
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify({ item, entry }, null, 2)], { type: 'application/json' }),
+  )
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'wild-magic-' + item.id + '.json'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+const tabs = [
+  ['Costs', Coins],
+  ['Agent trace', ScrollText],
+  ['Set', BookOpen],
+  ['Compare', GitCompareArrows],
+] as const
+function Book({
+  data,
+  item,
+  back,
+  lock,
+  epoch,
+}: {
+  data: Index
+  item: LedgerItem
+  back: () => void
+  lock: () => void
+  epoch: number
+}) {
+  const [entry, open] = useState<Entry>(),
+    [error, fail] = useState('')
+  const [tab, select] = useState('Costs')
+  const [card, inspect] = useState<Card>()
+  const [retry, bump] = useState(0)
+  const mounted = useRef(true)
+  useEffect(
+    () => () => {
+      mounted.current = false
+    },
+    [],
+  )
+  async function download() {
+    try {
+      const current = await api<Entry>('/sets/' + item.id)
+      if (mounted.current) save(item, current)
+    } catch (e) {
+      if (e instanceof Locked) lock()
+      else fail(message(e))
+    }
+  }
+  useEffect(() => {
+    let current = true
+    fail('')
+    api<Entry>('/sets/' + item.id)
+      .then((d) => {
+        if (current) open(d)
+      })
+      .catch((e) => {
+        if (current) {
+          if (e instanceof Locked) lock()
+          else fail(message(e))
+        }
+      })
+    return () => {
+      current = false
+    }
+  }, [item.id, epoch, retry, lock])
+  const w = entry?.world
+  return (
+    <article className="ld-book">
+      <button className="ld-back" onClick={back}>
+        <ArrowLeft size={18} /> All sets
+      </button>
+      {error ? (
+        <div className="ld-empty" role="alert">
+          {error}
+          <button onClick={() => bump(retry + 1)}>Retry</button>
+        </div>
+      ) : !entry ? (
+        <div className="ld-empty" role="status">
+          Opening edition…
+        </div>
+      ) : (
+        <CardContext.Provider
+          value={{ world: w, modern: !!(w?.bell || w?.mechanic || w?.cards.length === 115) }}
+        >
+          <Hero item={item} world={entry.world} inspect={inspect} />
+          <nav className="ld-tabs" aria-label="Edition details">
+            {tabs.map(([name, Icon]) => (
+              <button
+                key={name}
+                disabled={!w && (name === 'Set' || name === 'Compare')}
+                onClick={() => select(name)}
+                aria-pressed={tab === name}
+              >
+                <Icon size={16} />
+                {name}
+              </button>
+            ))}
+            <button
+              aria-label="Download private set and trace as JSON"
+              title="Download private set and trace as JSON"
+              onClick={download}
+            >
+              <Download size={17} />
+            </button>
+          </nav>
+          {tab === 'Costs' ? (
+            <Costs item={item} entry={entry} trace={() => select('Agent trace')} />
+          ) : tab === 'Agent trace' ? (
+            <Timeline item={item} entry={entry} />
+          ) : (
+            w &&
+            (tab === 'Set' ? (
+              <Edition world={w} inspect={inspect} />
+            ) : (
+              <Compare world={w} items={data.items} lock={lock} />
+            ))
+          )}
+          {card && <Detail card={card} close={() => inspect(undefined)} />}
+        </CardContext.Provider>
+      )}
+    </article>
+  )
+}
+
+export function AdminDesk() {
+  const [data, set] = useState<Index | null>(),
+    [error, fail] = useState('')
+  const [active, pick] = useState(''),
+    [narrow, focus] = useState(false)
+  const [epoch, refresh] = useState(0),
+    [busy, spin] = useState(false)
+  const channel = useRef<BroadcastChannel | null>(null)
+  const revision = useRef(0),
+    scroll = useRef(0)
+  const lock = useCallback(() => {
+    revision.current++
+    set(null)
+    pick('')
+    focus(false)
+    fail('')
+    spin(false)
+  }, [])
+  const read = useCallback(async () => {
+    const rev = ++revision.current
+    spin(true)
+    fail('')
+    try {
+      const result = await api<Index>()
+      while (result.more && rev === revision.current) {
+        const page = await api<Index>('?offset=' + result.items.length)
+        result.items.push(...page.items)
+        result.more = page.more
+      }
+      if (rev === revision.current) {
+        result.items = Array.from(new Map(result.items.map((i) => [i.id, i])).values())
+        set(result)
+        refresh((v) => v + 1)
+      }
+    } catch (e) {
+      if (rev === revision.current) {
+        if (e instanceof Locked) lock()
+        else fail(message(e))
+      }
+    } finally {
+      if (rev === revision.current) spin(false)
+    }
+  }, [lock])
+  useEffect(() => {
+    void read()
+    function restore(e: PageTransitionEvent) {
+      if (e.persisted) {
+        lock()
+        void read()
+      }
+    }
+    function check() {
+      if (!document.hidden) void read()
+    }
+    if ('BroadcastChannel' in window) {
+      channel.current = new BroadcastChannel('wm-ledger-session')
+      channel.current.onmessage = lock
+    }
+    window.addEventListener('focus', check)
+    window.addEventListener('pageshow', restore)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      channel.current?.close()
+      window.removeEventListener('focus', check)
+      window.removeEventListener('pageshow', restore)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [lock, read])
+  useEffect(() => {
+    if (!data) return
+    const timer = setTimeout(lock, data.sessionMs)
+    return () => clearTimeout(timer)
+  }, [data, lock])
+  const running = data?.items.some((i) => i.drafting)
+  useEffect(() => {
+    if (!data) return
+    const timeout = setTimeout(
+      () => {
+        if (!document.hidden && !busy) void read()
+      },
+      running ? 9000 : 120000,
+    )
+    return () => clearTimeout(timeout)
+  }, [data, read, running, busy])
+  async function logout() {
+    try {
+      await api('/lock', {})
+      lock()
+      channel.current?.postMessage('locked')
+    } catch {
+      fail('Could not lock this session. Reconnect and try again.')
+    }
+  }
+  const item = data?.items.find((i) => i.id === active || i.generation === active) ?? data?.items[0]
+  function choose(id: string) {
+    scroll.current = window.scrollY
+    pick(id)
+    focus(true)
+    window.scrollTo(0, 0)
+  }
+  function back() {
+    focus(false)
+    requestAnimationFrame(() => window.scrollTo(0, scroll.current))
+  }
+  return (
+    <main className="wm-ledger">
+      {data === null && !error ? (
+        <Unlock open={read} />
+      ) : (
+        <div className={'ld-wrap' + (narrow ? ' ld-focused' : '')}>
+          <header>
+            <div>
+              <Sigil size={52} />
+              <div>
+                <div className="ld-label">Wild Magic</div>
+                <h1>Generation ledger</h1>
+              </div>
+            </div>
+            <div>
+              <button onClick={() => void read()} disabled={busy} aria-label="Refresh ledger">
+                <RefreshCw size={17} />
+                <span>Refresh</span>
+              </button>
+              {data && (
+                <button onClick={logout}>
+                  <LockKeyhole size={16} /> Lock
+                </button>
+              )}
+            </div>
+          </header>
+          {error && (
+            <p className="ld-note" role="alert">
+              {error} <button onClick={() => void read()}>Retry</button>
+            </p>
+          )}
+          {data ? (
+            <>
+              <Totals data={data} />
+              <div className="ld-layout">
+                <Register active={item?.id} data={data} pick={choose} />
+                {item ? (
+                  <Book key={item.id} item={item} data={data} epoch={epoch} back={back} lock={lock} />
+                ) : (
+                  <div className="ld-empty">
+                    <Layers3 />
+                    No editions yet. Create one at a draft table.
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            !error && <div className="ld-empty">Opening the ledger…</div>
+          )}
+        </div>
+      )}
+    </main>
+  )
+}

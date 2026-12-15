@@ -1666,5 +1666,11 @@ function App() {
     </CardContext.Provider>
   )
 }
-preload(query('table') ? '/art/arena.webp' : '/art/portal.webp', { as: 'image' })
-createRoot(document.getElementById('root')!).render(<App />)
+const root = createRoot(document.getElementById('root')!)
+if (/^\/admin\/?$/.test(location.pathname)) {
+  document.title = 'Generation ledger · Wild Magic'
+  void import('./AdminDesk').then(({ AdminDesk }) => root.render(<AdminDesk />))
+} else {
+  preload(query('table') ? '/art/arena.webp' : '/art/portal.webp', { as: 'image' })
+  root.render(<App />)
+}

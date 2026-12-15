@@ -16,10 +16,10 @@ const enc = new TextEncoder()
 function hex(data: ArrayBuffer) {
   return Array.from(new Uint8Array(data), (b) => b.toString(16).padStart(2, '0')).join('')
 }
-function nonce() {
+export function nonce() {
   return hex(crypto.getRandomValues(new Uint8Array(32)).buffer)
 }
-async function digest(input: string) {
+export async function digest(input: string) {
   return hex(await crypto.subtle.digest('SHA-256', enc.encode(input)))
 }
 
