@@ -2,7 +2,7 @@ import { beginBell, best } from './bell'
 import type { Beat, Group, Item, Option } from './bell/model'
 import { Game, shuffle } from './bell/runtime'
 import { decision, settle } from './bell/turn'
-import { autoLands, basic } from './edition'
+import { autoLands, basic, minimumSources, symbolsOf } from './edition'
 import { act, createRoom, joinRoom } from './engine'
 import { draftChoice, recommend } from './strategy'
 import { SCHOOLS, type World } from './world'
@@ -12,9 +12,14 @@ import { SCHOOLS, type World } from './world'
 // decks. Use a fresh PRNG per stream so longer games don't shift later trials.
 const perDraft = 16
 function stream(seed: number) {
+  seed >>>= 0
   return () => {
-    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
-    return seed / 2 ** 32
+    // SplitMix32 output, never the raw state. Seeding each matchup from
+    // consecutive raw LCG states gives every game a shifted copy of one shuffle.
+    seed = (seed + 0x9e3779b9) >>> 0
+    let z = Math.imul(seed ^ (seed >>> 16), 0x21f0aaad)
+    z = Math.imul(z ^ (z >>> 15), 0x735a2d97)
+    return ((z ^ (z >>> 15)) >>> 0) / 2 ** 32
   }
 }
 
@@ -70,6 +75,15 @@ function draft(world: World, seed: number) {
     if (picks.length !== 23 || sources.length !== 17)
       throw Error('Deck does not have 23 spells and 17 lands')
     const lands = SCHOOLS.map((s) => ({ s, count: sources.filter((l) => l === s).length }))
+    const lowSources = lands.some(
+      ({ s, count }) =>
+        count <
+        minimumSources(
+          picks.filter((c) => symbolsOf(c, s)),
+          s,
+        ),
+    )
+    const schools = lands.filter((l) => l.count).length
     const primary = lands
       .filter((l) => l.count)
       .sort((a, b) => b.count - a.count)
@@ -78,7 +92,16 @@ function draft(world: World, seed: number) {
       .map(letter)
       .join('')
     const deck = picks.concat(sources.map((s) => basic(world, s)))
-    return { ...player(i), deck, lane, pool, picks, slots: new Set(picks.map((c) => c.bell!)) }
+    return {
+      ...player(i),
+      deck,
+      lane,
+      pool,
+      picks,
+      lowSources,
+      schools,
+      slots: new Set(picks.map((c) => c.bell!)),
+    }
   })
 }
 
@@ -92,11 +115,15 @@ class Match extends Game {
   responses = 0
   forks = 0
   actions = 0
+  scriptTriggers = 0
+  scriptActivations = 0
+  scriptResolutions = 0
   triggers = 0
   choices = 0
   alternatives = 0
   override record(beat: Beat) {
     if (++this.events > 6000) throw Error('Event limit exceeded')
+    if (beat.kind === 'ability' && this.card(beat.n).script) this.scriptActivations++
     if (beat.kind === 'cast' && beat.payment) {
       this.casts.set(beat.n, (this.casts.get(beat.n) ?? 0) + 1)
       if (this.d.turn <= 6) this.early.add(beat.seat)
@@ -108,11 +135,13 @@ class Match extends Game {
     // Count branches reaching resolution, including an effect that loses
     // its last target. A cast alone cannot establish use of a death trigger.
     if (item.mode === 'script' && item.data) {
+      this.scriptResolutions++
       this.reached.add([item.source.n, ...item.data].join('/'))
     }
     super.finish(item)
   }
   override queue(group: Group, opt: Option) {
+    if (opt.mode === 'script') this.scriptTriggers++
     if (opt.mode === 'world-law') {
       this.triggers++
       if (group.opts.length > 1) this.choices++
@@ -145,7 +174,16 @@ class Match extends Game {
 export function simulate(world: World, games: number, seed: number) {
   if (!Number.isInteger(games) || games < 1 || games > 10000) throw Error('Choose 1 to 10000 games')
   if (!Number.isSafeInteger(seed)) throw Error('Use an integer seed')
-  if (!world.bell || world.cards.length !== 120 || new Set(world.cards.map((c) => c.bell)).size !== 120)
+  const all = world.cards.concat(world.extras ?? [])
+  if (
+    !world.bell ||
+    world.cards.length !== 120 ||
+    all.length !== 128 ||
+    new Set(all.map((c) => c.id)).size !== 128 ||
+    new Set(all.map((c) => c.bell)).size !== 128 ||
+    all.some((c) => !Number.isInteger(c.bell) || c.bell! < 1 || c.bell! > 128) ||
+    world.cards.some((c) => c.bell! >= 125 || c.bell! % 25 === 0)
+  )
     throw Error('Simulation needs an authored edition with 120 distinct slots')
   const cards = new Map(
     world.cards.map((c) => [
@@ -159,6 +197,8 @@ export function simulate(world: World, games: number, seed: number) {
   const nextSeed = () => Math.floor(random() * 2 ** 32)
   const law = { triggers: 0, games: 0, choices: 0, alternatives: 0 }
   const reached = new Set<string>()
+  const abilities = { triggersQueued: 0, activations: 0, resolutionAttempts: 0 }
+  const decks = { total: 0, splash: 0, lowSources: 0, fewerThanSixEarlyCreatures: 0 }
   const turns: number[] = []
   const failures: { game: number; draftSeed: number; reason: string }[] = []
   let drafts = 0,
@@ -190,6 +230,12 @@ export function simulate(world: World, games: number, seed: number) {
     drafts++
     shuffle(seats, order)
     for (const seat of seats) {
+      decks.total++
+      decks.splash += Number(seat.schools > 2)
+      decks.lowSources += Number(seat.lowSources)
+      decks.fewerThanSixEarlyCreatures += Number(
+        seat.picks.filter((c) => c.kind === 'creature' && c.cost <= 2).length < 6,
+      )
       const stats = pairs.get(seat.lane)
       if (stats) stats.decks++
       else mono++
@@ -218,6 +264,9 @@ export function simulate(world: World, games: number, seed: number) {
         responses += g.responses
         slow += 2 - g.early.size
         for (const branch of g.reached) reached.add(branch)
+        abilities.triggersQueued += g.scriptTriggers
+        abilities.activations += g.scriptActivations
+        abilities.resolutionAttempts += g.scriptResolutions
         law.triggers += g.triggers
         law.choices += g.choices
         law.alternatives += g.alternatives
@@ -271,6 +320,10 @@ export function simulate(world: World, games: number, seed: number) {
   const warnings: string[] = []
   if (completed < games) warnings.push('Inspect failures before publication.')
   if (drafts < 8) warnings.push('Small probe. Repeat on more independent draft pods before balancing.')
+  if (decks.lowSources * 4 > decks.total)
+    warnings.push(
+      'Over a quarter of decks miss the builder’s source minimum. Review double costs and splashes.',
+    )
   if (world.bellLaw && !law.games) warnings.push('The set rule never triggered. Check common enablers.')
   if (slow > completed * 0.4)
     warnings.push('Over 20% of seats cast nothing through turn six. Check costs and sources.')
@@ -289,6 +342,7 @@ export function simulate(world: World, games: number, seed: number) {
   // bias of measuring games where a late bomb actually made it onto the stack.
   const leaders = sampled.sort((a, b) => b.wins / b.games - a.wins / a.games)
   return {
+    simulatorVersion: 2,
     seed,
     games,
     drafts,
@@ -312,6 +366,8 @@ export function simulate(world: World, games: number, seed: number) {
       noCastByTurnSix: ratio(slow, 2 * completed),
     },
     law,
+    abilities,
+    decks,
     monoDecks: mono,
     pairs: stats,
     pairSpread: rates.length < 2 ? null : round(Math.max(...rates) - Math.min(...rates)),

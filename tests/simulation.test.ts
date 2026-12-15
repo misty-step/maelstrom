@@ -4,9 +4,10 @@ import { applyScript } from '../src/bell/script'
 import { bellWorld } from '../src/bellSet'
 import { simulate } from '../src/simulation'
 
-test('paired trials reproduce real drafts and legal decisions without touching saves or room randomness', () => {
+test('paired trials reproduce real drafts and legal decisions without touching saves or room randomness', (t) => {
   const world = bellWorld()
   const before = JSON.stringify(world)
+  t.mock.method(Math, 'random', () => assert.fail('Unseeded random call'))
   const random = Math.random
   const first = simulate(world, 8, 12)
   assert.deepEqual(simulate(world, 8, 12), first)
@@ -14,6 +15,9 @@ test('paired trials reproduce real drafts and legal decisions without touching s
   assert.equal(Math.random, random)
   assert.equal(first.completed, 8, JSON.stringify(first.failures))
   assert.equal(first.firstSeat.games, 8)
+  assert.equal(first.decks.total, 8)
+  assert.equal(first.abilities.triggersQueued, 0)
+  assert.equal(first.abilities.activations, 0)
   assert.equal(first.firstSeat.draftSE, null)
   assert.equal(first.pairSpread, null)
   assert.equal(first.pairs.length, 10)
@@ -64,6 +68,12 @@ test('simulation bounds reject ambiguous trials, malformed slot lists and invali
   const world = bellWorld()
   for (const n of [0, 1.2, NaN, 10001]) assert.throws(() => simulate(world, n, 1))
   assert.throws(() => simulate(world, 1, Infinity))
+  const illegal = bellWorld()
+  illegal.cards[0].bell = 126
+  assert.throws(() => simulate(illegal, 1, 1), /distinct slots/)
+  const duplicate = bellWorld()
+  duplicate.cards[0].id = duplicate.cards[1].id
+  assert.throws(() => simulate(duplicate, 1, 1), /distinct slots/)
   world.cards[0] = world.cards[1]
   assert.throws(() => simulate(world, 1, 1), /distinct slots/)
 })
@@ -83,6 +93,25 @@ test('actual script execution and world-law triggers are observed separately fro
   assert.equal(result.law.games, 2)
   const branches = result.cards.scriptBranches
   assert.equal(branches.total, 240)
+  assert.equal(result.abilities.triggersQueued, 0)
+  assert.ok(result.abilities.resolutionAttempts >= branches.reached)
   assert.ok(branches.reached > 0 && branches.reached < branches.total)
   assert.ok(branches.unseenOnCastCards.length > 0)
+})
+
+test('queued triggers, paid activations and law choices count distinct events, independently of slot number', () => {
+  const world = bellWorld()
+  for (const c of world.cards) {
+    c.cost = 1
+    c.kind = 'spell'
+    c.subtype = 'Artifact'
+    c.symbols = [c.school]
+    applyScript(c, 'enter:heal;tap1:drain2', world)
+  }
+  const result = simulate(world, 2, 88)
+  assert.equal(result.completed, 2, JSON.stringify(result.failures))
+  assert.equal(result.law.triggers, 0)
+  assert.ok(result.abilities.triggersQueued > 0)
+  assert.ok(result.abilities.activations > 0)
+  assert.equal(result.decks.fewerThanSixEarlyCreatures, 8)
 })
