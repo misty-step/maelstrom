@@ -84,7 +84,10 @@ export class Trace {
     )
   }
   async begin(stage: string, service: Service, request: Evidence) {
-    const id = crypto.randomUUID()
+    const reported = service === 'writing' && request.model === 'google/gemini-4-neon'
+    // Stable identity across a lost room lease. A second claimant cannot bill
+    // another copy of a design turn whose result might already be in flight.
+    const id = reported ? this.run + '/neon/' + stage : crypto.randomUUID()
     this.calls++
     // Decline an unrecordable paid request. Normal local fallback still works.
     await this.append(
@@ -92,8 +95,8 @@ export class Trace {
       stage,
       {
         ...request,
-        model: service === 'writing' ? writer : illustrator,
-        rates: service === 'writing' ? rates : undefined,
+        model: reported ? request.model : service === 'writing' ? writer : illustrator,
+        rates: service === 'writing' && !reported ? rates : undefined,
       },
       id,
       service,
@@ -102,7 +105,7 @@ export class Trace {
     let usage: Usage | undefined
     return {
       read(body: unknown) {
-        usage = measure(service, body)
+        usage = measure(reported ? 'art' : service, body)
       },
       finish: async (status: Evidence['status'], summary: string, selected?: string[]) => {
         await this.append(

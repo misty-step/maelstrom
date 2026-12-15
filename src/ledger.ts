@@ -19,6 +19,7 @@ export type LedgerItem = {
   warnings: number
   calls: number
   artCalls: number
+  neonCalls?: number
   priced: number
   writing: number
   art: number
@@ -65,7 +66,7 @@ export function coverage(v: LedgerItem) {
   )
     return 'Partial'
   if (!v.calls) return 'Local'
-  return v.calls === v.artCalls ? 'Reported' : 'Estimated'
+  return v.calls === v.artCalls + (v.neonCalls ?? 0) ? 'Reported' : 'Estimated'
 }
 export function dollars(n: number) {
   return '$' + (n / 1e9).toFixed(n && n < 10000 ? 9 : n % 1e7 === 0 ? 2 : 6)
@@ -75,7 +76,7 @@ export function total(v: LedgerItem) {
   if (status === 'Published') return 'Prebuilt'
   if (status === 'Historical' || (!v.priced && status !== 'Local')) return 'Unknown'
   return (
-    (v.calls > v.artCalls && v.writing > 0 ? '≈ ' : '') +
+    (v.calls > v.artCalls + (v.neonCalls ?? 0) && v.writing > 0 ? '≈ ' : '') +
     dollars(v.writing + v.art) +
     (status === 'Partial' || status === 'In progress' ? ' + ?' : '')
   )

@@ -36,8 +36,13 @@ const details = [
   'first day of spring',
 ]
 
-export function sheetPrompt(world: World, sheet: number) {
+export function sheetPrompt(world: World, sheet: number, retakes: number[] = []) {
   const cards = sheetCards(world, sheet)
+  if (sheet === 5)
+    for (const n of retakes.slice(0, 16)) {
+      const card = world.cards.find((c) => c.bell === n)
+      if (card && !cards.includes(card)) cards.push(card)
+    }
   const cells = Array.from({ length: 24 }, (_, i) => {
     const c = cards[i % cards.length]
     const detail = i >= cards.length ? ', ' + details[i - cards.length] : ''
@@ -64,9 +69,15 @@ interface Generation {
 // One invocation = one previously reserved sheet in the caller's D1 ledger.
 // Never retry an uncertain charge, switch model, fetch a returned URL or
 // include raw upstream error text (it can echo request headers).
-export async function paintSheet(world: World, sheet: number, key: string, receipt?: Receipt) {
+export async function paintSheet(
+  world: World,
+  sheet: number,
+  key: string,
+  receipt?: Receipt,
+  retakes: number[] = [],
+) {
   if (!key.trim()) throw Error('The studio is closed')
-  const prompt = sheetPrompt(world, sheet)
+  const prompt = sheetPrompt(world, sheet, retakes)
   const res = await fetch(endpoint, {
     method: 'POST',
     // Workers reject redirect:error on the pinned compatibility date. Returning

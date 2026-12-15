@@ -10,12 +10,16 @@ import {
 import type { World } from './world'
 import { proofTiles, samples } from './proofArt'
 import { reserve } from './auth'
+import { designTurn, exhausted, openStudio, type StudioState } from './studioAgent'
+import { provider } from './director'
+import { artReview } from './artEditor'
 
 export interface StudioEnv {
   DB: D1Database
   AI?: Ai
   IMAGES?: ImagesBinding
   BELL_STUDIO_KEY?: string
+  NEON_KEY?: string
 }
 export interface Work {
   step: number
@@ -23,6 +27,8 @@ export interface Work {
   painting?: boolean
   proof?: World
   samples?: string[]
+  designer?: StudioState
+  retakes?: number[]
 }
 const cents = SHEET_COUNT * SHEET_CENTS
 export const launchCap = 720
@@ -45,6 +51,7 @@ async function illustrate(
   sheet: number,
   history: string[],
   trace?: Trace,
+  retakes: number[] = [],
 ) {
   const id = crypto.randomUUID()
   const db = env.DB
@@ -66,9 +73,9 @@ async function illustrate(
             sheet === 5
               ? 'Five lands and three tokens.'
               : 'Illustrate designs ' + (24 * sheet + 1) + '–' + (24 * sheet + 24) + '.',
-          prompt: sheetPrompt(world, sheet),
+          prompt: sheetPrompt(world, sheet, retakes),
         })
-      const { bytes } = await paintSheet(world, sheet, env.BELL_STUDIO_KEY!, receipt)
+      const { bytes } = await paintSheet(world, sheet, env.BELL_STUDIO_KEY!, receipt, retakes)
       const input = () => new Response(bytes as Uint8Array<ArrayBuffer>).body!
       stage = 'dimensions'
       const info = await env.IMAGES!.info(input())
@@ -104,6 +111,11 @@ async function illustrate(
     .first<{ id: string }>()
   if (!row) return
   const cards = sheetCards(world, sheet)
+  if (sheet === 5)
+    for (const n of retakes) {
+      const c = world.cards.find((c) => c.bell === n)
+      if (c && !cards.includes(c)) cards.push(c)
+    }
   let approved: boolean[] = []
   if (world.design?.commission) {
     try {
@@ -160,7 +172,7 @@ export async function advanceWork(
   trace?: Trace,
 ) {
   if (!work.proof) {
-    const ai = env.AI && ideas.length && (await reserve(env.DB, 'bell-ai', 8)) ? env.AI : undefined
+    const neon = env.NEON_KEY
     // Cool down only this table's recent editions. No other group's prompts or identities reach the model.
     const recent = await env.DB.prepare(
       `SELECT w.data FROM worlds w JOIN library l ON l.world_id=w.id
@@ -169,24 +181,63 @@ export async function advanceWork(
     )
       .bind(code)
       .all<{ data: string }>()
-    await trace?.step(
-      'Game Master',
-      ai
-        ? 'Writing enabled for ' + ideas.length + ' player ideas.'
-        : !ideas.length
-          ? 'No player ideas. Using seeded writing.'
-          : env.AI
-            ? 'Daily writing allowance reached. Using local writing.'
-            : 'Writer offline. Using local writing.',
-      ai ? 'ok' : 'local',
-    )
-    work.proof = await commissionWorld(
-      ideas,
-      ai,
-      undefined,
-      recent.results.map((row) => JSON.parse(row.data) as World),
-      trace,
-    )
+    const prior = recent.results.map((row) => JSON.parse(row.data) as World)
+    if (neon && !work.designer && (await reserve(env.DB, 'neon-pilot', 8))) {
+      work.designer = openStudio(ideas)
+      await trace?.step(
+        'Game Master',
+        'Gemini 4 Neon · medium effort · ' + prior.length + ' prior editions available.',
+      )
+    }
+    const state = work.designer
+    if (state && neon && !exhausted(state)) {
+      try {
+        work.proof = await designTurn(state, provider(neon, state, trace), prior, trace)
+      } catch (e) {
+        state.error =
+          e instanceof Error &&
+          /^(Invalid|Incomplete|Unknown|Publish|Provider status|Missing|Use |No usable|Empty|Design budget|Revision)/.test(
+            e.message,
+          )
+            ? e.message.slice(0, 112)
+            : 'No usable result'
+        await trace?.step('Design checkpoint', state.error, 'invalid')
+      }
+      if (!work.proof && !exhausted(state)) {
+        delete work.lease
+        return
+      }
+    }
+    if (!work.proof) {
+      if (state)
+        await trace?.step(
+          'Design fallback',
+          'A tested file was unavailable. Preparing an older-format edition.',
+          'fallback',
+        )
+      const ai =
+        !state && env.AI && ideas.length && (await reserve(env.DB, 'bell-ai', 8)) ? env.AI : undefined
+      await trace?.step(
+        'Game Master',
+        ai
+          ? 'Writing enabled for ' + ideas.length + ' player ideas.'
+          : !ideas.length
+            ? 'No player ideas. Using seeded writing.'
+            : env.AI
+              ? 'Daily writing allowance reached. Using local writing.'
+              : 'Writer offline. Using local writing.',
+        ai ? 'ok' : 'local',
+      )
+      work.proof = await commissionWorld(ideas, ai, undefined, prior, trace)
+    }
+    if (state)
+      await trace?.step(
+        'Design handoff',
+        work.proof.name,
+        state.log.at(-1)?.startsWith('publish') ? 'ok' : 'fallback',
+        [],
+        state.calls,
+      )
     work.painting = !!(env.BELL_STUDIO_KEY && env.IMAGES && (await book(env.DB, code)))
     await trace?.step(
       'Art direction',
@@ -200,7 +251,19 @@ export async function advanceWork(
     )
     if (!work.painting) return work.proof
   } else if (work.painting) {
-    await illustrate(env, code, work.proof, work.step - 1, (work.samples ??= []), trace)
+    if (work.step === 6 && work.designer && work.proof.cards[0].script && !work.retakes) {
+      work.retakes = await artReview(env, work.proof, work.designer, trace)
+      await trace?.step(
+        'Illustration handoff',
+        work.retakes.length + ' replacement slots requested.',
+        'ok',
+        [],
+        work.designer.calls,
+      )
+      delete work.lease
+      return
+    }
+    await illustrate(env, code, work.proof, work.step - 1, (work.samples ??= []), trace, work.retakes)
     if (work.step >= SHEET_COUNT) return work.proof
   } else return work.proof
   work.step++

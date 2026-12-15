@@ -197,6 +197,8 @@ export function castLibrary(w: World, motifs: string[], recent: World[]) {
         art = p
       }
     }
+    // An authored file can have more artifacts or legends than a single gallery.
+    if (!art && c.script) art = paintings.find((p) => !used.has(p.id))
     if (!art) throw Error('No distinct illustration for ' + id)
     c.illustration = art.id
     used.add(art.id)

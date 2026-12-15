@@ -25,6 +25,7 @@ const indexSQL =
   register +
   `,events AS (
  SELECT run,sum(kind='begin') AS calls,sum(kind='begin' AND service='art') AS artCalls,
+    sum(kind='begin' AND service='writing' AND json_extract(detail,'$.model')='google/gemini-4-neon') AS neonCalls,
     sum(kind='end' AND nanodollars IS NOT NULL) AS priced,
     sum(CASE WHEN service='writing' THEN nanodollars END) AS writing,
     sum(CASE WHEN service='art' THEN nanodollars END) AS art,
@@ -44,7 +45,7 @@ SELECT e.id,e.title,e.ruleName,e.run AS generation,
  json_extract(e.data,'$.design.source') AS source,
  coalesce(json_array_length(e.data,'$.cards'),0)+coalesce(json_array_length(e.data,'$.extras'),0) AS cards,
  coalesce(c.reserved_cents,0) AS held,coalesce(p.sheets,0) AS sheets,coalesce(p.ready,0) AS ready,
- coalesce(t.calls,0) AS calls,coalesce(t.artCalls,0) AS artCalls,coalesce(t.priced,0) AS priced,t.expected,
+ coalesce(t.calls,0) AS calls,coalesce(t.neonCalls,0) AS neonCalls,coalesce(t.artCalls,0) AS artCalls,coalesce(t.priced,0) AS priced,t.expected,
  coalesce(t.warnings,0) AS warnings,coalesce(t.writing,0) AS writing,coalesce(t.art,0) AS art,
  coalesce(t.input,0) AS input,coalesce(t.output,0) AS output
 FROM editions e LEFT JOIN events t ON t.run=e.run LEFT JOIN commissions c ON c.code=e.code

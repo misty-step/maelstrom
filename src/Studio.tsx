@@ -54,8 +54,12 @@ export function Routes({ world }: { world: World }) {
       </ul>
       {world.id !== 'bell' && (
         <p>
-          {world.design?.source === 'model' ? 'AI-assisted design' : 'Local design'} ·{' '}
-          {world.design?.style}
+          {world.cards.some((c) => c.script)
+            ? 'Designed and playtested by Gemini 4 Neon'
+            : world.design?.source === 'model'
+              ? 'AI-assisted design'
+              : 'Local design'}{' '}
+          · {world.design?.style}
         </p>
       )}
       <p className="muted">
@@ -116,7 +120,7 @@ export function BellHelp({ world }: { world: World }) {
 }
 
 export function Workshop({ game }: { game: Game }) {
-  const { step, name } = game.making!
+  const { step, name, progress } = game.making!
   const [permission, setPermission] = useState(() =>
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
   )
@@ -129,13 +133,14 @@ export function Workshop({ game }: { game: Game }) {
         <small>THE GAME MASTER · {game.code}</small>
         <h1>{name ?? 'A world takes shape'}</h1>
         <p role="status">
-          {step === 0
-            ? 'Finding a shared story, designing ten draft plans and writing 120 cards…'
-            : step === 6
-              ? 'Painting lands and tokens…'
-              : 'Painting the cards · Sheet ' + step + ' of 6'}
+          {progress ??
+            (step === 0
+              ? 'Finding a shared story, designing ten draft plans and writing 120 cards…'
+              : step === 6
+                ? 'Painting lands and tokens…'
+                : 'Painting the cards · Sheet ' + step + ' of 6')}
         </p>
-        <progress value={step} max={7} />
+        <progress value={progress ? undefined : step} max={7} />
         <div className="work-notes">
           {game.view.players
             .filter((p) => p.idea)

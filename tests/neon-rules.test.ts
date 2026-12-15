@@ -52,7 +52,8 @@ function table() {
   const resolve = (pick: (o: Option) => boolean = () => true) => {
     let n = 0
     while (d.stack.length || d.pending.length) {
-      assert.ok(n++ < 50)
+      // Twenty permanents with two triggers each queue and resolve 80 steps.
+      assert.ok(n++ < 100)
       prepareScriptTriggers(g)
       const group = d.pending[0]
       if (group) g.queue(group, group.opts.find(pick) ?? group.opts[0])

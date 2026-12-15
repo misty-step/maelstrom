@@ -302,14 +302,14 @@ function Pricing() {
     <details className="ld-explain">
       <summary>How costs are calculated</summary>
       <p>
-        The total adds the cost reported by OpenRouter for each Nano Banana 3 sheet to the list-price
-        estimate for writing. Each image receipt already includes its prompt and image tokens. A
-        reservation only limits what the studio may attempt.
+        OpenRouter reports the cost of each Gemini 4 Neon design turn and Nano Banana 3 sheet. Each image
+        receipt already includes its prompt and image tokens. A reservation only limits what the studio
+        may attempt.
       </p>
       <p>
-        Writing uses Llama 3.3 70B on Workers AI. Each call stores its rates. Today the estimate uses
-        $0.293 per million input tokens and $2.253 per million output tokens, before shared allowances.
-        Hosting, image conversion and database overhead are outside this calculation.
+        For Llama 3.3 70B on Workers AI we estimate costs from stored rates of $0.293 per million input
+        tokens and $2.253 per million output tokens, before shared allowances. Hosting, image conversion
+        and database overhead are outside this calculation.
       </p>
       <p>
         Missing receipts remain unknown, even on a failed sheet. A redraft reuses the edition. The
@@ -436,7 +436,11 @@ function Costs({ item, entry, trace }: { item: LedgerItem; entry: Entry; trace: 
                 <b>{amount(text, item.writing, item.expected)}</b>
                 <small>
                   {priced(text)
-                    ? 'List price'
+                    ? item.neonCalls
+                      ? item.neonCalls === text.length
+                        ? 'Provider receipts'
+                        : 'Reported and estimated'
+                      : 'List price'
                     : text.length
                       ? 'Usage missing'
                       : item.measured
@@ -488,14 +492,13 @@ function Costs({ item, entry, trace }: { item: LedgerItem; entry: Entry; trace: 
           {item.family === 'Studio' ? (
             <>
               <p>
-                The Game Master starts with the players’ ideas. A writer can propose a setting, a rule and
-                ten two-school draft plans. The game engine validates these choices and adapts a shared
-                pool of 120 card designs. It sets the timing, stats, keywords and costs locally.
+                {entry.world?.cards.some((c) => c.script) || (item.drafting && !!item.neonCalls)
+                  ? 'Gemini 4 Neon compares concepts, designs the ten draft plans, writes executable cards and directs their illustrations. The engine compiles the printed abilities and plays seeded eight-seat drafts. The editor can inspect the results, revise cards and replay before publication.'
+                  : 'This edition adapts a shared pool of 120 designs. The game engine validates the writer’s suggestions and sets the timing, stats, keywords and costs locally.'}
               </p>
               <p>
-                In current sets, five parallel chapters each cover 24 draft cards and a land. The writer
-                also proposes three tokens in the opening brief. The editor checks titles, flavor and
-                scenes. Missing or invalid material falls back to local writing.
+                Five chapters each cover 24 draft cards. Open the trace for the decisions, test results
+                and any fallbacks recorded for this edition.
               </p>
               <p>
                 When the studio is funded, one call paints 24 scenes at a time. Five sheets cover the
@@ -517,6 +520,31 @@ function Costs({ item, entry, trace }: { item: LedgerItem; entry: Entry; trace: 
   )
 }
 
+function EvidenceText({ text }: { text: string }) {
+  if (text.trimStart().startsWith('{')) {
+    try {
+      const data = JSON.parse(text)
+      const label = data.simulatorVersion
+        ? 'Match results'
+        : data.scriptCoverage
+          ? 'Card and illustration checks'
+          : data.rows
+            ? 'School designs'
+            : data.tool
+              ? 'Editorial action'
+              : 'Structured record'
+      return (
+        <details>
+          <summary>{label}</summary>
+          <pre>{JSON.stringify(data, null, 2)}</pre>
+        </details>
+      )
+    } catch {
+      /* Earlier editions stored plain text. */
+    }
+  }
+  return <p>{text}</p>
+}
 function Event({ e, base }: { e: Stage; base: number }) {
   const isCall = !!e.service
   const result = isCall ? e.result : e.request
@@ -544,7 +572,7 @@ function Event({ e, base }: { e: Stage; base: number }) {
             {isCall
               ? e.nano === null
                 ? 'Unknown'
-                : (e.service === 'writing' ? '≈ ' : '') + dollars(e.nano)
+                : (detail.rates ? '≈ ' : '') + dollars(e.nano)
               : timing}
           </b>
           <small>{result?.duration != null ? elapsed(result.duration) : isCall ? timing : ''}</small>
@@ -561,7 +589,12 @@ function Event({ e, base }: { e: Stage; base: number }) {
             <p>
               {e.input ?? 'Unknown'} input tokens · {e.output ?? 'Unknown'} output tokens
               {detail.maxTokens
-                ? ' · ' + detail.maxTokens + ' token limit · temperature ' + detail.temperature
+                ? ' · ' +
+                  detail.maxTokens +
+                  ' token limit' +
+                  (detail.temperature != null
+                    ? ' · temperature ' + detail.temperature
+                    : ' · medium reasoning')
                 : ''}
             </p>
           </>
@@ -572,13 +605,13 @@ function Event({ e, base }: { e: Stage; base: number }) {
           </p>
         )}
         {detail.selected?.map((s, i) => (
-          <p key={i}>{s}</p>
+          <EvidenceText key={i} text={s} />
         ))}
         {e.result?.selected?.length ? (
           <details>
             <summary>Proposed content</summary>
             {e.result.selected.map((s, i) => (
-              <p key={i}>{s}</p>
+              <EvidenceText key={i} text={s} />
             ))}
           </details>
         ) : null}

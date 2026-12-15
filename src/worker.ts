@@ -1,4 +1,5 @@
 import { Trace } from './trace'
+import { describeStudio } from './studioAgent'
 import { admin } from './admin'
 import { compact, cursorHeader } from './snapshot'
 import {
@@ -245,7 +246,19 @@ function tableResponse(
     sourceTitle: setup.sourceTitle,
     redraft: !!setup.worldId,
     ...(setup.studio && { studio: true }),
-    ...(setup.job && { making: { step: setup.job.step, name: setup.job.proof?.name } }),
+    ...(setup.job && {
+      making: {
+        step: setup.job.step,
+        name: setup.job.proof?.name ?? setup.job.designer?.plan?.name,
+        progress: setup.job.designer
+          ? !setup.job.proof
+            ? describeStudio(setup.job.designer)
+            : setup.job.step === 6 && !setup.job.retakes
+              ? 'Inspecting paintings and selecting retakes'
+              : undefined
+          : undefined,
+      },
+    }),
     ...(online && room.stage === 'lobby' && { online }),
     view: view(room, user.id),
   }
@@ -331,6 +344,40 @@ async function seated(env: Env, req: Request, code: string, since: number, body?
   const table = restore(row)
   const cursor = req.headers.get(cursorHeader)
   if (body?.forge === true) {
+    if (table.setup.job && env.NEON_KEY && (table.setup.job.lease ?? 0) <= Date.now()) {
+      // The response stays open throughout a long inference. JSON permits
+      // whitespace before the value. Other seats observe the same lease.
+      const encoder = new TextEncoder()
+      let ticker: ReturnType<typeof setInterval>
+      const body = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          let closed = false
+          const send = (text: string) => {
+            if (!closed)
+              try {
+                controller.enqueue(encoder.encode(text))
+              } catch {
+                closed = true
+              }
+          }
+          send(' ')
+          ticker = setInterval(() => send(' '), 10000)
+          try {
+            await progress(env, table)
+            send('{"ok":true}')
+          } catch {
+            send('{"ok":false}')
+          } finally {
+            clearInterval(ticker)
+            if (!closed) controller.close()
+          }
+        },
+        cancel() {
+          clearInterval(ticker)
+        },
+      })
+      return new Response(body, { headers: { ...responseHeaders, 'content-type': 'application/json' } })
+    }
     if (table.setup.job) await progress(env, table)
     return json({ ok: true })
   }
@@ -708,7 +755,7 @@ async function progress(env: Env, table: Table) {
   const job = table.setup.job
   if (!job || (job.lease ?? 0) > Date.now()) return
   const room = table.room
-  job.lease = Date.now() + 130000
+  job.lease = Date.now() + (env.NEON_KEY ? 330000 : 130000)
   const claim = await env.DB.prepare(
     'UPDATE rooms SET setup=?, version=version+1, updated=? WHERE code=? AND version=?',
   )
@@ -804,7 +851,9 @@ export default {
     )
       .bind(Date.now() - 30000)
       .all<{ code: string }>()
-    for (const { code } of pending.results) await progress(env, await loadTable(env.DB, code))
+    await Promise.allSettled(
+      pending.results.map(async ({ code }) => progress(env, await loadTable(env.DB, code))),
+    )
   },
   async fetch(req: Request, env: Env): Promise<Response> {
     try {

@@ -1495,7 +1495,7 @@ function App() {
                   </button>
                   <small className="idea-hint">
                     {plan.studio
-                      ? 'The game master combines everyone’s ideas into 120 cards. New illustrations can take a few minutes. Library paintings fill any gaps.'
+                      ? 'The Game Master designs and playtests 120 cards from your ideas. Allow several minutes. Local editions and library art cover unavailable services.'
                       : 'Name a place, a cast of characters and what they do. Your ideas are shared at the table and may be used by AI.'}
                   </small>
                 </label>
