@@ -6,13 +6,21 @@ A draft-only fantasy card game for one to eight people. Built as a standalone pr
 
 ## First game
 
-1. Choose **Play solo** for a bot opponent, or **Play with friends** to host. Friends can follow the invite link or enter the six-character code. Use different browsers or devices for different people. Tabs share a session.
+1. Choose **Play solo** for a bot opponent, or **Play with friends** to host. Friends can scan the QR code, follow an invite link or paste a six-character code. Guests can choose a table name. Each person needs a separate browser profile or device. Tabs share a session.
 2. Add a theme, ask for a suggestion, or try **The Drowned Observatory**. Its five schools have a complete custom illustration set. At a fresh table everyone can add an idea and the host can fill seats with bots.
 3. On a new set, open **How this set was made** to see the ideas, factions and whether a model helped design the rule. In the gallery, use the type filter to find the creatures that react to it. Take one card at a time from three packs of 15. Hover, focus or tap again to inspect a card. Lock a pick to pass the pack. Open **Picks** for a gallery, list or mana curve and move cards between the deck and bench. These plans stay in this browser until you lock a deck. The server keeps every pick.
 4. Take 23 picks and 17 basic lands into a duel. A two-school deck with plenty of early creatures is a good start. Check the land suggestion and adjust it if you want to splash another school.
 5. Bring your rival from 20 life to zero. The opening hand has four spells and three lands, favoring an early play when possible. The first player skips the first draw. The other draws twice on their first turn. Play a free land each turn. Each colored symbol needs one matching land and a number accepts any school. Use the suggested payment or choose specific lands when that would preserve a different color. Spent lands refresh on your turn.
 6. Attacking taps a creature unless it has Vigilance. Tapped creatures cannot block until they untap. While defending, spend remaining mana on instants or pair a creature and an attacker in either order. Check the projected damage before confirming. Shield stops the next hit, so two shielded creatures can both survive a clash. **Log** records their shields breaking. Quick playback shows your casts immediately and groups combat. In a duel, press P or use the replay selector for Instant or Detailed playback. Tournaments use simultaneous elimination rounds with byes when needed.
 7. Open **My worlds** to browse the illustrated set, redraft the same cards, or remix one or two worlds. Select a world’s title during a game to search all 115 cards or filter by school, type and rarity. A redraft deals fresh packs. The menu also lets you return to unfinished tables.
+
+### Keeping a group together
+
+The lobby shows the roster and each idea. The host can add or remove a bot, pass the crown to a friend and start the draft. A lobby player is marked away after 40 seconds without a heartbeat. The host can free an away seat. If the host is away, another player can take over and release the old seat. Either player can rejoin before the first pack. After the draft starts, a connection loss never gives away a seat. Reopen the table in the same profile, or use **Resume game**. Save your guest account before changing devices.
+
+If you need to leave permanently, open **Game menu** and choose **Leave lobby** before play or **Hand seat to a bot** during play. This requires another human at the table. The bot keeps locked choices and finishes on your behalf. This cannot be undone. **Save and return to menu** keeps your seat and the other players wait for you.
+
+The lobby follows Parlor’s accessible QR invitation pattern using `qrcode.react` directly. Room authority, sign-in, heartbeats and durable tournament state live together in the Worker and D1.
 
 At new tables, announcing a spell commits mana and targets and gives the opponent a chance to respond with an instant. The latest spell resolves first. A cast yields priority to the opponent. After a spell resolves, the active player has first choice if there are more spells pending. Two passes resolve the next spell. A player with no legal instant automatically passes. Cast bonuses apply immediately, entry bonuses wait for resolution, and a spell whose target becomes illegal goes to the graveyard without changing targets. With **Undertow**, a common Tide freeze spell can instead counter a pending opposing spell whose cost is at most the number of Tide lands you control, including spent lands. Canceling a spell never refunds mana.
 
@@ -44,9 +52,10 @@ npm run typecheck
 npm test
 WILD_MAGIC_BALANCE=full npm test
 npm run playtest
+node --import tsx tests/friends.mts
 ```
 
-The tests include a real local Workers runtime with isolated migrated D1, parallel moves, account and session checks, private packs, full drafts and brackets, React component output, combat controls, card images and a statistical balance check. The long run covers 5,000 single-school duels each for first edition, second edition before responses, and second edition with responses. The playtest command uses two HTTP clients against the running service. It creates test accounts and rooms in whichever database you target. For a deliberate live test use `npm run playtest -- https://wildmagic.mistystep.io`. To play the full Observatory bracket with a guest and seven bots, use `node --import tsx tests/tournament.mts` with the same optional origin.
+The tests include a real local Workers runtime with isolated migrated D1, parallel moves, account and session checks, private packs, full drafts and brackets, React component output, combat controls, card images and a statistical balance check. The long run covers 5,000 single-school duels each for first edition, second edition before responses, and second edition with responses. The friends test uses eight isolated guest sessions with automated picks and legal plays, zero in-room bots and a shared champion assertion. It takes an optional origin. The playtest command uses two HTTP clients against the running service. It creates test accounts and rooms in whichever database you target. For a deliberate live test use `npm run playtest -- https://wildmagic.mistystep.io`. To play the full Observatory bracket with a guest and seven bots, use `node --import tsx tests/tournament.mts` with the same optional origin.
 
 ## World generation and costs
 
