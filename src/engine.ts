@@ -17,6 +17,12 @@ export type Player = { id: string; name: string }
 export type Action =
   | { type: 'idea'; idea: string }
   | { type: 'bot' }
+  | { type: 'removeBot'; id: string }
+  | { type: 'transfer'; id: string }
+  | { type: 'dismiss'; id: string }
+  | { type: 'claim' }
+  | { type: 'leave' }
+  | { type: 'handoff' }
   | { type: 'start' }
   | { type: 'pick'; index: number }
   | { type: 'deck'; indices: number[]; lands?: School[] }
@@ -25,6 +31,7 @@ export type Stage = 'lobby' | 'draft' | 'build' | 'battle' | 'complete'
 interface Seat extends Player {
   idea: string
   bot: boolean
+  handedOff?: boolean
   seq: number
   pool: string[]
   pack: string[]
@@ -102,8 +109,14 @@ function player(room: Room, id: string) {
 
 function addBot(room: Room) {
   if (room.players.length >= 8) throw Error('The table is full.')
-  const n = room.players.filter((p) => p.bot).length
-  room.players.push(seat({ id: 'bot' + (n + 1), name: BOT_NAMES[n] }, true))
+  let n = 1
+  while (room.players.some((p) => p.id === 'bot' + n)) n++
+  const base = BOT_NAMES[(n - 1) % BOT_NAMES.length]
+  let name = base
+  let suffix = 2
+  while (room.players.some((p) => p.name.toLowerCase() === name.toLowerCase()))
+    name = base + ' ' + suffix++
+  room.players.push(seat({ id: 'bot' + n, name }, true))
 }
 
 export function createRoom(
@@ -216,19 +229,25 @@ function draftOne(p: Seat, index: number) {
   p.picked = true
 }
 
+function botPick(room: Room, p: Seat) {
+  const { rule, mechanic } = room.world!
+  draftOne(
+    p,
+    draftChoice(cardsOf(room, p.pack), cardsOf(room, p.pool), rule, room.edition, mechanic),
+  )
+}
+
+function suggestedDeck(room: Room, pool: Card[]) {
+  const { rule, mechanic } = room.world!
+  return recommend(pool, rule, room.edition === 2 ? 23 : 20, mechanic)
+}
+
 function advanceDraft(room: Room) {
   const seats = room.players
   const size = room.edition === 2 ? 15 : 10
   if (room.pick === size && room.round === 3) {
     room.stage = 'build'
-    for (const p of seats)
-      if (p.bot)
-        p.deck = recommend(
-          cardsOf(room, p.pool),
-          room.world!.rule,
-          room.edition === 2 ? 23 : 20,
-          room.world!.mechanic,
-        )
+    for (const p of seats) if (p.bot) p.deck = suggestedDeck(room, cardsOf(room, p.pool))
     return
   }
   if (room.pick === 0 || room.pick === size) {
@@ -245,17 +264,7 @@ function advanceDraft(room: Room) {
   }
   for (const p of seats) {
     p.picked = false
-    if (p.bot)
-      draftOne(
-        p,
-        draftChoice(
-          cardsOf(room, p.pack),
-          cardsOf(room, p.pool),
-          room.world!.rule,
-          room.edition,
-          room.world!.mechanic,
-        ),
-      )
+    if (p.bot) botPick(room, p)
   }
 }
 
@@ -334,6 +343,13 @@ function runBots(room: Room, duel: Duel) {
   }
 }
 
+function advanceDuel(room: Room, duel: Duel, actor: Seat) {
+  const opposing = duel.sides.find((side) => side.id !== actor.id)!
+  player(room, opposing.id).seq++
+  runBots(room, duel)
+  advanceBracket(room)
+}
+
 function advanceBracket(room: Room) {
   const matches = room.bracket.filter((m) => m.round === room.round)
   for (const match of matches) {
@@ -355,15 +371,51 @@ function advanceBracket(room: Room) {
     )
 }
 
-function inLobby(room: Room, p: Seat, action: Action, world?: World) {
+function successor(room: Room, p: Seat) {
+  const next = room.players.find((other) => !other.bot && other.id !== p.id)
+  if (!next) throw Error('Keep at least one player at the table.')
+  return next
+}
+
+// Only the worker can supply these facts. Never read presence from the action.
+type Presence = { hostAway?: boolean; awayId?: string }
+
+function inLobby(room: Room, p: Seat, action: Action, world?: World, presence?: Presence) {
   if (action.type === 'idea') {
     if (typeof action.idea !== 'string' || action.idea.length > 160)
       throw Error('Ideas can be up to 160 characters.')
     p.idea = action.idea.trim()
     return
   }
-  if (room.host !== p.id) throw Error('Only the host can start or add a bot.')
+  if (action.type === 'leave') {
+    if (room.host === p.id) room.host = successor(room, p).id
+    room.players = room.players.filter((s) => s.id !== p.id)
+    return
+  }
+  if (action.type === 'claim') {
+    if (presence?.hostAway !== true || room.host === p.id) throw Error('The host is still here.')
+    room.players = room.players.filter((s) => s.id !== room.host)
+    room.host = p.id
+    return
+  }
+  if (room.host !== p.id) throw Error('Only the host can manage the table.')
   if (action.type === 'bot') return addBot(room)
+  if (action.type === 'removeBot' || action.type === 'dismiss') {
+    const target = player(room, action.id)
+    if (action.type === 'removeBot') {
+      if (!target.bot) throw Error('Only bots can be removed.')
+    } else if (target.bot || target.id === p.id || presence?.awayId !== target.id) {
+      throw Error('Choose a player who is away.')
+    }
+    room.players = room.players.filter((s) => s.id !== action.id)
+    return
+  }
+  if (action.type === 'transfer') {
+    const next = player(room, action.id)
+    if (next.bot || next.id === p.id) throw Error('Choose another player to host.')
+    room.host = next.id
+    return
+  }
   if (action.type !== 'start' || !world) throw Error('Choose a world first.')
   if (room.players.length < 2) throw Error('Invite a friend or add a bot.')
   room.world = world
@@ -371,10 +423,37 @@ function inLobby(room: Room, p: Seat, action: Action, world?: World) {
   advanceDraft(room)
 }
 
-export function act(room: Room, userId: string, action: Action, world?: World): Room {
+// Keep the same seat, deck and bracket identity. Only the controller changes.
+// A card or deck already locked by its owner is never replaced.
+function handoff(room: Room, p: Seat) {
+  if (p.eliminated) throw Error('Your match has already ended.')
+  const next = successor(room, p)
+  if (room.host === p.id) room.host = next.id
+  p.bot = p.handedOff = true
+  if (room.stage === 'draft') {
+    if (!p.picked) botPick(room, p)
+    if (room.players.every((s) => s.picked)) advanceDraft(room)
+  } else if (room.stage === 'build') {
+    if (!p.deck) submit(room, p, suggestedDeck(room, cardsOf(room, p.pool)))
+  } else {
+    const duel = latest(room, p.id)
+    // A player with a bye, or an early win, has no moves until the next round.
+    if (!duel || duel.winner || duel.priority !== p.id) return
+    advanceDuel(room, duel, p)
+  }
+}
+
+export function act(
+  room: Room,
+  userId: string,
+  action: Action,
+  world?: World,
+  presence?: Presence,
+): Room {
   const p = player(room, userId)
   if (p.bot || !action || typeof action.type !== 'string') throw Error('Invalid move.')
-  if (room.stage === 'lobby') inLobby(room, p, action, world)
+  if (room.stage === 'lobby') inLobby(room, p, action, world, presence)
+  else if (action.type === 'handoff' && room.stage !== 'complete') handoff(room, p)
   else if (room.stage === 'draft' && action.type === 'pick') {
     draftOne(p, action.index)
     if (room.players.every((s) => s.picked)) advanceDraft(room)
@@ -391,9 +470,7 @@ export function act(room: Room, userId: string, action: Action, world?: World): 
     const duel = latest(room, p.id)
     if (!duel || duel.winner) throw Error('There is no active duel for you.')
     fight(duel, p.id, action)
-    player(room, duel.sides.find((side) => side.id !== p.id)!.id).seq++
-    runBots(room, duel)
-    advanceBracket(room)
+    advanceDuel(room, duel, p)
   } else throw Error('That action is not available now.')
   p.seq++
   return room
@@ -401,7 +478,7 @@ export function act(room: Room, userId: string, action: Action, world?: World): 
 
 export function view(room: Room, userId: string): View {
   const p = player(room, userId)
-  if (p.bot) throw Error('Join this table first.')
+  if (p.bot && !p.handedOff) throw Error('Join this table first.')
   const { code, host, stage, world, round, pick, bracket, champion } = room
   const duel = latest(room, p.id)
   // The final action can advance two bot-filled rounds in the same transaction.
@@ -431,10 +508,7 @@ export function view(room: Room, userId: string): View {
       ready: stage === 'draft' ? picked : !!deck,
     })),
     pack: stage === 'draft' && !p.picked ? cardsOf(room, p.pack) : [],
-    recommended:
-      stage === 'build'
-        ? (p.deck ?? recommend(pool, world!.rule, room.edition === 2 ? 23 : 20, world!.mechanic))
-        : [],
+    recommended: stage === 'build' ? (p.deck ?? suggestedDeck(room, pool)) : [],
     battle: duel ? duelView(duel, p.id) : null,
     ...(previous ? { previousBattle: duelView(previous, p.id) } : {}),
   }
