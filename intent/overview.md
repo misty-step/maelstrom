@@ -43,3 +43,9 @@ Every distinct card in a set has a distinct illustration. Favor relevant scenes 
 ## Playing with friends
 
 Let a guest choose a recognizable table name and enter by code or invite link, then return to the same seat after a refresh. Preserve account names and saved progress. At the table, distinguish a connected player from someone who has stepped away. The host can remove bots and pass hosting before play. A waiting group can recover when the host disconnects. A player can leave a lobby, or deliberately hand an active seat to a bot so friends can finish. A short interruption never forfeits a game. Keep other players’ hands, packs and deck lists private. A stale tab, a late poll and a lost response must never double a move or roll back a table. Keep every existing save playable.
+
+## Design study · A different draft night
+
+Explore a new set as a network of competing decks. Let a player recognize what each school wants, find several uses for a common and discover a different reason to pick it in another deck. Every new set should have its own card designs, interactions, story and newly commissioned paintings specific to each individual design. Separate a card’s rules from its art. Archive a finished set intact. A new draft night should default to a fresh design. A deliberate redraft remains available.
+
+The Thirteenth Bell is a standalone design study. Its draft table, proposed rules and one-time art budget leave existing games, generation, billing and player accounts untouched.
