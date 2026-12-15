@@ -73,6 +73,7 @@ export type Beat =
       n: number
       targets: string[]
       payment?: Spend
+      balance?: { ready: number; total: number }
     }
   | { kind: 'attack'; ids: string[] }
   | { kind: 'block'; pairs: string[][] }

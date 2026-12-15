@@ -161,9 +161,19 @@ export function HandState({ f, b, ready }: { f: Face; b: Board; ready: boolean }
   )
 }
 
-function Counter({ Icon, count, label }: { Icon: LucideIcon; count: number; label: string }) {
+function Counter({
+  Icon,
+  count,
+  label,
+  id,
+}: {
+  Icon: LucideIcon
+  count: number
+  label: string
+  id: string
+}) {
   return (
-    <span title={count + ' ' + label} aria-label={count + ' ' + label}>
+    <span data-piece={id} title={count + ' ' + label} aria-label={count + ' ' + label}>
       <Icon size={15} />
       {count}
     </span>
@@ -218,8 +228,8 @@ export function Seat({
       <div className="player-sign">
         <strong>{own ? 'You' : b.name}</strong>
         <div>
-          <Counter Icon={SquareStack} count={b.hand} label="in hand" />
-          <Counter Icon={Layers} count={b.library} label="left in deck" />
+          <Counter id={'grip-' + b.id} Icon={SquareStack} count={b.hand} label="in hand" />
+          <Counter id={'deck-' + b.id} Icon={Layers} count={b.library} label="left in deck" />
         </div>
       </div>
       <div className={'bank ' + (paying?.hours ? 'using ' : '')}>
@@ -313,9 +323,9 @@ export function Seat({
           )}
         </div>
       </div>
-      <button className="grave" onClick={zone} title="Graveyard and exile" data-piece={'grave-' + b.id}>
-        <Counter Icon={Skull} count={b.grave.length} label="in graveyard" />
-        <Counter Icon={Orbit} count={b.exile.length} label="in exile" />
+      <button className="grave" onClick={zone} title="Graveyard and exile">
+        <Counter id={'grave-' + b.id} Icon={Skull} count={b.grave.length} label="in graveyard" />
+        <Counter id={'exile-' + b.id} Icon={Orbit} count={b.exile.length} label="in exile" />
       </button>
     </section>
   )

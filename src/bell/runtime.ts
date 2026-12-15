@@ -64,6 +64,17 @@ export class Game {
     ].includes(this.d.phase)
   }
   record(beat: Beat) {
+    if ('payment' in beat && beat.payment && (beat.payment.taps.length || beat.payment.hours)) {
+      // The next turn can refresh these same sources before the client sees a
+      // new board. Snapshot the meter while this specific payment is current.
+      const p = this.side(beat.seat)
+      const sources = p.field.filter((u) => basic(u) || u.n === 62)
+      const { taps } = beat.payment
+      beat.balance = {
+        ready: p.mana + sources.filter((u) => !u.tapped && !taps.includes(u.id)).length,
+        total: p.mana + sources.length,
+      }
+    }
     const moments = (this.d.moments ??= [])
     moments.push({ ...beat, seq: (moments.at(-1)?.seq ?? 0) + 1 })
     if (moments.length > 48) moments.shift()

@@ -404,6 +404,7 @@ test('Public playback follows the real payment, preserves mana previews and hide
   const cast = foe.moments.find((m) => m.kind === 'cast')
   assert.ok(cast?.kind === 'cast' && cast.payment)
   assert.deepEqual(cast.payment, plan)
+  assert.deepEqual(cast.balance, { ready: 0, total: 1 })
   assert.deepEqual(
     foe.moments.map((e) => e.kind),
     ['enter', 'cast', 'enter', 'turn', 'draw', 'draw'],

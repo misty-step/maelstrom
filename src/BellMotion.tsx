@@ -387,7 +387,7 @@ function play(
     const local = 'seat' in e && e.seat === d.me.id
     const seat = 'seat' in e ? point(e.seat) : center
     const bank = 'seat' in e ? point('bank-' + e.seat) : center
-    const hand = local ? point('hand') : seat
+    const hand = local ? point('hand') : 'seat' in e ? point('grip-' + e.seat) : seat
     switch (e.kind) {
       case 'turn':
         cue('turn', seat, at)
@@ -396,10 +396,26 @@ function play(
           if (!f.tapped && [...old.me.field, ...old.foe.field].some((u) => u.id === f.id && u.tapped))
             pulse(point(f.id), hues[f.card.school], at)
         break
-      case 'draw':
-        cue('draw', seat, at)
-        if (!local) pulse(seat, ice, at, '+1')
+      case 'draw': {
+        const deck = point('deck-' + e.seat)
+        const grip = point('grip-' + e.seat)
+        cue('draw', deck, at)
+        if (animated && !local) {
+          const back = effect('back', deck, ice)
+          animate(
+            back,
+            [
+              { opacity: 0, transform: 'scale(.35) rotate(12deg)' },
+              { opacity: 1, offset: 0.24 },
+              { opacity: 1, transform: 'translate(-18px,29px) scale(1.1) rotate(-11deg)', offset: 0.55 },
+              { opacity: 0, transform: 'translate(' + (grip.x - deck.x) + 'px,0px) scale(.35)' },
+            ],
+            at,
+            580,
+          )
+        }
         break
+      }
       case 'enter': {
         const c = cards.get(e.n)!
         const p = now.get(e.id) ?? (c.art === 23 ? bank : center)
@@ -428,7 +444,28 @@ function play(
         if (paying) {
           cue('surge', bank, at)
           const payment = e.payment!
-          pulse(bank, amber, at, '−' + (payment.taps.length + payment.hours))
+          pulse(bank, amber, at)
+          if (animated && e.balance) {
+            const next = schedule.find(
+              (b) =>
+                b.at > at &&
+                'seat' in b.e &&
+                b.e.seat === e.seat &&
+                (b.e.kind === 'turn' ||
+                  b.e.kind === 'bank' ||
+                  'payment' in b.e ||
+                  (b.e.kind === 'enter' && cards.get(b.e.n)?.art === 23)),
+            )
+            const ms = next ? Math.max(320, next.at - at) : 730
+            const balance = effect('balance', bank, amber, e.balance.ready + '/' + e.balance.total)
+            balance.style.width = bank.w + 'px'
+            animate(
+              balance,
+              [{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.91 }, { opacity: 0 }],
+              at,
+              ms / speed,
+            )
+          }
           if (payment.hours) trail(before.get('hours-' + e.seat) ?? bank, stage, amber, at)
           for (const id of payment.taps) {
             const u = point(id)
@@ -519,7 +556,12 @@ function play(
           break
         }
         cue(e.how === 'return' ? 'draw' : 'fall', p, at)
-        move(c, p, e.how === 'return' ? hand : point('grave-' + e.seat), at + 80)
+        move(
+          c,
+          p,
+          e.how === 'return' ? hand : point((e.how === 'exile' ? 'exile-' : 'grave-') + e.seat),
+          at + 80,
+        )
         break
       }
     }
