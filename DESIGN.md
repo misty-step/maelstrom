@@ -47,8 +47,8 @@ Use the existing private generation timeline to show the model, creative decisio
 
 ## Hosting
 
-Put a masked key form, provider allowance and private per-set costs in the account menu. At the moment of generation let the host choose between a local draft and a clearly priced provider commission. Keep setup and cost details out of guests’ views.
+Lead with the free curated editions. Let a signed-in host buy a $15 custom set once and explicitly use it for solo or multiplayer play. Show price, generation status and the remaining credit without disclosing internal costs. Keep provider balances in the operator ledger.
 
 ## Maelstrom identity
 
-Use a single gold Maelstrom wordmark. Lead with full-bleed painting, an inset vertical price rail, a crest for combat stats at the upper edge and centered titling over the ink wash. Use five distinct geometric glyphs for Ember, Tide, Bloom, Dusk and Dawn. Use Flux, Exhaust, Ready, Reaction, Ritual, Discard, Void and Deck in play, teaching and generated prose. Separate the host’s one-time price, their own key balance and the free draft choice. Show the outcome of returning from checkout.
+Use a single gold Maelstrom wordmark. Lead with full-bleed painting, an inset vertical price rail, a crest for combat stats at the upper edge and centered titling over the ink wash. Use five distinct geometric glyphs for Ember, Tide, Bloom, Dusk and Dawn. Use Flux, Exhaust, Ready, Reaction, Ritual, Discard, Void and Deck in play, teaching and generated prose. Separate the host’s one-time price, any available purchase and the free draft choice. Show the outcome of returning from checkout.
