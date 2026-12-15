@@ -71,24 +71,37 @@ export function declare(g: Game, p: Side): Move[] {
   } else {
     const group = attackers(g)
     const options = p.field.filter((b) => g.card(b).kind === 'creature' && !b.tapped && !b.noBlock)
-    const chosen = (id: string) => picks.filter(([, a]) => a === id)
-    const incoming = group.filter((a) => !chosen(a.id).length).reduce((n, u) => n + g.power(u), 0)
-    const invalid = group.filter((a) => g.has(a, 'Menace') && chosen(a.id).length === 1)
+    // A token army can yield hundreds of legal pairs. Index the selected
+    // edges once. Counting every potential partner again inside each pair
+    // would waste an entire extra pass over the battlefield per choice.
+    const assigned = new Map<string, Map<string, number>>()
+    const counts = new Map<string, number>()
+    for (const [i, [x, y]] of picks.entries()) {
+      const links = assigned.get(x) ?? new Map<string, number>()
+      links.set(y, i)
+      assigned.set(x, links)
+      counts.set(y, (counts.get(y) ?? 0) + 1)
+    }
+    const free = (u: Unit) =>
+      (assigned.get(u.id)?.size ?? 0) < (u.n === 52 && !g.card(u).script && u.counters > 0 ? 2 : 1)
+    const incoming = group.filter((a) => !counts.has(a.id)).reduce((n, u) => n + g.power(u), 0)
+    const invalid = new Set(group.filter((a) => g.has(a, 'Menace') && counts.get(a.id) === 1))
+    const needsPartner = new Set(
+      group.filter((a) => {
+        if (!g.has(a, 'Menace') || counts.has(a.id)) return false
+        let n = 0
+        for (const b of options) if (free(b) && canBlock(g, b, a) && ++n === 2) return false
+        return true
+      }),
+    )
     for (const b of options)
       for (const a of group) {
-        const i = picks.findIndex(([x, y]) => x === b.id && y === a.id)
-        const cap = (u: Unit) => (u.n === 52 && !g.card(u).script && u.counters > 0 ? 2 : 1)
-        const free = (u: Unit) => picks.filter(([x]) => x === u.id).length < cap(u)
+        const i = assigned.get(b.id)?.get(a.id) ?? -1
         if (i < 0 && (!free(b) || !canBlock(g, b, a))) continue
-        const n = chosen(a.id).length
+        const n = counts.get(a.id) ?? 0
         const need = g.has(a, 'Menace') ? 2 : 1
-        const enough =
-          options.filter((u) => free(u) && canBlock(g, u, a) && !chosen(a.id).some(([x]) => x === u.id))
-            .length +
-            n >=
-          need
-        let score = !enough || n >= need ? -4 : incoming >= p.life ? 4 : favorable(g, b, a)
-        if (invalid.length) score = invalid.includes(a) ? 8 : -5
+        let score = needsPartner.has(a) || n >= need ? -4 : incoming >= p.life ? 4 : favorable(g, b, a)
+        if (invalid.size) score = invalid.has(a) ? 8 : -5
         moves.push({
           kind: 'block',
           label: (i < 0 ? 'Block ' : 'Leave ') + g.card(a).name + ' with ' + g.card(b).name,
@@ -98,7 +111,7 @@ export function declare(g: Game, p: Side): Move[] {
           go: toggle([b.id, a.id], i),
         })
       }
-    if (!invalid.length)
+    if (!invalid.size)
       moves.push({
         kind: 'pass',
         label: picks.length ? 'Lock blocks' : 'Take the attack',

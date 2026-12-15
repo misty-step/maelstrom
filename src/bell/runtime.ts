@@ -69,7 +69,7 @@ export class Game {
       // The next turn can refresh these same sources before the client sees a
       // new board. Snapshot the meter while this specific payment is current.
       const p = this.side(beat.seat)
-      const sources = p.field.filter((u) => basic(u) || (u.n === 62 && !this.card(u).script))
+      const sources = p.field.filter((u) => basic(u) || this.prism(u))
       const { taps } = beat.payment
       beat.balance = {
         ready: p.mana + sources.filter((u) => !u.tapped && !taps.includes(u.id)).length,
@@ -89,14 +89,17 @@ export class Game {
     this.d.log.push(msg)
     if (this.d.log.length > 28) this.d.log.shift()
   }
+  private prism(u: Unit) {
+    return u.n === 62 && !this.card(u).script
+  }
   power(u: Unit) {
     return this.card(u).power + u.counters + u.dp
   }
   health(u: Unit) {
     let value = this.card(u).health + u.counters + u.dh
-    if (this.card(u).kind === 'creature' && this.power(u) <= 2)
+    if (!this.cards.get(114)?.script && this.card(u).kind === 'creature' && this.power(u) <= 2)
       for (const marshal of this.controller(u).field)
-        if (marshal.n === 114 && !this.card(marshal).script && marshal.id !== u.id) value++
+        if (marshal.n === 114 && marshal.id !== u.id) value++
     return value
   }
   has(u: Unit, k: string) {
@@ -106,7 +109,8 @@ export class Game {
       this.card(u).keyword === k ||
       (k === 'Vigilance' &&
         u.counters > 0 &&
-        this.controller(u).field.some((r) => r.n === 116 && !this.card(r).script && r.id !== u.id))
+        !this.cards.get(116)?.script &&
+        this.controller(u).field.some((r) => r.n === 116 && r.id !== u.id))
     )
   }
   find(id: string): Ref | undefined {
@@ -255,10 +259,10 @@ export class Game {
   }
 
   /** A single simultaneous damage batch. Shield prevents the entire packet. */
-  batch(hits: { target: string; amount: number; source?: Ref }[], combat = false) {
+  batch(hits: { target: string; amount: number; source?: Ref; controller?: Side }[], combat = false) {
     const shielded = new Set<string>()
     const connected = new Map<string, Unit[]>()
-    for (const { target, amount, source } of hits) {
+    for (const { target, amount, source, controller } of hits) {
       if (amount <= 0) continue
       const u = this.unit(target)
       const player = this.side(target)
@@ -293,16 +297,24 @@ export class Game {
           group.push(attacker)
           connected.set(p.id, group)
         }
+      } else if (source && controller) {
+        // A death trigger or an ability that outlived its source still deals
+        // damage with that card's printed traits. Use its triggering seat.
+        const keys = this.card(source).script?.keywords
+        if (u && keys?.includes('Venom')) u.venom = true
+        if (keys?.includes('Lifesteal')) this.gain(controller, n)
       }
     }
     for (const [id, units] of connected) this.emit({ kind: 'damage', p: this.side(id), units })
   }
-  damage(target: string, n: number, source?: Ref) {
-    this.batch([{ target, amount: n, source }])
+  damage(target: string, n: number, source?: Ref, controller?: Side) {
+    this.batch([{ target, amount: n, source, controller }])
   }
 
-  trigger(p: Side, source: Ref, opts: Option[]) {
-    if (opts.length) this.d.pending.push({ controller: p.id, source: ref(source), opts })
+  trigger(p: Side, source: Ref, opts: Option[], scriptIndex?: number) {
+    if (scriptIndex !== undefined)
+      this.d.pending.push({ controller: p.id, source: ref(source), opts, scriptIndex })
+    else if (opts.length) this.d.pending.push({ controller: p.id, source: ref(source), opts })
   }
   emit(e: Event) {
     const { p, kind, units } = e
@@ -395,8 +407,8 @@ export class Game {
     const groups = new Map<string, Unit[]>()
     let mana = p.mana
     for (const u of p.field)
-      if (!u.tapped && (basic(u) || (u.n === 62 && !this.card(u).script))) {
-        const school = u.n === 62 ? 'Prism' : this.card(u).school
+      if (!u.tapped && (basic(u) || this.prism(u))) {
+        const school = this.prism(u) ? 'Prism' : this.card(u).school
         const group = groups.get(school) ?? []
         group.push(u)
         groups.set(school, group)
@@ -418,7 +430,7 @@ export class Game {
         const paid = new Map<string, number>()
         for (const id of taps) {
           const u = this.unit(id)!
-          const key = u.n === 62 ? 'Prism' : this.card(u).school
+          const key = this.prism(u) ? 'Prism' : this.card(u).school
           paid.set(key, (paid.get(key) ?? 0) + 1)
         }
         const label = [

@@ -3,6 +3,7 @@ import { basic, ref, type Payment } from './runtime'
 import type { BellDuel, Item, Move, Option, Phase, Ref, Side, Unit } from './model'
 import { abilities, ambush, casts, discount } from './effects'
 import { assign, beginDamage, declare } from './combat'
+import { prepareScriptTriggers } from './script'
 import { legendary } from '../edition'
 
 function startTurn(g: Game, p: Side) {
@@ -494,6 +495,7 @@ export function settle(g: Game) {
     // Simultaneous deaths can remove a source of extra toughness. Wait for
     // all resulting deaths before presenting recipients for triggered gifts.
     if (d.pending.length) {
+      prepareScriptTriggers(g)
       for (const group of d.pending)
         group.opts = group.opts.filter(
           (o) =>

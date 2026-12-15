@@ -125,6 +125,9 @@ export interface Event {
 }
 
 export interface Group {
+  // Scripted targets become legal at stack placement, after the current
+  // resolution and any simultaneous deaths have finished.
+  scriptIndex?: number
   controller: string
   source: Ref
   opts: Option[]

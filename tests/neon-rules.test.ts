@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { bellWorld } from '../src/bellSet'
 import { beginBell, bellView, fightBell, type Play } from '../src/bell'
 import { Game } from '../src/bell/runtime'
-import { applyScript } from '../src/bell/script'
+import { decision, settle } from '../src/bell/turn'
+import { applyScript, prepareScriptTriggers } from '../src/bell/script'
 import { abilities, ambush, casts, discount } from '../src/bell/effects'
 import type { Item, Option, Side } from '../src/bell/model'
 
@@ -52,6 +53,7 @@ function table() {
     let n = 0
     while (d.stack.length || d.pending.length) {
       assert.ok(n++ < 50)
+      prepareScriptTriggers(g)
       const group = d.pending[0]
       if (group) g.queue(group, group.opts.find(pick) ?? group.opts[0])
       else g.finish(d.stack.pop()!)
@@ -269,4 +271,107 @@ test('Invalid scripts cannot mutate an authored print, invent actions, or use pr
     assert.deepEqual(c, before)
   }
   for (const n of [25, 125, 126, 127, 128]) assert.throws(() => applyScript(g.card(n), 'Flying', world))
+})
+
+test('When a single action creates multiple tokens, the trigger can target the last arrival', () => {
+  const { card, g, p, d, unit, spell, act } = table()
+  card(49, 'ally:grow2', 'Artifact')
+  unit(49)
+  spell('summon2')
+  const tokens = p.field.filter((u) => u.n === 127)
+  settle(g)
+  assert.equal(d.pending.length, 1)
+  const choices = decision(g)
+  assert.equal(choices.length, 2)
+  assert.notEqual(choices[0].label, choices[1].label)
+  act((m) => m.targets?.[0] === tokens[1].id)
+  assert.equal(tokens[0].counters, 0)
+  assert.equal(tokens[1].counters, 2)
+})
+
+test('Damage after a death uses the printed Venom and Lifesteal of the source unless prevented', () => {
+  const { card, g, p, q, unit, resolve } = table()
+  card(1, 'Venom;Lifesteal;die:wound')
+  card(2, 'Shield')
+  const victim = unit(2, q)
+  g.remove([unit(1)], 'die')
+  resolve()
+  assert.equal(victim.damage, 0)
+  assert.equal(victim.venom, undefined)
+  assert.equal(p.life, 20)
+  g.remove([unit(1)], 'die')
+  resolve()
+  assert.equal(victim.damage, 1)
+  assert.equal(victim.venom, true)
+  assert.equal(p.life, 21)
+  settle(g)
+  assert.equal(g.unit(victim.id), undefined)
+})
+
+test('Freeze works on an already tapped creature for precisely its next refresh', () => {
+  const { g, d, q, unit, card, spell, ref } = table()
+  card(62, 'Haste;tap1:draw')
+  const creature = unit(62, q)
+  creature.tapped = true
+  spell('freeze')
+  assert.ok(creature.freeze && creature.tapped)
+  assert.deepEqual(abilities(g, q, creature), [])
+  const end = () => {
+    d.phase = 'End step'
+    d.priority = d.active
+    d.passed = false
+    settle(g)
+  }
+  end()
+  assert.equal(d.turn, 4)
+  assert.equal(creature.freeze, false)
+  assert.equal(creature.tapped, true)
+  assert.deepEqual(abilities(g, q, creature), [])
+  end()
+  end()
+  assert.equal(d.turn, 6)
+  assert.equal(creature.tapped, false)
+  assert.equal(g.canPay(q, 1), false)
+  assert.ok(abilities(g, q, creature).length)
+  q.hand.push(ref(1, q))
+  assert.ok(!decision(g).some((m) => m.kind === 'activate' || m.kind === 'cast'))
+})
+
+test('Cascading token production is limited to one activation per listener and timing each turn', () => {
+  const { g, p, unit, card, resolve } = table()
+  card(22, 'ally:summon4;bottle:bottle4')
+  for (let i = 0; i < 20; i++) unit(22)
+  g.token(p, 127)
+  g.bottle(p, 1)
+  resolve()
+  for (const n of [126, 127]) assert.equal(p.field.filter((u) => u.n === n).length, 81)
+  assert.equal(g.d.pending.length, 0)
+})
+
+test('Large block menus preserve Menace commitments and suppress legacy extra blocks and power limits', () => {
+  const { d, p, q, unit, card, g } = table()
+  card(1, 'Menace')
+  card(52, 'Reach')
+  card(63, 'Reach')
+  const group = Array.from({ length: 30 }, () => unit(1, p))
+  for (const a of group) a.attack = true
+  const defenders = Array.from({ length: 30 }, (_, i) => unit(i % 2 === 0 ? 52 : 63, q))
+  defenders[0].counters = 1
+  d.phase = 'Blockers'
+  d.selecting = []
+  d.priority = q.id
+  const list = decision(g)
+  assert.equal(list.length, 901)
+  list[0].go()
+  const again = decision(g)
+  assert.equal(again.filter((m) => m.source === defenders[0].id).length, 1)
+  assert.equal(
+    again.some((m) => m.kind === 'pass'),
+    false,
+  )
+  again.find((m) => m.source === defenders[1].id && m.targets?.includes(group[0].id))!.go()
+  assert.equal(
+    decision(g).some((m) => m.kind === 'pass'),
+    true,
+  )
 })

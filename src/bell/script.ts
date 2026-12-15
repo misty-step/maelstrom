@@ -92,12 +92,12 @@ const actions = {
   burn: {
     target: 'either',
     text: (n) => 'deal ' + n + ' damage to target opponent or creature they control',
-    run: (g, p, n, id, i) => g.damage(id, n, i.source),
+    run: (g, p, n, id, i) => g.damage(id, n, i.source, p),
   },
   wound: {
     target: 'enemy',
     text: (n) => 'deal ' + n + ' damage to ' + enemy,
-    run: (g, p, n, id, i) => g.damage(id, n, i.source),
+    run: (g, p, n, id, i) => g.damage(id, n, i.source, p),
   },
   grow: {
     target: 'ally',
@@ -117,7 +117,7 @@ const actions = {
   freeze: {
     target: 'enemy',
     single: true,
-    text: () => 'tap ' + enemy + '. It skips its next untap',
+    text: () => 'tap ' + enemy + ' and prevent it from untapping during that player’s next untap step',
     run(g, p, n, id) {
       const u = g.unit(id)!
       u.freeze = u.tapped = true
@@ -337,8 +337,17 @@ export function scriptTriggers(g: Game, p: Side, u: Unit, e: Event, s: Script) {
       if (u.used.includes(when)) return
       u.used.push(when)
     }
-    g.trigger(p, u, options(g, p, s, i))
+    g.trigger(p, u, [], i)
   })
+}
+// Activate neither trigger nor cost again. Resolve the set of targets only
+// after the rest of the action (e.g. making a second token) has completed.
+export function prepareScriptTriggers(g: Game) {
+  for (const group of g.d.pending) {
+    if (group.scriptIndex === undefined) continue
+    group.opts = options(g, g.side(group.controller), g.card(group.source).script!, group.scriptIndex)
+    delete group.scriptIndex
+  }
 }
 export function scriptResolve(g: Game, item: Item, s: Script) {
   const branch = s.rules[Number(item.data?.[0])]?.modes[Number(item.data?.[1])]
