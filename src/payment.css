@@ -1,0 +1,70 @@
+.wm-payment {
+  margin-block: 8px -8px;
+  scroll-margin-block-end: 100px; /* Leave space for the sticky cast button on phones. */
+  color: var(--muted);
+  font-size: 0.92rem;
+  text-align: center;
+}
+.wm-payment b {
+  color: var(--ivory);
+}
+.wm-payment button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.wm-pay-toggle {
+  padding-inline: 12px;
+  color: var(--gold);
+}
+.wm-pay-toggle:enabled:hover {
+  color: var(--ivory);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.wm-pay-sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(101px, 1fr));
+  gap: 7px;
+  margin-block: 9px;
+}
+.wm-pay-sources button {
+  border: 1px solid #637274;
+  background: var(--ink);
+  border-radius: 6px;
+  color: var(--ivory);
+  font-weight: 500;
+}
+.wm-pay-sources button[aria-pressed='false'] svg:last-child {
+  visibility: hidden;
+}
+.wm-pay-sources button[aria-pressed='true'] {
+  border-color: var(--gold);
+  background: #303029;
+  color: var(--gold);
+}
+.wm-pay-sources button:enabled:hover {
+  border-color: var(--ivory);
+}
+.wm-payment:has(+ .wm-spell-modes) {
+  scroll-margin-block-end: 156px;
+}
+.wm-spell-modes {
+  position: sticky;
+  bottom: 8px;
+  z-index: 4;
+  display: grid;
+  gap: 9px;
+  background: #081a23;
+}
+.modal-box .wm-spell-modes .btn {
+  white-space: normal;
+  text-align: center;
+  padding-inline: 12px;
+}
+.modal-box .wm-spell-modes .btn.wm-play {
+  margin: 0;
+  position: static;
+}

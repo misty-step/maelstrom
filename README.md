@@ -1,34 +1,34 @@
 # Wild Magic
 
-A limited Magic: The Gathering game with original, generated cards. Draft a new world with friends or a bot, build a forty-card deck, and duel under real Magic rules.
+[Play Wild Magic](https://wildmagic.mistystep.io) · [Product intent](intent/overview.md) · [Art direction](DESIGN.md)
 
-[Product intent](intent/overview.md) · [Design](DESIGN.md) · [Rules coverage](docs/RULES.md) · [Play](https://wildmagic.mistystep.io)
+A draft-only fantasy card game for one to eight people. Built as a standalone project with a React and TypeScript client, one Cloudflare Worker and a D1 database. There is no collection or paid economy.
 
-## The game
+## First game
 
-Wild Magic is a booster-draft game. Every world is an original set:
+1. Choose **Play solo** for a bot opponent, or **Play with friends** to host. Friends can follow the invite link or enter the six-character code. Use different browsers or devices for different people. Tabs share a session.
+2. Add a theme, ask for a suggestion, or try **The Drowned Observatory**. Its five schools have a complete custom illustration set. At a fresh table everyone can add an idea and the host can fill seats with bots.
+3. On a new set, open **How this set was made** to see the ideas, factions and whether a model helped design the rule. In the gallery, use the type filter to find the creatures that react to it. Take one card at a time from three packs of 15. Hover, focus or tap again to inspect a card. Lock a pick to pass the pack. Open **Picks** for a gallery, list or mana curve and move cards between the deck and bench. These plans stay in this browser until you lock a deck. The server keeps every pick.
+4. Take 23 picks and 17 basic lands into a duel. A two-school deck with plenty of early creatures is a good start. Check the land suggestion and adjust it if you want to splash another school.
+5. Bring your rival from 20 life to zero. The opening hand has four spells and three lands, favoring an early play when possible. The first player skips the first draw. The other draws twice on their first turn. Play a free land each turn. Each colored symbol needs one matching land and a number accepts any school. Use the suggested payment or choose specific lands when that would preserve a different color. Spent lands refresh on your turn.
+6. Attacking taps a creature unless it has Vigilance. Tapped creatures cannot block until they untap. While defending, spend remaining mana on instants or pair a creature and an attacker in either order. Check the projected damage before confirming. Shield stops the next hit, so two shielded creatures can both survive a clash. **Log** records their shields breaking. Quick playback shows your casts immediately and groups combat. In a duel, press P or use the replay selector for Instant or Detailed playback. Tournaments use simultaneous elimination rounds with byes when needed.
+7. Open **My worlds** to browse the illustrated set, redraft the same cards, or remix one or two worlds. Select a world’s title during a game to search all 115 cards or filter by school, type and rarity. A redraft deals fresh packs. The menu also lets you return to unfinished tables.
 
-- Five colors: White, Blue, Black, Red and Green.
-- Authentic card anatomy, mana costs, card types, rarities and set symbols.
-- Evergreen keywords such as flying, reach, trample, first strike, double strike, deathtouch, lifelink, vigilance, haste, menace, prowess, flash, ward and hexproof.
-- Returning mechanics such as cycling, kicker, flashback, scry, surveil, treasure and fight.
-- One or two new set mechanics invented by the forge and compiled by the engine.
-- Ten two-color draft archetypes, gold signpost uncommons, colorless artifacts and nonbasic lands.
-- Original names, rules text, flavor and illustrations. No Wizards card data, names or art.
+At new tables, announcing a spell commits mana and targets and gives the opponent a chance to respond with an instant. The latest spell resolves first. A cast yields priority to the opponent. After a spell resolves, the active player has first choice if there are more spells pending. Two passes resolve the next spell. A player with no legal instant automatically passes. Cast bonuses apply immediately, entry bonuses wait for resolution, and a spell whose target becomes illegal goes to the graveyard without changing targets. With **Undertow**, a common Tide freeze spell can instead counter a pending opposing spell whose cost is at most the number of Tide lands you control, including spent lands. Canceling a spell never refunds mana.
 
-The rules engine uses colored mana, lands, the stack, priority, responses, the full combat sequence, state-based actions, triggered and activated abilities, counters and continuous effects. It is kitchen-table-complete first. The card and ability model is structured so planeswalkers, layers and replacement effects can be added without a rewrite.
+Both players can cast instants after blocks lock and before damage. A blocked attacker stays blocked when its blocker falls or freezes. Trample still gets through. New tables offer a second main phase if you attack and still have a legal play after combat. You can cast another spell or play your land for the turn. You keep the same mana and cannot attack twice. Older tables retain their original casting and combat timing.
 
-## Play
+Each artifact draws one card on entry and gives the first creature you cast each turn a permanent +1/+1. Cast the artifact first. A creature cast before it entered still counts as your first creature that turn. The hand and cast preview show the available bonus, including extra copies.
 
-1. Choose **Play solo** for a bot opponent, or **Host with friends** and share the six-character code. Up to eight players. Each player can add one idea for the world.
-2. The forge writes a new set around the table's ideas. Open **Library** to inspect every card, faction and mechanic.
-3. Draft three packs of fifteen. Pick one card and pass the pack. Aim for about fifteen creatures and two colors. The deck builder suggests twenty-three cards and seventeen basic lands; adjust either before you lock.
-4. Bring your opponent from twenty life to zero. Play lands for colored mana, cast spells at the right time, answer an opponent's spell with an instant, attack, block and use the stack. Your opponent uses the same rules.
-5. Redraft a saved world or start a new one from your library. A redraft keeps the exact cards, art and mechanic.
+A redraft opens a new table with the current combat rules and the exact saved cards, art and world mechanic. An unfinished first-edition table keeps three ten-card packs, twenty-card decks, automatic mana and 18 life.
+
+Use arrows and Enter to draft, I to inspect and P to plan. In a duel, use H for your hand, A for all ready attackers and L for the log. Sound begins after a gesture. Use the speaker button to mute it. The game respects reduced motion independently.
+
+Use **Save progress** to turn a guest into an account before changing devices or clearing cookies. Signing in to an existing identity replaces a guest session. Choose a player name and a password of 8–128 characters. Open your account to generate and store a recovery code. A reset consumes it and signs out other devices. There is no email reset. Guest access depends on the 30-day session cookie.
 
 ## Local development
 
-Use Node 26 and npm. From the project directory run:
+Use Node 26 and npm. From the project directory run
 
 ```sh
 npm ci
@@ -37,43 +37,32 @@ npm run build
 npm start
 ```
 
-Open http://127.0.0.1:8787. For UI development, run `npm run dev` in a second terminal with the Worker still running. Vite proxies API requests to port 8787.
+Open http://127.0.0.1:8787. For UI development, run `npm run dev` in a second terminal with the Worker still running. Vite proxies API requests to port 8787. Local tables use the seeded generator. The hosted AI call is disabled on local hosts. No image credentials belong in the application.
 
 ```sh
 npm run typecheck
 npm test
+WILD_MAGIC_BALANCE=full npm test
+npm run playtest
 ```
 
-The tests cover the duel engine, card text, the set forge, the draft room and a server-side render of the app. They use the generated sample set and do not call a model or an image service.
+The tests include a real local Workers runtime with isolated migrated D1, parallel moves, account and session checks, private packs, full drafts and brackets, React component output, combat controls, card images and a statistical balance check. The long run covers 5,000 single-school duels each for first edition, second edition before responses, and second edition with responses. The playtest command uses two HTTP clients against the running service. It creates test accounts and rooms in whichever database you target. For a deliberate live test use `npm run playtest -- https://wildmagic.mistystep.io`. To play the full Observatory bracket with a guest and seven bots, use `node --import tsx tests/tournament.mts` with the same optional origin.
 
-## Architecture
+## World generation and costs
 
-- `src/app` — React client: auth, home, lobby, draft, deck builder, duel and card library.
-- `src/worker.ts` — Cloudflare Worker API, room persistence and asset serving.
-- `src/auth.ts` — guest, account, session and recovery flows.
-- `src/mtg/types.ts` — colors, costs, cards, abilities, effects, game state and public views.
-- `src/mtg/mana.ts` — colored mana, mana abilities, payment and floating mana.
-- `src/mtg/keywords.ts` — evergreen keyword names and reminder text.
-- `src/mtg/render.ts` — the single renderer for card types, costs and rules text.
-- `src/mtg/engine.ts` — turn structure, priority, stack, mana, combat, state-based actions, triggers, continuous effects and public views.
-- `src/mtg/cards.ts` — card factories and validation.
-- `src/mtg/forge.ts` — set, card and mechanic generation, color pie, archetypes and art assignment.
-- `src/mtg/bot.ts` — draft, deck-building and duel heuristics.
-- `src/mtg/room.ts` — draft room, pack passing, deck submission and elimination bracket.
-- `src/mtg/sample.ts` — a handcrafted validation set used by the engine tests.
-- `src/mtg/featured.ts` — the deterministic featured world.
+- Every new world has 115 generated cards across five schools. Each second-edition pack opens with a rare slot with a one-in-eight chance of a mythic, followed by three uncommons and eleven commons. Each school gets at least two commons. Private pack randomness is independent of the public art seed.
+- The server supports eight trigger timings, six conditions and four rewards. A world rule triggers at most once per player per turn. Five creatures per school have an additional effect when their controller triggers the rule. Every newly opened pack from a custom set contains at least one of the 25. Draft bots, deck recommendations and duels use the same mechanic. Legacy worlds retain their original rules.
+- A table that contributes ideas may use [Workers AI structured output](https://developers.cloudflare.com/workers-ai/features/json-mode/) to propose the title, story, motifs, factions and a named mechanic. The server validates those fields and executes only supported choices. It excludes the two most recent trigger timings and last reward from the model’s options, and uses the host’s recent library to avoid repeats. Suggestions and selected remix titles may be sent to the model. Other saved stories and cards stay in the game database.
+- There are 24 model attempts per UTC day for the whole site, including up to 16 for guests. A new set uses at most one request with a 360-token output budget and an 8.5-second deadline. If the request is unavailable, invalid or late, the local designer can build a complete set. Sets labeled **Local design** may still use accepted fiction from a partially valid response. A redraft never requires inference.
+- Each set selects 115 distinct paintings from 644 original Nano Banana 3 illustrations. The selector compares subjects and tags to the ideas, motifs and factions, gives signature cards first choice and avoids recently used art where possible. Twenty separate landscapes illustrate the lands. Stored assignments keep a card’s identity across packs, reloads and redrafts. The build creates 224px WebP thumbnails for cards and reserves full paintings for inspection.
+- No player action calls a paid image model. The [illustration planner](art-direction/theme-library.md) can prepare a sheet for the five legends and nineteen weakest matches. The [full illustration guide](art-direction/render-world.md) covers bespoke sets. The launch ledger estimates $2.64 for the initial 22 renders, $0.60 for the five featured school sheets and $0.36 for three more sheets. Hosting and [text inference](https://developers.cloudflare.com/workers-ai/platform/pricing/) use the connected Cloudflare account.
+- The image manifest and artwork must ship together. See [the public edition](src/featured.ts) and [its card list](https://wildmagic.mistystep.io/api/worlds/moonfall).
 
-The server owns card definitions, drafts, decks and duels. A saved set is immutable. The client only renders the server's view and submits actions.
+## Operations
 
-## Generated sets
+The Worker serves the built assets and routes `/api/*` to the game. It owns move validation, private views, bot decisions, and atomic updates. Tables poll for a new revision while visible. Each seat also has an action sequence so simultaneous picks from different devices can safely advance the same room. A returning user receives the server snapshot. Multiplayer waits for human picks, deck locks and turns, with no automatic timeout or bot takeover.
 
-Each world has about 180 cards: commons, uncommons, rares, mythics, ten signpost uncommons, ten artifacts and ten nonbasic lands. The forge checks color identity, mana curves, creature and spell counts, mechanic distribution, names, card text and card validation. Every card gets a distinct original painting from the Wild Magic library.
-
-A custom mechanic is a named, validated ability in the engine's card vocabulary. It can trigger on entering, attacking, blocking, dying, casting, drawing, landfall or an end step; it can have a condition; it can create tokens, draw, deal damage, gain life, pump, tap, discard, scry or fight. The forge selects a composition, names it from the set's motifs and applies it to several cards across its colors. The card text is rendered from the same structure the engine executes. The engine rejects a mechanic it cannot run.
-
-## Deploy
-
-The Worker serves the built assets and routes `/api/*` to the game. It owns validation, private views, bots and atomic updates. Tables poll for a new revision while visible. Custom hostname, D1 binding and AI binding live in `wrangler.jsonc`.
+The custom hostname, D1 binding and AI binding live in [wrangler.jsonc](wrangler.jsonc). Authenticate Wrangler for the intended account. Use new bindings and a different hostname before creating a separate installation. Apply compatible database migrations before deploying.
 
 ```sh
 npx wrangler d1 migrations list wildmagic --remote
@@ -82,4 +71,17 @@ npm run deploy
 curl --fail --silent --show-error https://wildmagic.mistystep.io/api/health
 ```
 
-Keep databases, cookies, credentials and raw player data out of Git. Export D1 before data changes and keep encrypted off-device copies.
+Health checks query the actual database. Inspect Worker logs for failed requests. Keep databases, cookies, credentials, raw player data and the Nano Banana cache out of Git.
+
+### Backup and recovery
+
+[Export D1](https://developers.cloudflare.com/d1/best-practices/import-export-data/) to protected storage before data changes. Restrict access to the dump because it contains account hashes, table history and private suggestions.
+
+```sh
+umask 077
+mkdir -p "$HOME/.wildmagic-backups"
+npx wrangler d1 export wildmagic --remote --output "$HOME/.wildmagic-backups/wildmagic-$(date -u +%Y%m%dT%H%M%SZ).sql"
+```
+
+Keep encrypted off-device copies. Verify a backup by importing it into a separate, empty local D1 database. Check the accounts, seats, worlds, library and rooms counts, run `PRAGMA foreign_key_check`, then play a disposable table there. Use [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) or a reviewed replacement database to recover production. A restore can revive old sessions and superseded account credentials. Invalidate sessions and reconcile account changes before reopening play.
+
