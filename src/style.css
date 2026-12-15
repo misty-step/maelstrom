@@ -647,42 +647,9 @@ textarea::placeholder {
 .rule svg {
   color: var(--gold);
 }
-.invite {
-  display: flex;
-  gap: 15px;
-  align-items: center;
-  justify-content: center;
-}
-.invite b {
-  font: 600 1.7rem var(--display);
-  color: var(--gold);
-  letter-spacing: 0.1em;
-}
-.seat-list,
 .bracket {
   padding: 10px 0;
   border-block: 1px solid #e1c27f40;
-}
-.seat {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  text-align: left;
-  padding: 7px 0;
-}
-.seat div {
-  flex: 1;
-  min-width: 0;
-}
-.seat p {
-  font: italic 400 17px var(--serif);
-  color: #cadad6;
-}
-.lobby form .row {
-  margin-top: 8px;
-}
-.lobby input {
-  margin: 0;
 }
 .pair {
   display: grid;
@@ -833,22 +800,6 @@ textarea::placeholder {
     min-height: 53px;
     font-size: 1.08rem;
   }
-  .invite {
-    gap: 10px;
-  }
-  .invite b {
-    font-size: 1.3rem;
-  }
-  .invite .btn {
-    padding: 7px 12px;
-    font-size: 16px;
-  }
-  .invite svg {
-    width: 16px;
-  }
-  .lobby .btn {
-    padding-inline: 12px;
-  }
   .panel {
     padding: 22px 17px;
   }
@@ -995,9 +946,7 @@ textarea::placeholder {
   .bar .manual {
     font-size: 15px;
   }
-  .invite {
-    flex-wrap: wrap;
-  }
+
   .title-links {
     gap: 6px;
   }

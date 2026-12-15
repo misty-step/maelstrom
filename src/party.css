@@ -1,0 +1,327 @@
+.party {
+  width: min(965px, 100%);
+  display: grid;
+  grid-template-columns: 43% minmax(0, 1fr);
+  border: 1px solid #b89a5d;
+  border-radius: 16px;
+  box-shadow:
+    0 24px 80px #01080bd9,
+    inset 0 0 0 4px #051820,
+    inset 0 0 0 5px #92723c88;
+  background: radial-gradient(ellipse at top right, #183745, #081923 74%);
+  overflow: hidden;
+  animation: appear 0.25s var(--ease);
+}
+.party-page {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ticket {
+  position: relative;
+  text-align: center;
+  border-right: 1px solid #c7a46774;
+  background:
+    linear-gradient(#031523c2, #08324b38 24%, #04172bea 73%, #041523),
+    url('/art/observatory.webp') 50% 35% / cover;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 38px 20px 30px;
+  gap: 72px;
+}
+.ticket:after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 6px;
+  border: 1px solid #ffd4895e;
+  border-radius: 10px 0 0 10px;
+}
+.ticket-heading {
+  text-shadow: 0 2px 12px #021623;
+}
+.ticket-heading h1 {
+  margin-top: 10px;
+  font-size: clamp(22px, 2vw, 31px);
+}
+.ticket-qr {
+  padding: 5px;
+  border-radius: 10px;
+  background: #fff6de;
+  box-shadow:
+    0 0 0 1px #ba945d,
+    0 0 0 4px #07202d,
+    0 0 0 5px #e3b767,
+    0 5px 32px #00121caa;
+  margin-bottom: 26px;
+}
+.ticket-qr svg {
+  display: block;
+  width: 137px;
+  height: 137px;
+}
+.ticket-label {
+  font-size: 14px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #ebd8b3;
+  font-weight: 700;
+}
+.ticket-code {
+  display: block;
+  font: 600 2.18rem/1.25 var(--display);
+  letter-spacing: 0.125em;
+  padding-left: 0.125em;
+  color: #ffe3a1;
+  user-select: all;
+  font-variant-ligatures: none;
+  margin: 4px 0 16px;
+}
+.ticket-share {
+  max-width: 100%;
+}
+.ticket-caption,
+.copy-manual {
+  margin-top: 16px;
+  font-size: 16px;
+}
+.ticket-caption {
+  color: #c7d5d7;
+}
+.ticket-share .compact {
+  padding-inline: 12px;
+}
+.large-qr {
+  text-align: center;
+}
+.large-qr svg {
+  display: block;
+  border-radius: 11px;
+  margin: 18px auto;
+  width: min(290px, 100%);
+  height: auto;
+}
+.small-qr {
+  display: none;
+}
+.guestbook {
+  padding: clamp(26px, 3vw, 44px);
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.party-heading h2 {
+  font-size: 1.38rem;
+}
+.party-heading span {
+  color: var(--gold);
+  font-size: 16px;
+  white-space: nowrap;
+}
+.roster {
+  padding: 0;
+  margin: 0;
+  border-top: 1px solid #937e513d;
+  list-style: none;
+}
+.roster li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid #937e513d;
+}
+.miniature {
+  position: relative;
+  flex: 0 0 50px;
+  align-self: flex-start;
+}
+.miniature img {
+  display: block;
+  width: 50px;
+  height: 50px;
+  border: 2px solid #0d2026;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--edge);
+}
+.miniature i {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  display: block;
+  background: #78dcab;
+  border-radius: 50%;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #091b25;
+}
+.absent i {
+  background: #a8afb8;
+}
+.absent img {
+  filter: grayscale(1);
+}
+.seat-info {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.seat-info b {
+  font-size: 1.1rem;
+}
+.seat-info p {
+  font: italic 17px/1.28 var(--serif);
+  color: #cfded9;
+  margin-top: 6px;
+}
+.seat-role {
+  font-size: 15px;
+  color: #abc3c6;
+}
+.seat-role:has(svg),
+.seat-control.link {
+  color: var(--gold);
+}
+.seat-control.link {
+  font-size: 16px;
+}
+.seat-control.icon {
+  width: 42px;
+  min-width: 42px;
+  border-color: #b99c6b47;
+  background: #02132170;
+}
+.party-idea {
+  margin-top: auto;
+}
+.party-idea input {
+  margin: 0;
+}
+.party-idea .row {
+  margin: 7px 0 6px;
+  gap: 9px;
+}
+.party-idea small {
+  font-size: 15px;
+}
+.party-moves .row {
+  margin-top: 13px;
+}
+.party-moves .btn.primary {
+  flex: 1;
+}
+.party-moves .muted {
+  font-size: 17px;
+}
+.party-source {
+  font-family: var(--serif);
+  color: var(--gold);
+}
+.party-moves .btn {
+  padding-inline: 15px;
+}
+.party-moves .btn:disabled {
+  opacity: 0.58;
+}
+.party-warning {
+  white-space: normal;
+  color: #edc7a8;
+}
+.party-warning span {
+  display: block;
+}
+@media (max-width: 780px) {
+  .party-page {
+    padding: 12px;
+    min-height: auto;
+  }
+  .party {
+    max-width: 530px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ticket {
+    padding: 20px 12px;
+    gap: 0;
+    background-position: 50% 45%;
+    border-right: 0;
+    border-bottom: 1px solid #bea97075;
+    background-image: linear-gradient(#02162280, #021425ce), url('/art/observatory.webp');
+  }
+  .ticket:after {
+    border-radius: 10px 10px 0 0;
+  }
+  .ticket-heading h1 {
+    font-size: 1.1rem;
+    letter-spacing: 0.03em;
+    margin-top: 0;
+  }
+  .ticket-label,
+  .ticket-heading .ornament,
+  .ticket-qr,
+  .ticket-caption {
+    display: none;
+  }
+  .ticket-code {
+    font-size: 1.8rem;
+    margin: 5px 0 9px;
+  }
+  .small-qr {
+    display: inline-flex;
+  }
+  .ticket .btn {
+    padding-inline: 13px;
+  }
+  .guestbook {
+    padding: 20px;
+    gap: 14px;
+  }
+  .party-heading h2 {
+    font-size: 1.1rem;
+  }
+  .roster li {
+    padding: 10px 0;
+    gap: 10px;
+  }
+  .miniature {
+    flex-basis: 43px;
+  }
+  .miniature img {
+    width: 43px;
+    height: 43px;
+  }
+  .seat-info b {
+    font-size: 1rem;
+  }
+  .party-moves .row {
+    gap: 8px;
+  }
+  .party-moves .btn {
+    padding-inline: 11px;
+    gap: 7px;
+    font-size: 17px;
+    min-height: 49px;
+  }
+  .party-idea .row .btn {
+    padding-inline: 14px;
+  }
+  .party-idea small {
+    font-size: 14px;
+  }
+  .party-moves .muted {
+    font-size: 16px;
+  }
+}
+@media (max-width: 365px) {
+  .guestbook {
+    padding: 16px;
+  }
+  .party-moves .btn {
+    padding-inline: 8px;
+  }
+  .party-moves .btn svg {
+    display: none;
+  }
+  .ticket-share .row {
+    gap: 6px;
+  }
+}

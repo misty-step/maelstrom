@@ -2,7 +2,14 @@ import type { BattleView, View } from './engine'
 import { landCard } from './edition'
 import { SCHOOLS, type Card, type World } from './world'
 
-export type Game = { version: number; code: string; view: View; sourceTitle?: string; redraft?: boolean }
+export type Game = {
+  online?: string[]
+  version: number
+  code: string
+  view: View
+  sourceTitle?: string
+  redraft?: boolean
+}
 
 // Scoped to a single, already authorized view. Headers never select the room,
 // player or world. A reconnect or old client always receives a full snapshot.

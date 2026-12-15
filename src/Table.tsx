@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import {
-  BookOpen,
   Check,
-  Clipboard,
   Layers,
-  UserPlus,
   Shuffle,
   Sparkles,
   Swords,
@@ -40,116 +37,6 @@ import {
 import { chime } from './audio'
 import type { View, Action } from './engine'
 export type TableProps = { v: View; act: (a: Action) => void; busy: boolean; inspect: (c: Card) => void }
-export function Lobby({
-  v,
-  act,
-  busy,
-  sourceTitle,
-  redraft,
-}: {
-  v: View
-  act: TableProps['act']
-  busy: boolean
-  sourceTitle?: string
-  redraft?: boolean
-}) {
-  const mine = v.players.find((p) => p.id === v.me)!
-  const [idea, setIdea] = useState(mine.idea),
-    [copied, setCopied] = useState(false)
-  const host = v.host === v.me
-  const invite = globalThis.location?.origin + '/?join=' + v.code
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(invite)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2400)
-    } catch {
-      window.prompt('Copy this link', invite)
-    }
-  }
-  return (
-    <div className="page-center">
-      <section className="panel lobby">
-        <h1>Gather your party</h1>
-        <p className="muted">Invite up to seven friends with this code.</p>
-        <div className="invite">
-          <b>{v.code}</b>
-          <button className="btn" onClick={copy}>
-            {copied ? <Check /> : <Clipboard />}
-            {copied ? 'Copied' : 'Copy invite'}
-          </button>
-        </div>
-        {sourceTitle && (
-          <p>
-            <BookOpen size={18} /> {redraft ? 'Drafting' : 'Remixing'} · {sourceTitle}
-          </p>
-        )}
-        <div className="seat-list">
-          {v.players.map((p) => (
-            <div className="seat" key={p.id}>
-              <Sigil size={28} />
-              <div>
-                <b>{p.name}</b>
-                {p.id === v.me ? ' (you)' : ''}
-                {p.idea && <p>{p.idea}</p>}
-              </div>
-              <small>{p.id === v.host ? 'Host' : p.bot ? 'Bot' : 'Joined'}</small>
-            </div>
-          ))}
-        </div>
-        {redraft ? (
-          <p className="muted">Everyone will draft from the same saved set.</p>
-        ) : (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              setIdea(idea.trim())
-              act({ type: 'idea', idea: idea.trim() })
-            }}
-          >
-            <label htmlFor="lobby-idea">An idea for this world</label>
-            <div className="row">
-              <input
-                id="lobby-idea"
-                value={idea}
-                maxLength={160}
-                placeholder="A forest of sleeping giants…"
-                onChange={(e) => setIdea(e.target.value)}
-              />
-              <button className="btn" disabled={busy || idea.trim() === mine.idea}>
-                Save
-              </button>
-            </div>
-            <small className="idea-hint">
-              Everyone at the table can see your idea. AI may help write the story.
-            </small>
-          </form>
-        )}
-        {host ? (
-          <div className="row center wrap">
-            <button
-              className="btn"
-              disabled={busy || v.players.length >= 8}
-              onClick={() => act({ type: 'bot' })}
-            >
-              <UserPlus /> Add bot
-            </button>
-            <button
-              className="btn primary"
-              disabled={busy || v.players.length < 2 || (!redraft && idea.trim() !== mine.idea)}
-              onClick={() => act({ type: 'start' })}
-            >
-              <Sparkles />
-              {busy ? 'Preparing…' : 'Start draft'}
-            </button>
-          </div>
-        ) : (
-          <p className="muted">Waiting for the host to start…</p>
-        )}
-      </section>
-    </div>
-  )
-}
 export function Bracket({ v }: { v: View }) {
   const name = (id: string | null) => (id === null ? 'Bye' : v.players.find((p) => p.id === id)?.name)
   return (

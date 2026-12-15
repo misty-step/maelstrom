@@ -33,6 +33,8 @@ import '@fontsource/alegreya-sans/latin-700.css'
 import './style.css'
 import './cards.css'
 import './folio.css'
+import './party.css'
+import { GuestName, HandedOff, inviteCode, Lobby } from './Party'
 import { CardPreview } from './preview'
 import { SetLibrary, SchoolGuide } from './SetLibrary'
 import { expand, cursor, cursorHeader, type Game } from './snapshot'
@@ -52,7 +54,7 @@ import {
   keywordName,
   keywordText,
 } from './ui'
-import { Lobby, Bracket, Draft, Builder, Result } from './Table'
+import { Bracket, Draft, Builder, Result } from './Table'
 import { Battle } from './Battle'
 import { listenForAudio, chime, soundOn, toggleAudio } from './audio'
 import type { Action } from './engine'
@@ -88,6 +90,7 @@ type Page =
   | 'gallery'
   | 'bracket'
   | 'menu'
+  | 'depart'
   | null
 type Plan = { solo: boolean; worldId?: string; remixIds?: string[] }
 const empty: Account = { user: null, rooms: [], worlds: [] }
@@ -114,10 +117,11 @@ const stageLabels: Record<string, string> = {
   battle: 'Duel',
   complete: 'Finished',
 }
-async function api<T>(path: string, body?: unknown, base?: Game): Promise<T> {
+async function api<T>(path: string, body?: unknown, base?: Game, seat = base?.view.me): Promise<T> {
   const r = await fetch('/api/' + path, {
     headers: {
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(seat ? { 'X-WM-Seat': seat } : {}),
       ...(base?.view.world ? { [cursorHeader]: cursor(base) } : {}),
     },
     ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
@@ -129,7 +133,7 @@ async function api<T>(path: string, body?: unknown, base?: Game): Promise<T> {
       return expand(text, base) as T
     } catch {
       // A move was already submitted. Resynchronize without playing it twice.
-      return api<T>('rooms/' + base.code)
+      return api<T>('rooms/' + base.code, undefined, undefined, seat)
     }
   }
   const data = await r.json<T & { error?: string }>().catch(() => null)
@@ -163,6 +167,11 @@ function How({ modern = true, responses = true }: { modern?: boolean; responses?
       <p>
         Play solo against a bot or gather up to eight players. Each player can suggest an idea. Your world
         has a special rule that shapes every duel.
+      </p>
+      <p>
+        Invite friends by link, code or QR. Each player needs their own browser profile. Reopen your table
+        to resume. Before play, an away seat can be freed after 40 seconds. Once drafting starts, only you
+        can hand your seat to a bot from the game menu.
       </p>
       {modern ? (
         <>
@@ -451,7 +460,14 @@ function App() {
     [loaded, ready] = useState(false)
   const [notice, msg] = useState(''),
     [offline, disconnected] = useState(false),
-    [code, invite] = useState(query('join').slice(0, 6))
+    [code, invite] = useState(inviteCode(query('join'))),
+    [nickname, setNickname] = useState(() => {
+      try {
+        return localStorage.getItem('wild-table-name') || ''
+      } catch {
+        return ''
+      }
+    })
   const [plan, setup] = useState<Plan>({ solo: true }),
     [idea, write] = useState(''),
     [inspect, see] = useState<Card | null>(null)
@@ -462,6 +478,10 @@ function App() {
   const inFlight = useRef(false),
     v = game?.view,
     world = v?.world
+  const mine = v?.players.find((p) => p.id === v.me)
+  const friends = v?.players.some((p) => p.id !== v.me && !p.bot)
+  const handedOff = !!mine?.bot && v?.stage !== 'complete'
+  const canDepart = !!friends && !mine?.bot && !mine?.eliminated && v?.stage !== 'complete'
   // Distinguish advancing from an open table from returning to an existing duel.
   const [watching, watch] = useState('')
   const [lastTable, follow] = useState('')
@@ -477,7 +497,7 @@ function App() {
   const modern = !v || v.edition === 2
   const account = me.user,
     guest = !!account?.guest,
-    playing = !!visibleBattle && (!visibleBattle.winner || watching === fightKey)
+    playing = !handedOff && !!visibleBattle && (!visibleBattle.winner || watching === fightKey)
   useEffect(() => {
     if (visibleBattle && !visibleBattle.winner) watch(fightKey)
     else if (!visibleBattle) watch('')
@@ -491,6 +511,7 @@ function App() {
 
   const isReveal = !!(
     game &&
+    !handedOff &&
     v?.stage === 'draft' &&
     v.pick === 1 &&
     v.round === 1 &&
@@ -530,19 +551,28 @@ function App() {
     const load = async () => {
       try {
         const id = query('table')
-        const resumed = id
-          ? api<Game>('rooms/' + encodeURIComponent(id)).catch((error: Error) => error)
-          : null
         const a = await api<Account>('me')
         if (!live) return
         setMe(a)
-        if (resumed && a.user) {
-          const g = await resumed
-          if (g instanceof Error) throw g
-          if (live && g.view.me === a.user.id) setGame(g)
-        } else if (id) {
-          invite(id)
-          open('join')
+        if (id) {
+          if (a.user) {
+            try {
+              const g = await api<Game>(
+                'rooms/' + encodeURIComponent(id),
+                undefined,
+                undefined,
+                a.user.id,
+              )
+              if (live) setGame(g)
+              return
+            } catch (e) {
+              if ((e as { status?: number }).status !== 404) throw e
+            }
+          }
+          if (live) {
+            invite(inviteCode(id))
+            open('join')
+          }
         }
       } catch (e) {
         msg((e as Error).message)
@@ -558,49 +588,73 @@ function App() {
       window.removeEventListener('popstate', back)
     }
   }, [])
-  useEffect(() => {
-    if (
-      !game ||
-      game.view.stage === 'complete' ||
-      (game.view.stage !== 'lobby' && !game.view.players.some((p) => !p.bot && p.id !== game.view.me))
+  function lostSeat(status: number) {
+    setGame(null)
+    see(null)
+    disconnected(false)
+    history.replaceState(null, '', '/')
+    setMe(empty)
+    setPage(null)
+    msg(
+      status === 401
+        ? 'Your session changed. Sign in again to resume.'
+        : 'Your seat is no longer at this table.',
     )
-      return
+    void api<Account>('me')
+      .then(setMe)
+      .catch(() => {})
+  }
+  useEffect(() => {
+    if (!game || game.view.stage === 'complete') return
+    const base = game
     let live = true,
       pending = false
+    const multiplayer =
+      base.view.stage === 'lobby' || base.view.players.some((p) => !p.bot && p.id !== base.view.me)
     async function update() {
       if (!live || pending || inFlight.current || document.hidden) return
       pending = true
       try {
-        const next = await api<Game | { unchanged: true }>(
-          'rooms/' + game!.code + '?since=' + game!.version,
+        const next = await api<Game | { unchanged: true; online?: string[] }>(
+          'rooms/' + base.code + '?since=' + base.version,
           undefined,
-          game!,
+          base,
         )
         if (!live || inFlight.current) return
         disconnected(false)
-        if ('view' in next) {
-          if (next.view.stage !== game!.view.stage && next.view.stage !== 'complete') chime('reveal')
-          else if (!game!.view.pack.length && next.view.pack.length) chime('deal')
+        if ('unchanged' in next) {
+          if (next.online && next.online.join() !== base.online?.join())
+            setGame((last) => (last === base ? { ...base, online: next.online } : last))
+        } else if (next.version > base.version) {
+          if (next.view.stage !== base.view.stage && next.view.stage !== 'complete') chime('reveal')
+          else if (!base.view.pack.length && next.view.pack.length) chime('deal')
           else if (next.view.stage === 'lobby') chime('pick')
-          setGame((last) => (last?.code === next.code && last.version < next.version ? next : last))
+          setGame((last) => (last === base ? next : last))
         }
-      } catch {
-        if (live) disconnected(true)
+      } catch (e) {
+        if (!live || inFlight.current) return
+        const status = (e as { status?: number }).status
+        if (status === 401 || status === 404) lostSeat(status)
+        else disconnected(true)
       } finally {
         pending = false
       }
     }
-    const t = setInterval(update, 1400)
+    const t = setInterval(update, multiplayer ? (base.view.stage === 'lobby' ? 1250 : 900) : 12000)
     document.addEventListener('visibilitychange', update)
+    window.addEventListener('online', update)
+    window.addEventListener('focus', update)
     return () => {
       live = false
       clearInterval(t)
       document.removeEventListener('visibilitychange', update)
+      window.removeEventListener('online', update)
+      window.removeEventListener('focus', update)
     }
   }, [game])
   useEffect(() => {
     window.scrollTo(0, 0)
-    if (v?.stage === 'build' || v?.stage === 'battle' || v?.stage === 'complete') {
+    if (v?.stage && v.stage !== 'lobby') {
       see(null)
       open(null)
     }
@@ -619,15 +673,18 @@ function App() {
       const text = error.status ? error.message : 'Connection interrupted. Try again.'
       if (page) setErr(text)
       else msg(text)
-      if (error.status === 409 && game) {
+      if (game && (error.status === 409 || !error.status)) {
         try {
-          setGame(await api<Game>('rooms/' + game.code))
-        } catch {}
+          const fresh = await api<Game>('rooms/' + game.code, undefined, undefined, game.view.me)
+          setGame(fresh)
+          if (!error.status && fresh.version > game.version) msg('Reconnected to the latest table.')
+        } catch {
+          disconnected(true)
+        }
       }
-      if (error.status === 401 && game && page !== 'recover' && page !== 'login') {
-        setGame(null)
-        setMe(empty)
-        open('login')
+      if ((error.status === 401 || error.status === 404) && game && !page) lostSeat(error.status)
+      if (error.status === 401 && !game && (page === 'play' || page === 'join')) {
+        setMe(await api<Account>('me').catch(() => empty))
       }
     } finally {
       inFlight.current = false
@@ -636,8 +693,17 @@ function App() {
     }
   }
   async function ensure() {
-    if (account) return
-    setMe(await api<Account>('guest', {}))
+    if (account) return account
+    const next = await api<Account>('guest', {})
+    setMe(next)
+    return next.user!
+  }
+  function guestName(user: User) {
+    if (!user.guest) return undefined
+    try {
+      localStorage.setItem('wild-table-name', nickname.trim())
+    } catch {}
+    return nickname.trim()
   }
   function enter(g: Game) {
     setGame(g)
@@ -667,15 +733,20 @@ function App() {
   }
   function submit() {
     void task(async () => {
-      await ensure()
-      const g = await api<Game>('rooms', { ...plan, idea: idea.trim() })
+      const user = await ensure()
+      const g = await api<Game>(
+        'rooms',
+        { ...plan, idea: idea.trim(), nickname: plan.solo ? undefined : guestName(user) },
+        undefined,
+        user.id,
+      )
       enter(g)
     }, plan.solo)
   }
   function act(action: Action) {
     if (!game) return
     void task(async () => {
-      const next = await api<Game>(
+      const next = await api<Game | { left: true }>(
         'rooms/' + game.code,
         {
           action,
@@ -684,6 +755,16 @@ function App() {
         },
         game,
       )
+      if ('left' in next) {
+        setGame(null)
+        open(null)
+        disconnected(false)
+        history.replaceState(null, '', '/')
+        setMe(await api<Account>('me'))
+        msg('You left the lobby.')
+        return
+      }
+      if (action.type === 'handoff') open(null)
       if (next.view.stage !== game.view.stage && next.view.stage !== 'complete') chime('reveal')
       else if (action.type === 'pick')
         chime(next.view.pick === 1 && next.view.pack.length ? 'deal' : 'pick')
@@ -693,7 +774,7 @@ function App() {
     }, action.type === 'start')
   }
   function resume(id: string) {
-    void task(async () => enter(await api<Game>('rooms/' + id)))
+    void task(async () => enter(await api<Game>('rooms/' + id, undefined, undefined, account?.id)))
   }
   function viewWorld(id: string) {
     void task(async () => {
@@ -855,7 +936,14 @@ function App() {
         ) : game && tableProps ? (
           <div className={'table-stage stage-' + v.stage}>
             {v.stage === 'lobby' ? (
-              <Lobby {...tableProps} sourceTitle={game.sourceTitle} redraft={game.redraft} />
+              <Lobby
+                {...tableProps}
+                sourceTitle={game.sourceTitle}
+                redraft={game.redraft}
+                online={game.online}
+              />
+            ) : handedOff ? (
+              <HandedOff v={v} home={home} />
             ) : isReveal && world ? (
               <div className="page-center">
                 <section className="panel reveal">
@@ -915,7 +1003,7 @@ function App() {
                 guest={guest}
                 save={sign}
                 home={home}
-                redraft={() => start({ solo: true, worldId: world?.id })}
+                redraft={() => start({ solo: !friends, worldId: world?.id })}
               />
             )}
           </div>
@@ -939,8 +1027,36 @@ function App() {
                 Tournament
               </button>
             ) : null}
+            {canDepart && (
+              <button className="btn full party-warning" onClick={() => open('depart')}>
+                {v?.stage === 'lobby' ? 'Leave lobby' : 'Hand seat to a bot'}
+              </button>
+            )}
             <button className="link full" onClick={home}>
               Save and return to menu
+            </button>
+          </Modal>
+        )}
+        {page === 'depart' && v && (
+          <Modal
+            title={v.stage === 'lobby' ? 'Leave this lobby?' : 'Hand your seat to a bot?'}
+            close={close}
+          >
+            <p>
+              {v.stage === 'lobby'
+                ? 'Your seat will open for someone else. You can rejoin until the draft starts.'
+                : 'A bot will finish the game with your cards. You can’t take the seat back. To keep your seat, use Save and return to menu instead.'}
+            </p>
+            {error}
+            <button
+              className="btn primary full"
+              disabled={busy || !canDepart}
+              onClick={() => act({ type: v.stage === 'lobby' ? 'leave' : 'handoff' })}
+            >
+              {v.stage === 'lobby' ? 'Leave lobby' : 'Confirm handoff'}
+            </button>
+            <button className="link full" onClick={close}>
+              Cancel
             </button>
           </Modal>
         )}
@@ -1121,8 +1237,16 @@ function App() {
               onSubmit={(e) => {
                 e.preventDefault()
                 void task(async () => {
-                  await ensure()
-                  enter(await api<Game>('rooms/' + encodeURIComponent(code) + '/join', {}))
+                  if (!loaded) return
+                  const user = await ensure()
+                  enter(
+                    await api<Game>(
+                      'rooms/' + encodeURIComponent(code) + '/join',
+                      { nickname: guestName(user) },
+                      undefined,
+                      user.id,
+                    ),
+                  )
                 })
               }}
             >
@@ -1131,20 +1255,27 @@ function App() {
                 <input
                   placeholder="ABC234"
                   value={code}
-                  onChange={(e) =>
-                    invite(
-                      e.target.value
-                        .toUpperCase()
-                        .replace(/[^A-Z2-9]/g, '')
-                        .slice(0, 6),
-                    )
-                  }
+                  onChange={(e) => invite(inviteCode(e.target.value))}
+                  onPaste={(e) => {
+                    e.preventDefault()
+                    invite(inviteCode(e.clipboardData.getData('text')))
+                  }}
+                  className="enter-code"
+                  autoCapitalize="characters"
+                  spellCheck={false}
                   autoComplete="off"
                   maxLength={6}
                 />
               </label>
+              {loaded && (!account || guest) && <GuestName name={nickname} onChange={setNickname} />}
+              <small>
+                Join on your own device or browser profile. Tabs in the same browser share a seat.
+              </small>
               {error}
-              <button className="btn primary full" disabled={!/^[A-Z2-9]{6}$/.test(code) || busy}>
+              <button
+                className="btn primary full"
+                disabled={!loaded || !/^[A-Z2-9]{6}$/.test(code) || busy}
+              >
                 Join table
               </button>
               {!account && (
@@ -1202,6 +1333,7 @@ function App() {
                   ))}
                 </div>
               )}
+              {!plan.solo && (!account || guest) && <GuestName name={nickname} onChange={setNickname} />}
               {!base && (
                 <label>
                   What should this world hold? <small className="muted">Optional</small>
