@@ -1,0 +1,374 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { bellWorld } from '../src/bellSet'
+import {
+  beginBell,
+  bellView,
+  fightBell,
+  bellBot,
+  stepBellBot,
+  type Play,
+  type BellDuel,
+} from '../src/bell'
+import { Game } from '../src/bell/runtime'
+import { settle } from '../src/bell/turn'
+import { beginDamage } from '../src/bell/combat'
+import type { Side } from '../src/bell/model'
+
+function fixture() {
+  const world = bellWorld()
+  const deck = Array(40).fill(world.extras![0])
+  const d = beginBell({ id: 'A', name: 'Fox', deck }, { id: 'B', name: 'Lark', deck }, world)
+  const [a, b] = d.sides
+  const g = new Game(d, world)
+  const field = (p: Side, n: number) => {
+    const u = g.object({ n, owner: p.id, id: '' })
+    u.sick = false
+    p.field.push(u)
+    return u
+  }
+  const hand = (p: Side, ...numbers: number[]) => {
+    p.hand = numbers.map((n) => ({ n, id: g.uid(), owner: p.id }))
+  }
+  const play = (find: Play['kind'] | ((m: Play) => boolean)) => {
+    const view = bellView(d, d.priority, world)
+    const move = view.legal.find(typeof find === 'string' ? (m) => m.kind === find : find)
+    assert.ok(move, view.prompt + ' ' + view.legal.map((m) => m.label))
+    // Every observed boundary must admit a conservative save/reload.
+    const loaded: BellDuel = JSON.parse(JSON.stringify(d))
+    assert.deepEqual(bellView(loaded, d.priority, world).legal, view.legal)
+    fightBell(d, d.priority, { type: 'bell', index: move.index }, world)
+  }
+  return { world, d, g, a, b, field, hand, play }
+}
+
+test('Opening redraw is private, keeping bottoms exactly the debt and skips the first draw', () => {
+  const { d, a, b, play, world } = fixture()
+  const before = JSON.stringify(d)
+  assert.throws(() => fightBell(d, 'B', { type: 'bell', index: 0 }, world), /priority/)
+  assert.throws(() => fightBell(d, 'A', { type: 'bell', index: -1 }, world), /Invalid/)
+  assert.equal(JSON.stringify(d), before)
+  play('mulligan')
+  play('mulligan')
+  play('keep')
+  assert.equal(a.bottom, 2)
+  assert.equal(bellView(d, 'B', world).legal.length, 0)
+  play('choice')
+  play('choice')
+  play('keep')
+  assert.equal(d.turn, 1)
+  assert.equal(a.hand.length, 5)
+  assert.equal(a.library.length, 35)
+  play('play')
+  assert.equal(d.turn, 2)
+  assert.equal(b.hand.length, 8)
+  assert.equal(a.field.length, 1)
+  fightBell(d, 'A', { type: 'concede' }, world)
+  assert.equal(d.winner, 'B')
+})
+
+test('A simultaneous Hour payment makes a single sale, precedes main spells and never pays a symbol', () => {
+  const { g, d, a, b, field, hand, play } = fixture()
+  d.phase = 'Draw'
+  d.turn = 5
+  field(a, 126)
+  field(a, 126)
+  field(a, 79)
+  field(a, 25)
+  field(a, 50)
+  hand(a, 15, 22, 23)
+  hand(b, 25)
+  // A tap source cannot be reused. The 3 generic cost is payable with both
+  // Hours and a land, the two matching red symbols are unavailable.
+  settle(g)
+  assert.equal(d.phase, 'First main')
+  assert.equal(a.mana, 2)
+  assert.equal(b.life, 19)
+  assert.equal(a.field.filter((r) => r.n === 126).length, 0)
+  const legal = bellView(d, a.id, g.world).legal
+  assert.ok(legal.some((m) => m.source === a.hand[2].id))
+  assert.ok(!legal.some((m) => m.source === a.hand[1].id))
+  play((m) => m.source === a.hand[0].id)
+  assert.equal(a.spent, true)
+  assert.equal(a.field.filter((r) => r.n === 15).length, 1)
+})
+
+test('A payment preview can be canceled and the selected mana school is preserved', () => {
+  const { g, d, a, field, hand, play } = fixture()
+  d.phase = 'First main'
+  d.turn = 3
+  const red = field(a, 25),
+    blue = field(a, 50),
+    green = field(a, 75)
+  hand(a, 3, 25)
+  play('cast')
+  assert.ok(d.payment)
+  assert.equal(a.field.filter((u) => u.tapped).length, 0)
+  play((m) => m.label.includes('Cancel'))
+  assert.ok(!d.payment)
+  play('cast')
+  play((m) => m.targets?.includes(green.id) ?? false)
+  assert.equal(red.tapped, true)
+  assert.equal(green.tapped, true)
+  assert.equal(blue.tapped, false)
+  assert.equal(g.d.stack.length, 0)
+})
+
+test('Crack under removal leaves the Hour spent and the Tax trigger alive after reload', () => {
+  const { g, d, a, b, field, hand, play } = fixture()
+  const runner = field(a, 3)
+  const block = field(b, 52)
+  field(a, 98)
+  field(a, 126)
+  field(b, 100)
+  field(b, 25)
+  runner.attack = runner.blocked = true
+  block.blocks = [runner.id]
+  d.phase = 'After blocks'
+  d.turn = 7
+  hand(a, 25)
+  hand(b, 85)
+  play('activate')
+  assert.equal(
+    a.field.some((r) => r.n === 126),
+    false,
+  )
+  play((m) => m.targets?.[0] === b.id)
+  assert.equal(d.priority, b.id)
+  assert.deepEqual(
+    d.stack.map((i) => i.source.n),
+    [3, 98],
+  )
+  play((m) => m.targets?.[0] === runner.id)
+  assert.equal(g.unit(runner.id), undefined)
+  assert.equal(a.grave.at(-1)?.n, 3)
+  assert.equal(b.life, 19)
+  assert.equal(block.damage, 0)
+  assert.equal(d.stack.length, 0)
+})
+
+test('Declarations stay private, Menace requires two legal blockers and one guard can defend twice', () => {
+  const { d, g, a, b, field, play, world } = fixture()
+  const menace = field(a, 83),
+    wing = field(a, 26)
+  menace.traits.push('Flying')
+  const guard = field(b, 52),
+    bird = field(b, 127),
+    mouse = field(b, 51)
+  guard.counters++
+  d.phase = 'Attackers'
+  d.turn = 5
+  d.selecting = []
+  play((m) => m.source === menace.id)
+  play((m) => m.source === wing.id)
+  assert.equal(
+    bellView(d, b.id, world).foe.field.some((u) => u.attack),
+    false,
+  )
+  play('pass')
+  assert.ok(!bellView(d, b.id, world).legal.some((m) => m.source === mouse.id))
+  play((m) => m.source === guard.id && m.targets?.[0] === menace.id)
+  assert.equal(bellView(d, a.id, world).foe.field[0].blocks.length, 0)
+  assert.ok(!bellView(d, b.id, world).legal.some((m) => m.kind === 'pass'))
+  play((m) => m.source === guard.id && m.targets?.[0] === wing.id)
+  play((m) => m.source === bird.id && m.targets?.[0] === menace.id)
+  play('pass')
+  assert.equal(g.d.assigning, a.id)
+  play('pass')
+  assert.equal(g.d.assigning, b.id)
+  assert.equal(guard.blocks.length, 2)
+  play('pass')
+  assert.equal(b.life, 20)
+})
+
+test('Venom + Trample assigns one lethal point through Shield. Lifesteal counts actual damage only', () => {
+  const { d, g, a, b, field, play } = fixture()
+  const u = field(a, 8),
+    guard = field(b, 52)
+  u.attack = u.blocked = true
+  u.traits.push('Venom', 'Lifesteal')
+  guard.blocks = [u.id]
+  guard.traits.push('Shield')
+  d.phase = 'After blocks'
+  d.turn = 3
+  beginDamage(g)
+  assert.equal(d.assigns?.[u.id].filter((x) => x === guard.id).length, 1)
+  assert.equal(
+    bellView(d, a.id, g.world).legal.some((m) => m.targets?.[1] === b.id),
+    false,
+  )
+  play('pass')
+  assert.equal(a.life, 24)
+  assert.equal(b.life, 16)
+  assert.ok(g.unit(guard.id))
+  assert.equal(guard.damage, 0)
+})
+
+test('First strike removes a blocker before the regular wave. A blocked attacker stays blocked', () => {
+  const { d, g, a, b, field } = fixture()
+  const u = field(a, 14),
+    target = field(b, 1)
+  u.traits.push('Double strike')
+  target.blocks = [u.id]
+  u.attack = u.blocked = true
+  d.phase = 'After blocks'
+  d.turn = 3
+  beginDamage(g)
+  settle(g)
+  assert.equal(g.unit(target.id), undefined)
+  assert.equal(u.damage, 0)
+  assert.equal(b.life, 20)
+})
+
+test('Triggered inheritance sees a simultaneous death snapshot, survives the donor and expires with its original target', () => {
+  const { g, d, a, field, play } = fixture()
+  const nim = field(a, 74),
+    stag = field(a, 55),
+    recipient = field(a, 52)
+  d.phase = 'First main'
+  d.turn = 5
+  g.remove([nim, stag], 'die')
+  settle(g)
+  assert.equal(d.pending.length, 2)
+  play('choice')
+  assert.equal(recipient.counters, 2)
+  assert.equal(nim.counters, 0)
+  const donor = field(a, 51)
+  g.remove([donor], 'die')
+  const [card] = g.remove([recipient], 'return')
+  const reentered = g.enter(a, g.take(card.id))
+  settle(g)
+  assert.notEqual(recipient.id, reentered.id)
+  assert.equal(reentered.counters, 0)
+})
+
+test('Law watches each player once per turn and simultaneous losses are a draw', () => {
+  const { d, g, a, b, field } = fixture()
+  g.world.bellLaw = { event: 'loss', reward: 'heal' }
+  d.phase = 'First main'
+  d.turn = 5
+  g.remove([field(a, 3), field(b, 3)], 'die')
+  g.remove([field(a, 3)], 'die')
+  settle(g)
+  assert.equal(a.life, 22)
+  assert.equal(b.life, 22)
+  g.batch([
+    { target: b.id, amount: 22 },
+    { target: a.id, amount: 22 },
+  ])
+  settle(g)
+  assert.equal(d.winner, 'draw')
+})
+
+test('Public bot menu and server bot agree at replayable decisions', () => {
+  const { d, world } = fixture()
+  for (let i = 0; i < 15 && !d.winner; i++) {
+    const other: BellDuel = JSON.parse(JSON.stringify(d))
+    const view = bellView(d, d.priority, world)
+    fightBell(d, d.priority, bellBot(view), world)
+    stepBellBot(other, world)
+    assert.deepEqual(JSON.parse(JSON.stringify(d)), JSON.parse(JSON.stringify(other)))
+  }
+})
+
+test('Uncommitted double strike preview accounts for the first wave and leaves the game unchanged', () => {
+  const { d, g, a, b, field, world } = fixture()
+  const striker = field(a, 14),
+    target = field(b, 1)
+  striker.traits.push('Double strike', 'Trample')
+  striker.attack = striker.blocked = true
+  target.blocks = [striker.id]
+  d.phase = 'After blocks'
+  d.turn = 3
+  const before = JSON.stringify(d)
+  const forecast = bellView(d, a.id, world).projection
+  assert.ok(forecast.some((line) => line.startsWith('First') && line.includes('lethal')))
+  assert.equal(forecast.filter((line) => line.includes('to Lark')).length, 2)
+  assert.equal(
+    forecast.some((line) => line.startsWith(g.card(target).name)),
+    false,
+  )
+  assert.equal(JSON.stringify(d), before)
+})
+
+test('Losing an anthem removes a doomed heir before Bequeath offers any targets', () => {
+  const { d, g, a, field } = fixture()
+  const marshal = field(a, 114),
+    donor = field(a, 51),
+    doomed = field(a, 127),
+    heir = field(a, 52)
+  d.phase = 'First main'
+  d.turn = 3
+  marshal.damage = donor.damage = 9
+  doomed.damage = 1
+  settle(g)
+  assert.equal(g.unit(doomed.id), undefined)
+  assert.equal(heir.counters, 1)
+  assert.equal(d.pending.length, 0)
+})
+
+test('Ambush can arrive ahead of blockers. Summoning sickness affects attacks, not defense', () => {
+  const { g, d, a, b, field, hand, play } = fixture()
+  const attacker = field(a, 3)
+  attacker.attack = true
+  d.phase = 'After attacks'
+  d.turn = 3
+  hand(a, 25)
+  hand(b, 28)
+  field(b, 50)
+  field(b, 25)
+  settle(g)
+  assert.equal(d.priority, b.id)
+  play('cast')
+  const defender = b.field.find((c) => c.n === 28)!
+  assert.equal(defender.sick, true)
+  assert.equal(d.phase, 'Blockers')
+  assert.ok(bellView(d, b.id, g.world).legal.some((m) => m.kind === 'block' && m.source === defender.id))
+})
+
+test('The last card can be drawn safely. A later failed draw loses before priority', () => {
+  const { d, g, a, b } = fixture()
+  d.phase = 'First main'
+  a.library.length = 1
+  g.draw(a)
+  settle(g)
+  assert.equal(d.winner, null)
+  g.draw(a)
+  settle(g)
+  assert.equal(d.winner, b.id)
+})
+
+test('Two legends require a deliberate selection before priority resumes', () => {
+  const { g, d, a, field, play } = fixture()
+  const original = field(a, 22)
+  const second = field(a, 22)
+  d.phase = 'First main'
+  d.turn = 3
+  settle(g)
+  assert.ok(d.legend)
+  play((m) => m.source === original.id)
+  assert.equal(g.unit(second.id), undefined)
+  assert.ok(g.unit(original.id))
+  assert.equal(a.field.filter((u) => u.n === 126).length, 2)
+})
+
+test('Active player orders simultaneous triggers first and the other side resolves on top', () => {
+  const { g, d, a, b, field, hand, play } = fixture()
+  d.phase = 'First main'
+  d.turn = 3
+  hand(a, 9)
+  const target = field(a, 3)
+  field(a, 25)
+  g.remove([field(a, 7), field(a, 53), field(b, 77), field(b, 53)], 'die')
+  settle(g)
+  assert.equal(d.priority, a.id)
+  play('choice')
+  assert.equal(d.priority, b.id)
+  play('choice')
+  assert.deepEqual(
+    d.stack.map((i) => i.controller),
+    ['A', 'A', 'B', 'B'],
+  )
+  assert.equal(d.priority, a.id)
+  assert.equal(g.unit(target.id)?.damage, 0)
+})
