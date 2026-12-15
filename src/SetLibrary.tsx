@@ -49,9 +49,9 @@ const facets = new Set(
 )
 
 // Index the public set once. A search or page change never fetches another snapshot.
-export function indexSet(cards: Card[], modern: boolean, responses = true) {
+export function indexSet(cards: Card[], modern: boolean, responses = true, factions?: string[]) {
   return cards
-    .map((card) => {
+    .map((card, i) => {
       const kind = modern ? cardType(card) : card.kind === 'creature' ? 'Creature' : 'Spell'
       const type = modern && legendary(card) ? 'Legendary ' + kind : kind
       const cost = modern ? costLabel(card) : card.cost + ' mana'
@@ -60,6 +60,7 @@ export function indexSet(cards: Card[], modern: boolean, responses = true) {
       return {
         card,
         kind,
+        number: i + 1,
         label: ['Inspect ' + card.name, card.school, type, card.rarity, cost, stats, rules]
           .filter(Boolean)
           .join(', '),
@@ -74,7 +75,17 @@ export function indexSet(cards: Card[], modern: boolean, responses = true) {
           .join(' ')
           .toLowerCase()
           .split(' '),
-        text: [card.school, type, card.rarity, card.keyword, rules, card.flavor].join(' ').toLowerCase(),
+        text: [
+          card.school,
+          factions?.[SCHOOLS.indexOf(card.school)],
+          type,
+          card.rarity,
+          card.keyword,
+          rules,
+          card.flavor,
+        ]
+          .join(' ')
+          .toLowerCase(),
       }
     })
     .sort((a, b) => a.card.name.localeCompare(b.card.name))
@@ -86,11 +97,12 @@ const all: Filters = { school: '', kind: '', rarity: '' }
 export function browse(index: Entry[], search: string, filters: Filters, page: number) {
   const words = search.toLowerCase().trim().split(/\s+/).filter(Boolean)
   const matches = index.filter(
-    ({ card, kind, name, text, tags }) =>
+    ({ card, kind, name, text, tags, number }) =>
       (!filters.school || card.school === filters.school) &&
       (!filters.kind || (filters.kind === 'signature' ? !!card.signature : kind === filters.kind)) &&
       (!filters.rarity || card.rarity === filters.rarity) &&
       words.every((word) => {
+        if (/^#\d+$/.test(word)) return number === Number(word.slice(1))
         if (name.includes(word)) return true
         return facets.has(word) ? tags.includes(word) : text.includes(word)
       }),
@@ -117,7 +129,11 @@ const Painting = memo(function Painting({ item, inspect }: { item: Entry; inspec
 
 export function SetLibrary({ world, inspect }: Props) {
   const { modern, responses } = useContext(CardContext)
-  const index = useMemo(() => indexSet(world.cards, modern, responses), [world.cards, modern, responses])
+  const factions = world.design?.factions
+  const index = useMemo(
+    () => indexSet(world.cards, modern, responses, factions),
+    [world.cards, modern, responses, factions],
+  )
   const [filters, setFilters] = useState(all)
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
@@ -182,7 +198,7 @@ export function SetLibrary({ world, inspect }: Props) {
           <input
             type="search"
             aria-label="Search this set"
-            placeholder="Name, school or ability"
+            placeholder={factions ? 'Name, faction, ability or #001' : 'Name, school, ability or #001'}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
@@ -214,19 +230,25 @@ export function SetLibrary({ world, inspect }: Props) {
           ))}
         </select>
       </div>
-      <div className="set-schools" role="group" aria-label="Filter by school">
+      <div
+        className={'set-schools' + (factions ? ' by-faction' : '')}
+        role="group"
+        aria-label="Filter by school"
+      >
         <button aria-pressed={!filters.school} onClick={() => filter({ school: '' })}>
           All
         </button>
-        {SCHOOLS.map((school) => (
+        {SCHOOLS.map((school, i) => (
           <button
             key={school}
             aria-pressed={filters.school === school}
             onClick={() => filter({ school: filters.school === school ? '' : school })}
             style={{ color: hues[school] }}
           >
-            <SchoolIcon school={school} size={16} />
-            {school}
+            <span>
+              <SchoolIcon school={school} size={16} /> {school}
+            </span>
+            {factions?.[i] && <small>{factions[i]}</small>}
           </button>
         ))}
         {filtered && (

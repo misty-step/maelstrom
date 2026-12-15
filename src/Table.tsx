@@ -174,23 +174,82 @@ export function Bracket({ v }: { v: View }) {
     </div>
   )
 }
+function readyCount(v: View) {
+  return v.players.filter((p) => p.ready).length + ' of ' + v.players.length + ' ready'
+}
+
+function Roster({ v }: { v: View }) {
+  return (
+    <ul className="draft-roster" aria-label="Players at the table">
+      {v.players.map((p) => (
+        <li key={p.id} className={p.ready ? 'locked' : ''}>
+          <span>
+            {p.name}
+            {p.id === v.me ? ' (you)' : p.bot ? ' · Bot' : ''}
+          </span>
+          <b>
+            {p.ready && <Check size={15} />}
+            {p.ready ? 'Ready' : v.stage === 'build' ? 'Building' : 'Choosing'}
+          </b>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function ReadyCount({ v }: { v: View }) {
+  const [open, setOpen] = useState(false)
+  if (!v.players.some((p) => !p.bot && p.id !== v.me)) return null
+  return (
+    <>
+      <button className="table-ready" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <Check size={16} />
+        {readyCount(v)}
+      </button>
+      {open && (
+        <Modal title="Around the table" close={() => setOpen(false)}>
+          <Roster v={v} />
+        </Modal>
+      )}
+    </>
+  )
+}
+
+function PassGuide({ v }: { v: View }) {
+  const last = v.pick === (v.edition === 2 ? 15 : 10)
+  if (last)
+    return (
+      <span className="pass-guide">
+        {v.round === 3 ? 'Next · Build your deck' : 'Next · Pack ' + (v.round + 1)}
+      </span>
+    )
+  // Packs travel to the next seat, reversing direction for the middle pack.
+  const me = v.players.findIndex((p) => p.id === v.me)
+  const right = v.round === 2
+  const to = v.players[(me + (right ? -1 : 1) + v.players.length) % v.players.length]
+  return (
+    <span className="pass-guide">
+      {right ? 'Pass right to ' : 'Pass left to '}
+      <b>{to.name}</b>
+    </span>
+  )
+}
+
 function Waiting({ v, label, children }: { v: View; label: string; children?: ReactNode }) {
+  const pick = v.stage === 'draft' ? v.pool.at(-1) : null
   return (
     <div className="page-center">
       <section className="panel waiting">
-        <div className="spin">
-          <Sigil size={66} />
-        </div>
+        <div className="locked-seal">{pick ? <Art card={pick} /> : <Check size={36} />}</div>
         <h2>{label}</h2>
-        <p>
-          Waiting for{' '}
-          {v.players
-            .filter((p) => !p.ready)
-            .map((p) => p.name)
-            .join(', ')}
-          …
+        {pick && <p className="locked-choice">{pick.name}</p>}
+        <p role="status">{readyCount(v)}</p>
+        <Roster v={v} />
+        <p className="muted">
+          {pick
+            ? 'Plan your deck while the others choose. The draft continues automatically.'
+            : 'Your deck is saved. Duels begin when everyone is ready.'}
         </p>
-        <p className="muted">Your progress is saved.</p>
         {children}
       </section>
     </div>
@@ -753,6 +812,8 @@ export function Draft({ v, act, busy }: TableProps) {
   const [pile, showPile] = useState(false)
   const [detail, more] = useState(false)
   const modern = v.edition === 2
+  const packSize = modern ? 15 : 10
+  const progress = v.round - 1 + v.pick / packSize
   const index = v.pack.length === 1 ? 0 : selected
   const card = v.pack[index]
   const select = (i: number) => {
@@ -859,26 +920,39 @@ export function Draft({ v, act, busy }: TableProps) {
     <>
       <main className="draft">
         <div className="stage-head">
-          <div className="progress-label">
-            <span>
-              Pack <b>{v.round}</b> / 3
-            </span>
-            <i />
-            <span>
-              Pick <b>{v.pick}</b> / {modern ? 15 : 10}
-            </span>
+          <div className="pack-progress">
+            <div className="progress-label">
+              <span>
+                Pack <b>{v.round}</b> / 3
+              </span>
+              <i />
+              <span>
+                Pick <b>{v.pick}</b> / {packSize}
+              </span>
+            </div>
+            <div className="pack-meter" aria-hidden="true">
+              {[0, 1, 2].map((pack) => (
+                <span key={pack}>
+                  <i style={{ width: Math.min(1, Math.max(0, progress - pack)) * 100 + '%' }} />
+                </span>
+              ))}
+            </div>
           </div>
           <h1>Choose a card</h1>
           {picks}
         </div>
         <div className="draft-ribbon">
-          {SCHOOLS.map((s) => (
-            <span key={s} title={s + ' picks'}>
-              <SchoolIcon school={s} size={16} />
-              {v.pool.filter((c) => c.school === s).length}
-            </span>
-          ))}
-          <span className="ribbon-rule">{v.world?.ruleName}</span>
+          <PassGuide v={v} />
+          <div className="draft-schools">
+            {SCHOOLS.map((s) => (
+              <span key={s} title={s + ' picks'}>
+                <SchoolIcon school={s} size={16} />
+                {v.pool.filter((c) => c.school === s).length}
+              </span>
+            ))}
+            <span className="ribbon-rule">{v.world?.ruleName}</span>
+          </div>
+          <ReadyCount v={v} />
         </div>
         <div
           key={packId}
@@ -946,7 +1020,7 @@ export function Draft({ v, act, busy }: TableProps) {
           )}
           <button className="btn primary" disabled={!card || busy} onClick={() => commit(index)}>
             <Check />
-            {busy ? 'Passing…' : 'Lock pick'}
+            {busy ? 'Locking…' : 'Lock pick'}
           </button>
         </div>
         {detail && card && (
@@ -970,11 +1044,19 @@ export function Builder({ v, act, busy }: TableProps) {
   const short = target - indices.length
   const missing = modern && lands.length !== 17
   const warn = modern && manaWarning(active, lands)
-  if (v.players.find((p) => p.id === v.me)?.ready) return <Waiting label="Deck ready" v={v} />
+  if (v.players.find((p) => p.id === v.me)?.ready)
+    return (
+      <Waiting label="Deck ready" v={v}>
+        <LockedDeck v={v} />
+      </Waiting>
+    )
   return (
     <main className="builder">
       <div className="build-intro">
-        <h1>Build your deck</h1>
+        <div className="build-title">
+          <h1>Build your deck</h1>
+          <ReadyCount v={v} />
+        </div>
         <p>
           {modern ? 'Choose 23 picks and 17 basic lands.' : 'Choose 20 picks.'} Tap a card to move it. Use
           the eye to inspect.
@@ -1037,5 +1119,29 @@ export function Builder({ v, act, busy }: TableProps) {
       </div>
       {editing && <Lands v={v} plan={plan} close={() => edit(false)} />}
     </main>
+  )
+}
+
+function LockedDeck({ v }: { v: View }) {
+  const [open, setOpen] = useState(false)
+  const [focus, setFocus] = useState<Card | null>(null)
+  const cards = v.recommended.map((i) => v.pool[i])
+  return (
+    <>
+      <button className="btn" onClick={() => setOpen(true)}>
+        <Layers /> Review deck
+      </button>
+      {open && (
+        <Modal title="Your locked picks" close={() => setOpen(false)}>
+          <Chart cards={cards} />
+          <div>
+            {cards.map((card, i) => (
+              <CardRow key={i} card={card} click={() => setFocus(card)} />
+            ))}
+          </div>
+          {focus && <Detail card={focus} close={() => setFocus(null)} />}
+        </Modal>
+      )}
+    </>
   )
 }

@@ -215,6 +215,26 @@
   width: min(224px, 54vw, 32dvh);
   margin: 14px auto;
 }
+.print-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--gold);
+  margin-top: 0;
+  font-size: 15px;
+  line-height: 1.1;
+}
+.print-mark span {
+  text-align: center;
+  text-wrap: balance;
+}
+.print-mark b {
+  border-left: 1px solid #cfac6961;
+  padding-left: 7px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .veil-guide {
   display: block;
   font-size: 0.94em;

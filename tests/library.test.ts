@@ -4,9 +4,11 @@ import test from 'node:test'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup as render } from 'react-dom/server'
 import { featuredWorld } from '../src/featured'
-import { CardContext, artPath } from '../src/ui'
+import { CardContext, PrintMark, artPath } from '../src/ui'
+import { act, createRoom, joinRoom, view } from '../src/engine'
+import { Builder, Draft } from '../src/Table'
 import { generateWorld, SCHOOLS } from '../src/world'
-import { cardType } from '../src/edition'
+import { cardType, landCard } from '../src/edition'
 
 const hook = registerHooks({
   load(url, context, next) {
@@ -122,4 +124,65 @@ test('A fresh set shows all of its signature creatures together and supports fil
     assert.ok(found.cards.every((c) => c.card.signature && c.label.includes(w.ruleName)))
   }
   assert.equal(browse(cards, '', all, 0).count, 115)
+})
+
+test('Faction names filter the gallery and a card number stays fixed across sorting, duplicate picks and reloads', () => {
+  const factions = ['Lampsmiths', 'Boatwrights', 'Peatkeepers', 'Mothkeepers', 'Glaziers']
+  const set = { ...world, design: { source: 'local' as const, motifs: [], factions } }
+  const gallery = render(h(SetLibrary, { world: set, inspect() {} }))
+  const cards = indexSet(set.cards, true, true, factions)
+  for (const [i, name] of factions.entries()) {
+    assert.ok(gallery.includes(name))
+    const found = browse(cards, name, all, 0)
+    assert.equal(found.count, 23)
+    assert.ok(found.cards.every(({ card }) => card.school === SCHOOLS[i]))
+  }
+  const card = set.cards[8]
+  const mark = render(h(PrintMark, { world: set, card }))
+  assert.match(mark, /#009 \/ 115/)
+  for (const query of ['#009', '#9']) {
+    const found = browse(cards, query, all, 0)
+    assert.equal(found.count, 1)
+    assert.equal(found.cards[0].card.id, card.id)
+  }
+  assert.equal(render(h(PrintMark, { world: structuredClone(set), card: { ...card } })), mark)
+  assert.equal(render(h(PrintMark, { world: set, card: landCard('Bloom', set.seed) })), '')
+})
+
+test('Friends see the correct pass recipient and who is still picking or building, without revealing other hands', () => {
+  const room = createRoom('M4G2CK', { id: 'a', name: 'Lee' }, false, 115)
+  joinRoom(room, { id: 'b', name: 'Rowan' })
+  joinRoom(room, { id: 'c', name: 'Kai' })
+  act(room, 'a', { type: 'start' }, world)
+  const screen = () =>
+    render(
+      h(room.stage === 'draft' ? Draft : Builder, {
+        v: view(room, 'a'),
+        busy: false,
+        act() {},
+        inspect() {},
+      }),
+    )
+  for (let i = 0; i < 45; i++) {
+    if (i === 0 || i === 30) assert.match(screen(), /Pass left to <b>Rowan/)
+    if (i === 15) assert.match(screen(), /Pass right to <b>Kai/)
+    if (i === 14) assert.match(screen(), /Next · Pack 2/)
+    if (i === 44) assert.match(screen(), /Next · Build your deck/)
+    act(room, 'a', { type: 'pick', index: 0 })
+    act(room, 'b', { type: 'pick', index: 0 })
+    if (!i) {
+      const waiting = screen()
+      assert.match(waiting, /2 of 3 ready/)
+      assert.match(waiting, /Kai<\/span><b>Choosing/)
+      assert.doesNotMatch(waiting, /aria-label="Select /)
+    }
+    act(room, 'c', { type: 'pick', index: 0 })
+  }
+  assert.match(screen(), /0 of 3 ready/)
+  act(room, 'a', { type: 'deck', indices: view(room, 'a').recommended })
+  const waiting = screen()
+  assert.match(waiting, /1 of 3 ready/)
+  assert.match(waiting, /Rowan<\/span><b>Building/)
+  assert.match(waiting, /Review deck/)
+  assert.doesNotMatch(waiting, /class="deck-toggle"/)
 })

@@ -292,6 +292,94 @@
   transform: rotate(45deg);
   background: var(--gold);
 }
+.pack-progress {
+  justify-self: start;
+}
+.pack-meter {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-top: 6px;
+}
+.pack-meter span {
+  background: #7bb6bb44;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.pack-meter i {
+  display: block;
+  height: 3px;
+  background: linear-gradient(90deg, #c09254, #ffe9a3);
+}
+.build-title {
+  display: flex;
+  gap: 6px 18px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.table-ready {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 40px;
+  justify-self: end;
+  font-size: 16px;
+  color: #a1dfc9;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline dotted #87c8b380;
+  text-underline-offset: 4px;
+  white-space: nowrap;
+}
+.table-ready:hover {
+  color: var(--gold);
+}
+.draft-roster {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid #d9bf831f;
+}
+.draft-roster li {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  border-bottom: 1px solid #d9bf831f;
+  min-height: 37px;
+}
+.draft-roster b {
+  font-weight: 500;
+  font-size: 16px;
+  color: var(--gold);
+}
+.draft-roster .locked b {
+  color: #a1dfc9;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.locked-seal {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  color: var(--gold);
+  margin: 0 auto;
+  box-shadow:
+    0 0 0 2px #10252b,
+    0 0 0 3px #ecc780,
+    0 0 0 8px #ecc78018;
+}
+.waiting .locked-choice {
+  margin-top: 6px;
+  color: var(--gold);
+  font: italic 400 1.15rem/1.15 var(--serif);
+}
 .pack {
   width: max(860px, var(--width));
   max-width: 95vw;
@@ -599,8 +687,10 @@ button > .card-face,
     text-align: left;
     font-size: 1.2rem;
   }
-  .progress-label {
+  .pack-progress {
     grid-area: 2/1;
+  }
+  .progress-label {
     gap: 9px;
     font-size: 16px;
     line-height: 1;
@@ -672,26 +762,73 @@ button > .card-face,
   padding-top: 0.7cqw;
 }
 .draft-ribbon {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  width: min(94vw, 1150px);
+  gap: 6px 18px;
+  align-items: center;
+  margin: -7px 0 8px;
+  min-height: 28px;
+}
+.draft-schools {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: clamp(9px, 1.3vw, 22px);
   font-size: 16px;
   color: #e6e6d9;
-  min-height: 24px;
-  margin: -5px 0 9px;
   line-height: 1.25;
 }
-.draft-ribbon span {
+.draft-schools span {
   display: inline-flex;
   align-items: center;
   gap: 3px;
+}
+.pass-guide {
+  font-size: 16px;
+  line-height: 1.1;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.pass-guide b {
+  color: var(--ivory);
 }
 .ribbon-rule {
   color: var(--gold);
   font: italic 400 18px/1.25 var(--serif);
   border-left: 1px solid #b4975b70;
   padding-left: 14px;
+  max-width: 12rem;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 880px) {
+  .draft-ribbon {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 12px;
+    min-height: 0;
+    margin: 0;
+  }
+  .draft-schools {
+    grid-area: 1/1/2/3;
+    justify-content: start;
+    padding-block: 4px 7px;
+    border-bottom: 1px solid #e2c27538;
+  }
+  .pass-guide {
+    padding-block: 8px;
+  }
+  .ribbon-rule {
+    min-width: 0;
+    padding-left: 9px;
+    margin-left: auto;
+    font-size: 16px;
+    text-align: right;
+    text-wrap: balance;
+  }
+  .draft .table-ready {
+    min-height: 42px;
+  }
 }
 @media (max-width: 370px) {
   .ribbon-rule {
@@ -1225,6 +1362,21 @@ button > .card-face,
   }
   .pick-ability {
     margin-top: 7px;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+  .draft-foot .pick-title b {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .build-title h1 {
+    font-size: 1.25rem;
+  }
+  .build-title .table-ready {
+    font-size: 15px;
   }
 }
 @media (max-width: 400px) {

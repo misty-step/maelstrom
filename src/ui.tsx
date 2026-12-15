@@ -332,6 +332,22 @@ export function Modal({
     document.body,
   )
 }
+// A card keeps its number in the original set, even when duplicates are
+// drafted or the gallery is sorted, filtered or viewed on another device.
+export function PrintMark({ card, world }: { card: Card; world: World }) {
+  const number = world.cards.findIndex((c) => c.id === card.id) + 1
+  if (!number) return null
+  return (
+    <div className="print-mark">
+      <Sigil size={17} />
+      <span>{world.name}</span>
+      <b>
+        #{String(number).padStart(3, '0')} / {world.cards.length}
+      </b>
+    </div>
+  )
+}
+
 export function Detail({
   card,
   close,
@@ -349,6 +365,7 @@ export function Detail({
       <div className="inspect">
         <CardFace card={card} full />
       </div>
+      {world && <PrintMark card={card} world={world} />}
       {unit && <p className="field-status">{fieldStatus(unit)}</p>}
       <CardNotes card={card} modern={modern} world={world} />
       {children}
