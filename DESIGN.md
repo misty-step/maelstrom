@@ -40,7 +40,7 @@ Pair the world rule with an actual card from this edition. Put the choice in the
 
 ## The generation ledger
 
-Give the operator a private working desk at /admin. Put a searchable illustrated register beside the selected set on desktop. On a phone, open the detail separately and let the operator return to their place. Use readable serif titles, a compact sans for figures, tabular numerals, hairline rules and brass accents. Distinguish an unrecorded amount from a measured zero in words. Make reservations visually separate from costs. Lead with a set’s identity and let the reader inspect its costs, timed stages, actual cards and similarities to another edition. Keep the view useful in daylight and at night.
+Give the operator a private working desk at /admin. Put a searchable illustrated register beside the selected set on desktop. On a phone, open the detail separately and let the operator return to their place. Use readable serif titles, a compact sans for figures, tabular numerals, hairline rules and brass accents. Distinguish an unrecorded amount from a measured zero in words. Show separate design and illustration allowances with a remaining amount, limit and reset policy. Show unavailable balances explicitly. Keep reservations visually separate from costs. Lead with a set’s identity and let the reader inspect its costs, timed stages, actual cards and similarities to another edition. Keep the view useful in daylight and at night.
 
 ### Game Master evidence
 Use the existing private generation timeline to show the model, creative decisions, playtest and revision evidence. Preserve a clear distinction between model work, engine checks and fallback editions. Give waiting tables a truthful account of progress.
