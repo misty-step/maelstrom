@@ -352,3 +352,17 @@ test('The writer can use a concrete noun from each player without reciting their
   )
   assert.notEqual(disconnected.name, 'Desert Music')
 })
+
+test('Fallback chapters vary the writing across schools even when the model supplies generic job titles', async () => {
+  const w = await commissionWorld(
+    ['Glass octopuses', 'Runaway shadows'],
+    { run: async () => ({ response: { factions: ['Archer', 'Bard', 'Smith', 'Hunter', 'Scholar'] } }) },
+    931,
+  )
+  assert.ok(w.design!.factions!.every((group) => group.includes(' ')))
+  const cards = [...w.cards, ...w.extras!]
+  assert.equal(new Set(cards.map((c) => c.flavor)).size, 128)
+  const patterns = cards.map((c) => c.flavor!.replaceAll(/\b[A-Z][a-z]+\b/g, '*'))
+  assert.ok(new Set(patterns).size >= 122)
+  assert.doesNotMatch(patterns.join(' '), /[@#%]/)
+})

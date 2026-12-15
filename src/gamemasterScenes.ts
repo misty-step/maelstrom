@@ -30,7 +30,7 @@ const views = [
   'Worm’s-eye view through foliage',
 ]
 const stages = [
-  'coaxing a glint of % from a spark',
+  'coaxing a tiny % silhouette from a leaping spark',
   'vaulting a fault line of %',
   'blowing % dust into the wind',
   'tearing apart a % barricade',

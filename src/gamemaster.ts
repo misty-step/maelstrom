@@ -12,6 +12,7 @@ import { designTokens, castLibrary } from './gamemasterCast'
 import { localScene, sceneRegistry } from './gamemasterScenes'
 import { outcomes } from './bell/words'
 import { modifier, themeTerms } from './setwriting'
+import { localTale } from './gamemasterTales'
 import { localTitle, tableWords } from './gamemasterTitles'
 import { cleanIdeas, SCHOOLS, type Card, type World } from './world'
 
@@ -209,7 +210,9 @@ function makeSetting(
   const co = words[1]
   const guilds = names(design?.factions, 5, 24)
   const factions =
-    guilds.length === 5 ? guilds : trades.map((g, i) => modifier(words[i % words.length]) + ' ' + g)
+    guilds.length === 5 && guilds.every((group) => group.includes(' '))
+      ? guilds
+      : trades.map((g, i) => modifier(words[i % words.length]) + ' ' + g)
   const shared = ideas.join(' ')
   const { law, title: label, text } = composeLaw(shared, seed, design, recent)
   const lore = clean(design?.lore, 36, 240)
@@ -294,33 +297,36 @@ function cardBrief(c: Card, setting: Setting, seed: number) {
   const subject =
     localScene(c, cue) +
     (j < anchors.length && cue !== feature ? ', emblem of the ' + feature.toLowerCase() : '')
-  const line = [
-    '“Leave one for the ' + home + '. They know the way back.”',
-    'The ' + home + ' never send the same messenger twice.',
-    'Only ' + person + ' noticed the ' + cue.toLowerCase() + ' seal was already broken.',
-    '“Did you hear that? Even the ' + home + ' are singing.”',
-    'The last ' + cue.toLowerCase() + ' was worth a winter on the road.',
-    'One step past the ' + chapters[school] + ', the shadows change sides.',
-    'The ' + home + ' blamed the wind. The wind blamed ' + person + '.',
-    '“Ask ' + person + ' what happened to the other half.”',
-    'Three wishes for a ' + cue.toLowerCase() + '. Two if it still moves.',
-    '“We have till dawn,” said ' + person + '. “Pick a longer road.”',
-    'All five guilds recognized the mark of the ' + home + '.',
-    'A year later, the ' + chapters[school] + ' still smelled of rain.',
-    'You could follow the ' + home + ' by their laughter alone.',
-    'The ' + home + ' keep two ledgers. Only one is true.',
-    '“Hide the ' + cue.toLowerCase() + ' before it sees its reflection.”',
-    'The ' + chapters[school] + ' fell silent when ' + person + ' lifted a hand.',
-    '“If the ' + home + ' ask, we never left.”',
-    'For the first time in a century, ' + person + ' slept through the bells.',
-    'The first rule of the ' + chapters[school] + ' is to count your fingers.',
-    '“Even a crooked road leads back to the ' + chapters[school] + '.”',
-    'No one had ever seen the ' + home + ' run before.',
-    '“You have heard my name. Now listen to my price.” — ' + person,
-    'What the ' + home + ' lost, their rivals found at dawn.',
-    'The ' + home + ' were first through the gate and last to return.',
-    'Every journey starts somewhere. For ' + person + ', it started here.',
-  ][j]
+  const line =
+    n > 50 || (j + school + seed) % 2
+      ? localTale(n, seed, cue, person, home)
+      : [
+          '“Leave one for the ' + home + '. They know the way back.”',
+          'The ' + home + ' never send the same messenger twice.',
+          'Only ' + person + ' noticed the ' + cue.toLowerCase() + ' seal was already broken.',
+          '“Did you hear that? Even the ' + home + ' are singing.”',
+          'The last ' + cue.toLowerCase() + ' was worth a winter on the road.',
+          'One step past the ' + chapters[school] + ', the shadows change sides.',
+          'The ' + home + ' blamed the wind. The wind blamed ' + person + '.',
+          '“Ask ' + person + ' what happened to the other half.”',
+          'Three wishes for the ' + cue.toLowerCase() + '. Two if it still moves.',
+          '“We have till dawn,” said ' + person + '. “Pick a longer road.”',
+          'All five guilds recognized the mark of the ' + home + '.',
+          'A year later, the ' + chapters[school] + ' still smelled of rain.',
+          'You could follow the ' + home + ' by their laughter alone.',
+          'The ' + home + ' keep two ledgers. Only one is true.',
+          '“Hide the ' + cue.toLowerCase() + ' before it sees its reflection.”',
+          'The ' + chapters[school] + ' fell silent when ' + person + ' lifted a hand.',
+          '“If the ' + home + ' ask, we never left.”',
+          'For the first time in a century, ' + person + ' slept through the storm.',
+          'The first rule of the ' + chapters[school] + ' is to count your fingers.',
+          '“Even a crooked road leads back to the ' + chapters[school] + '.”',
+          'No one had ever seen the ' + home + ' run before.',
+          '“You have heard my name. Now listen to my price.” — ' + person,
+          'What the ' + home + ' lost, their rivals found at dawn.',
+          'The ' + home + ' were first through the gate and last to return.',
+          'Every journey starts somewhere. For ' + person + ', it started here.',
+        ][j]
   return { number: n, local, shape: c.subtype!, cue, subject, line, anchor: j < anchors.length }
 }
 

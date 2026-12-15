@@ -1,0 +1,173 @@
+// Pair each fragment once. The seed changes which endings go with which openings.
+// % is a motif, @ a character, # a faction.
+const scenes: [string[], string[]][] = [
+  [
+    [
+      'The bell rang under the ice.',
+      'The % seal split open.',
+      'A fist knocked from inside the wall.',
+      'The stars went out at noon.',
+      'The river rose up on its hind legs.',
+    ],
+    [
+      '“Finally,” said @.',
+      'The # had bet on tomorrow.',
+      'No one thought to wake the mayor.',
+      'Every dog in town took off running.',
+      'That was the signal to dance.',
+    ],
+  ],
+  [
+    [
+      '@ left a gap in the map.',
+      'The # sank a chest of letters.',
+      'We hid the % key in a loaf of bread.',
+      'Someone painted over the gate.',
+      'The last boat sailed without lights.',
+    ],
+    [
+      'The children figured it out by lunch.',
+      'For nine winters the secret held.',
+      'The river told everyone anyway.',
+      'Our mistake was keeping a diary.',
+      'A friendly ghost showed us the way.',
+    ],
+  ],
+  [
+    [
+      'A % leaf fell up.',
+      '@ caught a fish with a human voice.',
+      'A stone began to breathe.',
+      'We found a road inside the fruit.',
+      'Every seed grew a tiny pair of boots.',
+    ],
+    [
+      'The # opened a school to study it.',
+      'The old songs use a different word for spring.',
+      'By supper the whole valley knew.',
+      '“Write that down before it stops.”',
+      'The harvest would be strange this year.',
+    ],
+  ],
+  [
+    [
+      '@ traded away a birthday.',
+      'We left a tooth in the lock.',
+      'The ferryman took a single % coin.',
+      'The # paid with a summer of rain.',
+      'I gave the stranger my old face.',
+    ],
+    [
+      'The receipt was still warm.',
+      'The debt passed to the youngest.',
+      '“That buys you until sunrise.”',
+      'They always come back for the change.',
+      'Some bargains only look cheap.',
+    ],
+  ],
+  [
+    [
+      'The # lit the first window.',
+      '@ raised a % flag.',
+      'A child whistled the forbidden tune.',
+      'Our cook climbed the tower with a torch.',
+      'The prisoners opened the shutters.',
+    ],
+    [
+      'Across the valley, a thousand answered.',
+      'Then even the statues stood up.',
+      'That was how the siege ended.',
+      'At last we could see each other.',
+      'For a moment the city felt like home.',
+    ],
+  ],
+]
+export function localTale(n: number, seed: number, cue: string, person: string, home: string) {
+  const write = (s: string) => s.replace('%', cue.toLowerCase()).replace('@', person).replace('#', home)
+  if (n > 50) return write(tales[n - 51])
+  const slot = (n - 1) % 25
+  const incident = (slot + seed) % 5
+  const [leads, ends] = scenes[incident]
+  const i = (Math.floor(slot / 5) + (seed >>> 4)) % 5
+  const j = (i + (seed >>> 9)) % 5
+  return write(leads[i] + ' ' + ends[j])
+}
+
+// The remaining schools tell the story of a harvest, a debt and a rescue.
+const tales = [
+  'We hid the last % seed in a cracked teacup.',
+  '“Higher,” said @, already above the clouds.',
+  'The roots caught the mountain before it hit the village.',
+  'By the third graft, the branches remembered two childhoods.',
+  'No one has managed to fence a % grove for long.',
+  'The previous owners planted the cellar upside down.',
+  'The # carry a spare forest in their pockets.',
+  'Only the first hoofprint fits on the map.',
+  '“Try pruning it from this side of the river.”',
+  'The shortest path opens once a year, for a minute.',
+  'The prize took root halfway through the ceremony.',
+  'Our needles point toward the oldest living thing nearby.',
+  'When @ opened the parcel, both parents laughed.',
+  'A warm stone, a cold egg and six weeks of patience.',
+  'A century of rust came loose in a single flake.',
+  'The # wove a trap that even rain could set off.',
+  'By nightfall, the % pits had grown their own moons.',
+  'They divided the treasure until everyone could plant a share.',
+  'The orchard brought a better price than the whole estate.',
+  'Somewhere in the green, a kettle is always on.',
+  'If a field grows feet, follow it to good soil.',
+  '“You are standing on my oldest promise.” — @',
+  'A spring came up through the thumbprint in the clay.',
+  'On her last day, the keeper gave @ a shovel.',
+  'The paths here are younger than the footprints.',
+  '“One % mark for the crossing. Two to forget it.”',
+  'The coat walked the rest of the way home alone.',
+  'Only the missing can hear the # counting.',
+  'A single tear outweighed the whole family fortune.',
+  'The % district is gone. Its rents are still due.',
+  '“I paid you yesterday.” “Yesterday paid me too.”',
+  'The shadow arrived early and ordered for two.',
+  'Someone had been digging in the other direction.',
+  'The stain goes all the way through to winter.',
+  'A clean cut leaves a shadow free to choose its owner.',
+  'The buyer knew every name except her own.',
+  'The verdict scattered before the judge could finish.',
+  'All twelve jurors wore the face of @.',
+  'The # can sell you a door you once walked through.',
+  '“Wake up. Something else is dreaming in here.”',
+  'One guard watched the gate. The other watched the first.',
+  'By morning the % box held three teeth and a wedding ring.',
+  '“Tie it tight. He used to be a sailor.”',
+  'The crossroads collect a toll from every possible future.',
+  'The understudy knew the last words by heart.',
+  'The deed names a house that only stands at midnight.',
+  'In the empty frame, a flicker of recognition.',
+  'The mourners brought lanterns for the long walk down.',
+  'The # always leave the last chair empty.',
+  'On quiet nights the sunken tower still keeps time.',
+  'The first fold is a promise. The last one sets it free.',
+  '“No reply necessary,” wrote @, and waited at the gate.',
+  'A hundred hands reached up before anyone looked down.',
+  'We fixed the little heart with a % pin.',
+  'Follow the white stones until they begin to follow you.',
+  'The smallest voice in the choir carries the highest note.',
+  'The # arrived with bread for both sides.',
+  'Behind the % lock was a single warm feather.',
+  'Nobody remembers who spoke first. Everyone knows the words.',
+  'The hinges groaned and a whole valley held its breath.',
+  '“Leave the rope. I know the way through the snow.”',
+  'The treaty can be read from either side of the sea.',
+  'For one bright second, every roof had wings.',
+  'They came in pairs, each carrying the other’s burden.',
+  'The wind had been waiting all night for that flag.',
+  'A single loose stitch brought the banners home.',
+  'The # keep a path open for late arrivals.',
+  'Inside the % locket, a heartbeat quickened.',
+  'When the doors closed, the feast went cold.',
+  'Every lost traveler found a plate with their name on it.',
+  'The crown hovered until the last hand was raised.',
+  '“A little closer, please. This is all the light we have.”',
+  'One by one the dark houses answered.',
+  'The key broke in the lock, exactly as @ had planned.',
+  'The last step faces the first ray of sun.',
+]
