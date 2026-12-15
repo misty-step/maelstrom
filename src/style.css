@@ -1108,3 +1108,17 @@ textarea::placeholder {
     font-size: 0.76rem;
   }
 }
+
+.funding-detail {
+  border: 1px solid #a9905c66;
+  border-radius: 8px;
+  margin-top: 9px;
+  padding: 12px 15px;
+  font-variant-numeric: tabular-nums;
+  background: #020f173d;
+}
+.funding-detail strong, .auth details a, .auth details summary { color: #f5da9a; }
+.funding-detail p { margin: 4px 0; }
+.auth details summary { cursor:pointer; }
+.auth details > form { margin-top:14px; gap:14px; }
+

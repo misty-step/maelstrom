@@ -1,16 +1,9 @@
+import { approve, cappedKeys, funding, hostKeys, type Sponsor } from './funding'
 import { Trace } from './trace'
 import { describeStudio } from './studioAgent'
 import { admin } from './admin'
 import { compact, cursorHeader } from './snapshot'
-import {
-  authenticate,
-  sessionKey,
-  currentUser,
-  recoveryCode,
-  RequestError,
-  reserve,
-  throttle,
-} from './auth'
+import { authenticate, sessionKey, currentUser, recoveryCode, RequestError, throttle } from './auth'
 import type { Body, User } from './auth'
 import { bellWorld } from './bellSet'
 import { act, createRoom, duelsOf, joinRoom, view } from './engine'
@@ -23,9 +16,10 @@ import { advanceWork, painting, type Work, type StudioEnv } from './commission'
 interface Env extends StudioEnv {
   DB: D1Database
   ASSETS: Fetcher
-  AI?: Ai
+  KEY_VAULT?: string
 }
 interface Setup {
+  sponsor?: Sponsor
   runId?: string
   started?: number
   studio?: boolean
@@ -177,7 +171,14 @@ function rules<T>(fn: () => T): T {
   }
 }
 
-async function start(env: Env, user: User, room: Room, setup: Setup, parents: World[]) {
+async function start(
+  env: Env,
+  user: User,
+  room: Room,
+  setup: Setup,
+  parents: World[],
+  connection: unknown,
+) {
   if (user.id !== room.host || room.stage !== 'lobby' || room.players.length < 2) {
     throw new RequestError(400, 'The host can start with at least two seats filled.')
   }
@@ -186,6 +187,7 @@ async function start(env: Env, user: User, room: Room, setup: Setup, parents: Wo
     setup.started = Date.now()
   }
   if (setup.studio) {
+    setup.sponsor = await approve(env, user, connection)
     setup.job = { step: 0 }
     return
   }
@@ -198,30 +200,12 @@ async function start(env: Env, user: User, room: Room, setup: Setup, parents: Wo
     )
       .bind(user.id)
       .all<{ data: string }>()
-    // Only one bounded inference for a new brief. No retry loop on failure.
-    const ai =
-      env.AI &&
-      ideas.length &&
-      (!user.guest || (await reserve(env.DB, 'guest-world-ai', 16))) &&
-      (await reserve(env.DB, 'world-ai', 24))
-        ? env.AI
-        : undefined
     const trace = new Trace(env.DB, setup.runId!)
-    await trace.step(
-      'Quick Classic',
-      ai
-        ? 'Writing enabled for ' + ideas.length + ' player ideas.'
-        : !ideas.length
-          ? 'No ideas submitted. Using local writing.'
-          : env.AI
-            ? 'Daily writing allowance reached. Using local writing.'
-            : 'Writer offline. Using local writing.',
-      ai ? 'ok' : 'local',
-    )
+    await trace.step('Quick Classic', 'Local design. No provider calls.', 'local')
     world = await createWorld(
       ideas,
       parents,
-      ai,
+      undefined,
       recent.results.map((r) => JSON.parse(r.data) as World),
       trace,
     )
@@ -344,7 +328,7 @@ async function seated(env: Env, req: Request, code: string, since: number, body?
   const table = restore(row)
   const cursor = req.headers.get(cursorHeader)
   if (body?.forge === true) {
-    if (table.setup.job && env.NEON_KEY && (table.setup.job.lease ?? 0) <= Date.now()) {
+    if (table.setup.job && table.setup.sponsor && (table.setup.job.lease ?? 0) <= Date.now()) {
       // The response stays open throughout a long inference. JSON permits
       // whitespace before the value. Other seats observe the same lease.
       const encoder = new TextEncoder()
@@ -488,7 +472,11 @@ async function persist(
         .bind(...fields, JSON.stringify(setup), ...guard),
     )
   }
-  const results = await db.batch(statements)
+  const results = await db.batch(statements).catch((error) => {
+    if (String(error).includes('one_active_commission_per_host'))
+      throw new RequestError(409, 'Wait for your current commission to finish.')
+    throw error
+  })
   if (!initial && results[results.length - 1].meta.changes !== 1) return false
   table.version++
   return true
@@ -526,7 +514,7 @@ async function newTable(env: Env, user: User, body: Body, presence: boolean) {
   const { setup, parents } = await sources(env.DB, user.id, body)
   const room = createRoom(inviteCode(), tablePlayer(user, body.nickname), !!body.solo)
   idea(room, user, body.idea)
-  if (body.solo) await start(env, user, room, setup, parents)
+  if (body.solo) await start(env, user, room, setup, parents, body.funding)
   const table = { room, setup, version: 0 }
   await persist(env.DB, table, user, !!body.solo)
   return tableResponse(table, user, null, presence ? [user.id] : undefined)
@@ -723,7 +711,7 @@ async function move(
           : undefined
     if (action.type === 'start') {
       const { parents } = await sources(env.DB, table.setup.sourceOwner ?? user.id, { ...table.setup })
-      await start(env, user, room, table.setup, parents)
+      await start(env, user, room, table.setup, parents, body.funding)
     } else {
       const away = removal?.requireAway && !connected.includes(removal.id)
       rules(() =>
@@ -755,7 +743,7 @@ async function progress(env: Env, table: Table) {
   const job = table.setup.job
   if (!job || (job.lease ?? 0) > Date.now()) return
   const room = table.room
-  job.lease = Date.now() + (env.NEON_KEY ? 330000 : 130000)
+  job.lease = Date.now() + (table.setup.sponsor ? 330000 : 130000)
   const claim = await env.DB.prepare(
     'UPDATE rooms SET setup=?, version=version+1, updated=? WHERE code=? AND version=?',
   )
@@ -763,8 +751,14 @@ async function progress(env: Env, table: Table) {
     .run()
   if (!claim.meta.changes) return
   table.version++
+  // The advancing seat (or cron) never chooses a key. A revoked connection
+  // can only continue locally, even if this host later connects another key.
+  const sponsor = table.setup.sponsor
+  let scoped = await hostKeys(env, sponsor)
+  // A host may remove the provider cap or exhaust it between checkpoints.
+  if (sponsor && (job.designer || job.painting)) scoped = await cappedKeys(scoped)
   const world = await advanceWork(
-    env,
+    { DB: env.DB, IMAGES: env.IMAGES, ...scoped, payer: sponsor?.owner },
     room.code,
     job,
     room.players.map((p) => p.idea).filter(Boolean),
@@ -825,6 +819,10 @@ async function handle(req: Request, env: Env) {
   const user = await currentUser(db, req)
   if (!post && route === 'me') return home(db, user)
   if (!user) throw new RequestError(401, 'Sign in to continue.')
+  if (route === 'funding') {
+    if (!post) checkSeat(req, user.id)
+    return json(await funding(env, req, user, body))
+  }
   if (post && route === 'recovery-code') return json(await recoveryCode(db, req, body, user))
   if (!post && route.startsWith('worlds/')) {
     return json({ world: await archived(db, user.id, route.slice(7)) })

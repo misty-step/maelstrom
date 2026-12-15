@@ -111,6 +111,17 @@ function validate(body: Body) {
 }
 
 async function verifyPassword(db: D1Database, body: Body, reauth = false) {
+  let unknownAlias = false
+  if (!reauth && typeof body.name === 'string' && body.name.includes('@')) {
+    const alias = await digest(body.name.trim().toLowerCase())
+    const found = await db
+      .prepare('SELECT a.name FROM accounts a JOIN host_keys k ON k.user_id=a.id WHERE k.alias_digest=?')
+      .bind(alias)
+      .first<string>('name')
+    // Always run password verification, even for an unknown private alias.
+    body = { ...body, name: found ?? alias.slice(0, 24) }
+    unknownAlias = !found
+  }
   const { name, password } = validate(body)
   if (!(await reserve(db, 'signin:' + name.toLowerCase(), 12, 300_000))) {
     throw new RequestError(429, 'Too many attempts. Wait a few minutes, then try again.')
@@ -125,6 +136,7 @@ async function verifyPassword(db: D1Database, body: Body, reauth = false) {
   const stored = row?.password || ''
   const candidate = await credential(password, stored.split(':')[1] || nonce())
   if (
+    unknownAlias ||
     !row ||
     !stored ||
     !(crypto.subtle as NativeCrypto).timingSafeEqual(enc.encode(candidate), enc.encode(stored))
@@ -183,6 +195,12 @@ async function recover(db: D1Database, req: Request, body: Body, old: string | n
       SELECT ?,id,? FROM accounts WHERE name=? AND password=?`,
       )
       .bind(await digest(raw), Date.now() + 30 * day, name, stored),
+    db
+      .prepare(
+        `UPDATE host_keys SET connection=NULL,sealed=NULL WHERE user_id IN
+      (SELECT id FROM accounts WHERE name=? AND password=?)`,
+      )
+      .bind(name, stored),
   ])
   const row = changed.results[0]
   if (!row) throw failed()

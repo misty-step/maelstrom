@@ -2,8 +2,8 @@ import test from 'node:test'
 import catalog from '../src/themeArt.json'
 import assert from 'node:assert/strict'
 import { applyEdit, designTurn, exhausted, openStudio } from '../src/studioAgent'
-import { compileFile, signposts, validatePlan } from '../src/designFile'
-import { invent, pairs, provider, type Plan } from '../src/director'
+import { compileFile, validatePlan } from '../src/designFile'
+import { invent, provider } from '../src/director'
 import { bankHelp, lawExample } from '../src/bell/words'
 import { bellWorld } from '../src/bellSet'
 import { selectRetakes } from '../src/artEditor'
@@ -11,39 +11,7 @@ import { sheetPrompt } from '../src/gamemasterArt'
 import { coverage, type LedgerItem } from '../src/ledger'
 import { Trace } from '../src/trace'
 import { SCHOOLS } from '../src/world'
-const plan: Plan = {
-  name: 'Broken Chords',
-  lore: 'A chorus sweeps the riverbed.',
-  law: 'Crescendo',
-  event: 'hit',
-  reward: 'study',
-  concepts: ['Emptied rivers', 'Brass coral'],
-  decision: 'Clear a path to sing.',
-  style: 'Copperplate in grey',
-  factions: SCHOOLS.map((s) => s + ' Choir'),
-  regions: SCHOOLS.map((s) => s + ' Cove'),
-  motifs: ['bass', 'shell'],
-  tokens: ['Deep Pearl', 'Tiny Prawn', 'Tuba Fish'],
-  scout: 'Flying',
-  tokenScenes: ['Rolling stones', 'Jumping', 'Snoring'],
-  lanes: pairs.map((p) => p + ' tries a distinct harmony ' + p),
-}
-function rows(i: number) {
-  return Array.from({ length: 24 }, (_, k) => {
-    const group = k < 22 ? pairs.find((p) => p.includes('ETBDA'[i])) : signposts(i)[k - 22]
-    const n = i * 25 + k + 1
-    return [
-      'Shrimp ' + n,
-      2,
-      'Crab',
-      '2/1',
-      k % 3 ? 'Haste;attack:heal' : 'Flying;die:bottle',
-      'Shrimp drag coral past reef ' + n,
-      'No pearl here ' + n,
-      group,
-    ].join('|')
-  })
-}
+import { rows, plan } from './designer-fixture'
 const file = () => ({ ...openStudio(['Reef'], 47), plan, rows: SCHOOLS.flatMap((_, i) => rows(i)) })
 test('A complete model-authored file carries no inherited draft abilities. Rules and art retakes survive serialization', () => {
   const { world, issues } = compileFile(file())

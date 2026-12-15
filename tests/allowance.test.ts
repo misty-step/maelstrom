@@ -10,7 +10,7 @@ test('Operator gets separate remaining allowances, never account metadata or cre
   })
   globalThis.fetch = async (url, init) => {
     assert.equal(url, 'https://openrouter.ai/api/v1/key')
-    assert.equal(init?.redirect, 'error')
+    assert.equal(init?.redirect, 'manual')
     assert.equal(init?.cache, 'no-store')
     const auth = new Headers(init?.headers).get('authorization')
     const design = auth === 'Bearer writing-demo'

@@ -14,7 +14,7 @@ export async function allowance(key?: string): Promise<Allowance> {
   try {
     const response = await fetch('https://openrouter.ai/api/v1/key', {
       headers: { Authorization: 'Bearer ' + key },
-      redirect: 'error',
+      redirect: 'manual',
       cache: 'no-store',
       signal: AbortSignal.timeout(5000),
     })

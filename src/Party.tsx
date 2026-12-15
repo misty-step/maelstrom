@@ -285,8 +285,8 @@ export function Lobby({ v, act, busy, studio, sourceTitle, redraft, online }: Lo
               </div>
               <small>
                 {studio
-                  ? 'Save your idea before the host starts. The game master uses the table’s ideas to design and illustrate 120 cards.'
-                  : 'Everyone sees your idea. AI may help design the set.'}
+                  ? 'Save your idea before the host starts. The host can choose local design or send the table’s ideas to AI providers using their key.'
+                  : 'Everyone sees your idea. This set uses local design.'}
               </small>
             </form>
           )}

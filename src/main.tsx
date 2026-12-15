@@ -64,6 +64,8 @@ import { listenForAudio, chime, soundOn, toggleAudio } from './audio'
 import type { Action } from './engine'
 import { featuredName, FEATURED_ID, featuredSeed } from './featured'
 import { KEYWORDS, SCHOOLS, type Keyword, type World, type Card } from './world'
+import { HostKey } from './HostKey'
+import type { Funding } from './funding'
 import type { User } from './auth'
 type Account = {
   user: User | null
@@ -84,6 +86,8 @@ type Page =
   | 'login'
   | 'signup'
   | 'account'
+  | 'funding'
+  | 'commission'
   | 'play'
   | 'join'
   | 'help'
@@ -123,6 +127,7 @@ const stageLabels: Record<string, string> = {
 }
 async function api<T>(path: string, body?: unknown, base?: Game, seat = base?.view.me): Promise<T> {
   const r = await fetch('/api/' + path, {
+    redirect: 'error',
     headers: {
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       ...(seat ? { 'X-WM-Seat': seat } : {}),
@@ -321,15 +326,15 @@ function AccountForm({
         </p>
       )}
       <label>
-        Player name
+        {signup ? 'Player name' : 'Player name or linked email'}
         <input
           name="name"
           autoComplete="username"
           autoCapitalize="none"
           minLength={3}
-          maxLength={24}
+          maxLength={signup ? 24 : 254}
           required
-          placeholder="Your name at the table"
+          placeholder={signup ? 'Your name at the table' : 'Player name or linked email'}
         />
       </label>
       <label>
@@ -794,25 +799,30 @@ function App() {
     write('')
     open('play')
   }
-  function submit() {
+  function submit(funding?: string) {
     void task(async () => {
       const user = await ensure()
       const g = await api<Game>(
         'rooms',
-        { ...plan, idea: idea.trim(), nickname: plan.solo ? undefined : guestName(user) },
+        { ...plan, funding, idea: idea.trim(), nickname: plan.solo ? undefined : guestName(user) },
         undefined,
         user.id,
       )
       enter(g)
     }, plan.solo)
   }
-  function act(action: Action) {
+  function act(action: Action, approval?: { funding?: string }) {
     if (!game) return
+    if (action.type === 'start' && game.studio && account && !guest && !approval) {
+      open('commission')
+      return
+    }
     void task(async () => {
       const next = await api<Game | { left: true }>(
         'rooms/' + game.code,
         {
           action,
+          funding: approval?.funding,
           version: game.version,
           seq: game.view.seq,
         },
@@ -827,7 +837,7 @@ function App() {
         msg('You left the lobby.')
         return
       }
-      if (action.type === 'handoff') open(null)
+      if (action.type === 'handoff' || action.type === 'start') open(null)
       if (next.view.stage !== game.view.stage && next.view.stage !== 'complete') chime('reveal')
       else if (action.type === 'pick')
         chime(next.view.pick === 1 && next.view.pack.length ? 'deal' : 'pick')
@@ -1317,6 +1327,21 @@ function App() {
             </form>
           </Modal>
         )}
+        {(page === 'commission' || page === 'funding') && account && !guest && (
+          <Modal title={page === 'commission' ? 'Make this set' : 'Generation & usage'} close={close}>
+            {error}
+            <HostKey
+              key={account.id}
+              busy={busy}
+              load={(body) => api<Funding>('funding', body, undefined, account.id)}
+              begin={
+                page === 'commission'
+                  ? (funding) => (game ? act({ type: 'start' }, { funding }) : submit(funding))
+                  : undefined
+              }
+            />
+          </Modal>
+        )}
         {page === 'account' && account && (
           <Modal title={account.name} close={close}>
             <p>Your games and worlds are saved to this account.</p>
@@ -1324,6 +1349,10 @@ function App() {
             <button className="btn full" onClick={archive}>
               <LibraryBig />
               My worlds
+            </button>
+            <button className="btn full" onClick={() => open('funding')}>
+              <Sparkles />
+              Generation &amp; usage
             </button>
             <button className="btn full" onClick={() => open('recovery-code')}>
               <KeyRound />
@@ -1420,7 +1449,8 @@ function App() {
               className="auth"
               onSubmit={(e) => {
                 e.preventDefault()
-                submit()
+                if (plan.solo && plan.studio && account && !guest) open('commission')
+                else submit()
               }}
             >
               <p className="intro">
@@ -1497,8 +1527,10 @@ function App() {
                   </button>
                   <small className="idea-hint">
                     {plan.studio
-                      ? 'The Game Master designs and playtests 120 cards from your ideas. Allow several minutes. Local editions and library art cover unavailable services.'
-                      : 'Name a place, a cast of characters and what they do. Your ideas are shared at the table and may be used by AI.'}
+                      ? !account || guest
+                        ? 'Guests draft free with local design and library art. Sign in to host a custom generation with your own OpenRouter key.'
+                        : 'Choose free local design or commission 120 original cards with your OpenRouter key when you start.'
+                      : 'Name a place, a cast of characters and what they do. This edition is generated locally.'}
                   </small>
                 </label>
               )}
