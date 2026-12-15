@@ -49,6 +49,14 @@ export function themeTerms(ideas: string[]): string[] {
 
 const singulars: Record<string, string> = {
   Mice: 'Mouse',
+  Octopuses: 'Octopus',
+  Octopi: 'Octopus',
+  Cacti: 'Cactus',
+  Fungus: 'Fungus',
+  Fungi: 'Fungus',
+  Buses: 'Bus',
+  Gases: 'Gas',
+  Heroes: 'Hero',
   Geese: 'Goose',
   Wolves: 'Wolf',
   Elves: 'Elf',
@@ -58,7 +66,6 @@ const singulars: Record<string, string> = {
   Leaves: 'Leaf',
   Glass: 'Glass',
   Echoes: 'Echo',
-  Heroes: 'Hero',
   Potatoes: 'Potato',
   Tomatoes: 'Tomato',
   Atlas: 'Atlas',

@@ -168,7 +168,7 @@ export function tableWords(ideas: string[]) {
     const words = themeTerms([line])
     const nouns = words.filter(
       (w) =>
-        !/^(move|moving|moved|make|rise|wake|live|die|fight|rule|attack|walk|march|fall|speak|talk|open|together|forever|drift|giant|tiny|small|huge|distant|magical|blue|lost|night|hunted|haunted|red|green|deep|space)s?$/i.test(
+        !/^(move|moving|moved|make|rise|wake|live|die|fight|rule|attack|walk|march|fall|speak|talk|open|together|forever|drift|giant|tiny|small|huge|distant|magical|blue|lost|night|runaway|abandoned|blow|hunted|haunted|red|green|deep|space)s?$/i.test(
           w,
         ),
     )
@@ -179,5 +179,5 @@ export function tableWords(ideas: string[]) {
   const accents = associations
     .filter(([pattern]) => ideas.some((s) => pattern.test(s)))
     .flatMap(([, words]) => words.split(' '))
-  return { anchors, details, accents }
+  return { anchors, details, accents, terms }
 }

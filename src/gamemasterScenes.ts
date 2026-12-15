@@ -172,7 +172,9 @@ export function composition(n: number, seed: number) {
   return views[(step * slot + (seed % 24) + 5 * school) % 24]
 }
 export function localScene(c: Card, feature: string) {
-  const action = stages[c.bell! - 1].replace('%', feature.toLowerCase())
+  const action = stages[c.bell! - 1]
+    .replace('%', feature.toLowerCase())
+    .replace(/\ba (?=[aeiou])/gi, 'an ')
   return (c.kind === 'creature' ? c.subject + ' ' : '') + action.replace(/\b(\p{L}+) \1\b/giu, '$1')
 }
 

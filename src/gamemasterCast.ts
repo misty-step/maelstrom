@@ -39,6 +39,7 @@ export function designTokens(
     const valid =
       typeof word === 'string' &&
       word.length <= 22 &&
+      (word.includes(' ') || nouns.some((n) => n.toLowerCase() === word.toLowerCase())) &&
       /^\p{L}[\p{L}\p{M}-]+(?: \p{L}[\p{L}\p{M}-]+)?$/u.test(word) &&
       !/\b(?:moths?|hours?|porters?|tokens?|creatures?|artifacts?|null|undefined|bottle|crack)\b/i.test(
         word,

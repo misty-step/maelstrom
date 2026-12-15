@@ -110,7 +110,18 @@ test('Fallback art matches the token noun and never inherits Bell tokens on unre
   ].entries()) {
     const w = await commissionWorld(
       [idea],
-      { run: async () => ({ response: { tokens: ['Hour', 'Moth', 'Porter'] } }) },
+      {
+        run: async () => ({
+          response: {
+            tokens: ['Hour', 'Moth', 'Porter'],
+            tokenScenes: [
+              'Hour falls through a new opening in the clock',
+              'Moth dives towards an open window in the rafters',
+              'Porter stands on the bow of a sinking ship',
+            ],
+          },
+        }),
+      },
       i,
     )
     for (const c of [...w.cards, ...w.extras!]) {
@@ -280,4 +291,64 @@ test('Setting a custom rule never replaces the default option, even with multipl
   assert.equal(p.nextReduction, 1)
   assert.equal(b.counters, 0)
   assert.equal(p.law, true)
+})
+test('The writer can use a concrete noun from each player without reciting their exact first words', async () => {
+  const ideas = [
+    'Octopuses blow glass under a sea of abandoned instruments',
+    'Runaway shadows holding their own election',
+  ]
+  const result = await commissionWorld(
+    ideas,
+    {
+      run: async (_, query) => {
+        const brief = JSON.parse(query.messages![1].content as string)
+        if (brief.suggestions)
+          return {
+            response: {
+              name: 'Ballot of the Deep',
+              lore: 'An octopus is counting votes in the shipwreck. Someone has already voted twice in this election.',
+              tokens: ['Ballot Pearl', 'Ink Minnow', 'Reef Bailiff'],
+              tokenScenes: [
+                'Ballot Pearl glows',
+                'Ink Minnow darts forward',
+                'Reef Bailiff hauls a whale from a flooded courthouse',
+              ],
+            },
+          }
+        return {
+          response: {
+            cards: [
+              '1|The Octopus Run|A glowing creature jumps high|Magic and wonder',
+              '2|Tide Instant|A shadow slips out through a cracked crystal window|Nothing here lives beyond the first sunrise.',
+              '3|Tide Collector|Octopus offers an ink ballot to the lighthouse keeper|Her ninth signature made the whole reef gasp.',
+            ],
+          },
+        }
+      },
+    },
+    19,
+  )
+  assert.equal(result.name, 'Ballot of the Deep')
+  assert.match(result.lore, /shipwreck/)
+  const cards = [...result.cards, ...result.extras!]
+  assert.doesNotMatch(
+    cards.flatMap((c) => [c.name, c.subject, c.flavor]).join(' | '),
+    /octopuse\b|Tide Instant|A glowing creature|Magic and wonder|Ink Minnow Ink Minnow|Reef Bailiff Reef Bailiff/i,
+  )
+  assert.match(cards.find((c) => c.bell === 1)!.subject!, /octopus/i)
+  assert.match(cards.find((c) => c.bell === 3)!.subject!, /ink ballot/)
+  assert.match(cards.find((c) => c.bell === 128)!.subject!, /whale/)
+  const disconnected = await commissionWorld(
+    ideas,
+    {
+      run: async () => ({
+        response: {
+          name: 'Desert Music',
+          lore: 'A dune swallows the final glass violin. An octopus swims alone.',
+        },
+      }),
+    },
+    19,
+  )
+  assert.notEqual(disconnected.name, 'Desert Music')
 })
