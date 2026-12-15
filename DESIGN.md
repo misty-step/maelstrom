@@ -1,17 +1,37 @@
 # Wild Magic
 
-A playable illuminated fantasy book. A bright painterly otherworld in deep blues and leaf greens, warm amber magic, a serif title with custom golden star ornament, dark ink panels with fine brass cut corners and warm ivory UI. The game occupies the window, without a marketing page. One dominant action per scene. Original illustrations fill each card. The card's cost, name, strength and health stay legible at arm's length. Press or tap to inspect. The board faces the player with the opponent across it. Tactile movement, particle trails, and responsive sound celebrate a pick, cast, clash or win. Offer silence and reduced motion. On phones keep the action in reach and let cards scroll or wrap without forcing a landscape orientation.
+A playable illuminated card table. Deep blue-green ink, warm brass edges, ivory type, and original painterly illustrations. The game occupies the window. There is no marketing page. One dominant action per scene.
 
-The welcome scene pairs a moonlit spirit fox with the two-line wordmark. Frame archived worlds with a painted landscape. Keep the world's rule and draft composition accessible during selection. Cards carry the ability name in play and the full explanation on inspection. Restore the same illustration when a card reappears in a later session.
+## Cards
 
-Open on a representative mixture of art, abilities and rarity. Use the same printed rarity, colored costs, rules and italic flavor across drafting, building and inspecting. Make the first tap informative and support keyboard focus. Give life, mana, deck, hand and graveyard explicit names. Stage moves in order, bring attackers forward, label combat pairs and distinguish exhausted creatures. Keep controls beside the field on wide screens and in reach on phones. Respect reduced motion. Use quiet, textured paper, wood, glass and air sounds for hover, contact, motion and resolution. Honor mute everywhere.
+Use authentic Magic card anatomy: a color frame, the name and mana cost on the top line, a full-width illustration, a type line, a rules text box with flavor text, a set symbol and collector number on the bottom line, and a power/toughness box for creatures. White, blue, black, red and green frames; gold for two-color cards; weathered silver for artifacts; mossy green for lands. Legendary cards carry a small star. Rarity is legible without becoming the loudest element. Mana symbols are original circular pips with readable letters and the correct colors. Every card has original art from the Wild Magic library. The card's printed text must match the engine exactly.
 
-Show the whole set as a searchable gallery of illustrated cards. Reveal more as needed to keep opening and browsing light. Keep power and health in front of every rim and glow. Give new worlds a more playful range of paintings with unexpected subjects, expressive gestures and strong silhouettes at hand size. Keep movement short and keep sound off the input path.
+Cards stay legible at arm's length. The name, cost, type, power and toughness are readable at hand size. Hovering lifts the face a few pixels without resizing the text. Pressing or tapping opens a larger inspection. Reduced motion keeps the cards still. Keyboard focus reaches every interactive card.
 
-Hovering a card keeps a fixed hit area. Lift its face a few pixels without resizing the text. Show one quiet rules preview at a time, anchored to the stationary slot. Moving between adjacent cards should never restart the entire reveal or obscure the pointer. Focus provides the same information and reduced motion keeps the cards still.
+## Draft
 
-Keep the battlefield visible during responses. Show the next spell to resolve, its caster and target, the order of pending spells and who can respond. Distinguish an invitation to respond from the choice of blockers. Keep committed pairs visible until combat ends. Allow a quick cast with the suggested mana and an optional way to choose lands when it matters.
+Show one pack at a time in a clean grid. Select a card, inspect it, then lock the pick. The pack passes when every seat has picked. Keep the pool, the set's mechanics and the mana curve visible without covering the pack. The first pick shows the set's identity and mechanics. Use plain language: packs of fifteen, twenty-three picks, seventeen lands, forty-card decks, twenty life.
 
-When Undertow is available, name the opposing spell that would be canceled and keep the usual creature target available separately. Explain the Tide land requirement on the card.
+## Deck building
 
-Show the world mechanic in plain language with a concrete example of what to draft for it. A player can identify the cards that participate, inspect how the ability works and recognize it in the duel log. Carry the submitted idea through the reveal, gallery, card names, illustration choices and flavor. Keep existing gallery and pick interactions responsive.
+Show the drafted pool as a gallery. Selecting a card toggles it into the deck. Show the deck count, the basic land count and the suggested mix. Offer one action that uses the recommendation. Lock the deck only at twenty-three cards and seventeen lands. Explain why a card is in the suggested deck when the set mechanic matters.
+
+## Duel
+
+The board faces the player, with the opponent across it. Show both life totals, hand sizes, libraries, graveyards and available mana. Stage the battlefield in front of each player. Show the stack, the next spell to resolve, its caster, its targets and who has priority. Distinguish an invitation to respond from the choice of blockers. Keep committed blocks visible until combat ends. Bring attackers forward and label combat pairs. Show tapped, attacking, blocking, damaged and countered states on the card itself. Keep the log readable and quiet. Offer a pass, legal lands, legal casts, activated abilities and cycling in one action area. Use the suggested payment; show the mana symbols that were spent. A player with no legal action passes automatically. The opponent's hand is always hidden.
+
+## Library
+
+Show the whole set as a searchable gallery. Filter by color, type and rarity. Show the set's factions, mechanics and lore. Open a card to inspect its exact printed text, art, set symbol and collector number. New worlds use a more playful range of paintings with strong silhouettes at hand size.
+
+## Sound and motion
+
+Sound is optional and begins after a gesture. Muted sound stays muted. Motion is short and never blocks input. Reduced motion is respected independently of sound. Use quiet paper, wood, glass and air sounds for hover, contact, motion and resolution.
+
+## Phones
+
+Keep the action in reach. Let card rows wrap or scroll instead of forcing landscape. Keep the battlefield, hand and action area in one vertical rhythm. Keep the invite code, pick button and pass button close to the thumb.
+
+## Wording
+
+Use established card-game terms: cast, enters the battlefield, target, tapped, combat damage, priority, the stack, graveyard, exile, library, hand, battlefield. Name the acting player, the action, the timing and the affected card in the log. Do not use renamed Magic terms when the standard term is clearer.

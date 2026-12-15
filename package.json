@@ -6,11 +6,10 @@
     "build": "vite build",
     "postbuild": "node scripts/miniatures.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/*.test.ts scripts/*.test.mjs",
+    "test": "node --import tsx --test tests/mtg/*.test.ts*",
     "start": "wrangler dev --local --port 8787",
     "dev": "vite",
-    "deploy": "npm run build && wrangler deploy",
-    "playtest": "node --import tsx tests/playthrough.mts"
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "@fontsource/alegreya": "^5.3.1",

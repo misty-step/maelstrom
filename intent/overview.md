@@ -1,41 +1,24 @@
 # Wild Magic
 
-A private draft night for friends and family, on a phone or desktop. Anyone at the table can bring an idea for the world. Every new world has its own original card pool, illustrations, lore, signature mechanic and strategies. Save sets to each participant's account for future drafts or for combining into a new world. No collection advantage or paid economy.
+A limited Magic: The Gathering game with original, generated cards. One to eight players draft a fresh set, build a forty-card deck and duel under real Magic rules. Every set has the five Magic colors, authentic card anatomy, evergreen keywords, returning mechanics and one or more new mechanics invented for that world.
 
-One person can sit down against a bot. Friends join by link or code. Draft simultaneous packs, pass them around, build a deck, then play automatic, rules-enforced duels. A larger group plays simultaneous elimination rounds with a champion. Aim for a 30–45 minute two-person session and 90–180 minutes for a group. Private information stays private. A player can return after a disconnect.
+## The game
 
-Preserve familiar costs, creature combat, tactical blocking and combat tricks. Suggested land mixes, evocative schools and a rotating world rule keep new sets approachable. Stable card definitions govern the text, bot decisions and legal actions. Rules never drift during a game. The world can be strange. Individual plays should be clear.
+- **Format:** booster draft. Three packs of fifteen, twenty-three picks and seventeen basic lands, forty-card decks, twenty life. The only format is limited.
+- **Rules:** real Magic rules. Colored mana, lands, the stack, priority, responses, the five steps of combat, first strike, trample, deathtouch, lifelink, flying, reach, vigilance, haste, menace, prowess, flash, ward, hexproof and the rest of the evergreen core. Kitchen-table-complete first, with the engine structured so planeswalkers, layers and replacement effects can be added without a rewrite.
+- **Colors:** White, Blue, Black, Red and Green. Each generated world keeps its own name, lore, factions, art and set mechanic, layered over the real color pie. Ten two-color draft archetypes, gold signposts, colorless artifacts and nonbasic lands.
+- **Cards:** original names, rules text, flavor, illustrations and set symbols. No Wizards card data, names or art. Every card is generated from a structured card vocabulary so the engine can execute exactly what the card says.
+- **Mechanics:** a broad evergreen core, a curated library of real returning mechanics such as cycling, kicker, flashback, scry, surveil, treasure and fight, plus new set mechanics composed by the forge. A new mechanic is a validated combination of triggers, conditions, costs, targets and effects. The card text is rendered from the same structure the engine executes.
+- **Play:** solo against a bot, or host a table for up to eight. Bots draft, build and play by the same rules. A server-authoritative room owns the draft, the decks and every duel. An unfinished table can be resumed.
 
-Guests can start immediately. A guest can keep their seat and library by registering with a name and password. Account holders can create a single-use offline recovery code. Resetting the password invalidates old sessions and the code.
+## The table
 
-An illustrated featured world can be played immediately, saved alongside the player's own worlds and remixed. New worlds use seed-stable original Nano Banana 3 paintings, with an opt-in publishing step for fully bespoke art. Starting a table never initiates a paid image request.
+The first screen is the table, not a marketing page. Play solo or host. Each player may add one idea for the world. The forge writes a set around those ideas. The draft shows a pack at a time; picks stay private until the pack passes. The deck builder suggests twenty-three cards and a land mix, and the player can adjust both. The duel shows life, hand, lands, mana, the battlefield, the stack, priority, combat and a readable log.
 
-The storyteller can weave together guest and registered players' suggestions within a shared daily limit. Show the table how its suggestions informed the new world, even when a model is unavailable. Local play and redrafts are independent of hosted inference.
+## Accounts
 
-## Second edition
+A guest can play immediately. A guest can keep their seat and library by registering. Accounts can create a single-use recovery code. No collection, no paid economy.
 
-Give a draft real stakes in school selection. New tables open three packs of fifteen with the rare first. Plan the deck while drafting, then bring 23 picks and 17 basic lands to a duel at 20 life. A land played from hand provides its own school each turn. A double school cost should be hard to splash. Creatures, quick and slow spells, artifacts, enchantments and legends create different decisions in familiar combat. The initial deal should be playable. Opponents, including bots, obey the same rules. Previously started tables retain their pack size, deck requirements and duel rules. Saved worlds retain the same cards, names and art.
+## Rules authority
 
-Show where each resource went, who attacked, who blocked and how a shield, death or trigger changed the outcome. Keep the combat center clear. Each card gets a piece of its world's story and accessible explanations of its terms. A table can inspect the set before the draft. Picks can be arranged by cost while the draft continues.
-
-## Table responsiveness
-
-Opening and searching the set, inspecting a card, choosing a pick and playing a card must respond immediately. Keep saved games and fresh drafts equally responsive. Reuse data the player has already received and keep server decisions authoritative. Give the player control over replay pace. Explain the five schools as mana colors and how lands enter the deck before the first pick.
-
-## Casting and combat
-
-Use established card-game terms for casting, entering the battlefield, targeting, tapped creatures and lasting bonuses. A trigger identifies the acting player, action, timing and affected card. In particular, an artifact rewards only the first creature its controller casts each turn while the artifact is in play. A creature cast earlier in the turn has used that opportunity. Explain the bonus before a cast and show what triggered after it resolves.
-
-In new duels, an attack can be followed by a second main phase to cast spells or play an unused land. Preserve mana, land and spell counts through combat. Skip an empty second main phase. A turn still permits only one combat. Resume old games under their original rules.
-
-## Responses
-
-At new tables, spend mana and commit targets when casting. Let the other player answer with an instant. Resolve responses newest first, checking each target again without redirecting a spell. Offer both players a chance to act after blockers commit and before damage. A blocked creature stays blocked even if the blocker disappears. Automatically pass when no legal instant is available. Allow a player to choose which lands pay for a spell or accept the suggested payment. The server applies the same decisions to people and bots and preserves pending decisions across reconnects. Existing tables finish with the rules they started with.
-
-Tide rewards a focused draft with Undertow. At tables with responses, its common freeze instants can instead cancel the opponent’s most recent pending spell if its mana cost is no greater than the number of Tide lands the caster controls. This choice uses the same payment as freezing a creature. Interruptions can themselves be answered. A canceled spell stays paid and never resolves.
-
-## A set born from the table
-
-A fresh world should be recognizable from its cards without reading its title. Give each contribution concrete subjects, factions and events across all five schools, including legendary creatures and story text. Invite the storyteller to design a named mechanic by composing supported timing, conditions and rewards, with a related family of cards that interact with it. The server validates and executes the design. When inference is unavailable or declines, use the same design vocabulary to build from the table’s imagery locally. Keep a record of how each set was designed. Replace the rotating world bonus only on newly authored worlds. Preserve the published Observatory, redrafts, and games in progress.
-
-Every distinct card in a set has a distinct illustration. Favor relevant scenes across the library, avoid recently seen paintings when possible and give legendary creatures special attention. Save selections with the world. Keep drafting fast and free of per-player image charges. Price fully bespoke and selective illustration options separately.
+The server owns the card definitions, the draft, the decks and every duel. A card definition is immutable once a set is saved. Rules never drift during a game. Saved worlds keep the same cards, names, art and mechanic for a redraft.
