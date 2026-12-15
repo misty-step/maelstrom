@@ -55,3 +55,7 @@ See the [set, rules and generation proposal](../design/thirteenth-bell/README.md
 ## Playable authored editions
 
 Bring all 120 draftable Thirteenth Bell designs, their lands and tokens to live private tables with a versioned authoritative resolver. Carry the same vocabulary into new worlds built from the table's own ideas. Let the game master design and illustrate an edition before play, report progress and notify everyone when ready. Pin the finished manifest for all participants and future redrafts. Keep the active seat and tournament guarantees. Preserve existing rules and saves. Make the distinction between a commissioned edition and a library illustration explicit.
+
+## Reading a duel
+
+As a player at a Bell or generated table, I can see each land I play, what it can pay for, which sources a spell uses and when they refresh. I can read the board, hand, threats, defenses, changes of control and damage in motion or at rest. I can follow automatic moves and the final blow. My private decisions stay private until committed. Sound and movement respect my preferences.

@@ -29,3 +29,7 @@ Test the next draft as an illustrated night market. Warm brass against midnight 
 ## Playing the market
 
 Bring the study’s readable printed cards, illustrated set identity, pair guidance and costs into the multiplayer game. Make legal decisions, the active rival, pending effects, resources, timing and the result of each move visible on desktop and touch screens. Offer the illustrated market and a fresh world built from everyone’s ideas. Keep the whole table informed as its world takes shape.
+
+## The moving table
+
+Give each player a bank of illustrated lands. Color, number and orientation show ready and spent mana. Trace payment from the selected sources into the card. Lift attackers toward the center line, brace defenders and draw their connections. Keep wounds, counters, protection, restrictions and legal plays legible in a still frame. Pair short sounds with physical actions. Preserve a quiet mode and reduced motion. Leave decisions available during playback.
