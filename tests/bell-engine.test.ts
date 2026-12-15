@@ -402,13 +402,13 @@ test('Public playback follows the real payment, preserves mana previews and hide
   g.draw(a)
   const foe = bellView(d, b.id, world)
   const cast = foe.moments.find((m) => m.kind === 'cast')
-  assert.ok(cast && cast.payment)
+  assert.ok(cast?.kind === 'cast' && cast.payment)
   assert.deepEqual(cast.payment, plan)
   assert.deepEqual(
     foe.moments.map((e) => e.kind),
-    ['enter', 'cast', 'enter', 'draw'],
+    ['enter', 'cast', 'enter', 'turn', 'draw', 'draw'],
   )
-  assert.deepEqual(foe.moments.at(-1), { kind: 'draw', seat: a.id, seq: 4 })
+  assert.deepEqual(foe.moments.at(-1), { kind: 'draw', seat: a.id, seq: 6 })
   for (const id of [...hidden, drawn]) assert.ok(!JSON.stringify(foe.moments).includes('"' + id + '"'))
 })
 

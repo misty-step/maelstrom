@@ -37,6 +37,7 @@ import './party.css'
 import { GuestName, HandedOff, inviteCode, Lobby } from './Party'
 import { CardPreview } from './preview'
 import { SetLibrary, SchoolGuide } from './SetLibrary'
+import './library.css'
 import { expand, cursor, cursorHeader, type Game } from './snapshot'
 import { showcase } from './edition'
 import {
@@ -500,6 +501,15 @@ function App() {
   const settling = !!previous && watching === v?.code + '-' + previous.foe.id
   const visibleBattle = settling ? previous : v?.battle
   const fightKey = visibleBattle ? v?.code + '-' + visibleBattle.foe.id : ''
+  const [watchingBell, watchBell] = useState('')
+  const lastBell = v?.previousBell
+  const settlingBell = !!lastBell && watchingBell === v?.code + '-' + lastBell.foe.id
+  const bell = settlingBell ? lastBell : v?.bell
+  const bellKey = bell ? v?.code + '-' + bell.foe.id : ''
+  const playingBell = !handedOff && !!bell && (!bell.winner || watchingBell === bellKey)
+  useEffect(() => {
+    if (!bell?.winner) watchBell(bellKey)
+  }, [bellKey, bell?.winner])
   const modern = !v || v.edition === 2
   const account = me.user,
     guest = !!account?.guest,
@@ -893,16 +903,7 @@ function App() {
   return (
     <CardContext.Provider value={context}>
       <CardPreview />
-      <div
-        className={
-          'shell ' +
-          (playing || (v?.bell && !v.bell.winner && !handedOff)
-            ? 'in-duel'
-            : game
-              ? 'in-table'
-              : 'on-title')
-        }
-      >
+      <div className={'shell ' + (playing || playingBell ? 'in-duel' : game ? 'in-table' : 'on-title')}>
         <div className="scenery" />
         {(!game || isReveal) && <Lights />}
         <header className="bar">
@@ -1084,10 +1085,13 @@ function App() {
               <Draft {...tableProps} />
             ) : v.stage === 'build' ? (
               <Builder {...tableProps} />
-            ) : v.bell && !v.bell.winner ? (
+            ) : playingBell ? (
               <BellTable
-                key={v.code + '-' + v.round}
+                key={bellKey}
                 {...tableProps}
+                v={settlingBell ? { ...v, bell, round: v.round - 1 } : v}
+                busy={busy || !!bell.winner}
+                onSettled={() => watchBell('')}
                 showBracket={() => open('bracket')}
               />
             ) : playing ? (

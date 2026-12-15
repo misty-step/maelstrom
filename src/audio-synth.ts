@@ -17,6 +17,11 @@ export const cues = {
   loss: [1.49, 0.16],
   deal: [0.55, 0.135],
   land: [0.52, 0.16],
+  surge: [0.48, 0.138],
+  rush: [0.38, 0.15],
+  heal: [0.72, 0.131],
+  hour: [0.77, 0.14],
+  brace: [0.42, 0.164],
   shield: [0.86, 0.17],
   hurt: [0.4, 0.17],
   fall: [0.72, 0.141],
@@ -36,6 +41,9 @@ const notes: Partial<Record<Cue, number[]>> = {
   shield: [880, 1318.5, 1760],
   cast: [293.66, 440, 880],
   land: [196, 392],
+  surge: [392, 587, 784],
+  heal: [440, 554, 659, 880],
+  hour: [1046, 1318, 2093],
   error: [277, 220],
   fall: [220, 146.83],
   open: [440],
@@ -112,6 +120,26 @@ export function renderCue(key: Cue, sampleRate = SAMPLE_RATE, variant = 0) {
     case 'fall':
       stroke(0, 0.42, 1, 0.012, 0.14)
       tap(0.089, 125, 0.55)
+      break
+    case 'rush':
+      stroke(0, 0.315, 0.97, 0.028, 0.32)
+      stroke(0.075, 0.196, 0.74, 0.09, 0.67)
+      ring(0.105, 83, 0.059, 0.35, 71, 0.04)
+      break
+    case 'brace':
+      tap(0, 244, 0.55)
+      tap(0.067, 386, 0.51)
+      ring(0.068, 122, 0.078, 0.39, 51)
+      ring(0.074, 619, 0.086, 0.16)
+      break
+    case 'surge':
+      stroke(0, 0.29, 0.65, 0.039, 0.26)
+      ring(0, 587, 0.13, 0.16, -294, 0.018)
+      break
+    case 'hour':
+      tap(0, 854, 0.18)
+      tap(0.13, 1673, 0.14)
+      stroke(0.03, 0.34, 0.26, 0.48, 0.9)
       break
     case 'clash':
     case 'hurt':

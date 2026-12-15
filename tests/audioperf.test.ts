@@ -96,8 +96,8 @@ test('Audio preparation runs off-thread once and input only schedules the prepar
   assert.equal(gain.value, 0.73)
   assert.equal(pan.value, 0.45)
   assert.deepEqual(starts, [1, 1.3])
-  assert.equal(sent.size, 36)
-  assert.equal(allocations, 36)
+  assert.equal(sent.size, 41)
+  assert.equal(allocations, 41)
 
   const keys = Object.keys(cues) as Cue[]
   const before = performance.now()
@@ -112,14 +112,14 @@ test('Audio preparation runs off-thread once and input only schedules the prepar
     chime(key)
   }
   t.diagnostic(
-    'Render and verify 36 variants in ' +
+    'Render and verify 41 variants in ' +
       renderMs.toFixed(2) +
-      ' ms. Schedule all 20 cues with test output in ' +
+      ' ms. Schedule all 25 cues with test output in ' +
       (performance.now() - after).toFixed(3) +
       ' ms.',
   )
   assert.equal(starts.length, 2 + keys.length)
-  assert.equal(allocations, 36)
+  assert.equal(allocations, 41)
   assert.equal(starts.length - stops, 12)
   assert.equal(toggleAudio(), false)
   chime('reveal')

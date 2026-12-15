@@ -3,7 +3,6 @@ import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { cardType, legendary } from './edition'
 import { CardContext, CardFace, SchoolIcon, cardRules, costLabel, hues, keywordName } from './ui'
 import { KEYWORDS, SCHOOLS, type Card, type Keyword, type School, type World } from './world'
-import './library.css'
 
 export function SchoolGuide() {
   return (

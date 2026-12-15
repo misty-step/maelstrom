@@ -26,6 +26,10 @@ The lobby follows Parlor’s accessible QR invitation pattern using `qrcode.reac
 
 The server owns opening hands, private choices, mana, targeting, stack order, combat and cleanup. Two passes resolve one item. Players automatically pass if there is no alternative. Triggers from paying costs sit above the paid spell. Lands and opening decisions bypass the stack. The two main phases allow one land play between them. Multiple blockers, first and double strike, evasion, combat tricks, damage assignment, delayed effects, tokens, sacrifice, counters, simultaneous deaths and exhaustion use the same resolver in both editions. A simultaneous knockout replays the pairing.
 
+The mana meter counts ready sources and temporary Hour mana. Upright lands are ready. Turned lands have paid. Tap the gem for a guide. A plus sign on a card shows missing mana. Select a spell or hover over a payment to trace the sources it uses. The mint border shows legal plays. Tap a creature to attack or withdraw it. For a block, tap the defender and then the attacker. Confirm with the button below the action list. Orange chevrons advance toward the opponent, blue shields link blocks, and flame badges show incoming damage before responses.
+
+The speed control cycles between quick, instant and detailed playback. The system reduced-motion setting forces instant playback. Sound has its own switch. The server retains up to 48 committed actions per duel so one update can show multiple exchanges. Draws carry a seat only. Uncommitted choices stay private. A returning player sees the current state without replaying old actions.
+
 The public set has 120 cards and eight extra designs. [The study sheets](design/thirteenth-bell/) supply the original text and art. The [launch adjustments](src/bell/balance.ts) change ten numbers on the manifest before publication. Each set uses stable recipe numbers independent of the name and artwork. D1 keeps the finished world and card assignments. A suspended choice stores data only. The server regenerates legal actions at the current seat revision before applying a choice.
 
 ### Classic duels
