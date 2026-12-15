@@ -426,6 +426,11 @@ button > .card-face,
     0 0 22px #f7c861ab;
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  /* Prepare the current pack only (at most 15 faces). Keep the hit targets
+     stationary and keep large galleries out of the compositor budget. */
+  .draft .option > .card-face {
+    will-change: transform;
+  }
   button > .card-face {
     transition:
       transform 155ms cubic-bezier(0.21, 0.77, 0.35, 1),
