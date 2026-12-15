@@ -37,3 +37,7 @@ Give each player a bank of illustrated lands. Color, number and orientation show
 ## Reading a new set
 
 Pair the world rule with an actual card from this edition. Put the choice in the card text, the set filter, the duel and its record. Let players see the set’s three token faces and their exact stats before committing to a deck. Distinguish an available rule from one already used this turn. Compose art across school boundaries, reserving distinct visual moments for the legends. A shared medium and palette should tie together very different scenes.
+
+## The generation ledger
+
+Give the operator a private working desk at /admin. Put a searchable illustrated register beside the selected set on desktop. On a phone, open the detail separately and let the operator return to their place. Use readable serif titles, a compact sans for figures, tabular numerals, hairline rules and brass accents. Distinguish an unrecorded amount from a measured zero in words. Make reservations visually separate from costs. Lead with a set’s identity and let the reader inspect its costs, timed stages, actual cards and similarities to another edition. Keep the view useful in daylight and at night.

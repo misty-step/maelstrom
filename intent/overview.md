@@ -65,3 +65,9 @@ As a player at a Bell or generated table, I can see each land I play, what it ca
 The Thirteenth Bell is one authored set. A commissioned set gets its own cast, tokens, token abilities and strategic choices, even if the storyteller is offline. The set rule should change which cards I draft and give me a real decision during play. Show what triggers it, the normal reward, and a specific card that lets me take a different reward. Preserve the same rules and illustrations across seats and redrafts. Keep earlier worlds intact.
 
 Illustrate the consequences of the players’ ideas. In one set, two creatures should never share a staged backdrop with just the animal swapped. Vary the action, scale, point of view, setting and silhouette across the full collection. Keep existing spending limits and clearly identify library art when a commission is unavailable.
+
+## Running the Game Master
+
+As the operator I can open a private, read-only index of every saved set. I can distinguish the original creation from later redrafts, find editions still being made, and follow a set from the players’ ideas through writing, rules, school strategies, illustrations and publication. I can compare sets for repeated rules, cast and paintings. Show where model suggestions were used or fell back to local writing and what those choices mean in play.
+
+Account for each inference and art call including failures. Keep provider-reported charges, text costs at published rates, incomplete usage and artwork reservations distinct. Keep historical evidence intact. Never invent missing charges, replay a generation for diagnostics, or expose traces to player accounts. Only generation inputs and decisions belong here. Exclude identities, invite codes, credentials, private match data and hidden model reasoning.
