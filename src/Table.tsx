@@ -18,7 +18,7 @@ import {
   Eye,
 } from 'lucide-react'
 import { SCHOOLS, type Card, type School } from './world'
-import { autoLands, cardType, landCard, pips } from './edition'
+import { autoLands, cardType, landCard, minimumSources, pips } from './edition'
 import { recommend } from './strategy'
 import { battleHistory } from './history'
 import {
@@ -331,7 +331,7 @@ export function manaWarning(cards: Card[], lands: School[]) {
         ' ' +
         (have === 1 ? 'land.' : 'lands.')
       )
-    if (have < (needed === 2 ? 6 : costs.some((c) => c.cost <= 2) ? 4 : 3)) weak.push(s)
+    if (have < minimumSources(costs)) weak.push(s)
   }
   return weak.length
     ? 'Low on ' + new Intl.ListFormat('en').format(weak) + ' lands. Those cards may be slow to cast.'

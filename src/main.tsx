@@ -485,6 +485,7 @@ function App() {
   // Distinguish advancing from an open table from returning to an existing duel.
   const [watching, watch] = useState('')
   const [lastTable, follow] = useState('')
+  const [fromPortal, portal] = useState(false)
   useEffect(() => {
     follow(v?.code ?? '')
   }, [v?.code])
@@ -513,6 +514,7 @@ function App() {
     game &&
     !handedOff &&
     v?.stage === 'draft' &&
+    v.pack.length > 0 &&
     v.pick === 1 &&
     v.round === 1 &&
     revealed !== game.code &&
@@ -555,7 +557,7 @@ function App() {
         if (!live) return
         setMe(a)
         if (id) {
-          if (a.user) {
+          if (a.user && a.rooms.some((r) => r.code === id)) {
             try {
               const g = await api<Game>(
                 'rooms/' + encodeURIComponent(id),
@@ -626,6 +628,10 @@ function App() {
           if (next.online && next.online.join() !== base.online?.join())
             setGame((last) => (last === base ? { ...base, online: next.online } : last))
         } else if (next.version > base.version) {
+          const left = next.view.players.find(
+            (player) => player.bot && base.view.players.some((p) => p.id === player.id && !p.bot),
+          )
+          if (left) msg('A bot has taken over for ' + left.name + '.')
           if (next.view.stage !== base.view.stage && next.view.stage !== 'complete') chime('reveal')
           else if (!base.view.pack.length && next.view.pack.length) chime('deal')
           else if (next.view.stage === 'lobby') chime('pick')
@@ -776,7 +782,8 @@ function App() {
   function resume(id: string) {
     void task(async () => enter(await api<Game>('rooms/' + id, undefined, undefined, account?.id)))
   }
-  function viewWorld(id: string) {
+  function viewWorld(id: string, featured = false) {
+    portal(featured)
     void task(async () => {
       const data = await api<{ world: World }>('worlds/' + id)
       read(data.world)
@@ -932,6 +939,30 @@ function App() {
                 </div>
               </div>
             </div>
+            <button
+              className="portal-book"
+              aria-label={'Explore ' + featuredName}
+              disabled={busy || !loaded}
+              onClick={() => viewWorld(FEATURED_ID, true)}
+            >
+              <span className="souvenirs" aria-hidden="true">
+                {['ember-5', 'tide-8', 'dusk-0'].map((id) => (
+                  <span key={id}>
+                    <img
+                      src={'/art/mini/worlds/' + featuredSeed + '/' + id + '.webp'}
+                      alt=""
+                      fetchPriority="low"
+                    />
+                    <Sigil size={20} />
+                  </span>
+                ))}
+              </span>
+              <span className="portal-book-name">
+                <small>Featured set</small>
+                {featuredName}
+                <ChevronRight size={17} />
+              </span>
+            </button>
           </main>
         ) : game && tableProps ? (
           <div className={'table-stage stage-' + v.stage}>
@@ -947,34 +978,43 @@ function App() {
             ) : isReveal && world ? (
               <div className="page-center">
                 <section className="panel reveal">
-                  <div className="reveal-fan">
-                    {showcase(world).map((c) => (
-                      <button key={c.id} aria-label={'Inspect ' + c.name} onClick={() => see(c)}>
-                        <CardFace card={c} />
-                      </button>
-                    ))}
+                  <div className="reveal-story">
+                    <div className="reveal-fan">
+                      {showcase(world).map((c) => (
+                        <button key={c.id} aria-label={'Inspect ' + c.name} onClick={() => see(c)}>
+                          <CardFace card={c} />
+                        </button>
+                      ))}
+                    </div>
+                    <h1>{world.name}</h1>
+                    <p className="lore">{world.lore}</p>
                   </div>
-                  <h1>{world.name}</h1>
-                  <p className="lore">{world.lore}</p>
-                  {modern && <SchoolGuide />}
-                  <Rule world={world} />
-                  <button
-                    className="btn primary large"
-                    onClick={() => {
-                      try {
-                        sessionStorage.setItem('seen-' + game.code, 'yes')
-                      } catch {}
-                      reveal(game.code)
-                      chime('deal')
-                    }}
-                  >
-                    <Sparkles />
-                    Open first pack
-                  </button>
-                  <button className="link examine" onClick={() => open('gallery')}>
-                    <BookOpen size={18} />
-                    Explore all {world.cards.length} cards
-                  </button>
+                  <div className="reveal-play">
+                    <div className="reveal-label">
+                      <span />
+                      <Sigil size={23} /> World rule
+                      <span />
+                    </div>
+                    <Rule world={world} />
+                    {modern && <SchoolGuide />}
+                    <button
+                      className="btn primary large"
+                      onClick={() => {
+                        try {
+                          sessionStorage.setItem('seen-' + game.code, 'yes')
+                        } catch {}
+                        reveal(game.code)
+                        chime('deal')
+                      }}
+                    >
+                      <Sparkles />
+                      Open first pack
+                    </button>
+                    <button className="link examine" onClick={() => open('gallery')}>
+                      <BookOpen size={18} />
+                      Explore all {world.cards.length} cards
+                    </button>
+                  </div>
                 </section>
               </div>
             ) : v.stage === 'draft' ? (
@@ -1467,7 +1507,7 @@ function App() {
           </Modal>
         )}
         {page === 'world' && book && (
-          <Modal title={book.name} close={() => open('worlds')} wide>
+          <Modal title={book.name} close={() => open(fromPortal ? null : 'worlds')} wide>
             <details className="world-notes">
               <summary>{book.ruleName} · World rule &amp; mana</summary>
               <p className="lore">{book.lore}</p>
@@ -1477,11 +1517,17 @@ function App() {
             </details>
             <div className="row wrap center">
               <button className="btn primary" onClick={() => start({ worldId: book.id, solo: true })}>
-                Redraft
+                {fromPortal ? 'Play solo' : 'Redraft'}
               </button>
-              <button className="btn" onClick={() => start({ remixIds: [book.id], solo: true })}>
-                Remix
-              </button>
+              {fromPortal ? (
+                <button className="btn" onClick={() => start({ worldId: book.id, solo: false })}>
+                  Play with friends
+                </button>
+              ) : (
+                <button className="btn" onClick={() => start({ remixIds: [book.id], solo: true })}>
+                  Remix
+                </button>
+              )}
             </div>
             <SetLibrary world={book} inspect={see} />
           </Modal>
