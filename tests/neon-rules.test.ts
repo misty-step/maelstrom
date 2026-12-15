@@ -126,7 +126,14 @@ test('Both seats can act on a modal spell and paid counterspell across save boun
   assert.equal(d.priority, 'b')
   assert.equal(land.tapped, true)
   act((m) => m.kind === 'cast' && m.targets?.[0] === d.stack[0].id)
-  assert.equal(response.tapped, true)
+  // Both seats are out of actions. Settlement passes through combat and untaps
+  // the responder for turn four. Inspect the payment at cast time and verify
+  // the refresh separately rather than mistaking that refresh for a free cast.
+  const payment = d.moments?.find((m) => m.kind === 'cast' && m.n === 9 && m.seat === q.id)
+  assert.ok(payment?.kind === 'cast')
+  assert.deepEqual(payment.payment?.taps, [response.id])
+  assert.equal(d.turn, 4)
+  assert.equal(response.tapped, false)
   assert.equal(d.stack.length, 0)
   assert.deepEqual(
     p.grave.map((c) => c.n),
@@ -138,8 +145,7 @@ test('Both seats can act on a modal spell and paid counterspell across save boun
   )
   assert.equal(p.life, 20)
   assert.equal(q.life, 20)
-  // Auto-passes may have advanced to another draw by this point.
-  assert.ok(q.hand.length >= 1)
+  assert.equal(q.hand.length, 2) // One card from cancel+draw, one from the draw step.
   assert.ok(d.moments?.some((m) => m.kind === 'cancel' && m.n === 85))
 })
 
