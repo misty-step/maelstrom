@@ -12,7 +12,7 @@ import {
   targets,
   UNDERTOW,
 } from './duel'
-import { SCHOOLS, type Card, type Rule, type School } from './world'
+import { SCHOOLS, type Card, type Rule } from './world'
 import { cardType, hasUndertow, pips } from './edition'
 import { readyFor, type Mechanic, type Timing } from './mechanic'
 
@@ -125,38 +125,67 @@ export function draftChoice(
   return choice
 }
 
+// Commit to a playable pair *before* filling the curve. If every pair is
+// short, complete it from one other school, preferring single-symbol spells
+// that can wait for their land. A 45-pick pool always fits three schools.
+function shortlist(pool: Card[], size: number, mechanic?: Mechanic) {
+  const grade = pool.map((c) => modernMerit(c) + synergy(c, mechanic))
+  const splashGrade = grade.map((value, i) => value - (pool[i].cost <= 2 ? 1.5 : 0))
+  const groups = SCHOOLS.map((school) =>
+    pool
+      .flatMap((c, i) => (c.school === school ? [i] : []))
+      .sort((a, b) => pips(pool[a]) - pips(pool[b]) || splashGrade[b] - splashGrade[a]),
+  )
+  let bestTier = Infinity
+  let bestScore = -Infinity
+  let allowed: Set<number> | undefined
+  for (const [i, a] of groups.entries()) {
+    for (const b of groups.slice(i + 1)) {
+      const main = a.concat(b)
+      const missing = Math.max(0, size - main.length)
+      if (missing && bestTier === 0) continue
+      const options = missing ? groups.filter((g) => g !== a && g !== b && g.length >= missing) : [[]]
+      for (const group of options) {
+        const splash = group.slice(0, missing)
+        const tier = missing === 0 ? 0 : splash.some((j) => pips(pool[j]) === 2) ? 2 : 1
+        if (tier > bestTier) continue
+        const candidates = main.concat(splash)
+        const creatures = candidates.filter((j) => pool[j].kind === 'creature')
+        const early = creatures.filter((j) => pool[j].cost <= 2)
+        const quality = candidates
+          .map((j) => grade[j])
+          .sort((x, y) => y - x)
+          .slice(0, size)
+          .reduce((sum, n) => sum + n, 0)
+        const score =
+          quality + Math.min(7, early.length) * 1.2 + Math.min(15, creatures.length) - missing * 2
+        if (tier < bestTier || score > bestScore) {
+          bestTier = tier
+          bestScore = score
+          allowed = new Set(candidates)
+        }
+      }
+    }
+  }
+  // A partial draft can still need four or five schools to fill 23 slots.
+  return allowed
+}
+
 /** Allocate early creatures and reliable interaction, then fill gaps by value. */
 export function recommend(pool: Card[], rule: Rule, size = 20, mechanic?: Mechanic): number[] {
   const result: number[] = []
   const chosen: Card[] = []
   const modern = size === 23
-  let preferred: School[] = []
-  if (modern) {
-    let best = -Infinity
-    for (const [i, a] of SCHOOLS.entries())
-      for (const b of SCHOOLS.slice(i + 1)) {
-        const options = pool.filter((c) => c.school === a || c.school === b)
-        const quality = options
-          .map((card) => modernMerit(card) + synergy(card, mechanic))
-          .sort((x, y) => y - x)
-          .slice(0, size)
-        const early = options.filter((c) => c.kind === 'creature' && c.cost <= 2).length
-        const score = quality.reduce((sum, n) => sum + n, 0) + Math.min(7, early) * 1.2
-        if (score > best) {
-          preferred = [a, b]
-          best = score
-        }
-      }
-  }
-  function add(predicate: (card: Card) => boolean, minimum: number, splash = false) {
+  const allowed = modern ? shortlist(pool, size, mechanic) : undefined
+  function add(predicate: (card: Card) => boolean, minimum: number) {
     while (result.length < size && chosen.filter(predicate).length < minimum) {
       let best = -Infinity,
         index = -1
       for (let i = 0; i < pool.length; i++) {
         if (result.includes(i) || !predicate(pool[i])) continue
         const card = pool[i]
-        if (modern && !splash && !preferred.includes(card.school)) continue
-        const score = pickValue(card, chosen, rule, modern, mechanic) - (splash && pips(card) > 1 ? 1 : 0)
+        if (allowed && !allowed.has(i)) continue
+        const score = pickValue(card, chosen, rule, modern, mechanic)
         if (score > best) {
           best = score
           index = i
@@ -178,7 +207,6 @@ export function recommend(pool: Card[], rule: Rule, size = 20, mechanic?: Mechan
     3,
   )
   add(() => true, size)
-  if (modern) add(() => true, size, true)
   return result.sort((a, b) => a - b)
 }
 

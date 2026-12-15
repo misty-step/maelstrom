@@ -45,13 +45,25 @@ export function landCard(school: School, seed: number): Card {
     text: 'Provides 1 ' + school + ' mana each turn.',
   }
 }
+// A single school's minimum support, shared with the deck builder's warning.
+export function minimumSources(cards: Card[]) {
+  if (!cards.length) return 0
+  if (cards.some((c) => pips(c) === 2)) return 6
+  return cards.some((c) => c.cost <= 2) ? 4 : 3
+}
+
 export function autoLands(cards: Card[]): School[] {
-  const weights = SCHOOLS.map((s) =>
-    cards.filter((c) => c.school === s).reduce((sum, c) => sum + pips(c) * (c.cost <= 2 ? 1.25 : 1), 0),
+  const groups = SCHOOLS.map((s) => cards.filter((c) => c.school === s))
+  const weights = groups.map((group) =>
+    group.reduce((sum, c) => sum + pips(c) * (c.cost <= 2 ? 1.25 : 1), 0),
   )
-  const counts = SCHOOLS.map((s) => Math.max(0, ...cards.filter((c) => c.school === s).map(pips)))
+  const floors = groups.map(minimumSources)
+  const counts = groups.map((group) => Math.max(0, ...group.map(pips)))
   while (counts.reduce((a, b) => a + b, 0) < 17) {
-    const ranks = weights.map((w, i) => w / (counts[i] + 0.5))
+    // Cover the printed costs first. Spread shortages fairly if a manual
+    // deck needs more than 17 sources, then allocate spare lands by demand.
+    const demand = counts.some((n, i) => n < floors[i]) ? floors : weights
+    const ranks = demand.map((w, i) => w / (counts[i] + 0.5))
     counts[ranks.indexOf(Math.max(...ranks))]++
   }
   return SCHOOLS.flatMap((s, i) => Array<School>(counts[i]).fill(s))
