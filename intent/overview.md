@@ -1,4 +1,4 @@
-# Wild Magic
+# Maelstrom
 
 A private draft night for friends and family, on a phone or desktop. Anyone at the table can bring an idea for the world. Every new world has its own original card pool, illustrations, lore, signature mechanic and strategies. Save sets to each participant's account for future drafts or for combining into a new world. No collection advantage or paid economy.
 
@@ -10,7 +10,7 @@ Guests can start immediately. A guest can keep their seat and library by registe
 
 An illustrated featured world can be played immediately, saved alongside the player's own worlds and remixed. New worlds use seed-stable original Nano Banana 3 paintings, with an opt-in publishing step for fully bespoke art. Starting a table never initiates a paid image request.
 
-The storyteller can weave together guest and registered players' suggestions within a shared daily limit. Show the table how its suggestions informed the new world, even when a model is unavailable. Local play and redrafts are independent of hosted inference.
+The storyteller can weave together guest and registered players' suggestions within the approving host’s allowance. Show the table how its suggestions informed the new world, even when a model is unavailable. Local play and redrafts are independent of hosted inference.
 
 ## Second edition
 
@@ -78,4 +78,10 @@ Let the players' ideas drive an autonomous designer. Give Gemini 4 Neon room to 
 
 ## Host-funded drafts
 
-Wild Magic does not sell sets. Friends can join and draft without paying. A signed-in host may explicitly use their own capped OpenRouter key to commission a new set, with design and illustration usage visible privately on their account. Only the account the operator provisions may use the studio’s own keys. The host at the time of approval funds the run. A change of host before approval, a guest advancing the workshop, or a background task must never borrow someone else’s key. Removing or replacing a key stops new work against the old connection. Keep keys out of client responses, shared sessions and traces. Without an authorized key the table can still play a local edition or redraft a saved set without spending.
+Friends can join and draft without paying. A signed-in host may explicitly use their own capped OpenRouter key to commission a new set, with design and illustration usage visible privately on their account. Only the account the operator provisions may use the studio’s own keys. The host at the time of approval funds the run. A change of host before approval, a guest advancing the workshop, or a background task must never borrow someone else’s key. Removing or replacing a key stops new work against the old connection. Keep keys out of client responses, shared sessions and traces. Without an authorized key the table can still play a local edition or redraft a saved set without spending.
+
+## Maelstrom
+
+The game and its public home use Maelstrom throughout. Existing saved sets, table codes and player accounts survive the rename. A new set starts with the group's ideas. Preserve competitive pod drafting, deck construction, responses, combat, tournament play and replay. Use original rules copy and themes throughout. Enforce the supplied identity exclusions at creative boundaries, including player input, generated prose, card types and art direction. Use visual descriptions of medium, lighting and mood, with no branded references or artist attribution in illustration requests.
+
+Offer a signed-in host a one-time Stripe Checkout purchase for one original set when payment and provider capacity are configured. Retain free play and optional host keys. A confirmed purchase belongs to one account, survives retries, can fund only one generation at a time and remains usable if the studio cannot deliver a generated set. Never charge from a return URL, transfer the purchase with a room, or let guests commission a paid set.

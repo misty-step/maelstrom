@@ -1,16 +1,16 @@
-# Wild Magic
+# Maelstrom
 
 A playable illuminated fantasy book. A bright painterly otherworld in deep blues and leaf greens, warm amber magic, a serif title with custom golden star ornament, dark ink panels with fine brass cut corners and warm ivory UI. The game occupies the window, without a marketing page. One dominant action per scene. Original illustrations fill each card. The card's cost, name, strength and health stay legible at arm's length. Press or tap to inspect. The board faces the player with the opponent across it. Tactile movement, particle trails, and responsive sound celebrate a pick, cast, clash or win. Offer silence and reduced motion. On phones keep the action in reach and let cards scroll or wrap without forcing a landscape orientation.
 
-The welcome scene pairs a moonlit spirit fox with the two-line wordmark. Frame archived worlds with a painted landscape. Keep the world's rule and draft composition accessible during selection. Cards carry the ability name in play and the full explanation on inspection. Restore the same illustration when a card reappears in a later session.
+The welcome scene pairs a moonlit spirit fox with the single-line wordmark. Frame archived worlds with a painted landscape. Keep the world's rule and draft composition accessible during selection. Cards carry the ability name in play and the full explanation on inspection. Restore the same illustration when a card reappears in a later session.
 
-Open on a representative mixture of art, abilities and rarity. Use the same printed rarity, colored costs, rules and italic flavor across drafting, building and inspecting. Make the first tap informative and support keyboard focus. Give life, mana, deck, hand and graveyard explicit names. Stage moves in order, bring attackers forward, label combat pairs and distinguish exhausted creatures. Keep controls beside the field on wide screens and in reach on phones. Respect reduced motion. Use quiet, textured paper, wood, glass and air sounds for hover, contact, motion and resolution. Honor mute everywhere.
+Open on a representative mixture of art, abilities and rarity. Use the same printed rarity, colored costs, rules and italic flavor across drafting, building and inspecting. Make the first tap informative and support keyboard focus. Give life, flux, deck, hand and discard explicit names. Stage moves in order, bring attackers forward, label combat pairs and distinguish exhausted creatures. Keep controls beside the field on wide screens and in reach on phones. Respect reduced motion. Use quiet, textured paper, wood, glass and air sounds for hover, contact, motion and resolution. Honor mute everywhere.
 
 Show the whole set as a searchable gallery of illustrated cards. Reveal more as needed to keep opening and browsing light. Keep power and health in front of every rim and glow. Give new worlds a more playful range of paintings with unexpected subjects, expressive gestures and strong silhouettes at hand size. Keep movement short and keep sound off the input path.
 
 Hovering a card keeps a fixed hit area. Lift its face a few pixels without resizing the text. Show one quiet rules preview at a time, anchored to the stationary slot. Moving between adjacent cards should never restart the entire reveal or obscure the pointer. Focus provides the same information and reduced motion keeps the cards still.
 
-Keep the battlefield visible during responses. Show the next spell to resolve, its caster and target, the order of pending spells and who can respond. Distinguish an invitation to respond from the choice of blockers. Keep committed pairs visible until combat ends. Allow a quick cast with the suggested mana and an optional way to choose lands when it matters.
+Keep the battlefield visible during responses. Show the next spell to resolve, its caster and target, the order of pending spells and who can respond. Distinguish an invitation to respond from the choice of blockers. Keep committed pairs visible until combat ends. Allow a quick cast with the suggested flux and an optional way to choose lands when it matters.
 
 When Undertow is available, name the opposing spell that would be canceled and keep the usual creature target available separately. Explain the Tide land requirement on the card.
 
@@ -20,7 +20,7 @@ Show the world mechanic in plain language with a concrete example of what to dra
 
 Open on the painted portal with solo play, hosting and joining within easy reach. Let the player see the cards they can draft. Treat the invite as a ticket to a particular table. Show its readable six-character code beside the share action and give each seat a distinct illustrated portrait, name, role and connection state. Keep the roster visible next to the host controls on wide screens and use a single scrollable column on phones. Show who is still choosing during draft and deck building. Give a reconnecting player a clear way back. Keep leaving the table distinct from closing it for later.
 
-On wide screens, put a small fan of illustrated cards near the foot of the portal painting. It opens the featured collection directly. Give the first pack a two-page reveal, with portraits and story across from the playable rule, mana key and pack control. On narrow screens keep the pack control above the extra explanation. In the lobby, lead with a shareable invitation and let a phone scan the host’s QR code.
+On wide screens, put a small fan of illustrated cards near the foot of the portal painting. It opens the featured collection directly. Give the first pack a two-page reveal, with portraits and story across from the playable rule, flux key and pack control. On narrow screens keep the pack control above the extra explanation. In the lobby, lead with a shareable invitation and let a phone scan the host’s QR code.
 
 ## Design study · The Thirteenth Bell
 
@@ -32,7 +32,7 @@ Bring the study’s readable printed cards, illustrated set identity, pair guida
 
 ## The moving table
 
-Give each player a bank of illustrated lands. Color, number and orientation show ready and spent mana. Trace payment from the selected sources into the card. Lift attackers toward the center line, brace defenders and draw their connections. Keep wounds, counters, protection, restrictions and legal plays legible in a still frame. Pair short sounds with physical actions. Preserve a quiet mode and reduced motion. Leave decisions available during playback.
+Give each player a bank of illustrated lands. Color, number and orientation show ready and spent flux. Trace payment from the selected sources into the card. Lift attackers toward the center line, brace defenders and draw their connections. Keep wounds, counters, protection, restrictions and legal plays legible in a still frame. Pair short sounds with physical actions. Preserve a quiet mode and reduced motion. Leave decisions available during playback.
 
 ## Reading a new set
 
@@ -48,3 +48,7 @@ Use the existing private generation timeline to show the model, creative decisio
 ## Hosting
 
 Put a masked key form, provider allowance and private per-set costs in the account menu. At the moment of generation let the host choose between a local draft and a clearly priced provider commission. Keep setup and cost details out of guests’ views.
+
+## Maelstrom identity
+
+Use a single gold Maelstrom wordmark. Lead with full-bleed painting, an inset vertical price rail, a crest for combat stats at the upper edge and centered titling over the ink wash. Use five distinct geometric glyphs for Ember, Tide, Bloom, Dusk and Dawn. Use Flux, Exhaust, Ready, Reaction, Ritual, Discard, Void and Deck in play, teaching and generated prose. Separate the host’s one-time price, their own key balance and the free draft choice. Show the outcome of returning from checkout.
