@@ -1,3 +1,4 @@
+import { one } from './words'
 import { cardType } from '../edition'
 import type { Event, Item, Option, Ref, Side, Unit } from './model'
 import type { Game } from './runtime'
@@ -42,7 +43,9 @@ const keywords: Record<number, string[]> = {
   122: ['Vigilance'],
   127: ['Flying'],
 }
-export function traits(n: number): string[] {
+export function traits(n: number, keyword?: string): string[] {
+  // Old saves have no printed token keyword and retain their original Flying.
+  if (n === 127 && keyword) return []
   return [...(keywords[n] ?? [])]
 }
 
@@ -259,7 +262,7 @@ export function abilities(g: Game, p: Side, source: Ref): Option[] {
     case 62:
       return [
         {
-          label: 'Pay 2 and sacrifice for a Porter',
+          label: 'Pay 2 and sacrifice for ' + one(g.card(128).name),
           cost: 2,
           sac: [u.id],
           score: p.field.filter(t.land).length >= 5 ? 2 : -2,
@@ -338,7 +341,7 @@ export function abilities(g: Game, p: Side, source: Ref): Option[] {
         .map((o) => ({ ...o, score: g.unit(o.targets![0])!.tapped ? o.score : -3 }))
       break
     case 118:
-      opts = [{ label: 'Create a Moth' }]
+      opts = [{ label: 'Create ' + one(g.card(127).name) }]
       break
     default:
       return []
@@ -366,7 +369,7 @@ export function triggers(g: Game, p: Side, s: Unit, e: Event): void {
   switch (e.kind) {
     case 'enter': {
       if (n === 122 && e.units.some((u) => other(u) && !token(u) && t.creature(u)) && first('visitor'))
-        plain('Create a Moth', 'visitor')
+        plain('Create ' + one(g.card(127).name), 'visitor')
       if (!seen) return
       switch (n) {
         case 1:
@@ -379,7 +382,7 @@ export function triggers(g: Game, p: Side, s: Unit, e: Event): void {
           plain('Bottle 1', 'bottle')
           break
         case 5:
-          plain('Discard for a card and an Hour')
+          plain('Discard for a card and ' + one(g.card(126).name))
           break
         case 8:
           if (e.spell?.hour) fire(t.one(t.all, false))
@@ -453,7 +456,7 @@ export function triggers(g: Game, p: Side, s: Unit, e: Event): void {
           plain('Draw for creatures with counters')
           break
         case 70:
-          plain('Create two Porters', 'porters')
+          plain('Create 2 × ' + g.card(128).name, 'porters')
           break
         case 72:
           plain('Gather counters', 'gather')
@@ -478,7 +481,7 @@ export function triggers(g: Game, p: Side, s: Unit, e: Event): void {
         case 101:
         case 106:
         case 123:
-          plain('Create a Moth', 'moth')
+          plain('Create ' + one(g.card(127).name), 'moth')
           break
         case 103:
           fire(t.one(t.all.filter(other), true))
@@ -535,7 +538,7 @@ export function triggers(g: Game, p: Side, s: Unit, e: Event): void {
       if (seen) {
         switch (n) {
           case 4:
-            if (count > 1) plain('Create an attacking Moth')
+            if (count > 1) plain('Create an attacking ' + g.card(127).name)
             break
           case 6:
             fire(
@@ -552,7 +555,7 @@ export function triggers(g: Game, p: Side, s: Unit, e: Event): void {
             plain('Bottle 1', 'bottle')
             break
           case 19:
-            plain('Spend Hours to burn the defenders')
+            plain('Spend ' + g.card(126).name + ' tokens to burn the defenders')
             break
           case 102:
             if (count >= 3) plain('Gain 2 life')
@@ -580,7 +583,10 @@ export function triggers(g: Game, p: Side, s: Unit, e: Event): void {
       }
       if (count >= 3) {
         if (n === 20)
-          fire([yes('+1/+0 and Trample', 'charge'), yes('Create two Moths', 'flock', undefined, 2)])
+          fire([
+            yes('+1/+0 and Trample', 'charge'),
+            yes('Create 2 × ' + g.card(127).name, 'flock', undefined, 2),
+          ])
         if (n === 122) plain('Attackers gain Lifesteal', 'procession')
         if (n === 123) fire(t.any(2))
       }
@@ -609,13 +615,14 @@ export function triggers(g: Game, p: Side, s: Unit, e: Event): void {
             plain('Bottle 2', 'bottle2')
             break
           case 72:
-            if (s.counters) plain('Create ' + s.counters + ' Moths', 'heirs', [String(s.counters)])
+            if (s.counters)
+              plain('Create ' + s.counters + ' × ' + g.card(127).name, 'heirs', [String(s.counters)])
             break
           case 74:
             if (s.counters) pass(s.counters, true)
             break
           case 77:
-            plain('Create a Moth', 'moth')
+            plain('Create ' + one(g.card(127).name), 'moth')
             break
           case 88:
             plain('Mill 2', 'mill2')
@@ -631,7 +638,7 @@ export function triggers(g: Game, p: Side, s: Unit, e: Event): void {
         } else if (other(u)) {
           if (n === 69 && first('loss'))
             fire([yes('Bottle 1', 'bottle'), yes('Grow by one counter', 'self', undefined, 2)])
-          if (n === 99) plain('Create a Moth', 'moth')
+          if (n === 99) plain('Create ' + one(g.card(127).name), 'moth')
         }
       }
       break
@@ -653,7 +660,7 @@ export function triggers(g: Game, p: Side, s: Unit, e: Event): void {
       break
     case 'counter':
       if (n === 124 && e.units.some((u) => other(u) && t.creature(u)) && first('helper'))
-        plain('Create a Moth', 'moth')
+        plain('Create ' + one(g.card(127).name), 'moth')
       break
     case 'upkeep':
       if (n === 22 && p.grave.some((c) => c.id === s.id)) plain('Return from the graveyard', 'phoenix')
@@ -666,13 +673,13 @@ export function triggers(g: Game, p: Side, s: Unit, e: Event): void {
         for (const group of g.d.delayed) {
           if (group.find((r) => g.unit(r.id))?.id !== s.id) continue
           plain(
-            n === 127 ? 'Exile the Moth' : 'Sacrifice a Porter',
+            n === 127 ? 'Exile the ' + g.card(127).name : 'Sacrifice ' + one(g.card(128).name),
             n === 127 ? 'vanish' : 'encore',
             group.map((r) => r.id),
           )
         }
-      if (n === 43) plain('Return a Moth', 'reflect')
-      if (n === 48 && p.leftGrave) plain('Create a Moth', 'moth')
+      if (n === 43) plain('Return ' + one(g.card(127).name), 'reflect')
+      if (n === 48 && p.leftGrave) plain('Create ' + one(g.card(127).name), 'moth')
       if (n === 70 && p.spent) plain('Grow your creature tokens', 'tokens')
       if (n === 73 && hours(p).length) plain('Choose one of the top two cards')
       if (n === 94) plain('Exchange a creature')
@@ -1139,7 +1146,7 @@ export function resolve(g: Game, item: Item): void {
       return
     case 22:
       if (p.grave.some((c) => c.id === s.id) && hours(p).length >= 3)
-        optional([yes('Sacrifice three Hours to return ' + t.name(s), 'rebirth')])
+        optional([yes('Sacrifice 3 × ' + g.card(126).name + ' to return ' + t.name(s), 'rebirth')])
       return
     case 23:
       g.draw(p)

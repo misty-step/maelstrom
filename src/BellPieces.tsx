@@ -1,3 +1,5 @@
+import { bankHelp } from './bell/words'
+import type { World } from './world'
 import type { CSSProperties } from 'react'
 import {
   Bolt,
@@ -370,7 +372,7 @@ export function TurnDial({ d }: { d: BellView }) {
   )
 }
 
-export function ManaGuide({ me }: { me: Board }) {
+export function ManaGuide({ me, world }: { me: Board; world?: World }) {
   const example = me.field.find(land)
   const s = example?.card.school ?? 'Ember'
   return (
@@ -388,9 +390,7 @@ export function ManaGuide({ me }: { me: Board }) {
         a spell to see the sources light up. If there’s a choice, pick the combination you want to spend.
       </p>
       <p>
-        <Hourglass /> Bottle creates an Hour. Your Hours break together as your next first main phase
-        begins. Each gives one generic mana until that phase ends. Crack spends an Hour early for an
-        ability.
+        <Hourglass /> {bankHelp(world)}
       </p>
       <div className="legend">
         {[

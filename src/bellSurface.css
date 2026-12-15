@@ -1356,3 +1356,125 @@
   letter-spacing: 0.13em;
   display: block;
 }
+
+/* The table's rule is a shared opportunity. Each player spends it separately. */
+.law-name,
+.law-reminder b {
+  color: #ffdc8f;
+}
+.set-tokens {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  max-width: 456px;
+  margin: 4px auto;
+  padding-top: 15px;
+  border-top: 1px solid #ebcd8c35;
+}
+.set-tokens button {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 3px;
+  text-align: center;
+}
+.token-portrait {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: 58px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #b7985d;
+  box-shadow:
+    0 0 0 3px #020d15,
+    0 3px 13px #0009;
+  margin: 4px 0 6px;
+  transition: transform 0.16s var(--ease);
+}
+.set-tokens button:is(:hover, :focus-visible) .token-portrait {
+  border-color: var(--ivory);
+  transform: scale(1.06);
+}
+.set-tokens strong {
+  color: var(--gold);
+  font: 600 17px/1.08 var(--serif);
+  overflow-wrap: anywhere;
+}
+.set-tokens small {
+  font-size: 14px;
+  color: #bfd8d6;
+  line-height: 1.08;
+}
+.duel-law,
+.read-law {
+  color: var(--gold);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+}
+.read-law {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.duel-law {
+  background: linear-gradient(110deg, #22556156, #051722);
+  padding: 7px;
+  border: 1px solid #ebcd8c48;
+  border-radius: 7px;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  column-gap: 10px;
+}
+.duel-law strong {
+  font: 600 1rem/1.1 var(--serif);
+}
+.duel-law span {
+  font-size: 0.82rem;
+  color: #cee0df;
+  white-space: nowrap;
+}
+.duel-law i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: #a6f3dd;
+  transform: rotate(45deg);
+  margin-right: 3px;
+  box-shadow: 0 0 6px #73ecd5;
+}
+.duel-law i.used {
+  box-shadow: none;
+  background: transparent;
+  border: 1px solid #809393;
+}
+@media (min-width: 1000px) {
+  .duel-law strong {
+    width: 100%;
+  }
+}
+@media (max-width: 680px) {
+  .token-portrait {
+    width: 44px;
+  }
+  .set-tokens {
+    padding-top: 9px;
+  }
+  .set-tokens strong {
+    font-size: 15px;
+  }
+  .duel-law {
+    padding: 3px 6px;
+  }
+  .duel-law span {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .set-tokens button:is(:hover, :focus-visible) .token-portrait {
+    transform: none;
+    transition: none;
+  }
+}

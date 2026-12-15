@@ -345,7 +345,7 @@ function pendingMoves(g: Game) {
   return groups.flatMap((group) =>
     group.opts.map((opt): Move => ({
       kind: 'choice',
-      label: g.card(group.source).name + ' · ' + opt.label,
+      label: opt.mode === 'world-law' ? opt.label : g.card(group.source).name + ' · ' + opt.label,
       source: group.source.id,
       targets: opt.targets,
       score: opt.score ?? 1,
@@ -530,8 +530,13 @@ export function prompt(g: Game, viewer: string) {
   if (d.phase === 'Opening')
     return g.side(viewer).kept ? 'Choose cards to put on the bottom' : 'Keep seven or redraw?'
   if (d.payment) return 'Choose mana sources'
-  if (d.choice) return 'Resolve ' + g.card(d.choice.item.source).name
+  if (d.choice)
+    return d.choice.item.mode === 'world-law'
+      ? g.world.ruleName + ' · Bottom one card'
+      : 'Resolve ' + g.card(d.choice.item.source).name
   if (d.legend) return 'Choose which legend stays'
+  if (d.pending.length === 1 && d.pending[0].opts[0]?.mode === 'world-law')
+    return g.world.ruleName + ' · Choose one reward'
   if (d.pending.length) return 'Choose the next trigger to place on the stack'
   if (d.selecting)
     return d.phase === 'Attackers' ? 'Choose attackers' : 'Assign blockers · Menace needs two'

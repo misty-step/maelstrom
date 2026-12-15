@@ -1,5 +1,5 @@
 // Full seeded, reproducible 8-seat drafts, using exactly the decisions shown
-// to players. Each run covers all 26 approved combinations of event and reward.
+// to players. Each run covers all 74 approved combinations of event and reward.
 // node --import tsx tests/gamemaster-tournament.mts [repetitions]
 import assert from 'node:assert/strict'
 import { commissionWorld } from '../src/gamemaster'

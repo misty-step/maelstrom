@@ -1,3 +1,4 @@
+import { checkLaw, resolveLaw } from './law'
 import type { Card, School, World } from '../world'
 import type { Beat, BellDuel, Event, Group, Item, Option, Ref, Side, Unit } from './model'
 import * as effects from './effects'
@@ -101,7 +102,7 @@ export class Game {
   has(u: Unit, k: string) {
     return (
       u.traits.includes(k) ||
-      effects.traits(u.n).includes(k) ||
+      effects.traits(u.n, this.card(u).keyword).includes(k) ||
       this.card(u).keyword === k ||
       (k === 'Vigilance' &&
         u.counters > 0 &&
@@ -311,21 +312,7 @@ export class Game {
         if (r.n === 22) effects.triggers(this, p, { ...this.objectVirtual(r), id: r.id }, e)
     if (kind === 'cast' && p.jarUntil.length)
       effects.triggers(this, p, this.objectVirtual({ id: 'jar', n: 67, owner: p.id }), e)
-    const law = this.world.bellLaw
-    if (!law || p.law) return
-    const match = {
-      raid: kind === 'attack' && units.length >= 2,
-      sale: kind === 'sacrifice',
-      bottle: kind === 'bottle',
-      pair: kind === 'cast' && p.spells === 2,
-      inherit: kind === 'counter',
-      loss: kind === 'die',
-      hit: kind === 'damage',
-    }
-    if (match[law.event]) {
-      p.law = true
-      this.trigger(p, e.spell?.source ?? units[0], [{ label: this.world.ruleName, mode: 'world-law' }])
-    }
+    checkLaw(this, e)
   }
   private objectVirtual(r: Ref): Unit {
     return this.object(r, false, r.id)
@@ -375,15 +362,7 @@ export class Game {
   finish(item: Item) {
     const p = this.side(item.controller)
     const c = this.card(item.source)
-    if (item.mode === 'world-law') {
-      const reward = this.world.bellLaw?.reward
-      this.log(this.world.ruleName + ' resolves.')
-      if (reward === 'heal') this.gain(p, 2)
-      if (reward === 'hour') this.bottle(p, 1)
-      if (reward === 'drain') this.lose(this.foe(p), 1)
-      if (reward === 'mill') this.mill(p, 2)
-      return
-    }
+    if (item.mode === 'world-law' || item.mode === 'law-bottom') return resolveLaw(this, p, item)
     if (item.kind === 'spell' && c.subtype !== 'Sorcery' && c.subtype !== 'Instant') {
       this.enter(p, item.source, false, item)
       return

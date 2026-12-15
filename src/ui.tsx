@@ -1,3 +1,4 @@
+import { bankHelp, lawExample } from './bell/words'
 import { previewFor } from './preview'
 import { printed, cardRules, costLabel } from './rules'
 export { keywordName, keywordText, costLabel, cardRules } from './rules'
@@ -147,12 +148,17 @@ function CardNotes({ card, modern, world }: { card: Card; modern: boolean; world
         {typeLabel(card, modern)} · {modern ? costLabel(card) : card.cost + ' mana'}
       </span>
       {rules && <span className="codex-text">{rules}</span>}
-      {card.bell && /bottle|crack|hour/i.test(card.text) && (
-        <span className="timing">
-          Bottle creates Hours. Break all at your next first main for one generic mana each. Crack spends
-          one instead, once per ability each turn.
+      {card.invocation && world && (
+        <span className="timing law-reminder">
+          <b>{world.ruleName}</b> · {world.ruleText} While this is in play, you can choose its effect in
+          place of the usual reward.
         </span>
       )}
+      {card.bell &&
+        (/bottle|crack|hour/i.test(card.text) ||
+          world?.extras?.some((t) => t.bell === 126 && card.text.includes(t.name))) && (
+          <span className="timing">{bankHelp(world)}</span>
+        )}
       {card.bell && /bequeath/i.test(card.text) && (
         <span className="timing">
           When this dies, put that many +1/+1 counters on another target creature you control.
@@ -176,7 +182,7 @@ function CardNotes({ card, modern, world }: { card: Card; modern: boolean; world
       {type === 'Land' && (
         <span className="timing">Play one land per turn. Lands untap at the start of your turn.</span>
       )}
-      {(type === 'Artifact' || type === 'Enchantment') && (
+      {(!card.bell || card.bell <= 125) && (type === 'Artifact' || type === 'Enchantment') && (
         <span className="timing">Cast during your main phase. Stays on the battlefield.</span>
       )}
       {card.effect === 'frost' && type !== 'Artifact' && type !== 'Enchantment' && (
@@ -296,7 +302,14 @@ export const CardFace = memo(function CardFace({
               'card-text ' + (text.length > 42 ? 'dense' : c.kind === 'creature' ? 'ability' : 'effect')
             }
           >
-            {text}
+            {c.invocation && world ? (
+              <>
+                <b className="law-name">{world.ruleName}</b>
+                {text.slice(world.ruleName.length)}
+              </>
+            ) : (
+              text
+            )}
           </span>
         ) : (
           <span className="card-text flavor">{flavor(c, world)}</span>
@@ -435,6 +448,7 @@ export function Rule({ world }: { world: World }) {
       <Sparkles size={22} />
       <p>
         <b>{world.ruleName}.</b> {rule}
+        {world.design?.commission && <span className="veil-guide">{lawExample(world)}</span>}
         {world.rule === 'mist' && (
           <span className="veil-guide">
             <b>Shield</b> prevents the next hit, then breaks. Two shielded creatures can clash and both

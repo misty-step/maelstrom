@@ -106,6 +106,7 @@ export interface Item extends Option {
 export interface Event {
   kind:
     | 'enter'
+    | 'block'
     | 'attack'
     | 'damage'
     | 'die'
@@ -202,6 +203,7 @@ export interface Board {
   exile: Face[]
   field: Face[]
   land: boolean
+  lawUsed?: boolean
   reduction: number
   mana: number
   spells: number

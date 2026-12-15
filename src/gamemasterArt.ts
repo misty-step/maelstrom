@@ -1,3 +1,4 @@
+import { composition } from './gamemasterScenes'
 import type { World } from './world'
 
 export const SHEET_COUNT = 6
@@ -40,13 +41,14 @@ export function sheetPrompt(world: World, sheet: number) {
   const cells = Array.from({ length: 24 }, (_, i) => {
     const c = cards[i % cards.length]
     const detail = i >= cards.length ? ', ' + details[i - cards.length] : ''
-    return c.name + ' — ' + c.subject + detail
+    if (detail) return 'Alternate study of ' + c.name + detail
+    return composition(c.bell!, world.seed) + ': ' + c.name + ' — ' + c.subject
   })
   // No account data, history, original player messages or private deck info.
   return [
     'Create one 3:2 landscape atlas. EXACTLY SIX COLUMNS BY FOUR ROWS, 24 different square paintings. Fill a mathematically even grid edge to edge with zero gutters, no labels, no letters, no frames, no logos and no numbers.',
-    'Original fantasy world ' + world.name + '. ' + world.design?.style,
-    'Bright legible silhouettes and a single monumental subject filling the center of each square. Dynamic viewpoints. Make each scene a discovery. No existing characters. The following are visual descriptions only. Never draw the titles.',
+    'One original fantasy collection. Shared medium and palette: ' + world.design?.style,
+    'Vary scale, placement, light and silhouette. Give each panel a different location and action. Reserve every distinctive landmark for ONE painting. Avoid posed characters in front of scenery. Follow each camera direction. No existing characters. The following are visual descriptions only. Never draw the titles.',
     ...Array.from(
       { length: 4 },
       (_, i) => 'Row ' + (i + 1) + ' from left to right: ' + cells.slice(i * 6, (i + 1) * 6).join(' | '),

@@ -6,7 +6,10 @@ export type Rarity = 'common' | 'uncommon' | 'rare' | 'mythic'
 export type Effect = 'burn' | 'heal' | 'draw' | 'grow' | 'frost' | 'siphon' | 'rally' | 'blast'
 export type Keyword =
   'Haste' | 'Flying' | 'Guard' | 'Lifesteal' | 'Venom' | 'Trample' | 'Shield' | 'Vigilance'
+export type LawReward = 'heal' | 'hour' | 'drain' | 'mill' | 'summon' | 'study' | 'discount'
+export type Invocation = LawReward | 'grow' | 'ready'
 export interface Card {
+  invocation?: Invocation
   bell?: number
   symbols?: School[]
   subtype?: string
@@ -36,8 +39,19 @@ export interface World {
   bell?: boolean
   extras?: Card[]
   bellLaw?: {
-    event: 'raid' | 'sale' | 'bottle' | 'pair' | 'inherit' | 'loss' | 'hit'
-    reward: 'heal' | 'hour' | 'drain' | 'mill'
+    event:
+      | 'raid'
+      | 'sale'
+      | 'bottle'
+      | 'pair'
+      | 'inherit'
+      | 'loss'
+      | 'hit'
+      | 'guard'
+      | 'craft'
+      | 'muster'
+      | 'titan'
+    reward: LawReward
   }
   id: string
   name: string
@@ -47,6 +61,7 @@ export interface World {
   mechanic?: Mechanic
   design?: {
     source: 'model' | 'local'
+    commission?: 2
     motifs: string[]
     style?: string
     lanes?: string[]

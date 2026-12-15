@@ -1,3 +1,5 @@
+import { outcomes, invocationText } from './bell/words'
+import type { Invocation } from './world'
 import { SCHOOLS, type World, type Card, type Keyword } from './world'
 
 type Law = NonNullable<World['bellLaw']>
@@ -14,15 +16,26 @@ export const events = {
   inherit: 'put a +1/+1 counter on a creature',
   loss: 'lose a creature you control to death',
   hit: 'deal combat damage to your opponent',
+  guard: 'block with a creature',
+  craft: 'cast a noncreature spell',
+  muster: 'create one or more creature tokens',
+  titan: 'have a creature with power 4 or greater enter under your control',
 } as const
 export const rewards = {
-  heal: 'gain 2 life',
-  hour: 'bottle 1',
-  drain: 'your opponent loses 1 life',
-  mill: 'put the top two cards of your deck into your graveyard',
+  heal: outcomes.heal,
+  hour: outcomes.hour,
+  drain: outcomes.drain,
+  mill: outcomes.mill,
+  summon: 'create your small creature token',
+  study: outcomes.study,
+  discount: outcomes.discount,
 } as const
 
 const motifs: Record<Trigger, [RegExp, string]> = {
+  guard: [/guard|protect|wall|fort|peace|defen|shield|keeper|ward/i, 'Sanctum'],
+  craft: [/book|ink|paint|artis|writ|librar|magic|spell|invent|craft/i, 'Inscription'],
+  muster: [/swarm|egg|hatch|spawn|colony|hive|crew|copy|factory|rabbit/i, 'Assembly'],
+  titan: [/giant|coloss|dragon|whale|titans?|vast|mountain|monument/i, 'Awakening'],
   raid: [/parad|army|band|horde|fleet|caravan|pack|train|migrat|sail|travel|journey/i, 'Procession'],
   sale: [/trad|bargain|sell|market|merchant|coin|shop|thief|thieves|pirate|steal|deal/i, 'Tribute'],
   bottle: [/time|glass|bottl|memory|clock|harvest|sun|star|cook|baker|honey|collect/i, 'Reserve'],
@@ -41,8 +54,8 @@ export const routes: Record<string, [Route, Route]> = {
     ['Tempo', 'Race with Haste and two cheap spells', 'Haste'],
   ],
   EB: [
-    ['Stampede', 'Bank Hours to push through blockers with Trample', 'Trample'],
-    ['Surprise', 'Spend your Hours on a threat that attacks at once', 'Haste'],
+    ['Stampede', 'Bank mana to push through blockers with Trample', 'Trample'],
+    ['Surprise', 'Spend banked mana on a threat that attacks at once', 'Haste'],
   ],
   ED: [
     ['Tithe', 'Trade off Venom creatures to feed sacrifices', 'Venom'],
@@ -53,8 +66,8 @@ export const routes: Record<string, [Route, Route]> = {
     ['Charge', 'Rush a third attacker into the fray', 'Haste'],
   ],
   TB: [
-    ['Vault', 'Bank an Hour behind a vigilant defender', 'Vigilance'],
-    ['Canopy', 'Fund evasive threats with Hours', 'Flying'],
+    ['Vault', 'Bank mana behind a vigilant defender', 'Vigilance'],
+    ['Canopy', 'Fund evasive threats with banked mana', 'Flying'],
   ],
   TD: [
     ['Salvage', 'Trade Venom creatures and recover them', 'Venom'],
@@ -94,18 +107,22 @@ export function composeLaw(
   brief: string,
   seed: number,
   proposal?: { event?: unknown; reward?: unknown },
+  recent: World[] = [],
 ) {
-  const all = Object.keys(events) as Trigger[]
+  const all = (Object.keys(events) as Trigger[]).filter(
+    (t) => !recent.slice(0, 2).some((w) => w.bellLaw?.event === t),
+  )
   const cues = all.filter((t) => motifs[t][0].test(brief))
-  const options = cues.length ? cues : all
+  // A cue is a preference. Even a single strong motif admits more than one play style.
+  const options = [...cues, ...cues, all[hash(seed, 'wildcard:' + brief) % all.length]]
   const event = choice(all, proposal?.event, options[hash(seed, brief) % options.length])
   const payouts = Object.keys(rewards) as Reward[]
   // Breaking an Hour must never replenish the next payment. Bottling must
   // never pay for itself. No infinite loops even if the turn limit changes.
-  const allowed = payouts.filter((r) => r !== 'hour' || (event !== 'sale' && event !== 'bottle'))
-  const reward = choice(allowed, proposal?.reward, allowed[hash(seed, event) % allowed.length])
+  const allowed = payouts.filter((r) => legalReward(event, r))
+  const reward = choice(allowed, proposal?.reward, allowed[hash(seed, event + brief) % allowed.length])
   const when = event === 'loss' ? 'a creature you control dies' : 'you ' + events[event]
-  const verb = reward === 'drain' ? rewards[reward] : 'you ' + rewards[reward]
+  const verb = reward === 'drain' || reward === 'discount' ? rewards[reward] : 'you ' + rewards[reward]
   return {
     law: { event, reward },
     title: motifs[event][1],
@@ -192,4 +209,47 @@ export function buildRoutes(world: World, suggestions: unknown, salt: number) {
     (c) => c.symbols?.length === 2 && c.symbols.includes(lead.school) && new Set(c.symbols).size === 2,
   )!
   return { lanes, preview: [lead.id, legend.id, sign.id] }
+}
+
+function legalReward(event: Trigger, r: Invocation) {
+  if (r === 'hour') return event !== 'sale' && event !== 'bottle'
+  if (r === 'summon') return event !== 'muster'
+  return true
+}
+
+const alternatives: Record<string, Invocation[]> = {
+  Ember: ['ready', 'discount', 'grow', 'drain', 'hour'],
+  Tide: ['study', 'ready', 'hour', 'summon', 'discount'],
+  Bloom: ['grow', 'hour', 'ready', 'summon', 'heal'],
+  Dusk: ['drain', 'summon', 'study', 'grow', 'hour'],
+  Dawn: ['heal', 'ready', 'summon', 'grow', 'study'],
+}
+
+// Three different opportunities per school, including an accessible common.
+// Choose recipients after costing so their printed keyword and original ability still fit.
+export function buildInvocations(w: World, preferences: unknown) {
+  const { event, reward } = w.bellLaw!
+  const examples: Card[] = []
+  for (const [i, school] of SCHOOLS.entries()) {
+    const picks = alternatives[school].filter((id) => id !== reward && legalReward(event, id))
+    const preferred = Array.isArray(preferences) ? preferences[i] : undefined
+    picks.sort(
+      (a, b) =>
+        Number(b === preferred) - Number(a === preferred) ||
+        hash(w.seed, school + a) - hash(w.seed, school + b),
+    )
+    const pool = w.cards.filter(
+      (c) => c.kind === 'creature' && c.school === school && !c.subtype?.startsWith('Legendary'),
+    )
+    const rank = (c: Card) => c.text.length + (hash(w.seed, 'invocation' + c.bell) % 64)
+    pool.sort((a, b) => rank(a) - rank(b))
+    for (const [j, invocation] of picks.slice(0, 3).entries()) {
+      const card = pool.find((c) => !c.invocation && (j !== 0 || c.rarity === 'common'))!
+      card.invocation = invocation
+      card.text = invocationText(card, w) + ' ' + card.text
+      if (!j) examples.push(card)
+    }
+  }
+  const lead = examples[hash(w.seed, event) % examples.length]
+  w.design!.preview = [lead.id, ...w.design!.preview!.filter((id) => id !== lead.id).slice(-2)]
 }

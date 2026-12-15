@@ -29,6 +29,7 @@ import {
   Detail,
   Modal,
   Sigil,
+  Rule,
   SchoolIcon,
   cardRules,
   costLabel,
@@ -696,6 +697,7 @@ function Pile({ v, close }: { v: View; close: () => void }) {
 
 const packKeys = '1234567890qwert'
 export function Draft({ v, act, busy }: TableProps) {
+  const [guide, setGuide] = useState(false)
   const packId = v.round + '-' + v.pick
   const [choice, choose] = useState({ packId, index: -1 })
   const selected = choice.packId === packId ? choice.index : -1
@@ -840,7 +842,22 @@ export function Draft({ v, act, busy }: TableProps) {
                 {v.pool.filter((c) => symbolsOf(c, s) > 0).length}
               </span>
             ))}
-            <span className="ribbon-rule">{v.world?.ruleName}</span>
+            {v.world?.design?.commission ? (
+              <button className="read-law" onClick={() => setGuide(true)}>
+                <Sparkles size={14} /> {v.world.ruleName}
+              </button>
+            ) : (
+              <span className="ribbon-rule">{v.world?.ruleName}</span>
+            )}
+            {guide && v.world && (
+              <Modal title={v.world.ruleName} close={() => setGuide(false)}>
+                <Rule world={v.world} />
+                <p>
+                  Look for the gold rule name on creatures. When the rule triggers, choose the normal
+                  reward or one alternative from a creature you control.
+                </p>
+              </Modal>
+            )}
           </div>
           <ReadyCount v={v} />
         </div>

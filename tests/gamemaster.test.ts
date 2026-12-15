@@ -142,8 +142,14 @@ test('The creative pass chooses real gameplay paths and writes each school after
   }
   for (const c of world.cards) {
     assert.equal(c.name, 'Reader ' + c.bell)
-    assert.ok(c.subject?.includes('under the waves'))
+    assert.ok(c.subject)
   }
+  const repeat = world.cards.filter((c) => c.subject?.includes('under the waves'))
+  assert.ok(
+    repeat.length > 0 && repeat.length < world.cards.length / 2,
+    'A repeated composition must give way to fresh local scenes',
+  )
+  assert.equal(new Set(world.cards.map((c) => c.flavor)).size, 120)
   assert.match(world.cards.find((c) => c.bell === 22)!.text, /Reader 22/)
 })
 
@@ -175,7 +181,7 @@ test('Bad AI output cannot forge a card, inject code, reference a URL, set an ar
       assert.ok(!((event === 'sale' || event === 'bottle') && law.reward === 'hour'))
       combinations.add(JSON.stringify(law))
     }
-  assert.equal(combinations.size, 26)
+  assert.equal(combinations.size, 74)
 })
 
 test('The six bounded Nano Banana sheets cover exactly 128 unique subjects and accept no returned URLs', async (t) => {

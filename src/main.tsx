@@ -56,7 +56,7 @@ import {
   keywordText,
 } from './ui'
 import { Bracket, Draft, Builder, Result } from './Table'
-import { Workshop, Routes, BellHelp } from './Studio'
+import { Workshop, Routes, BellHelp, TokenGuide } from './Studio'
 import { BellTable } from './BellTable'
 import './bellSurface.css'
 import { Battle } from './Battle'
@@ -1051,6 +1051,7 @@ function App() {
                     </div>
                     <h1>{world.name}</h1>
                     <p className="lore">{world.lore}</p>
+                    <TokenGuide world={world} />
                   </div>
                   <div className="reveal-play">
                     <div className="reveal-label">
@@ -1186,6 +1187,7 @@ function App() {
               </summary>
               <p className="lore">{world.lore}</p>
               <Rule world={world} />
+              <TokenGuide world={world} />
               <Inspirations world={world} />
               {modern ? (
                 <>

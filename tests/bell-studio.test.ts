@@ -82,6 +82,17 @@ test('A frozen brief survives racing players. Studio reservations and six sheets
   assert.equal(first.view.world?.ideas.length, 2)
   assert.equal(await DB.prepare('SELECT COUNT(*) n FROM worlds').first('n'), 1)
   assert.equal(await DB.prepare('SELECT COUNT(*) n FROM library').first('n'), 2)
+  // Reuse only a participant's own recent design history. A fresh room
+  // must rotate the rule and the cast even when the same players return.
+  const next = await b.call<Game>('rooms', { studio: true, idea: 'Sky bridges' })
+  await a.call('rooms/' + next.code + '/join', { idea: 'Singing clocks' })
+  await b.act(await b.table(next.code), { type: 'start' })
+  await a.call('rooms/' + next.code, { forge: true })
+  const later = (await a.table(next.code)).view.world!
+  assert.notEqual(later.bellLaw?.event, first.view.world?.bellLaw?.event)
+  const older = first.view.world!.extras!.slice(5).map((c) => c.name)
+  assert.ok(later.extras!.slice(5).every((c) => !older.includes(c.name)))
+  assert.deepEqual((await a.table(code)).view.world, first.view.world)
   const codes = [code]
   for (let i = 0; i < 10; i++) codes.push((await a.call<Game>('rooms', {})).code)
   assert.ok(await book(DB, code))

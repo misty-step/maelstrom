@@ -98,7 +98,12 @@ export function browse(index: Entry[], search: string, filters: Filters, page: n
   const matches = index.filter(
     ({ card, kind, name, text, tags, number }) =>
       (!filters.school || card.school === filters.school || card.symbols?.includes(filters.school)) &&
-      (!filters.kind || (filters.kind === 'signature' ? !!card.signature : kind === filters.kind)) &&
+      (!filters.kind ||
+        (filters.kind === 'signature'
+          ? !!(card.signature || card.invocation)
+          : filters.kind === 'tokens'
+            ? (card.bell ?? 0) > 125
+            : kind === filters.kind)) &&
       (!filters.rarity || card.rarity === filters.rarity) &&
       words.every((word) => {
         if (/^#\d+$/.test(word)) return number === Number(word.slice(1))
@@ -133,14 +138,18 @@ export function SetLibrary({ world, inspect }: Props) {
     () => indexSet(world.cards, modern, responses, factions),
     [world.cards, modern, responses, factions],
   )
+  const tokens = useMemo(
+    () => indexSet(world.extras?.filter((c) => c.bell! > 125) ?? [], modern, responses),
+    [world.extras, modern, responses],
+  )
   const [filters, setFilters] = useState(all)
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
   const anchor = useRef<HTMLDivElement>(null)
   const search = useDeferredValue(query)
   const { count, current, last, start, cards } = useMemo(
-    () => browse(index, search, filters, page),
-    [index, search, filters, page],
+    () => browse(filters.kind === 'tokens' ? tokens : index, search, filters, page),
+    [index, tokens, search, filters, page],
   )
   const filtered = !!(query || filters.school || filters.kind || filters.rarity)
   function filter(change: Partial<Filters>) {
@@ -211,7 +220,10 @@ export function SetLibrary({ world, inspect }: Props) {
           onChange={(e) => filter({ kind: e.target.value })}
         >
           <option value="">All types</option>
-          {world.mechanic && <option value="signature">{world.ruleName} creatures</option>}
+          {world.design?.commission && <option value="tokens">Tokens · 3</option>}
+          {(world.mechanic || world.design?.commission) && (
+            <option value="signature">{world.ruleName} creatures</option>
+          )}
           {(modern ? kinds : ['Creature', 'Spell']).map((kind) => (
             <option key={kind}>{kind}</option>
           ))}

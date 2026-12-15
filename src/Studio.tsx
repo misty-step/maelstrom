@@ -1,13 +1,39 @@
 import { useState } from 'react'
 import { BellRing, CheckCircle2, Sparkles } from 'lucide-react'
-import { Rule, Sigil, SchoolIcon } from './ui'
-import type { World, School } from './world'
+import { bankHelp } from './bell/words'
+import { Art, Detail, Rule, Sigil, SchoolIcon } from './ui'
+import type { Card, World, School } from './world'
 import type { Game } from './snapshot'
 import { SchoolGuide } from './SetLibrary'
 
 const schools: Record<string, School> = { E: 'Ember', T: 'Tide', B: 'Bloom', D: 'Dusk', A: 'Dawn' }
+export function TokenGuide({ world }: { world: World }) {
+  const [detail, show] = useState<Card>()
+  if (!world.design?.commission) return null
+  return (
+    <div className="set-tokens" role="group" aria-label="Tokens in this set">
+      {world
+        .extras!.filter((c) => c.bell! > 125)
+        .map((c) => (
+          <button key={c.id} onClick={() => show(c)} aria-label={'Inspect token ' + c.name}>
+            <span className="token-portrait">
+              <Art card={c} />
+            </span>
+            <strong>{c.name}</strong>
+            <small>
+              {c.kind === 'creature'
+                ? c.power + '/' + c.health + (c.keyword ? ' · ' + c.keyword : '')
+                : 'Stored mana'}
+            </small>
+          </button>
+        ))}
+      {detail && <Detail card={detail} close={() => show(undefined)} />}
+    </div>
+  )
+}
 export function Routes({ world }: { world: World }) {
-  const count = world.cards.filter((c) => c.sheet).length
+  const all = [...world.cards, ...(world.extras ?? [])]
+  const count = all.filter((c) => c.sheet).length
   return (
     <details className="bell-routes">
       <summary>Ten draft plans · Set notes</summary>
@@ -37,7 +63,7 @@ export function Routes({ world }: { world: World }) {
           ? 'Original paintings for all 120 cards, five lands and three tokens.'
           : count +
             ' new paintings · ' +
-            (120 - count) +
+            (all.length - count) +
             ' library paintings. Your archive keeps this exact edition.'}
       </p>
     </details>
@@ -61,13 +87,12 @@ export function BellHelp({ world }: { world: World }) {
         redraw. The first player skips their first draw. An empty library loses on the next attempted
         draw.
       </p>
-      <h3>Spend time</h3>
+      <h3>Mana and tokens</h3>
       <p>
         Play a land in either main phase, once per turn. Each colored symbol needs a matching land. Any
-        mana pays a numeral. Bottle creates Hour artifacts. Your Hours break together at the start of your
-        first main phase and pay one generic mana each during that phase. Crack spends an Hour earlier,
-        once per ability each turn.
+        mana pays a numeral. {bankHelp(world)}
       </p>
+      <TokenGuide world={world} />
       <h3>Answer a play</h3>
       <p>
         Choose a card to see legal plays. Choose a play to commit its costs and targets. Instants and

@@ -90,7 +90,7 @@ export function bellView(d: BellDuel, actor: string, world: World): BellView {
   const face = (r: Ref): Face => {
     const u = 'tapped' in r ? (r as Unit) : undefined
     const card = g.card(r)
-    const keys = new Set([...traits(r.n), ...(u?.traits ?? [])])
+    const keys = new Set([...traits(r.n, card.keyword), ...(u?.traits ?? [])])
     if (card.keyword) keys.add(card.keyword)
     if (u && g.has(u, 'Vigilance')) keys.add('Vigilance')
     if (u?.used.includes('shield')) keys.delete('Shield')
@@ -130,6 +130,7 @@ export function bellView(d: BellDuel, actor: string, world: World): BellView {
     exile: p.exile.map(face),
     mana: p.mana,
     land: p.land,
+    ...(world.bellLaw ? { lawUsed: p.law } : {}),
     reduction: p.nextReduction,
     spells: p.spells,
   })

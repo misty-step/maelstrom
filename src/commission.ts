@@ -1,5 +1,6 @@
 import { commissionWorld, SHEET_COUNT, SHEET_CENTS, paintSheet, sheetCards } from './gamemaster'
 import type { World } from './world'
+import { proofTiles, samples } from './proofArt'
 import { reserve } from './auth'
 
 export interface StudioEnv {
@@ -13,6 +14,7 @@ export interface Work {
   lease?: number
   painting?: boolean
   proof?: World
+  samples?: string[]
 }
 const cents = SHEET_COUNT * SHEET_CENTS
 const launchCap = 720
@@ -28,7 +30,7 @@ export async function book(db: D1Database, code: string) {
     .run()
   return !!(await db.prepare('SELECT 1 FROM commissions WHERE code=?').bind(code).first())
 }
-async function illustrate(env: StudioEnv, code: string, world: World, sheet: number) {
+async function illustrate(env: StudioEnv, code: string, world: World, sheet: number, history: string[]) {
   const id = crypto.randomUUID()
   const db = env.DB
   const lock = await db
@@ -38,6 +40,7 @@ async function illustrate(env: StudioEnv, code: string, world: World, sheet: num
     )
     .bind(code, sheet, id, Date.now(), code)
     .run()
+  let saved: ArrayBuffer | undefined
   if (lock.meta.changes === 1) {
     let stage = 'provider'
     try {
@@ -55,6 +58,7 @@ async function illustrate(env: StudioEnv, code: string, world: World, sheet: num
       const data = await optimized.response().arrayBuffer()
       if (data.byteLength > 1_800_000 || data.byteLength < 1024) throw Error('Unexpected file size')
       stage = 'save'
+      saved = data
       await db.prepare("UPDATE paintings SET result='ready', image=? WHERE id=?").bind(data, id).run()
     } catch (error) {
       const status = error instanceof Error && /^Studio unavailable \((\d{3})\)$/.exec(error.message)
@@ -72,10 +76,36 @@ async function illustrate(env: StudioEnv, code: string, world: World, sheet: num
     .prepare("SELECT id FROM paintings WHERE code=? AND sheet=? AND result='ready'")
     .bind(code, sheet)
     .first<{ id: string }>()
-  if (row)
-    sheetCards(world, sheet).forEach((card, tile) => {
-      card.sheet = { id: row.id, tile }
-    })
+  if (!row) return
+  const cards = sheetCards(world, sheet)
+  let approved: boolean[] = []
+  if (world.design?.commission) {
+    try {
+      // Resume from the stored sheet if we lost the room revision after saving.
+      const data =
+        saved ??
+        (await db
+          .prepare('SELECT image FROM paintings WHERE id=?')
+          .bind(row.id)
+          .first<ArrayBuffer>('image'))
+      if (data) {
+        const small = await env
+          .IMAGES!.input(new Response(Array.isArray(data) ? new Uint8Array(data) : data).body!)
+          .transform({ width: 60, height: 40, fit: 'cover' })
+          .output({ format: 'rgb' })
+        const tiles = samples(new Uint8Array(await small.response().arrayBuffer()))
+        if (!tiles.length) throw Error('No samples')
+        approved = proofTiles(history, tiles, cards.length)
+      }
+    } catch {
+      // A missing optional thumbnail must never cause a paid retry.
+      console.warn('Sheet comparison unavailable', sheet)
+    }
+  }
+  cards.forEach((card, tile) => {
+    // A repeated tile falls back to the unique library print chosen for this card.
+    if (approved[tile] !== false) card.sheet = { id: row.id, tile }
+  })
 }
 
 // Each committed step can be resumed by any seated client or a scheduled worker.
@@ -83,11 +113,24 @@ async function illustrate(env: StudioEnv, code: string, world: World, sheet: num
 export async function advanceWork(env: StudioEnv, code: string, work: Work, ideas: string[]) {
   if (!work.proof) {
     const ai = env.AI && ideas.length && (await reserve(env.DB, 'bell-ai', 8)) ? env.AI : undefined
-    work.proof = await commissionWorld(ideas, ai)
+    // Cool down only this table's recent editions. No other group's prompts or identities reach the model.
+    const recent = await env.DB.prepare(
+      `SELECT w.data FROM worlds w JOIN library l ON l.world_id=w.id
+       WHERE l.user_id IN (SELECT user_id FROM seats WHERE code=?) AND json_extract(w.data,'$.design.commission')=2
+       GROUP BY w.id ORDER BY MAX(l.created) DESC LIMIT 2`,
+    )
+      .bind(code)
+      .all<{ data: string }>()
+    work.proof = await commissionWorld(
+      ideas,
+      ai,
+      undefined,
+      recent.results.map((row) => JSON.parse(row.data) as World),
+    )
     work.painting = !!(env.BELL_STUDIO_KEY && env.IMAGES && (await book(env.DB, code)))
     if (!work.painting) return work.proof
   } else if (work.painting) {
-    await illustrate(env, code, work.proof, work.step - 1)
+    await illustrate(env, code, work.proof, work.step - 1, (work.samples ??= []))
     if (work.step >= SHEET_COUNT) return work.proof
   } else return work.proof
   work.step++

@@ -119,6 +119,8 @@ export function declare(g: Game, p: Side): Move[] {
                   '.'
                 : ' declines to block.'),
           )
+          if (picks.length)
+            g.emit({ kind: 'block', p, units: [...new Set(picks.map(([x]) => g.unit(x)!))] })
           delete d.selecting
           d.phase = 'After blocks'
           d.priority = d.active

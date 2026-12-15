@@ -28,7 +28,7 @@ import {
 import { useTableMotion, Connections } from './BellMotion'
 import type { TableProps } from './Table'
 
-import { Routes } from './Studio'
+import { Routes, TokenGuide } from './Studio'
 const emptyTargets: string[] = []
 type Panel = 'record' | 'concede' | 'me' | 'foe' | 'rules' | 'mana'
 
@@ -304,6 +304,21 @@ export function BellTable({
             <Flag />
           </button>
         </nav>
+        {v.world!.design?.commission && !opening && (
+          <button
+            className="duel-law"
+            onClick={() => show('rules')}
+            aria-label={v.world!.ruleName + ' · ' + (me.lawUsed ? 'Used' : 'Available') + ' this turn'}
+          >
+            <strong>{v.world!.ruleName}</strong>
+            <span>
+              <i className={me.lawUsed ? 'used' : ''} /> You · {me.lawUsed ? 'Used' : 'Ready'}
+            </span>
+            <span>
+              <i className={foe.lawUsed ? 'used' : ''} /> Rival · {foe.lawUsed ? 'Used' : 'Ready'}
+            </span>
+          </button>
+        )}
         <div data-piece="decision" className="bell-prompt" aria-live="polite">
           <small>
             {d.winner ? 'DUEL OVER' : mine ? 'YOUR DECISION' : 'WAITING'} ·{' '}
@@ -410,12 +425,13 @@ export function BellTable({
       )}
       {panel === 'mana' && (
         <Modal title="Lands & mana" close={() => show(null)}>
-          <ManaGuide me={me} />
+          <ManaGuide me={me} world={v.world!} />
         </Modal>
       )}
       {panel === 'rules' && (
         <Modal title={v.world!.name} close={() => show(null)}>
           <Rule world={v.world!} />
+          <TokenGuide world={v.world!} />
           <Routes world={v.world!} />
         </Modal>
       )}
