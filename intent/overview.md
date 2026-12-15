@@ -51,3 +51,7 @@ Explore a new set as a network of competing decks. Let a player recognize what e
 The Thirteenth Bell is a standalone design study. Its draft table, proposed rules and one-time art budget leave existing games, generation, billing and player accounts untouched.
 
 See the [set, rules and generation proposal](../design/thirteenth-bell/README.md) for the worked example and the second world’s twelve-card sampler.
+
+## Playable authored editions
+
+Bring all 120 draftable Thirteenth Bell designs, their lands and tokens to live private tables with a versioned authoritative resolver. Carry the same vocabulary into new worlds built from the table's own ideas. Let the game master design and illustrate an edition before play, report progress and notify everyone when ready. Pin the finished manifest for all participants and future redrafts. Keep the active seat and tournament guarantees. Preserve existing rules and saves. Make the distinction between a commissioned edition and a library illustration explicit.

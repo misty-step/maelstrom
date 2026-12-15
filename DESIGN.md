@@ -25,3 +25,7 @@ On wide screens, put a small fan of illustrated cards near the foot of the porta
 ## Design study · The Thirteenth Bell
 
 Test the next draft as an illustrated night market. Warm brass against midnight indigo, glowing handblown glass, distinct silhouettes for the five schools, a readable printed ability on each card and a detail view large enough to judge the painting. Let the reader try a pick before explaining the strategy. Put mechanical relationships beside the cards themselves. Let a player turn help off to discover the set. Give every illustration a scene rooted in one precise choice in its card’s text.
+
+## Playing the market
+
+Bring the study’s readable printed cards, illustrated set identity, pair guidance and costs into the multiplayer game. Make legal decisions, the active rival, pending effects, resources, timing and the result of each move visible on desktop and touch screens. Offer the illustrated market and a fresh world built from everyone’s ideas. Keep the whole table informed as its world takes shape.
