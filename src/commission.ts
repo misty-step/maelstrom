@@ -101,7 +101,7 @@ async function illustrate(
       if (status) stage += '-' + status[1]
       else if (error instanceof TypeError) stage += '-type'
       else if (error instanceof Error && error.name === 'TimeoutError') stage += '-timeout'
-      await receipt?.finish('fallback', 'Library art used. Failed at ' + stage + '.')
+      await receipt?.finish('fallback', 'archive art used. Failed at ' + stage + '.')
       console.warn('Sheet unavailable', sheet, stage)
       await db
         .prepare('UPDATE paintings SET result=? WHERE id=?')
@@ -236,7 +236,7 @@ export async function advanceWork(
             'A tested file was unavailable. Preparing an older-format edition.',
           'fallback',
         )
-      await trace?.step('Game Master', 'Using local writing and library art.', 'local')
+      await trace?.step('Game Master', 'Using local writing and archive art.', 'local')
       work.proof = await commissionWorld(ideas, undefined, undefined, prior, trace)
     }
     if (state)
@@ -258,10 +258,10 @@ export async function advanceWork(
       work.painting
         ? 'Six sheets reserved. Each sheet is claimed once.'
         : funds.status === 'ready'
-          ? 'Insufficient art allowance after reservations. Library paintings assigned.'
+          ? 'Insufficient art allowance after reservations. archive paintings assigned.'
           : funds.status === 'offline'
-            ? 'Studio offline. Library paintings assigned.'
-            : 'Cannot verify a capped art key. Library paintings assigned.',
+            ? 'Studio offline. archive paintings assigned.'
+            : 'Cannot verify a capped art key. archive paintings assigned.',
       work.painting ? 'ok' : 'local',
       [work.proof.design?.style ?? ''],
     )
@@ -270,7 +270,7 @@ export async function advanceWork(
     if (!env.BELL_STUDIO_KEY || !env.IMAGES) {
       await trace?.step(
         'Art stopped',
-        'Connection unavailable. Kept delivered paintings and library prints.',
+        'Connection unavailable. Kept delivered paintings and archive prints.',
         'fallback',
       )
       return work.proof

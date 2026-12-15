@@ -191,7 +191,7 @@ test('A bot opening is staged from the deal, with payment, a revealed creature a
   assert.deepEqual(frames.at(-1)!.board.foe, current.foe)
   assert.doesNotMatch(JSON.stringify(frames), /Hidden/)
   const history = battleHistory(current).join(' ')
-  assert.match(history, /Mana 1 → 0 · Tide/)
+  assert.match(history, /Flux 1 → 0 · Tide/)
   assert.match(history, /Draw · Hand 8 → 9/)
   assert.doesNotMatch(history, /Hidden/)
   assert.deepEqual(current, before)
@@ -200,11 +200,11 @@ test('A bot opening is staged from the deal, with payment, a revealed creature a
   const html = render(duel, ash.id)
   for (const label of [
     'Life',
-    'Mana',
+    'Flux',
     'Hand',
     'Deck',
-    'Graveyard',
-    'Tide tapped',
+    'Discard pile',
+    'Tide exhausted',
     'Play land',
     'Guide',
     'Bracket',
@@ -314,7 +314,7 @@ test('Inspecting a creature distinguishes printed abilities from current protect
   const attacker = unit('rider', 'Shield')
   attacker.ward = false
   attacker.tapped = true
-  assert.match(fieldStatus(attacker), /Tapped. Cannot block until it untaps. Shield has broken/)
+  assert.match(fieldStatus(attacker), /Exhausted. Cannot block until it readies. Shield has broken/)
   const duel = attacked([unit('rider', 'Shield')], [unit('d', 'Shield')])
   fight(duel, ash.id, { type: 'block', blocks: { rider: 'd' } })
   const lines = battleHistory(duelView(duel, ash.id))
@@ -327,7 +327,7 @@ test('Quick play keeps grouped casts, shields and simultaneous damage on a singl
   const quick = planPlayback(null, b, 'quick')
   assert.equal(quick.filter((f) => f.duration).length, 1)
   assert.equal(quick[0].title, 'Ivory Moth')
-  assert.match(quick[0].line, /plays Tide land .* spends 1 mana/)
+  assert.match(quick[0].line, /plays Tide land .* spends 1 Flux/)
   assert.deepEqual(quick.at(-1)!.board, b)
   assert.deepEqual(
     quick.flatMap((f) => f.effects),
@@ -336,7 +336,7 @@ test('Quick play keeps grouped casts, shields and simultaneous damage on a singl
   assert.deepEqual(planPlayback(null, b, 'detailed'), openingPlayback(b))
   const html = render(opened, ash.id)
   assert.match(html, /aria-label="Replay speed"/)
-  for (const pace of ['Quick', 'Detailed', 'Instant']) assert.ok(html.includes(pace))
+  for (const pace of ['Quick', 'Detailed', 'Direct']) assert.ok(html.includes(pace))
   const duel = attacked([unit('a', 'Shield'), unit('b')], [unit('c', 'Shield')])
   const before = structuredClone(duelView(duel, ash.id))
   fight(duel, ash.id, { type: 'block', blocks: { a: 'c' } })
@@ -354,7 +354,7 @@ test('Quick play keeps grouped casts, shields and simultaneous damage on a singl
 
 test('Replay budget over complete solo drafts keeps controls live on every local cast in both editions', (t) => {
   const world = featuredWorld()
-  const drafts = process.env.WILD_MAGIC_BALANCE === 'full' ? 48 : 3
+  const drafts = process.env.MAELSTROM_BALANCE === 'full' ? 48 : 3
   const total = (frames: ReturnType<typeof planPlayback>) => frames.reduce((n, f) => n + f.duration, 0)
   for (const edition of [1, 2]) {
     let detailed = 0,
@@ -424,7 +424,7 @@ test('Combat reopens the same turn for casting without offering an attack to a v
   const main = structuredClone(duelView(duel, ember.id))
   const html = render(duel, ember.id)
   assert.match(html, /Second main phase/)
-  assert.match(html, /Play a land for mana/)
+  assert.match(html, /Play a land for Flux/)
   assert.match(html, /End turn/)
   assert.doesNotMatch(html, /Attack with|Select attackers|Select all attackers|without attacking/)
   const quick = planPlayback(first, main, 'quick')
@@ -501,10 +501,10 @@ test('Pending spells show the current caster and target, with Pass only for the 
     /Your response. View 1 pending spell. Next to resolve, Cinder · Ember → Ivory Moth/,
   )
   assert.match(defender, /Target of Cinder/)
-  assert.match(defender, /Only instants can be cast in response/)
+  assert.match(defender, /Only reactions can be cast in response/)
   assert.match(defender, /View all 3 cards in your hand, 1 playable/)
   assert.match(defender, />Pass<\/button>/)
-  assert.doesNotMatch(defender, /End turn|Attack with|Play a land for mana/)
+  assert.doesNotMatch(defender, /End turn|Attack with|Play a land for Flux/)
   const waiting = render(d, ember.id)
   assert.match(waiting, /Waiting for Ash/)
   assert.doesNotMatch(waiting, />Pass<\/button>|Select all attackers|End turn/)

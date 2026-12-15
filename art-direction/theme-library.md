@@ -1,4 +1,4 @@
-# Choosing pictures for Wild Magic
+# Choosing pictures for Maelstrom
 
 [The catalog](../src/themeArt.json) describes 644 original Nano Banana 3 paintings, each with a short subject name, visual tags, a school and a role. The 460 base pictures, 69 Wonders and 115 Observatory pictures give each of 23 card slots 28 options. Land and background art are separate. The catalog’s `legend` role includes portraits of royalty as well as titans. Each set has five mythic creatures in slot 15.
 
@@ -28,7 +28,7 @@ node scripts/plan-art.mjs /private/path/world.json --dry-run
 
 The planner validates all 115 slots and their assigned prints. It takes five mythic creatures and the nineteen other pictures whose visual tags overlap least with the title, lore and motifs. Ties favor signature abilities, then use the world seed. Review those picks for synonyms, story importance and visual similarity.
 
-The command writes `brief.txt` and `cells.json` in a fresh owner-only directory under `~/.cache/wildmagic/briefs/`. The map follows row order from the upper left. It includes the card slot, current painting and number of matching terms. Keep both files private. They contain world fiction and titles. The planner omits lobby fields and player records. It requests a local price estimate with a generic prompt, without provider credentials. It has no paid mode and publishes nothing. The [full-edition renderer](render-world.md) is a separate opt-in workflow.
+The command writes `brief.txt` and `cells.json` in a fresh owner-only directory under `~/.cache/maelstrom/briefs/`. The map follows row order from the upper left. It includes the card slot, current painting and number of matching terms. Keep both files private. They contain world fiction and titles. The planner omits lobby fields and player records. It requests a local price estimate with a generic prompt, without provider credentials. It has no paid mode and publishes nothing. The [full-edition renderer](render-world.md) is a separate opt-in workflow.
 
 ## Verify the catalog
 

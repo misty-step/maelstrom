@@ -214,7 +214,7 @@ test('Simulated single-school matchups finish and neither seat nor any school do
   let first = 0,
     count = 0,
     turns = 0
-  const worlds = process.env.WILD_MAGIC_BALANCE === 'full' ? 500 : 80
+  const worlds = process.env.MAELSTROM_BALANCE === 'full' ? 500 : 80
   for (let i = 0; i < worlds; i++) {
     const w = generateWorld([], [], i)
     function player(school: string) {

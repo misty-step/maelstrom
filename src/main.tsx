@@ -1,3 +1,5 @@
+import { noonfall } from './catalog'
+import { priceLabel } from './price'
 import { useEffect, useState, useRef, useMemo, memo } from 'react'
 import { createRoot } from 'react-dom/client'
 import { preload } from 'react-dom'
@@ -64,7 +66,7 @@ import { listenForAudio, chime, soundOn, toggleAudio } from './audio'
 import type { Action } from './engine'
 import { featuredName, FEATURED_ID, featuredSeed } from './featured'
 import { KEYWORDS, SCHOOLS, type Keyword, type World, type Card } from './world'
-import { HostKey } from './HostKey'
+import { Commission } from './SetOrder'
 import type { Funding } from './funding'
 import type { User } from './auth'
 type Account = {
@@ -100,7 +102,7 @@ type Page =
   | 'menu'
   | 'depart'
   | null
-type Plan = { solo: boolean; studio?: boolean; worldId?: string; remixIds?: string[] }
+type Plan = { solo: boolean; studio?: boolean; worldId?: string }
 const empty: Account = { user: null, rooms: [], worlds: [] }
 const query = (key: string) => new URL(location.href).searchParams.get(key)?.toUpperCase() || ''
 const saw = (code: string) => {
@@ -197,14 +199,14 @@ function How({ modern = true, responses = true }: { modern?: boolean; responses?
           <h3>Read the cost</h3>
           <SchoolGuide />
           <p>
-            Play one land from your hand each turn for free. It supplies one mana immediately and
+            Play one land from your hand each turn for free. It supplies one Flux immediately and
             refreshes at the start of your next turn. Every colored symbol needs a matching land. The
-            number is extra mana of any school.
+            number is extra Flux of any school.
           </p>
           <p>
-            For example, a 2 and two Ember symbols cost four mana total. At least two lands must be Ember.
+            For example, a 2 and two Ember symbols cost four Flux total. At least two lands must be Ember.{' '}
             {responses
-              ? 'Use the suggested lands or choose which to tap to keep a color ready.'
+              ? 'Use the suggested lands or choose which to exhaust to keep a color ready.'
               : 'Payment is automatic.'}
           </p>
           <h3>Cast and attack</h3>
@@ -214,7 +216,7 @@ function How({ modern = true, responses = true }: { modern?: boolean; responses?
             one draw. An empty deck deals increasing damage on missed draws.
           </p>
           <p>
-            During your main phase, play a land and cast spells in any order. You can also cast instants
+            During your main phase, play a land and cast spells in any order. You can also cast reactions
             while defending, before you confirm blocks. Artifacts and enchantments stay on the
             battlefield.
           </p>
@@ -222,29 +224,29 @@ function How({ modern = true, responses = true }: { modern?: boolean; responses?
             <>
               <h3>Answer a spell</h3>
               <p>
-                Mana is spent as you cast. Your opponent can answer with an instant. The newest spell
-                resolves first. Pass to let it resolve, or cast your own instant. If you have no legal
+                Flux is spent as you cast. Your opponent can answer with a reaction. The newest spell
+                resolves first. Pass to let it resolve, or cast your own reaction. If you have no legal
                 response, you pass automatically.
               </p>
               <p>
                 For example, your opponent aims 2 damage at your 2/2. Respond with +1/+1. Your creature
                 becomes a 3/3 before the damage hits, so it survives. If a target disappears, the spell
-                goes to the graveyard without hitting anything else.
+                goes to the discard pile without hitting anything else.
               </p>
               <p>
                 <b>Undertow.</b> With three Tide lands, a common Tide freeze spell can instead counter an
-                opposing spell that costs up to three mana. Count tapped lands too.
+                opposing spell that costs up to three Flux. Count exhausted lands too.
               </p>
               <h3>After blocks</h3>
               <p>
-                Both players can cast instants after blocks are locked, before damage. Removing a blocker
+                Both players can cast reactions after blocks are locked, before damage. Removing a blocker
                 leaves the attacker blocked. Only Trample can carry damage through.
               </p>
             </>
           )}
           <p>
             In new games, if you still have a legal play after attacking, you get a second main phase. You
-            keep your remaining mana. You can still play a land if you haven’t played one this turn. You
+            keep your remaining Flux. You can still play a land if you haven’t played one this turn. You
             can’t attack twice.
           </p>
           <p>
@@ -261,17 +263,17 @@ function How({ modern = true, responses = true }: { modern?: boolean; responses?
           </p>
           <h3>Cast and attack</h3>
           <p>
-            Bring your rival from 18 life to zero. Mana grows automatically up to ten. The second player
-            receives 1 bonus mana on each of their first two turns. Two creatures of the same school
+            Bring your rival from 18 life to zero. Flux grows automatically up to ten. The second player
+            receives 1 bonus Flux on each of their first two turns. Two creatures of the same school
             discount its cards by one, down to one.
           </p>
         </>
       )}
       <h3>Defend</h3>
       <p>
-        Attacking taps a creature unless it has Vigilance. Pair an untapped defender with an attacker to
+        Attacking exhausts a creature unless it has Vigilance. Pair a ready defender with an attacker to
         intercept it. Creatures deal their power to each other at the same time. A creature that takes
-        damage equal to or greater than its toughness dies. Survivors heal at the end of the turn.
+        damage equal to or greater than its health dies. Survivors heal at the end of the turn.
       </p>
       <p>
         Shield cancels the entire first hit and breaks. Two creatures with Shield can block and both
@@ -449,7 +451,7 @@ function Inspirations({ world }: { world: World }) {
           {world.ruleName}. Find them in the gallery’s type filter.
         </p>
         <p className="muted">
-          Paintings are matched from the Wild Magic library. A redraft keeps the original illustrations.
+          Paintings are matched from the Maelstrom collection. A redraft keeps the original illustrations.
         </p>
       </details>
     )
@@ -484,7 +486,6 @@ function App() {
     [idea, write] = useState(''),
     [inspect, see] = useState<Card | null>(null)
   const [book, read] = useState<World | null>(null),
-    [parents, combine] = useState<string[]>([]),
     [revealed, reveal] = useState(''),
     [working, spin] = useState(false)
   const inFlight = useRef(false),
@@ -578,6 +579,19 @@ function App() {
         const a = await api<Account>('me')
         if (!live) return
         setMe(a)
+        if (query('purchase') && a.user && !a.user.guest) {
+          let draft = ''
+          try {
+            draft = sessionStorage.getItem('maelstrom-order-' + a.user.id) ?? ''
+            sessionStorage.removeItem('maelstrom-order-' + a.user.id)
+          } catch {}
+          if (draft.startsWith('solo:')) {
+            setup({ solo: true, studio: true })
+            write(draft.slice(5))
+          }
+          open(id || draft.startsWith('solo:') ? 'commission' : 'funding')
+          history.replaceState(null, '', id ? '/?table=' + encodeURIComponent(id) : '/')
+        }
         if (id) {
           if (a.user && a.rooms.some((r) => r.code === id)) {
             try {
@@ -780,7 +794,6 @@ function App() {
     notFound(false)
     disconnected(false)
     write('')
-    combine([])
     if (query('table') !== g.code) history.pushState(null, '', '/?table=' + g.code)
     chime(g.view.world ? 'reveal' : 'pick')
   }
@@ -795,7 +808,7 @@ function App() {
     void task(async () => setMe(await api<Account>('me')))
   }
   function start(p: Plan) {
-    setup({ ...p, studio: !p.worldId && !p.remixIds })
+    setup(p)
     write('')
     open('play')
   }
@@ -858,7 +871,6 @@ function App() {
     })
   }
   function archive() {
-    combine([])
     open('worlds')
     void task(async () => setMe(await api<Account>('me')))
   }
@@ -893,13 +905,15 @@ function App() {
   ) : null
   const tableProps = v ? { v, act, busy, inspect: see } : null
   const base =
-    plan.worldId === 'bell'
-      ? 'The Thirteenth Bell'
-      : plan.worldId === FEATURED_ID
-        ? featuredName
-        : plan.worldId
-          ? me.worlds.find((w) => w.id === plan.worldId)?.title || world?.name || 'Saved world'
-          : null
+    plan.worldId === noonfall
+      ? 'Noonfall'
+      : plan.worldId === 'bell'
+        ? 'The Thirteenth Bell'
+        : plan.worldId === FEATURED_ID
+          ? featuredName
+          : plan.worldId
+            ? me.worlds.find((w) => w.id === plan.worldId)?.title || world?.name || 'Saved world'
+            : null
   // A table link should never render the home screen or fetch its background.
   if (!loaded && query('table'))
     return (
@@ -925,7 +939,7 @@ function App() {
                 <ArrowLeft />
               </button>
               <button className="world-name" onClick={() => open(world ? 'gallery' : 'help')}>
-                {world?.name || 'Wild Magic'}
+                {world?.name || 'Maelstrom'}
                 <BookOpen size={18} />
               </button>
               <div className="row tools">
@@ -962,8 +976,7 @@ function App() {
                 <Ornament />
               </div>
               <h1 className="wordmark">
-                <span>Wild</span>
-                <span>Magic</span>
+                <span>Maelstrom</span>
               </h1>
               <p className="subtitle">A new world in every draft.</p>
               <div className="start-actions">
@@ -1195,7 +1208,7 @@ function App() {
           <Modal title={world.name} close={close} wide>
             <details className="world-notes" open={page === 'rule'}>
               <summary>
-                {world.ruleName} · World rule {modern && ' & mana'}
+                {world.ruleName} · World rule {modern && ' & Flux'}
               </summary>
               <p className="lore">{world.lore}</p>
               <Rule world={world} />
@@ -1205,7 +1218,7 @@ function App() {
                 <>
                   <SchoolGuide />
                   <p>
-                    Each colored symbol needs one matching land. The number costs additional mana of any
+                    Each colored symbol needs one matching land. The number costs additional Flux of any
                     color.
                   </p>
                 </>
@@ -1328,11 +1341,20 @@ function App() {
           </Modal>
         )}
         {(page === 'commission' || page === 'funding') && account && !guest && (
-          <Modal title={page === 'commission' ? 'Make this set' : 'Generation & usage'} close={close}>
+          <Modal title={page === 'commission' ? 'Make this set' : 'Custom sets'} close={close}>
             {error}
-            <HostKey
+            <Commission
               key={account.id}
               busy={busy}
+              table={game?.code}
+              save={() => {
+                try {
+                  sessionStorage.setItem(
+                    'maelstrom-order-' + account.id,
+                    page === 'commission' && !game ? 'solo:' + idea : '',
+                  )
+                } catch {}
+              }}
               load={(body) => api<Funding>('funding', body, undefined, account.id)}
               begin={
                 page === 'commission'
@@ -1352,7 +1374,7 @@ function App() {
             </button>
             <button className="btn full" onClick={() => open('funding')}>
               <Sparkles />
-              Generation &amp; usage
+              Custom sets
             </button>
             <button className="btn full" onClick={() => open('recovery-code')}>
               <KeyRound />
@@ -1436,9 +1458,11 @@ function App() {
           <Modal
             title={
               base
-                ? (plan.worldId === FEATURED_ID || plan.worldId === 'bell' ? 'Draft ' : 'Redraft ') + base
-                : plan.remixIds
-                  ? 'Remix worlds'
+                ? (plan.worldId === noonfall || plan.worldId === FEATURED_ID || plan.worldId === 'bell'
+                    ? 'Draft '
+                    : 'Redraft ') + base
+                : plan.studio
+                  ? 'Create a custom set'
                   : plan.solo
                     ? 'Solo draft'
                     : 'Play with friends'
@@ -1463,24 +1487,6 @@ function App() {
                   At midnight you can buy an hour of tomorrow. The market closes at the thirteenth bell.
                 </div>
               )}
-              {!base && !plan.remixIds && (
-                <div className="filters center">
-                  <button
-                    type="button"
-                    aria-pressed={plan.studio}
-                    onClick={() => setup({ ...plan, studio: true })}
-                  >
-                    Game master
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={!plan.studio}
-                    onClick={() => setup({ ...plan, studio: false })}
-                  >
-                    Quick classic
-                  </button>
-                </div>
-              )}
               {plan.worldId === FEATURED_ID && (
                 <div className="observatory">
                   <p>
@@ -1489,7 +1495,7 @@ function App() {
                   </p>
                 </div>
               )}
-              {(base || plan.remixIds) && (
+              {base && (
                 <div className="filters center">
                   {[true, false].map((s) => (
                     <button
@@ -1503,43 +1509,7 @@ function App() {
                   ))}
                 </div>
               )}
-              {!plan.solo && (!account || guest) && <GuestName name={nickname} onChange={setNickname} />}
-              {!base && (
-                <label>
-                  What should this world hold? <small className="muted">Optional</small>
-                  <textarea
-                    maxLength={160}
-                    rows={3}
-                    placeholder="Floating gardens, forgotten gods, a little mischief…"
-                    value={idea}
-                    onChange={(e) => write(e.target.value)}
-                  />
-                  <button
-                    className="link random"
-                    type="button"
-                    onClick={() => {
-                      const pool = prompts.filter((p) => p !== idea)
-                      write(pool[Math.floor(Math.random() * pool.length)])
-                    }}
-                  >
-                    <Dices />
-                    Suggest an idea
-                  </button>
-                  <small className="idea-hint">
-                    {plan.studio
-                      ? !account || guest
-                        ? 'Guests draft free with local design and library art. Sign in to host a custom generation with your own OpenRouter key.'
-                        : 'Choose free local design or commission 120 original cards with your OpenRouter key when you start.'
-                      : 'Name a place, a cast of characters and what they do. This edition is generated locally.'}
-                  </small>
-                </label>
-              )}
-              {error}
-              <button className="btn primary full" disabled={busy}>
-                <Sparkles />
-                {plan.solo ? 'Start draft' : 'Create table'}
-              </button>
-              {!base && !plan.remixIds && (
+              {!base && !plan.studio && (
                 <>
                   <button
                     className="feature"
@@ -1548,7 +1518,7 @@ function App() {
                   >
                     <img alt="" src="/art/bell/night.webp" />
                     <span>
-                      <small>Featured · 120 cards</small>The Thirteenth Bell
+                      <small>Free · 120 cards</small>The Thirteenth Bell
                     </span>
                     <ChevronRight />
                   </button>
@@ -1559,10 +1529,69 @@ function App() {
                   >
                     <img alt="" src={coverArt(featuredSeed)} />
                     <span>
-                      <small>Classic world</small>
+                      <small>Free · 115 cards</small>
                       {featuredName}
                     </span>
                     <ChevronRight />
+                  </button>
+                  <button
+                    type="button"
+                    className="feature"
+                    onClick={() => start({ solo: plan.solo, worldId: noonfall })}
+                  >
+                    <i className="noon-cover" aria-hidden="true" />
+                    <span>
+                      <small>Free · 120 cards</small>Noonfall
+                    </span>
+                    <ChevronRight />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn primary full"
+                    onClick={() => (account && !guest ? start({ ...plan, studio: true }) : sign())}
+                  >
+                    <Sparkles />
+                    {account && !guest ? 'Create a custom set' : 'Sign in for a custom set'} ·{' '}
+                    {priceLabel}
+                  </button>
+                </>
+              )}
+              {(base || plan.studio) && (
+                <>
+                  {!plan.solo && (!account || guest) && (
+                    <GuestName name={nickname} onChange={setNickname} />
+                  )}
+                  {!base && (
+                    <label>
+                      What should this world hold? <small className="muted">Optional</small>
+                      <textarea
+                        maxLength={160}
+                        rows={3}
+                        placeholder="Floating gardens, forgotten gods, a little mischief…"
+                        value={idea}
+                        onChange={(e) => write(e.target.value)}
+                      />
+                      <button
+                        className="link random"
+                        type="button"
+                        onClick={() => {
+                          const pool = prompts.filter((p) => p !== idea)
+                          write(pool[Math.floor(Math.random() * pool.length)])
+                        }}
+                      >
+                        <Dices />
+                        Suggest an idea
+                      </button>
+                      <small className="idea-hint">
+                        Custom sets cost {priceLabel} once. Only the host pays, and only when they choose
+                        checkout. Your ideas go to the design service.
+                      </small>
+                    </label>
+                  )}
+                  {error}
+                  <button className="btn primary full" disabled={busy}>
+                    <Sparkles />
+                    {plan.solo ? (plan.studio ? 'Review custom set' : 'Start draft') : 'Create table'}
                   </button>
                 </>
               )}
@@ -1604,28 +1633,9 @@ function App() {
               </div>
             ) : (
               <>
-                <p className="muted">Open a world to redraft it, or select up to two to remix.</p>
-                <button
-                  className="btn full"
-                  disabled={!parents.length}
-                  onClick={() => start({ solo: true, remixIds: parents })}
-                >
-                  <Shuffle />
-                  Remix {parents.length || ''}
-                </button>
+                <p className="muted">Open a saved set to redraft it for free.</p>
                 {me.worlds.map((w) => (
                   <div className="row" key={w.id}>
-                    <button
-                      aria-label={'Select ' + w.title}
-                      className="icon"
-                      aria-pressed={parents.includes(w.id)}
-                      disabled={parents.length >= 2 && !parents.includes(w.id)}
-                      onClick={() =>
-                        combine((x) => (x.includes(w.id) ? x.filter((i) => i !== w.id) : [...x, w.id]))
-                      }
-                    >
-                      {parents.includes(w.id) ? <Check /> : <Plus />}
-                    </button>
                     <button className="entry" onClick={() => viewWorld(w.id)}>
                       <img loading="lazy" alt="" src={coverArt(w.seed)} />
                       <span>
@@ -1655,7 +1665,7 @@ function App() {
         {page === 'world' && book && (
           <Modal title={book.name} close={() => open(fromPortal ? null : 'worlds')} wide>
             <details className="world-notes">
-              <summary>{book.ruleName} · World rule &amp; mana</summary>
+              <summary>{book.ruleName} · World rule &amp; Flux</summary>
               <p className="lore">{book.lore}</p>
               <Rule world={book} />
               <Inspirations world={book} />
@@ -1665,15 +1675,9 @@ function App() {
               <button className="btn primary" onClick={() => start({ worldId: book.id, solo: true })}>
                 {fromPortal ? 'Play solo' : 'Redraft'}
               </button>
-              {fromPortal ? (
-                <button className="btn" onClick={() => start({ worldId: book.id, solo: false })}>
-                  Play with friends
-                </button>
-              ) : (
-                <button className="btn" onClick={() => start({ remixIds: [book.id], solo: true })}>
-                  Remix
-                </button>
-              )}
+              <button className="btn" onClick={() => start({ worldId: book.id, solo: false })}>
+                Play with friends
+              </button>
             </div>
             <SetLibrary world={book} inspect={see} />
           </Modal>
@@ -1702,7 +1706,7 @@ function App() {
 }
 const root = createRoot(document.getElementById('root')!)
 if (/^\/admin\/?$/.test(location.pathname)) {
-  document.title = 'Generation ledger · Wild Magic'
+  document.title = 'Generation ledger · Maelstrom'
   void import('./AdminDesk').then(({ AdminDesk }) => root.render(<AdminDesk />))
 } else {
   preload(query('table') ? '/art/arena.webp' : '/art/portal.webp', { as: 'image' })

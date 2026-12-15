@@ -19,7 +19,7 @@ if (!paths.length) throw Error('Build the game before making card miniatures.')
 const width = 224
 const quality = 74
 const cache =
-  'node_modules/.cache/wildmagic/' + [width, quality, sharp.versions.vips, sharp.versions.webp].join('-')
+  'node_modules/.cache/maelstrom/' + [width, quality, sharp.versions.vips, sharp.versions.webp].join('-')
 const output = join(root, 'mini')
 const folders = new Set(paths.map((path) => dirname(join(output, path))))
 await Promise.all([cache, ...folders].map((dir) => mkdir(dir, { recursive: true })))

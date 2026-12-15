@@ -7,7 +7,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 const scope = process.argv[2]
 if (!['--remote', '--local'].includes(scope)) throw Error('Choose --local or --remote.')
-const dir = join(homedir(), '.config', 'wildmagic')
+const dir = join(homedir(), '.config', 'maelstrom')
 mkdirSync(dir, { recursive: true, mode: 0o700 })
 const path = join(dir, scope === '--remote' ? 'operator-key.txt' : 'local-operator-key.txt')
 try {

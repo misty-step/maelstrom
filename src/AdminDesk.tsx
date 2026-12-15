@@ -97,7 +97,7 @@ function Unlock({ open }: { open: () => void }) {
     <div className="wm-unlock">
       <form onSubmit={submit} autoComplete="off">
         <Sigil size={68} />
-        <div className="ld-label">Wild Magic · Private archive</div>
+        <div className="ld-label">Maelstrom · Private archive</div>
         <h1>Generation ledger</h1>
         <label>
           Operator key
@@ -117,7 +117,7 @@ function Unlock({ open }: { open: () => void }) {
         <small>
           <ShieldCheck size={16} /> Read-only access for eight hours
         </small>
-        <a href="/">Return to Wild Magic</a>
+        <a href="/">Return to Maelstrom</a>
       </form>
     </div>
   )
@@ -334,7 +334,7 @@ function Pricing() {
         receipt already includes its prompt and image tokens. A reservation only limits what the studio
         may attempt. Balances come from separate production keys and may lag active calls. New designs
         need ${designMinimum.toFixed(2)} available. Six sheets need ${artMinimum.toFixed(2)} after other
-        reservations. Below those levels, the studio uses backup writing or library prints. These limits
+        reservations. Below those levels, the studio uses backup writing or archive prints. These limits
         exclude Workers AI.
       </p>
       <p>
@@ -489,7 +489,7 @@ function Costs({ item, entry, trace }: { item: LedgerItem; entry: Entry; trace: 
                     ? item.ready + ' of ' + item.sheets + ' sheets saved · ' + fresh + ' new paintings'
                     : item.drafting
                       ? 'Awaiting sheets'
-                      : 'Library paintings'}
+                      : 'archive paintings'}
                 </small>
               </span>
               <span>
@@ -533,7 +533,7 @@ function Costs({ item, entry, trace }: { item: LedgerItem; entry: Entry; trace: 
               </p>
               <p>
                 When the studio is funded, one call paints 24 scenes at a time. Five sheets cover the
-                draft. The sixth supplies five lands and three tokens. Library paintings cover gaps. The
+                draft. The sixth supplies five lands and three tokens. archive paintings cover gaps. The
                 finished set is saved once for every player.
               </p>
             </>
@@ -896,7 +896,7 @@ function save(item: LedgerItem, entry: Entry) {
   )
   const link = document.createElement('a')
   link.href = url
-  link.download = 'wild-magic-' + item.id + '.json'
+  link.download = 'maelstrom-' + item.id + '.json'
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
@@ -1130,7 +1130,7 @@ export function AdminDesk() {
             <div>
               <Sigil size={52} />
               <div>
-                <div className="ld-label">Wild Magic</div>
+                <div className="ld-label">Maelstrom</div>
                 <h1>Generation ledger</h1>
               </div>
             </div>

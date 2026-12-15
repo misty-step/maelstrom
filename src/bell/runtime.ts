@@ -237,7 +237,7 @@ export class Game {
         }
         if (u.n !== 126)
           this.log(
-            `${this.card(u).name} ${how === 'sacrifice' ? 'is sacrificed' : how === 'die' ? 'is destroyed' : how === 'return' ? 'returns to hand' : 'is exiled'}.`,
+            `${this.card(u).name} ${how === 'sacrifice' ? 'is sacrificed' : how === 'die' ? 'is destroyed' : how === 'return' ? 'returns to hand' : 'is banished'}.`,
           )
       }
       if (how === 'sacrifice' && removed.length) p.sacrificed = true

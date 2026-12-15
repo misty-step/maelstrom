@@ -215,7 +215,7 @@ export function payment(battle: BattleView, index: number): number[] | null {
       j !== index &&
       other.cost > 0 &&
       other.cost <= you.mana - cost &&
-      ((battle.phase === 'main' && battle.active === you.id) || cardType(other) === 'Instant'),
+      ((battle.phase === 'main' && battle.active === you.id) || cardType(other) === 'Reaction'),
   )
   function score(slot: number) {
     const school = you.lands[slot].school
@@ -272,7 +272,7 @@ export function canCast(battle: BattleView, index: number) {
     return false
   if (battle.edition === 2) {
     const type = cardType(card)
-    if ((phase === 'block' || responding(battle)) && type !== 'Instant') return false
+    if ((phase === 'block' || responding(battle)) && type !== 'Reaction') return false
     if (type === 'Land') return !you.landPlayed
     if (type === 'Artifact' || type === 'Enchantment') return true
   }
@@ -306,7 +306,7 @@ function opening(deck: Card[]) {
   const early = spells.find((i) => {
     const c = deck[i]
     const conditional =
-      ['Instant', 'Sorcery'].includes(cardType(c)) &&
+      ['Reaction', 'Ritual'].includes(cardType(c)) &&
       ['grow', 'frost', 'rally', 'blast'].includes(c.effect ?? '')
     return !conditional && c.cost <= 3 && matches(i).length >= pips(c)
   })
@@ -518,7 +518,7 @@ function endTurn(duel: Duel) {
     next.maxMana = Math.min(10, next.maxMana + 1)
     const bonus = duel.turn === 2 || duel.turn === 4 ? 1 : 0
     mana(duel, next, next.maxMana + bonus - next.mana)
-    if (bonus) note(duel, next.name + ' gains 1 bonus mana for going second.')
+    if (bonus) note(duel, next.name + ' gains 1 bonus Flux for going second.')
   }
   draw(duel, next, 1)
   if (duel.edition === 2 && duel.turn === 2) {
@@ -839,7 +839,7 @@ function resolvePending(duel: Duel, pending: PendingSpell, legacyText?: string) 
     emit(duel, caster, 'fizzle', {
       card,
       target,
-      text: card.name + ' has no legal target and goes to the graveyard.',
+      text: card.name + ' has no legal target and goes to the discard pile.',
     })
     return
   }
@@ -852,7 +852,7 @@ function resolvePending(duel: Duel, pending: PendingSpell, legacyText?: string) 
       source: UNDERTOW,
       card: stopped.card,
       target: stopped.target,
-      text: 'Undertow counters ' + stopped.card.name + '. It goes to the graveyard.',
+      text: 'Undertow counters ' + stopped.card.name + '. It goes to the discard pile.',
     })
     return
   }
@@ -893,7 +893,7 @@ function passPriority(duel: Duel) {
 function advanceResponses(duel: Duel) {
   while (responding(duel)) {
     const current = duelView(duel, duel.priority)
-    if (current.hand.some((c, i) => cardType(c) === 'Instant' && canCast(current, i))) return
+    if (current.hand.some((c, i) => cardType(c) === 'Reaction' && canCast(current, i))) return
     passPriority(duel)
   }
 }
@@ -1106,7 +1106,7 @@ export function fight(duel: Duel, id: string, action: CombatAction) {
   if (duel.priority !== id) throw Error('Wait for the other duelist.')
   if (action.type === 'cast') return cast(duel, you, foe, action)
   if (responding(duel)) {
-    if (action.type !== 'pass') throw Error('Cast an instant or pass.')
+    if (action.type !== 'pass') throw Error('Cast a reaction or pass.')
     emit(duel, you, 'pass', { text: you.name + ' passes.' })
     passPriority(duel)
     return advanceResponses(duel)

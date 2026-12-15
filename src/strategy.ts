@@ -119,7 +119,7 @@ function synergy(card: Card, m?: Mechanic) {
   const creature = card.kind === 'creature'
   let score = card.signature ? 1.15 : 0
   if (m.condition === 'company' && creature && card.cost <= 3) score += 0.3
-  if (m.timing === 'answer' && cardType(card) === 'Instant') score += card.cost <= 2 ? 2.6 : 1.5
+  if (m.timing === 'answer' && cardType(card) === 'Reaction') score += card.cost <= 2 ? 2.6 : 1.5
   if (m.timing === 'second' && card.cost <= 2) score += 0.55
   if (m.timing === 'spell' && !creature) score += 0.7
   if (m.timing === 'enter' && creature) score += 0.45
@@ -264,7 +264,7 @@ export function recommend(pool: Card[], rule: Rule, size = 20, mechanic?: Mechan
   }
   add((card) => card.kind === 'creature' && card.cost <= 2, modern ? 7 : 5)
   add((card) => card.kind === 'creature' && card.cost <= 4, modern ? 12 : 9)
-  if (modern && mechanic?.timing === 'answer') add((card) => cardType(card) === 'Instant', 5)
+  if (modern && mechanic?.timing === 'answer') add((card) => cardType(card) === 'Reaction', 5)
   add((card) => card.kind === 'creature', modern ? 15 : 12)
   add(
     (card) =>
@@ -402,7 +402,7 @@ function response(battle: BattleView): CombatAction {
   const { you, foe, hand, attackers, blocks } = battle
   const top = battle.stack?.at(-1)
   const spell =
-    top?.side === foe.id && ['Instant', 'Sorcery'].includes(cardType(top.card)) ? top : undefined
+    top?.side === foe.id && ['Reaction', 'Ritual'].includes(cardType(top.card)) ? top : undefined
   const effect = spell?.card.effect
   const hit = spell?.card.amount ?? 1
   const attacking = battle.active === you.id
@@ -444,7 +444,7 @@ function response(battle: BattleView): CombatAction {
     move = { type: 'cast', index, ...(target ? { target } : {}) }
   }
   for (const [index, card] of hand.entries()) {
-    if (cardType(card) !== 'Instant' || !canCast(battle, index)) continue
+    if (cardType(card) !== 'Reaction' || !canCast(battle, index)) continue
     const n = card.amount ?? 1
     const burn = card.effect === 'burn'
     const drain = card.effect === 'siphon'
@@ -516,7 +516,7 @@ function reserveAnswer(b: BattleView) {
   if (b.mechanic?.timing !== 'answer' || !b.foe.handSize || !b.you.units.length) return -1
   let choice = -1
   for (const [index, card] of b.hand.entries()) {
-    if (cardType(card) !== 'Instant' || !canCast(b, index)) continue
+    if (cardType(card) !== 'Reaction' || !canCast(b, index)) continue
     if (choice < 0 || b.hand[choice].cost > card.cost) choice = index
   }
   return choice
@@ -571,7 +571,7 @@ export function botMove(battle: BattleView): CombatAction {
         const amount = worldDamage(battle)
         if (
           amount >= foe.life ||
-          (amount && card.effect === 'burn' && amount + n >= foe.life && type === 'Instant')
+          (amount && card.effect === 'burn' && amount + n >= foe.life && type === 'Reaction')
         )
           consider(index, 130, targets(battle, index)[0])
       }
@@ -610,7 +610,7 @@ export function botMove(battle: BattleView): CombatAction {
         }
         break
       case 'heal':
-        if (tricks && cardType(card) === 'Instant' && (phase === 'block' || you.life >= 7)) return
+        if (tricks && cardType(card) === 'Reaction' && (phase === 'block' || you.life >= 7)) return
         return consider(index, you.life < 7 ? 7 : 1)
       case 'rally':
         return consider(index, you.units.length >= 2 ? 3 + you.units.length : 1)
@@ -618,7 +618,7 @@ export function botMove(battle: BattleView): CombatAction {
         return consider(index, you.deckSize >= n + 2 ? 3 : 0)
       case 'grow':
         // Wait for a committed blocker or an opposing spell before revealing a trick.
-        if (tricks && cardType(card) === 'Instant' && (phase === 'block' || !battle.afterCombat)) return
+        if (tricks && cardType(card) === 'Reaction' && (phase === 'block' || !battle.afterCombat)) return
         for (const ally of you.units) {
           const use = phase === 'block' ? !ally.tapped : canAttack(ally)
           consider(
@@ -647,7 +647,7 @@ export function botMove(battle: BattleView): CombatAction {
   let growth = 0
   if (tricks) {
     for (const [i, card] of hand.entries()) {
-      if (card.effect === 'grow' && cardType(card) === 'Instant' && canCast(battle, i))
+      if (card.effect === 'grow' && cardType(card) === 'Reaction' && canCast(battle, i))
         growth = Math.max(growth, card.amount ?? 1)
     }
   }

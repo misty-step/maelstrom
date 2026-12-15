@@ -1,3 +1,4 @@
+import { original, screenEdition } from './originality'
 import { applyScript } from './bell/script'
 import { one, tokenText, type Cast } from './bell/words'
 import { castLibrary } from './gamemasterCast'
@@ -8,7 +9,11 @@ import { SCHOOLS, type Card, type World } from './world'
 export const slot = (index: number) => Math.floor(index / 24) * 25 + (index % 24) + 1
 const letters = 'ETBDA'
 const check = (v: unknown, n = 100) =>
-  typeof v === 'string' && v.trim().length > 0 && v.length <= n && !/[\u0000-\u001f]/.test(v)
+  typeof v === 'string' &&
+  v.trim().length > 0 &&
+  v.length <= n &&
+  original(v) &&
+  !/[\u0000-\u001f]/.test(v)
 const group = (a: unknown, n: number, length: number) =>
   Array.isArray(a) && a.length === n && a.every((s) => check(s, length))
 export function validatePlan(input: unknown): Plan {
@@ -79,9 +84,9 @@ export function compileFile(file: FileState, recent: World[] = []) {
     health: Math.max(0, i - 5),
     text:
       i < 5
-        ? 'Tap → Add one ' + SCHOOLS[i] + ' mana.'
+        ? 'Exhaust → Add one ' + SCHOOLS[i] + ' Flux.'
         : i === 5
-          ? 'At the start of your first main phase, break these together. Each pays one generic mana in that phase.'
+          ? 'At the start of your first main phase, break these together. Each pays one generic Flux in that phase.'
           : i === 6
             ? p.scout + '.'
             : 'A 2/2 creature token.',
@@ -144,7 +149,8 @@ export function compileFile(file: FileState, recent: World[] = []) {
       const row = rows[j]
       if (!check(row, 860)) throw Error('Missing or oversized row')
       const fields = row.split('|').map((s) => s.trim())
-      const [name, mana, subtype, stats, script, subject, flavor, pair] = fields
+      const [name, mana, kind, stats, script, subject, flavor, pair] = fields
+      const subtype = kind === 'Reaction' ? 'Instant' : kind === 'Ritual' ? 'Sorcery' : kind
       if (
         fields.length !== 8 ||
         !check(name, 64) ||
@@ -222,5 +228,5 @@ export function compileFile(file: FileState, recent: World[] = []) {
   const saved = all.map((c) => ({ subtype: c.subtype, subject: c.subject }))
   castLibrary(world, p.motifs, recent)
   all.forEach((c, i) => Object.assign(c, saved[i]))
-  return { world, issues }
+  return { world: screenEdition(world), issues }
 }

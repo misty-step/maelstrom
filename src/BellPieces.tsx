@@ -68,14 +68,14 @@ const traits: Record<string, LucideIcon> = {
 
 export function Marks({ f }: { f: Face }) {
   const badges: [LucideIcon, string, string?][] = []
-  if (f.tapped) badges.push([RotateCw, 'Tapped', 'spent'])
+  if (f.tapped) badges.push([RotateCw, 'Exhausted', 'spent'])
   if (f.freeze) badges.push([Snowflake, 'Skips its next refresh', 'cold'])
   if (f.sick && f.card.kind === 'creature') badges.push([Timer, 'Summoning sickness', 'cold'])
   if (f.noBlock) badges.push([ShieldOff, 'Cannot block', 'hot'])
-  if (f.holding) badges.push([Link, 'Holding an exiled card'])
+  if (f.holding) badges.push([Link, 'Holding an banished card'])
   if (f.used.includes('activate')) badges.push([Check, 'Activated this turn'])
   if (f.card.bell === 126) badges.push([Hourglass, 'Bottled until your next first main phase'])
-  if (prism(f)) badges.push([Gem, 'One mana of any school'])
+  if (prism(f)) badges.push([Gem, 'One Flux of any school'])
   if (f.shield > 0) badges.push([ShieldCheck, 'Prevent the next ' + f.shield + ' damage', 'cold'])
   for (const t of f.traits) badges.push([traits[t] ?? Sparkles, t, f.temporary.includes(t) ? 'boon' : ''])
   return (
@@ -150,7 +150,7 @@ export function HandState({ f, b, ready }: { f: Face; b: Board; ready: boolean }
     )
   const { missing, generic } = shortfall(f, b)
   return missing.length || generic ? (
-    <span className="short" title={['Need', generic || '', ...missing, 'mana'].filter(Boolean).join(' ')}>
+    <span className="short" title={['Need', generic || '', ...missing, 'Flux'].filter(Boolean).join(' ')}>
       <Plus size={12} />
       {generic || ''}
       {missing.map((s, i) => (
@@ -158,7 +158,7 @@ export function HandState({ f, b, ready }: { f: Face; b: Board; ready: boolean }
       ))}
     </span>
   ) : (
-    <span className="short" title="Enough mana · waiting for timing, a target or another cost">
+    <span className="short" title="Enough Flux · waiting for timing, a target or another cost">
       <Timer />
     </span>
   )
@@ -209,7 +209,7 @@ export function Seat({
   const canLand = d.active === b.id && !b.land
   const title =
     mana +
-    ' available mana · ' +
+    ' available Flux · ' +
     ready.length +
     ' ready sources' +
     (b.mana ? ' + ' + b.mana + ' temporary generic' : '')
@@ -237,18 +237,18 @@ export function Seat({
       </div>
       <div className={'bank ' + (paying?.hours ? 'using ' : '')}>
         <button
-          title={title + ' · How mana works'}
+          title={title + ' · How Flux works'}
           className="bank-amount"
           data-piece={'bank-' + b.id}
           onClick={guide}
-          aria-label={title + ' · How mana works'}
+          aria-label={title + ' · How Flux works'}
         >
           <span>
             <Gem size={17} />
             {mana}
             <i>/{sources.length + b.mana}</i>
           </span>
-          <small>Mana</small>
+          <small>Flux</small>
         </button>
         <div className="land-row" aria-label={lands.filter((f) => !f.tapped).length + ' available lands'}>
           {lands.map((f) => (
@@ -265,7 +265,7 @@ export function Seat({
               style={schoolStyle(f.card)}
               onClick={() => details(f)}
               title={
-                f.card.name + ' · ' + (f.tapped ? 'tapped' : 'ready') + ' · 1 ' + f.card.school + ' mana'
+                f.card.name + ' · ' + (f.tapped ? 'exhausted' : 'ready') + ' · 1 ' + f.card.school + ' Flux'
               }
             >
               <span className="terrain-art">
@@ -295,7 +295,7 @@ export function Seat({
             <span
               data-piece={'hours-' + b.id}
               className="time-mana"
-              title={b.mana + ' temporary generic mana · expires at the end of this phase'}
+              title={b.mana + ' temporary generic Flux · expires at the end of this phase'}
             >
               <Hourglass size={17} />
               {b.mana}
@@ -326,9 +326,9 @@ export function Seat({
           )}
         </div>
       </div>
-      <button className="grave" onClick={zone} title="Graveyard and exile">
-        <Counter id={'grave-' + b.id} Icon={Skull} count={b.grave.length} label="in graveyard" />
-        <Counter id={'exile-' + b.id} Icon={Orbit} count={b.exile.length} label="in exile" />
+      <button className="grave" onClick={zone} title="Discard pile and void">
+        <Counter id={'grave-' + b.id} Icon={Skull} count={b.grave.length} label="in discard pile" />
+        <Counter id={'exile-' + b.id} Icon={Orbit} count={b.exile.length} label="in the Void" />
       </button>
     </section>
   )
@@ -383,11 +383,11 @@ export function ManaGuide({ me, world }: { me: Board; world?: World }) {
         pay for a spell immediately.
       </p>
       <p>
-        <Gem /> The meter shows ready mana over total sources. Each upright land pays one. A turned land
+        <Gem /> The meter shows ready Flux over total sources. Each upright land pays one. A turned land
         is spent until your next turn.
       </p>
       <p>
-        <SchoolIcon school={s} /> A cost of <b>2 + {s}</b> needs one {s} mana plus two of any kind. Select
+        <SchoolIcon school={s} /> A cost of <b>2 + {s}</b> needs one {s} Flux plus two of any kind. Select
         a spell to see the sources light up. If there’s a choice, pick the combination you want to spend.
       </p>
       <p>
@@ -396,12 +396,12 @@ export function ManaGuide({ me, world }: { me: Board; world?: World }) {
       <div className="legend">
         {[
           [Timer, 'New creature or waiting'],
-          [RotateCw, 'Tapped'],
+          [RotateCw, 'Exhausted'],
           [Snowflake, 'Skips refresh'],
           [ShieldOff, 'Cannot block'],
           [ShieldCheck, 'Protected'],
           [Link, 'Holds a card'],
-          [Plus, 'Missing mana'],
+          [Plus, 'Missing Flux'],
           [Flame, 'Incoming damage'],
         ].map(([icon, label]) => {
           const Icon = icon as LucideIcon

@@ -1,4 +1,6 @@
-import { approve, cappedKeys, funding, hostKeys, type Sponsor } from './funding'
+import { readEdition } from './originality'
+import { noonfall } from './catalog'
+import { approve, cappedKeys, funding, hostKeys, settle, type Sponsor } from './funding'
 import { Trace } from './trace'
 import { describeStudio } from './studioAgent'
 import { admin } from './admin'
@@ -16,7 +18,8 @@ import { advanceWork, painting, type Work, type StudioEnv } from './commission'
 interface Env extends StudioEnv {
   DB: D1Database
   ASSETS: Fetcher
-  KEY_VAULT?: string
+  CHECKOUT?: Fetcher
+  local?: boolean
 }
 interface Setup {
   sponsor?: Sponsor
@@ -64,7 +67,7 @@ async function readBody(req: Request): Promise<Body> {
     (origin && origin !== new URL(req.url).origin) ||
     (site && !['same-origin', 'none'].includes(site))
   ) {
-    throw new RequestError(403, 'Open Wild Magic directly to play.')
+    throw new RequestError(403, 'Open Maelstrom directly to play.')
   }
   if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
     throw new RequestError(415, 'Expected JSON.')
@@ -122,21 +125,29 @@ async function featured(db: D1Database): Promise<World> {
     .prepare('SELECT data FROM worlds WHERE id=?')
     .bind(FEATURED_ID)
     .first<{ data: string }>()
-  return row ? JSON.parse(row.data) : featuredWorld()
+  return row ? readEdition(row.data) : featuredWorld()
 }
 
 async function archived(db: D1Database, userId: string, id: string): Promise<World> {
   if (id === 'bell') {
     const first = await db.prepare("SELECT data FROM worlds WHERE id='bell'").first<{ data: string }>()
-    return first ? JSON.parse(first.data) : bellWorld()
+    return first ? readEdition(first.data) : bellWorld()
   }
   if (id === FEATURED_ID) return featured(db)
+  if (id === noonfall) {
+    const entry = await db
+      .prepare('SELECT data FROM worlds WHERE id=? AND title=?')
+      .bind(id, 'Noonfall')
+      .first<string>('data')
+    if (entry) return { ...readEdition(entry), ideas: [], parents: [] }
+    throw new RequestError(404, 'This edition is unavailable.')
+  }
   const row = await db
     .prepare('SELECT data FROM library l JOIN worlds w ON w.id=l.world_id WHERE l.user_id=? AND w.id=?')
     .bind(userId, id)
     .first<{ data: string }>()
   if (!row) throw new RequestError(404, 'That world is not in your archive.')
-  return JSON.parse(row.data)
+  return readEdition(row.data)
 }
 
 async function sources(db: D1Database, userId: string, input: Body) {
@@ -186,8 +197,9 @@ async function start(
     setup.runId = crypto.randomUUID()
     setup.started = Date.now()
   }
+  if (!setup.worldId && !env.local) setup.studio = true
   if (setup.studio) {
-    setup.sponsor = await approve(env, user, connection)
+    setup.sponsor = env.local ? undefined : await approve(env, user, connection)
     setup.job = { step: 0 }
     return
   }
@@ -257,7 +269,7 @@ function tableResponse(
 type Stored = { state: string; setup: string; version: number; data: string | null }
 function restore(data: Stored): Table {
   const room: Room = JSON.parse(data.state)
-  room.world = data.data ? JSON.parse(data.data) : null
+  room.world = data.data ? readEdition(data.data) : null
   return { room, setup: JSON.parse(data.setup), version: data.version }
 }
 
@@ -473,6 +485,7 @@ async function persist(
     )
   }
   const results = await db.batch(statements).catch((error) => {
+    if (String(error).includes('one_use')) throw stale()
     if (String(error).includes('one_active_commission_per_host'))
       throw new RequestError(409, 'Wait for your current commission to finish.')
     throw error
@@ -510,6 +523,11 @@ function tablePlayer(user: User, nickname: unknown, room?: Room) {
 }
 
 async function newTable(env: Env, user: User, body: Body, presence: boolean) {
+  if (!env.local && !body.worldId) {
+    if (body.remixIds || !body.studio)
+      throw new RequestError(402, 'Choose an edition or commission a custom set.')
+    if (user.guest) throw new RequestError(403, 'Sign in to host a custom set.')
+  }
   if (body.solo != null && typeof body.solo !== 'boolean') throw invalid()
   const { setup, parents } = await sources(env.DB, user.id, body)
   const room = createRoom(inviteCode(), tablePlayer(user, body.nickname), !!body.solo)
@@ -751,10 +769,9 @@ async function progress(env: Env, table: Table) {
     .run()
   if (!claim.meta.changes) return
   table.version++
-  // The advancing seat (or cron) never chooses a key. A revoked connection
-  // can only continue locally, even if this host later connects another key.
+  // The seat or cron advancing a job cannot change who paid for it.
   const sponsor = table.setup.sponsor
-  let scoped = await hostKeys(env, sponsor)
+  let scoped = await hostKeys(env, sponsor, room.code)
   // A host may remove the provider cap or exhaust it between checkpoints.
   if (sponsor && (job.designer || job.painting)) scoped = await cappedKeys(scoped)
   const world = await advanceWork(
@@ -766,13 +783,34 @@ async function progress(env: Env, table: Table) {
   )
   if (world) {
     act(room, room.host, { type: 'start' }, world)
+    if (sponsor?.purchase && !world.cards.every((c) => c.script)) {
+      delete sponsor.purchase
+      await new Trace(env.DB, table.setup.runId!).step(
+        'Order',
+        'Design failed. Credit released.',
+        'fallback',
+      )
+    }
     delete table.setup.job
   }
   await persist(env.DB, table, null, !!world)
 }
 async function handle(req: Request, env: Env) {
   const url = new URL(req.url)
-  if (url.hostname !== 'wildmagic.mistystep.io') env = { DB: env.DB, ASSETS: env.ASSETS }
+  if (
+    url.hostname === 'wildmagic.mistystep.io' &&
+    !url.pathname.startsWith('/api/') &&
+    !(await currentUser(env.DB, req))
+  ) {
+    url.hostname = 'maelstrom.mistystep.io'
+    return Response.redirect(url.href, 302)
+  }
+  if (!['maelstrom.mistystep.io', 'wildmagic.mistystep.io'].includes(url.hostname))
+    env = {
+      DB: env.DB,
+      ASSETS: env.ASSETS,
+      local: ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname),
+    }
   if (/^\/admin\/?$/.test(url.pathname)) {
     const page = await env.ASSETS.fetch(req)
     const headers = new Headers(page.headers)
@@ -803,6 +841,7 @@ async function handle(req: Request, env: Env) {
     const result = await authenticate(db, req, route, body)
     return home(db, result.user, result.cookie)
   }
+  if (!post && route === 'worlds/' + noonfall) return json({ world: await archived(db, '', noonfall) })
   if (!post && route === 'worlds/bell') return json({ world: await archived(db, '', 'bell') })
   if (!post && route === 'worlds/' + FEATURED_ID) return json({ world: await featured(db) })
   const match = route.match(/^rooms\/([A-Z2-9]{6})(\/join)?$/i)
@@ -842,6 +881,7 @@ async function handle(req: Request, env: Env) {
 
 export default {
   async scheduled(_event: ScheduledController, env: Env) {
+    await settle(env).catch(() => console.error('Checkout reconciliation deferred'))
     // Finish abandoned tabs too. Active tables normally progress via POST.
     const pending = await env.DB.prepare(
       `SELECT code FROM rooms WHERE phase='lobby'
@@ -859,7 +899,7 @@ export default {
     } catch (err) {
       if (err instanceof RequestError) return json({ error: err.message }, err.status)
       console.error(
-        'Wild Magic request failed',
+        'Maelstrom request failed',
         err instanceof Error ? err.name + ': ' + err.message.slice(0, 160) : 'Error',
       )
       return json({ error: 'The table is unavailable. Please try again.' }, 500)

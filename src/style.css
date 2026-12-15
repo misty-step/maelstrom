@@ -257,10 +257,7 @@ small {
   background-clip: text;
   color: transparent;
 }
-.wordmark span + span {
-  margin-top: -0.19em;
-  font-size: 0.92em;
-}
+
 .ornament {
   display: flex;
   align-items: center;
@@ -841,10 +838,7 @@ textarea::placeholder {
     align-items: center;
     gap: 6px;
   }
-  .wordmark span + span {
-    font-size: 1em;
-    margin-top: 0;
-  }
+
   .crest {
     display: none;
   }
@@ -1117,8 +1111,36 @@ textarea::placeholder {
   font-variant-numeric: tabular-nums;
   background: #020f173d;
 }
-.funding-detail strong, .auth details a, .auth details summary { color: #f5da9a; }
-.funding-detail p { margin: 4px 0; }
-.auth details summary { cursor:pointer; }
-.auth details > form { margin-top:14px; gap:14px; }
+.funding-detail strong,
+.auth details a,
+.auth details summary {
+  color: #f5da9a;
+}
+.funding-detail p {
+  margin: 4px 0;
+}
+.auth details summary {
+  cursor: pointer;
+}
+.auth details > form {
+  margin-top: 14px;
+  gap: 14px;
+}
 
+.title-page .wordmark {
+  font-size: min(8vw, 13svh, 130px);
+  letter-spacing: -0.055em;
+}
+@media (max-width: 760px) {
+  .title-page .wordmark {
+    font-size: min(13vw, 10svh);
+  }
+}
+.noon-cover {
+  width: 56px;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 6px;
+  border: 1px solid #d3af6c9c;
+  background: #153846 url('/api/paintings/dbeaaf54-3bd1-453f-92f1-91cdc9a25913') left top / 600% 400%;
+}

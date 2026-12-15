@@ -86,7 +86,7 @@ export const KEYWORDS: Record<Keyword, string> = {
   Vigilance: 'Attacking leaves this creature ready to block.',
 }
 export const RULES: Record<Rule, { name: string; text: string }> = {
-  tide: { name: 'Twin Moons', text: 'Each player draws an extra card when their mana rises to 3 or 6.' },
+  tide: { name: 'Twin Moons', text: 'Each player draws an extra card when their Flux rises to 3 or 6.' },
   bloom: { name: 'Heartwood', text: 'The first creature you play each turn gets +1/+1.' },
   embers: { name: 'Starfall', text: 'Your first spell each turn deals 2 extra damage to your opponent.' },
   echo: {

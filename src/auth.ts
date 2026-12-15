@@ -43,9 +43,15 @@ export async function throttle(db: D1Database, req: Request, group: string, limi
   }
 }
 
+function cookieName(req: Request) {
+  const url = new URL(req.url)
+  if (url.protocol !== 'https:') return 'wm_local'
+  return url.hostname === 'wildmagic.mistystep.io' ? '__Host-wildmagic' : '__Host-maelstrom'
+}
+
 function sessionCookie(req: Request, value: string, lifetime = 30 * day) {
   const secure = new URL(req.url).protocol === 'https:'
-  const name = secure ? '__Host-wildmagic' : 'wm_local'
+  const name = cookieName(req)
   return (
     name +
     '=' +
@@ -57,7 +63,7 @@ function sessionCookie(req: Request, value: string, lifetime = 30 * day) {
 }
 
 export async function sessionKey(req: Request) {
-  const name = new URL(req.url).protocol === 'https:' ? '__Host-wildmagic=' : 'wm_local='
+  const name = cookieName(req) + '='
   const value = (req.headers.get('cookie') || '')
     .split(';')
     .map((c) => c.trim())
@@ -115,7 +121,9 @@ async function verifyPassword(db: D1Database, body: Body, reauth = false) {
   if (!reauth && typeof body.name === 'string' && body.name.includes('@')) {
     const alias = await digest(body.name.trim().toLowerCase())
     const found = await db
-      .prepare('SELECT a.name FROM accounts a JOIN host_keys k ON k.user_id=a.id WHERE k.alias_digest=?')
+      .prepare(
+        'SELECT a.name FROM accounts a JOIN studio_hosts k ON k.user_id=a.id WHERE k.alias_digest=?',
+      )
       .bind(alias)
       .first<string>('name')
     // Always run password verification, even for an unknown private alias.
@@ -197,7 +205,7 @@ async function recover(db: D1Database, req: Request, body: Body, old: string | n
       .bind(await digest(raw), Date.now() + 30 * day, name, stored),
     db
       .prepare(
-        `UPDATE host_keys SET connection=NULL,sealed=NULL WHERE user_id IN
+        `UPDATE studio_hosts SET connection=NULL WHERE user_id IN
       (SELECT id FROM accounts WHERE name=? AND password=?)`,
       )
       .bind(name, stored),

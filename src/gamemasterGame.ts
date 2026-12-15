@@ -54,8 +54,8 @@ export const routes: Record<string, [Route, Route]> = {
     ['Tempo', 'Race with Haste and two cheap spells', 'Haste'],
   ],
   EB: [
-    ['Stampede', 'Bank mana to push through blockers with Trample', 'Trample'],
-    ['Surprise', 'Spend banked mana on a threat that attacks at once', 'Haste'],
+    ['Stampede', 'Bank Flux to push through blockers with Trample', 'Trample'],
+    ['Surprise', 'Spend banked Flux on a threat that attacks at once', 'Haste'],
   ],
   ED: [
     ['Tithe', 'Trade off Venom creatures to feed sacrifices', 'Venom'],
@@ -66,12 +66,12 @@ export const routes: Record<string, [Route, Route]> = {
     ['Charge', 'Rush a third attacker into the fray', 'Haste'],
   ],
   TB: [
-    ['Vault', 'Bank mana behind a vigilant defender', 'Vigilance'],
-    ['Canopy', 'Fund evasive threats with banked mana', 'Flying'],
+    ['Vault', 'Bank Flux behind a vigilant defender', 'Vigilance'],
+    ['Canopy', 'Fund evasive threats with banked Flux', 'Flying'],
   ],
   TD: [
     ['Salvage', 'Trade Venom creatures and recover them', 'Venom'],
-    ['Dredge', 'Regain life while you mine your graveyard', 'Lifesteal'],
+    ['Dredge', 'Regain life while you mine your discard pile', 'Lifesteal'],
   ],
   TA: [
     ['Shelter', 'Rescue fliers and replay their entry effects', 'Flying'],

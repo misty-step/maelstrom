@@ -38,7 +38,7 @@
 }
 .portrait {
   position: absolute;
-  inset: 1.4% 2% 40%;
+  inset: 0 0 25%;
   display: block;
   overflow: hidden;
   border-radius: 5.5% 5.5% 0 0;
@@ -124,8 +124,8 @@
   place-items: center;
   color: white;
   z-index: 4;
-  top: 1.5%;
-  right: 5.5%;
+  top: 18%;
+  left: 3.5%;
   height: 16%;
   width: 16%;
   background: linear-gradient(#12232b, #07101de8);
@@ -139,8 +139,12 @@
 .card-face .stats {
   position: absolute;
   z-index: 4;
-  bottom: 4.3cqw;
-  right: 5cqw;
+  top: 4cqw;
+  right: 4cqw;
+  background: #081823ed;
+  border: 0.6cqw solid var(--school);
+  padding: 2cqw 3cqw;
+  border-radius: 3cqw;
   display: flex;
   align-items: center;
   gap: 1.8cqw;

@@ -67,7 +67,7 @@ test('Names, keyword aliases, colors, types and rarity can be combined when sear
   assert.ok(find('Reach').cards.some((e) => e.card.name === 'Opaline Ranger'))
   assert.ok(find('guard').cards.some((e) => e.card.name === 'Opaline Ranger'))
   assert.equal(find('white').count, 23)
-  assert.equal(find('legendary sorcery').count, 5)
+  assert.equal(find('legendary ritual').count, 5)
   assert.equal(find('common').count, world.cards.filter((c) => c.rarity === 'common').length)
   assert.equal(find('nonexistent').count, 0)
   const q = browse(index, '', { school: 'Dusk', kind: 'Creature', rarity: 'rare' }, 0)
@@ -80,7 +80,7 @@ test('Names, keyword aliases, colors, types and rarity can be combined when sear
   const legacy = render(
     h(CardContext.Provider, { value: { modern: false, world } }, h(SetLibrary, { world, inspect() {} })),
   )
-  assert.doesNotMatch(legacy, /Artifact|Enchantment|Legendary |Instant|Sorcery/)
+  assert.doesNotMatch(legacy, /Artifact|Enchantment|Legendary |Reaction|Ritual/)
   assert.match(legacy, /Spell/)
 })
 
@@ -90,7 +90,7 @@ test('All five schools are explained visually and basic lands are introduced bef
   for (const school of SCHOOLS) assert.ok(html.includes(school))
   for (const color of ['red', 'blue', 'green', 'black', 'white'])
     assert.ok(html.includes('<small>' + color + '</small>'))
-  assert.match(html, /mana color/)
+  assert.match(html, /Flux color/)
   assert.match(html, /17 basic lands/)
   assert.match(html, /23 picks/)
   assert.match(html, /one land per turn/)

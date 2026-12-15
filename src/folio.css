@@ -3,6 +3,7 @@
   z-index: 4;
   top: 3.5cqw;
   left: 3.3cqw;
+  flex-direction: column;
   display: flex;
   gap: 1.4cqw;
   align-items: center;
@@ -12,8 +13,8 @@
   border: 1cqw solid #e3d5a9;
   display: grid;
   place-items: center;
-  width: 16.6cqw;
-  height: 16.6cqw;
+  width: 14cqw;
+  height: 14cqw;
   border-radius: 100%;
   line-height: 1;
   color: #faf8ea;
@@ -121,8 +122,8 @@
   z-index: 3;
   display: grid;
   place-items: center;
-  top: 2.4cqw;
-  right: 4cqw;
+  top: 1.8cqw;
+  left: 41cqw;
   width: 18cqw;
   height: 21cqw;
   background: linear-gradient(#f8d680, #edb85bb0);

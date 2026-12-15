@@ -8,8 +8,8 @@ import { Lobby, inviteCode } from '../src/Party'
 test('A friend can paste a short code, a QR invitation URL or the host’s table address', () => {
   for (const input of [
     'dj8–mw3',
-    'https://wildmagic.mistystep.io/?join=DJ8MW3',
-    'https://wildmagic.mistystep.io/?table=dj8mw3#top',
+    'https://maelstrom.mistystep.io/?join=DJ8MW3',
+    'https://maelstrom.mistystep.io/?table=dj8mw3#top',
   ])
     assert.equal(inviteCode(input), 'DJ8MW3')
 })

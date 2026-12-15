@@ -55,7 +55,7 @@ const token = (r: Ref) => r.n >= 126
 const later = (g: Game, p: Side) => g.d.turn + (p.id === g.d.active ? 2 : 1)
 const hours = (p: Side) => p.field.filter((r) => r.n === 126)
 const anyDied = (g: Game) => g.d.sides.some((s) => s.died)
-const archive = (g: Game, r: Ref) => ['Instant', 'Sorcery'].includes(cardType(g.card(r)))
+const archive = (g: Game, r: Ref) => ['Reaction', 'Ritual'].includes(cardType(g.card(r)))
 const osa = (g: Game, p: Side, r: Ref) =>
   g.card(r).kind === 'creature' && p.field.some((u) => u.n === 49 && !g.card(u).script)
 
@@ -266,7 +266,7 @@ export function abilities(g: Game, p: Side, source: Ref): Option[] {
   const u = g.unit(source.id)
   if (!u)
     return source.n === 88 && g.main(p) && p.grave.some((r) => r.id === source.id)
-      ? [{ label: 'Exile to bottle 1', exile: source.id }]
+      ? [{ label: 'Void to bottle 1', exile: source.id }]
       : []
   switch (u.n) {
     case 62:
@@ -289,7 +289,7 @@ export function abilities(g: Game, p: Side, source: Ref): Option[] {
     case 92:
       return g.main(p) && !u.tapped
         ? p.grave.map((c) => ({
-            label: 'Exile ' + t.name(c),
+            label: 'Void ' + t.name(c),
             exile: c.id,
             tap: true,
             data: [String(c.n)],
@@ -327,7 +327,7 @@ export function abilities(g: Game, p: Side, source: Ref): Option[] {
         t.spells.filter(
           (s) =>
             s.controller === p.id &&
-            cardType(g.card(s.source)) === 'Instant' &&
+            cardType(g.card(s.source)) === 'Reaction' &&
             g.card(s.source).cost <= 2,
         ),
         undefined,
@@ -657,7 +657,7 @@ export function triggers(g: Game, p: Side, s: Unit, e: Event): void {
       break
     }
     case 'sacrifice':
-      if (n === 13 && first('sale')) plain('Exile a card to play')
+      if (n === 13 && first('sale')) plain('Void a card to play')
       if (n === 98 && first('sale')) fire(t.any(1))
       if (e.units.some((u) => u.n === 126)) {
         if (n === 15 && g.combat()) plain('Gain +2/+0', 'break')
@@ -676,7 +676,7 @@ export function triggers(g: Game, p: Side, s: Unit, e: Event): void {
         plain('Create ' + one(g.card(127).name), 'moth')
       break
     case 'upkeep':
-      if (n === 22 && p.grave.some((c) => c.id === s.id)) plain('Return from the graveyard', 'phoenix')
+      if (n === 22 && p.grave.some((c) => c.id === s.id)) plain('Return from the discard pile', 'phoenix')
       break
     case 'combat':
       if (n === 124) plain('Pass a counter', 'garden')
@@ -686,7 +686,7 @@ export function triggers(g: Game, p: Side, s: Unit, e: Event): void {
         for (const group of g.d.delayed) {
           if (group.find((r) => g.unit(r.id))?.id !== s.id) continue
           plain(
-            n === 127 ? 'Exile the ' + g.card(127).name : 'Sacrifice ' + one(g.card(128).name),
+            n === 127 ? 'Void the ' + g.card(127).name : 'Sacrifice ' + one(g.card(128).name),
             n === 127 ? 'vanish' : 'encore',
             group.map((r) => r.id),
           )
@@ -802,7 +802,7 @@ function extraLands(t: Table): Option[] {
   }
   return sets.map((set) =>
     yes(
-      set.length ? 'Tap ' + set.map(t.name).join(' + ') : 'Tap no lands',
+      set.length ? 'Exhaust ' + set.map(t.name).join(' + ') : 'Exhaust no lands',
       'tapLands',
       set.map((u) => u.id),
       set.length,
@@ -1223,7 +1223,7 @@ export function resolve(g: Game, item: Item): void {
       if (item.hour)
         optional(
           t.zone(
-            p.grave.filter((r) => cardType(g.card(r)) === 'Instant'),
+            p.grave.filter((r) => cardType(g.card(r)) === 'Reaction'),
             'toHand',
             'Return ',
           ),
@@ -1253,7 +1253,7 @@ export function resolve(g: Game, item: Item): void {
       if (
         !spell ||
         spell.controller !== p.id ||
-        cardType(g.card(spell.source)) !== 'Instant' ||
+        cardType(g.card(spell.source)) !== 'Reaction' ||
         g.card(spell.source).cost > 2
       )
         return
@@ -1465,7 +1465,7 @@ export function resolve(g: Game, item: Item): void {
       if (card && owner.field.length >= 2)
         choose(
           [
-            skip('Leave in exile'),
+            skip('Leave in the Void'),
             ...pairs(owner.field).map(([x, y]) =>
               yes('Sacrifice ' + t.show(x) + ' + ' + t.show(y), 'foreclose', [card.id, x.id, y.id], -1),
             ),

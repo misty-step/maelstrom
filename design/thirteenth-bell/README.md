@@ -1,4 +1,4 @@
-# Wild Magic · A different draft every night
+# Maelstrom · A different draft every night
 
 _A design proposal with one draftable set, three playable decision studies and twelve cards from a second world._
 
@@ -164,7 +164,7 @@ Ask each playtester to show a card they wanted for a different reason than their
 
 ## Reproduce the study
 
-From the Wild Magic repository with its normal dependencies installed, run
+From the Maelstrom repository with its normal dependencies installed, run
 
 ```sh
 node design/thirteenth-bell/build.mjs /tmp/The-Thirteenth-Bell.html

@@ -1,3 +1,4 @@
+import {assertOriginal} from './originality'
 import { composition } from './gamemasterScenes'
 import type { World } from './world'
 
@@ -50,7 +51,7 @@ export function sheetPrompt(world: World, sheet: number, retakes: number[] = [])
     return composition(c.bell!, world.seed) + ': ' + c.name + ' — ' + c.subject
   })
   // No account data, history, original player messages or private deck info.
-  return [
+  const prompt= [
     'Create one 3:2 landscape atlas. EXACTLY SIX COLUMNS BY FOUR ROWS, 24 different square paintings. Fill a mathematically even grid edge to edge with zero gutters, no labels, no letters, no frames, no logos and no numbers.',
     'One original fantasy collection. Shared medium and palette: ' + world.design?.style,
     'Vary scale, placement, light and silhouette. Give each panel a different location and action. Reserve every distinctive landmark for ONE painting. Avoid posed characters in front of scenery. Follow each camera direction. No existing characters. The following are visual descriptions only. Never draw the titles.',
@@ -60,6 +61,8 @@ export function sheetPrompt(world: World, sheet: number, retakes: number[] = [])
     ),
     'Six panels across, four panels down. No margins.',
   ].join('\n')
+  assertOriginal(prompt)
+  return prompt
 }
 
 interface Generation {

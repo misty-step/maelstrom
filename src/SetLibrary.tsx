@@ -7,7 +7,7 @@ import { KEYWORDS, SCHOOLS, type Card, type Keyword, type School, type World } f
 export function SchoolGuide() {
   return (
     <div className="school-guide">
-      <div className="school-key" aria-label="Five schools of mana">
+      <div className="school-key" aria-label="Five schools of Flux">
         {SCHOOLS.map((school) => (
           <span key={school} style={{ color: hues[school] }}>
             <SchoolIcon school={school} size={17} />
@@ -19,7 +19,7 @@ export function SchoolGuide() {
         ))}
       </div>
       <p>
-        Each school is a mana color. After drafting, add 17 basic lands to your 23 picks. Play one land
+        Each school is a Flux color. After drafting, add 17 basic lands to your 23 picks. Play one land
         per turn to supply its color.
       </p>
     </div>
@@ -34,7 +34,7 @@ const colors: Record<School, string> = {
   Dusk: 'black',
   Dawn: 'white',
 }
-const kinds = ['Creature', 'Instant', 'Sorcery', 'Artifact', 'Enchantment']
+const kinds = ['Creature', 'Reaction', 'Ritual', 'Artifact', 'Enchantment']
 const rarities = ['Common', 'Uncommon', 'Rare', 'Mythic']
 // An exact query like Reach should find the creatures with that ability.
 // Their reminder text also mentions Flying, which is a different ability.
@@ -53,7 +53,7 @@ export function indexSet(cards: Card[], modern: boolean, responses = true, facti
     .map((card, i) => {
       const kind = modern ? cardType(card) : card.kind === 'creature' ? 'Creature' : 'Spell'
       const type = modern && legendary(card) ? 'Legendary ' + kind : kind
-      const cost = modern ? costLabel(card) : card.cost + ' mana'
+      const cost = modern ? costLabel(card) : card.cost + ' Flux'
       const rules = cardRules(card, modern, responses)
       const stats = card.kind === 'creature' ? card.power + ' power, ' + card.health + ' health' : ''
       return {

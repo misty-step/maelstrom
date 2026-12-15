@@ -18,11 +18,11 @@ import {
 import { createPortal } from 'react-dom'
 import {
   Crown,
-  Flame,
-  Waves,
-  Leaf,
-  Moon,
-  Sun,
+  Triangle,
+  Orbit,
+  Hexagon,
+  Diamond,
+  Asterisk,
   X,
   Sparkles,
   Gem,
@@ -35,7 +35,7 @@ import { featuredSeed } from './featured'
 import { printId } from './prints'
 import { draftHint } from './mechanic'
 import { chime } from './audio'
-export const sigils = { Ember: Flame, Tide: Waves, Bloom: Leaf, Dusk: Moon, Dawn: Sun }
+export const sigils = { Ember: Triangle, Tide: Orbit, Bloom: Hexagon, Dusk: Diamond, Dawn: Asterisk }
 export const hues = {
   Ember: '#ff9573',
   Tide: '#7ecdfb',
@@ -145,7 +145,7 @@ function CardNotes({ card, modern, world }: { card: Card; modern: boolean; world
   return (
     <span className="card-notes">
       <span className="codex-type" style={{ color: hues[card.school] }}>
-        {typeLabel(card, modern)} · {modern ? costLabel(card) : card.cost + ' mana'}
+        {typeLabel(card, modern)} · {modern ? costLabel(card) : card.cost + ' Flux'}
       </span>
       {rules && <span className="codex-text">{rules}</span>}
       {card.invocation && world && (
@@ -169,7 +169,7 @@ function CardNotes({ card, modern, world }: { card: Card; modern: boolean; world
           <b>{world.ruleName}.</b> {world.ruleText}
         </span>
       )}
-      {type === 'Instant' && (
+      {type === 'Reaction' && (
         <span className="timing">
           {card.bell
             ? 'Cast whenever you have priority, including on your opponent’s turn.'
@@ -178,9 +178,9 @@ function CardNotes({ card, modern, world }: { card: Card; modern: boolean; world
               : 'Cast during your main phase or before you block.'}
         </span>
       )}
-      {type === 'Sorcery' && <span className="timing">Cast during your main phase.</span>}
+      {type === 'Ritual' && <span className="timing">Cast during your main phase.</span>}
       {type === 'Land' && (
-        <span className="timing">Play one land per turn. Lands untap at the start of your turn.</span>
+        <span className="timing">Play one land per turn. Lands ready at the start of your turn.</span>
       )}
       {(!card.bell || card.bell <= 125) && (type === 'Artifact' || type === 'Enchantment') && (
         <span className="timing">Cast during your main phase. Stays on the battlefield.</span>
@@ -196,7 +196,7 @@ export function fieldStatus(unit: Unit) {
   const state = unit.frozen
     ? 'Frozen. Cannot attack or block.'
     : unit.tapped
-      ? 'Tapped. Cannot block until it untaps.'
+      ? 'Exhausted. Cannot block until it readies.'
       : unit.sick
         ? 'Summoning sickness. Can block, but cannot attack yet.'
         : 'Ready.'
@@ -269,7 +269,7 @@ export const CardFace = memo(function CardFace({
       </span>
       <span
         className={'payment-seal ' + (cost != null && cost !== c.cost ? 'discount' : '')}
-        aria-label={modern ? costLabel(c) : generic + ' mana'}
+        aria-label={modern ? costLabel(c) : generic + ' Flux'}
       >
         {generic > 0 && <b>{generic}</b>}
         {modern &&
@@ -287,6 +287,13 @@ export const CardFace = memo(function CardFace({
       {isLegend && (
         <span className="legend-stamp">
           <Crown />
+        </span>
+      )}
+      {c.kind === 'creature' && (
+        <span className="stats">
+          <Swords />
+          {c.power} <Shield />
+          {c.health}
         </span>
       )}
       <span className="card-frame">
@@ -318,13 +325,6 @@ export const CardFace = memo(function CardFace({
           <Gem />
           {isLand ? 'Basic' : c.rarity}
         </span>
-        {c.kind === 'creature' && (
-          <span className="stats">
-            <Swords />
-            {c.power} <Shield />
-            {c.health}
-          </span>
-        )}
       </span>
     </span>
   )
@@ -475,7 +475,7 @@ export function Chart({ cards }: { cards: Card[] }) {
           </span>
         ))}
       </div>
-      <div className="curve" aria-label="Mana curve">
+      <div className="curve" aria-label="Flux curve">
         {curve.map((v, i) => (
           <span key={i} title={v + ' cards at cost ' + (i + 1)}>
             <b>{v || ' '}</b>

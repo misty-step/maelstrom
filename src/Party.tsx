@@ -64,7 +64,12 @@ function Invitation({ code }: { code: string }) {
   const [copied, setCopied] = useState(false)
   const [qr, showQR] = useState(false)
   const [manual, showManual] = useState(false)
-  const invite = (globalThis.location?.origin ?? '') + '/?join=' + code
+  const invite =
+    (globalThis.location?.hostname === 'wildmagic.mistystep.io'
+      ? 'https://maelstrom.mistystep.io'
+      : (globalThis.location?.origin ?? '')) +
+    '/?join=' +
+    code
   async function copy() {
     try {
       await navigator.clipboard.writeText(invite)
@@ -77,8 +82,8 @@ function Invitation({ code }: { code: string }) {
   async function share() {
     try {
       await navigator.share({
-        title: 'Wild Magic',
-        text: 'Join my draft in Wild Magic · ' + code,
+        title: 'Maelstrom',
+        text: 'Join my draft in Maelstrom · ' + code,
         url: invite,
       })
     } catch (error) {
@@ -285,7 +290,7 @@ export function Lobby({ v, act, busy, studio, sourceTitle, redraft, online }: Lo
               </div>
               <small>
                 {studio
-                  ? 'Save your idea before the host starts. The host can choose local design or send the table’s ideas to AI providers using their key.'
+                  ? 'Save your idea before the host starts. Only the host pays. The table’s ideas go to the AI design service.'
                   : 'Everyone sees your idea. This set uses local design.'}
               </small>
             </form>

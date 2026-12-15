@@ -1,175 +1,156 @@
-import { allowance, balances, type StudioKeys } from './allowance'
-import { digest, RequestError, sessionKey, throttle, type Body, type User } from './auth'
+import { balances, type StudioKeys } from './allowance'
+import { RequestError, throttle, type Body, type User } from './auth'
 import { artMinimum, designMinimum } from './ledger'
+import { price } from './price'
 
 export interface FundingEnv extends StudioKeys {
   DB: D1Database
-  KEY_VAULT?: string
+  CHECKOUT?: Fetcher
 }
-export type Sponsor = { owner: string; connection: string }
-type Link = { connection: string | null; sealed: string | null; alias_digest: string | null }
+export type Sponsor = { owner: string; purchase?: string; studio?: string }
 export type Funding = {
-  source: 'studio' | 'personal' | null
-  connection: string | null
-  limits: Awaited<ReturnType<typeof balances>> | null
-  runs: {
-    title: string
-    opened: number
-    pending: number
-    writing: number
-    art: number
-    calls: number
-    priced: number
-  }[]
+  studio: boolean
+  available: boolean
+  ready: boolean
+  checkout?: string
+  pending: boolean
 }
-
-const enc = new TextEncoder()
-const bytes = (str: string) => Uint8Array.from(atob(str), (c) => c.charCodeAt(0))
-const encode = (v: Uint8Array) => btoa(String.fromCharCode(...v))
-async function params(secret: string, s: Sponsor, iv: Uint8Array<ArrayBuffer>) {
-  const key = await crypto.subtle.importKey('raw', bytes(secret), 'AES-GCM', false, [
-    'encrypt',
-    'decrypt',
-  ])
-  const alg = { name: 'AES-GCM', iv, additionalData: enc.encode(JSON.stringify([s.owner, s.connection])) }
-  return { key, alg }
-}
-export async function seal(secret: string, s: Sponsor, value: string) {
-  const iv = crypto.getRandomValues(new Uint8Array(12))
-  const { key, alg } = await params(secret, s, iv)
-  return (
-    encode(iv) + '.' + encode(new Uint8Array(await crypto.subtle.encrypt(alg, key, enc.encode(value))))
-  )
-}
-async function link(db: D1Database, user: string) {
+type Order = { id: string; checkout: string | null; owner: string }
+async function grant(db: D1Database, owner: string) {
   return db
-    .prepare('SELECT connection,sealed,alias_digest FROM host_keys WHERE user_id=?')
+    .prepare('SELECT connection FROM studio_hosts WHERE user_id=?')
+    .bind(owner)
+    .first<string>('connection')
+}
+const unspent = `paid IS NOT NULL AND NOT EXISTS
+ (SELECT 1 FROM rooms r WHERE json_extract(r.setup,'$.sponsor.purchase')=p.id)`
+async function credit(db: D1Database, user: string) {
+  return db
+    .prepare('SELECT id FROM purchases p WHERE owner=? AND ' + unspent + ' ORDER BY created LIMIT 1')
     .bind(user)
-    .first<Link>()
+    .first<string>('id')
 }
-
-// Never substitute site credentials when a host is absent, disconnected or rotated.
-export async function hostKeys(env: FundingEnv, s?: Sponsor): Promise<StudioKeys> {
-  if (!s?.connection) return {}
-  const row = await link(env.DB, s.owner)
-  if (!row || row.connection !== s.connection) return {}
-  if (row.alias_digest && !row.sealed)
-    return { NEON_KEY: env.NEON_KEY, BELL_STUDIO_KEY: env.BELL_STUDIO_KEY }
-  if (row.sealed && env.KEY_VAULT) {
-    try {
-      const [iv, cipher] = row.sealed.split('.')
-      const { alg, key } = await params(env.KEY_VAULT, s, bytes(iv))
-      const value = new TextDecoder().decode(await crypto.subtle.decrypt(alg, key, bytes(cipher)))
-      return { NEON_KEY: value, BELL_STUDIO_KEY: value }
-    } catch {
-      return {}
-    }
-  }
-  return {}
-}
-
-async function limitsFor(keys: StudioKeys) {
-  if (keys.NEON_KEY && keys.NEON_KEY === keys.BELL_STUDIO_KEY) {
-    const funds = await allowance(keys.NEON_KEY)
-    return { design: funds, art: funds }
-  }
-  return balances(keys)
-}
-
 export async function cappedKeys(keys: StudioKeys): Promise<StudioKeys> {
-  const { design, art } = await limitsFor(keys)
+  const { design, art } = await balances(keys)
   return {
     NEON_KEY: design.status === 'ready' && design.left > 0 ? keys.NEON_KEY : undefined,
     BELL_STUDIO_KEY: art.status === 'ready' && art.left > 0 ? keys.BELL_STUDIO_KEY : undefined,
   }
 }
-
-export async function approve(
-  env: FundingEnv,
-  user: User,
-  connection: unknown,
-): Promise<Sponsor | undefined> {
-  if (connection == null) return
-  if (user.guest || typeof connection !== 'string' || !connection)
-    throw new RequestError(403, 'Sign in and connect a key to generate this set.')
-  const s = { owner: user.id, connection }
-  const keys = await hostKeys(env, s)
-  if (!keys.NEON_KEY || !keys.BELL_STUDIO_KEY)
-    throw new RequestError(409, 'The host key changed. Reopen your account.')
-  const { design, art } = await limitsFor(keys)
-  if (design.status !== 'ready' || art.status !== 'ready')
-    throw new RequestError(409, 'Check your OpenRouter key and spending limit, or use local design.')
+async function capacity(env: FundingEnv, selling = false) {
+  const { design, art } = await balances(env)
+  if (design.status !== 'ready' || art.status !== 'ready') return false
+  // Before selling, account for open checkouts, unused credits and active jobs.
+  const n = selling
+    ? await env.DB.prepare(
+        `SELECT
+ (SELECT count(*) FROM purchases p WHERE expired IS NULL AND (paid IS NULL OR (${unspent})))+
+ (SELECT count(*) FROM rooms WHERE json_extract(setup,'$.job') IS NOT NULL AND json_extract(setup,'$.sponsor') IS NOT NULL) AS held`,
+      ).first<number>('held')
+    : 0
+  const count = 1 + (n ?? 0)
+  return design.left >= count * (selling ? 2.2 : designMinimum) && art.left >= count * artMinimum
+}
+export async function approve(env: FundingEnv, user: User, choice: unknown): Promise<Sponsor> {
+  if (user.guest) throw new RequestError(403, 'Sign in to commission a set.')
+  const studio = choice === 'studio' && (await grant(env.DB, user.id))
+  const purchase = choice === 'redeem' && (await credit(env.DB, user.id))
+  if (!studio && !purchase) throw new RequestError(402, 'Choose a free edition or purchase a custom set.')
+  if (!(await capacity(env)))
+    throw new RequestError(409, 'The studio is at capacity. Your credit is safe.')
+  return studio ? { owner: user.id, studio } : { owner: user.id, purchase: purchase || undefined }
+}
+export async function hostKeys(env: FundingEnv, s?: Sponsor, code?: string): Promise<StudioKeys> {
+  if (!s) return {}
   if (
-    design.left < designMinimum ||
-    art.left < artMinimum ||
-    (keys.NEON_KEY === keys.BELL_STUDIO_KEY && design.left < designMinimum + artMinimum)
+    (s.studio && (await grant(env.DB, s.owner)) === s.studio) ||
+    (s.purchase &&
+      code &&
+      (await env.DB.prepare(
+        `SELECT 1 FROM purchases p JOIN rooms r ON json_extract(r.setup,'$.sponsor.purchase')=p.id
+  WHERE p.id=? AND p.owner=? AND p.paid IS NOT NULL AND r.code=?`,
+      )
+        .bind(s.purchase, s.owner, code)
+        .first()))
   )
-    throw new RequestError(
-      409,
-      'Your remaining allowance is low. Use local design or adjust your key limit.',
-    )
-  return s
+    return { NEON_KEY: env.NEON_KEY, BELL_STUDIO_KEY: env.BELL_STUDIO_KEY }
+  return {}
+}
+
+async function reconcile(env: FundingEnv, o: Order, table?: unknown) {
+  const unavailable = () =>
+    new RequestError(503, 'Checkout is unavailable. Reopen your account to check a payment.')
+  if (!env.CHECKOUT) throw unavailable()
+  const response = await env.CHECKOUT.fetch('https://checkout.internal/', {
+    method: 'POST',
+    body: JSON.stringify({
+      order: o.id,
+      id: o.checkout,
+      table: typeof table === 'string' ? table : undefined,
+    }),
+  })
+  if (!response.ok) throw unavailable()
+  const r = await response.json<{ id: string; paid: boolean; expired: boolean; url?: string }>()
+  if (!r.id || (o.checkout && o.checkout !== r.id)) throw unavailable()
+  const now = Date.now()
+  await env.DB.prepare(
+    `UPDATE purchases SET checkout=?, paid=?, expired=?
+ WHERE id=? AND owner=? AND paid IS NULL AND expired IS NULL AND (checkout IS NULL OR checkout=?)`,
+  )
+    .bind(r.id, r.paid ? now : null, r.expired ? now : null, o.id, o.owner, r.id)
+    .run()
+  if (!r.paid && !r.expired && r.url && new URL(r.url).origin === 'https://checkout.stripe.com')
+    return r.url
+}
+
+// Recover even when the browser closes before returning. Only Stripe can attest payment.
+export async function settle(env: FundingEnv) {
+  if (!env.CHECKOUT) return
+  const orders = await env.DB.prepare(
+    'SELECT id,owner,checkout FROM purchases WHERE paid IS NULL AND expired IS NULL AND checkout IS NOT NULL ORDER BY random() LIMIT 8',
+  ).all<Order>()
+  await Promise.allSettled(orders.results.map((o) => reconcile(env, o)))
 }
 
 export async function funding(env: FundingEnv, req: Request, user: User, body: Body): Promise<Funding> {
-  if (user.guest) throw new RequestError(403, 'Save an account before connecting a key.')
+  if (user.guest) throw new RequestError(403, 'Sign in to buy a custom set.')
   const db = env.DB
-  if (req.method === 'POST') {
-    if (req.headers.get('X-WM-Seat') !== user.id)
-      throw new RequestError(409, 'Your account changed. Refresh before managing a key.')
-    await throttle(db, req, 'keys', 20)
-    const current = await link(db, user.id)
-    if (current?.alias_digest) throw new RequestError(403, 'The operator manages this studio connection.')
-    const session = await sessionKey(req)
-    const valid = 'EXISTS(SELECT 1 FROM sessions WHERE digest=? AND user_id=? AND expires>?)'
-    if (body.action === 'disconnect') {
-      await db
-        .prepare('DELETE FROM host_keys WHERE user_id=? AND alias_digest IS NULL AND ' + valid)
-        .bind(user.id, session, user.id, Date.now())
-        .run()
-    } else {
-      if (
-        body.action !== 'connect' ||
-        typeof body.key !== 'string' ||
-        !/^sk-or-v1-[a-zA-Z0-9_-]{32,180}$/.test(body.key.trim())
+  const buy = req.method === 'POST'
+  if (buy && (req.headers.get('X-WM-Seat') !== user.id || body.action !== 'checkout'))
+    throw new RequestError(400, 'Reopen your account to purchase a set.')
+  await throttle(db, req, 'checkout', buy ? 12 : 60)
+  const studio = !!(await grant(db, user.id))
+  if (
+    !studio &&
+    (await db
+      .prepare(
+        "SELECT 1 FROM rooms WHERE json_extract(setup,'$.sponsor.owner')=? AND json_extract(setup,'$.job') IS NOT NULL",
       )
-        throw new RequestError(400, 'Enter a dedicated OpenRouter API key.')
-      if (!env.KEY_VAULT) throw new RequestError(503, 'Key storage is offline.')
-      const key = body.key.trim()
-      const funds = await allowance(key)
-      if (funds.status !== 'ready' || funds.cap <= 0)
-        throw new RequestError(
-          400,
-          'Use a valid OpenRouter inference key with a positive spending limit.',
-        )
-      const connection = crypto.randomUUID()
-      const sealed = await seal(env.KEY_VAULT, { owner: user.id, connection }, key)
-      const saved = await db
-        .prepare(
-          'INSERT INTO host_keys(user_id,connection,sealed) SELECT ?,?,? WHERE ' +
-            valid +
-            ' ON CONFLICT(user_id) DO UPDATE SET connection=excluded.connection,sealed=excluded.sealed WHERE host_keys.alias_digest IS NULL',
-        )
-        .bind(user.id, connection, sealed, session, user.id, Date.now())
-        .run()
-      if (!saved.meta.changes) throw new RequestError(409, 'Sign in again to save this key.')
-    }
+      .bind(user.id)
+      .first())
+  )
+    throw new RequestError(409, 'Your custom set is in progress. Resume it from the main menu.')
+  const open = () =>
+    db
+      .prepare(
+        'SELECT id,owner,checkout FROM purchases WHERE owner=? AND expired IS NULL AND paid IS NULL',
+      )
+      .bind(user.id)
+      .first<Order>()
+  let o = await open()
+  const prior = await credit(db, user.id)
+  if (buy && !studio && !prior && !o) {
+    if (!env.CHECKOUT || !(await capacity(env, true)))
+      throw new RequestError(409, 'Custom orders are paused. Try a free set.')
+    await db
+      .prepare('INSERT OR IGNORE INTO purchases(id,owner,created,amount) VALUES(?,?,?,?)')
+      .bind(crypto.randomUUID(), user.id, Date.now(), price)
+      .run()
+    o = await open()
   }
-  const row = await link(db, user.id)
-  const connection = row?.connection ?? null
-  const source = row?.alias_digest ? 'studio' : connection ? 'personal' : null
-  const runs = await db
-    .prepare(
-      `SELECT r.title,json_extract(r.setup,'$.started') opened,
-   json_extract(r.setup,'$.job') IS NOT NULL pending,
-   COALESCE(sum(CASE WHEN e.service='writing' THEN e.nanodollars END),0) writing,
-   COALESCE(sum(CASE WHEN e.service='art' THEN e.nanodollars END),0) art,
-   count(CASE WHEN e.kind='begin' THEN 1 END) calls,count(e.nanodollars) priced
-   FROM rooms r LEFT JOIN generation_events e ON e.run=json_extract(r.setup,'$.runId')
-   WHERE json_extract(r.setup,'$.sponsor.owner')=? GROUP BY r.code ORDER BY opened DESC`,
-    )
-    .bind(user.id)
-    .all<Funding['runs'][number]>()
-  const limits = connection ? await limitsFor(await hostKeys(env, { owner: user.id, connection })) : null
-  return { source, connection, limits, runs: runs.results }
+  const url = o ? await reconcile(env, o, body.table) : undefined
+  const available = !!(prior || (await credit(db, user.id)))
+  const ready =
+    studio || available ? await capacity(env) : !!env.CHECKOUT && (!!url || (await capacity(env, true)))
+  return { studio, available, ready, pending: !!url, ...(buy && url ? { checkout: url } : {}) }
 }

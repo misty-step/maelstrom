@@ -23,7 +23,7 @@ export function tokenText(text: string, cast: Cast) {
 }
 export function bankHelp(world?: World | null) {
   return tokenText(
-    'Bottle creates an Hour. Your Hours break together at your next first main phase for one generic mana each until that phase ends.' +
+    'Bottle creates an Hour. Your Hours break together at your next first main phase for one generic Flux each until that phase ends.' +
       (world?.cards[0]?.script ? '' : ' Crack spends an Hour early, once per ability each turn.'),
     castOf(world),
   )
@@ -32,12 +32,12 @@ export const outcomes: Record<Invocation, string> = {
   heal: 'gain 2 life',
   hour: 'bottle 1',
   drain: 'your opponent loses 1 life',
-  mill: 'put the top two cards of your deck into your graveyard',
+  mill: 'put the top two cards of your deck into your discard pile',
   summon: 'create a Moth',
   study: 'draw a card, then put a card from your hand on the bottom of your deck',
-  discount: 'your next spell this turn costs 1 less generic mana',
+  discount: 'your next spell this turn costs 1 less generic Flux',
   grow: 'put a +1/+1 counter on this creature',
-  ready: 'untap this creature. It gets +1/+1 until end of turn',
+  ready: 'ready this creature. It gets +1/+1 until end of turn',
 }
 export function outcome(id: Invocation, cast: Cast) {
   return tokenText(outcomes[id], cast)
@@ -65,7 +65,7 @@ export function lawExample(world: World) {
     (usesBank
       ? ' Bottle 1 creates ' +
         one(castOf(world)[0]) +
-        ' for 1 generic mana next turn' +
+        ' for 1 generic Flux next turn' +
         (world.cards[0]?.script ? '.' : ' or a Crack ability now.')
       : '')
   )

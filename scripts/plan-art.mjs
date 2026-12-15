@@ -1,3 +1,4 @@
+import {assertOriginal} from '../src/originality.ts'
 import { spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, realpath, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -110,6 +111,7 @@ export function planArt(input) {
     ...[0, 6, 12, 18].map((i) => lines.slice(i, i + 6).join(' • ')),
     'Fill all 24 squares edge to edge. Keep all type out of the paintings.',
   ].join('\n')
+  assertOriginal(brief)
   return { brief, cells }
 }
 
@@ -121,7 +123,7 @@ function quote() {
     '--fallbacks',
     'none',
     '--arm',
-    'wildmagic-theme-library',
+    'maelstrom-theme-library',
     '--cap',
     '2.50',
     '--size',
@@ -168,7 +170,7 @@ export async function privatePlan(path) {
   }
   const { brief, cells } = planArt(input)
   const price = quote()
-  const cache = join(homedir(), '.cache/wildmagic/briefs')
+  const cache = join(homedir(), '.cache/maelstrom/briefs')
   await mkdir(cache, { recursive: true, mode: 0o700 })
   const safe = await realpath(cache)
   if (safe === repository || safe.startsWith(repository + sep))

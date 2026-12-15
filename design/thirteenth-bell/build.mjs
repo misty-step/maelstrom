@@ -35,10 +35,10 @@ const fonts = files
   .join('\n')
 const doc = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark"><title>The Thirteenth Bell · Wild Magic draft study</title>
+<meta name="color-scheme" content="dark"><title>The Thirteenth Bell · Maelstrom draft study</title>
 <style>${fonts}${read('study.css').replaceAll('COVER', art('night'))}</style></head>
 <body>
-<header><div class="wrap"><button class="mark" data-go="home"><svg width="29" height="35" viewBox="0 0 32 40" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 3h28M2 37h28M5 3Q5 15 16 20Q27 25 27 37H5Q5 25 16 20Q27 15 27 3ZM9 31h14l-7-7zM8 10h16"/><circle cx="16" cy="10" r="3" fill="currentColor"/></svg>Wild Magic</button><nav id="nav" aria-label="Study"></nav></div></header>
+<header><div class="wrap"><button class="mark" data-go="home"><svg width="29" height="35" viewBox="0 0 32 40" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 3h28M2 37h28M5 3Q5 15 16 20Q27 25 27 37H5Q5 25 16 20Q27 15 27 3ZM9 31h14l-7-7zM8 10h16"/><circle cx="16" cy="10" r="3" fill="currentColor"/></svg>Maelstrom</button><nav id="nav" aria-label="Study"></nav></div></header>
 <main id="app"></main><dialog id="popup" aria-labelledby="popTitle"></dialog><div role="status" id="note"></div>
 <script>
 'use strict';

@@ -230,7 +230,7 @@ export function Result({
 type Plan = { seen: number; indices: number[]; lands?: School[] }
 const volatilePlans = new Map<string, string>()
 export function planKey(v: View) {
-  return ['wildmagic', 'picks', v.code, v.me, v.world?.seed].join(':')
+  return ['maelstrom', 'picks', v.code, v.me, v.world?.seed].join(':')
 }
 function loadPlan(key: string) {
   if (volatilePlans.has(key)) return volatilePlans.get(key)
@@ -328,7 +328,7 @@ export function manaWarning(cards: Card[], lands: School[]) {
         needed +
         ' ' +
         s +
-        ' mana. You have ' +
+        ' Flux. You have ' +
         have +
         ' ' +
         s +
@@ -456,7 +456,7 @@ type Sort = 'Cost' | 'School' | 'Pick'
 type PickFilter = { zone: Zone; school: School | 'All'; cost: number; sort: Sort }
 const defaultFilter: PickFilter = { zone: 'All', school: 'All', cost: 0, sort: 'Cost' }
 const costGroup = (c: Card) => Math.min(c.cost, 7)
-const costName = (value: number) => (value === 7 ? '7+ mana' : value + ' mana')
+const costName = (value: number) => (value === 7 ? '7+ Flux' : value + ' Flux')
 
 export function poolChoices(pool: Card[], indices: number[], filter: PickFilter) {
   const deck = new Set(indices)
@@ -664,7 +664,7 @@ function Pile({ v, close }: { v: View; close: () => void }) {
               <p>
                 {plan.manual
                   ? 'New picks fill open slots. Extras go to the bench.'
-                  : 'Tap a card to move it between deck and bench.'}{' '}
+                  : 'Select a card to move it between deck and bench.'}{' '}
                 Your plan carries into deckbuilding.
               </p>
             </div>
@@ -906,7 +906,7 @@ export function Draft({ v, act, busy }: TableProps) {
                 <Eye size={18} />
                 <b>{card.name}</b>
                 <span style={{ color: hues[card.school] }}>
-                  {modern ? costLabel(card) : card.cost + ' mana'}
+                  {modern ? costLabel(card) : card.cost + ' Flux'}
                 </span>
               </span>
               <span className="pick-ability" aria-live="polite">
@@ -920,7 +920,7 @@ export function Draft({ v, act, busy }: TableProps) {
             <div className="pick-hint">
               <p>Choose a card, then pass the pack.</p>
               <small>
-                {modern ? 'Favor two schools for reliable mana.' : 'Match schools to earn a discount.'}
+                {modern ? 'Favor two schools for reliable Flux.' : 'Match schools to earn a discount.'}
               </small>
               <small className="key-hint">Arrows to select · Enter to lock · P for picks</small>
             </div>
@@ -965,7 +965,7 @@ export function Builder({ v, act, busy }: TableProps) {
           <ReadyCount v={v} />
         </div>
         <p>
-          {modern ? 'Choose 23 picks and 17 basic lands.' : 'Choose 20 picks.'} Tap a card to move it. Use
+          {modern ? 'Choose 23 picks and 17 basic lands.' : 'Choose 20 picks.'} Select a card to move it. Use
           the eye to inspect.
         </p>
       </div>
@@ -991,7 +991,7 @@ export function Builder({ v, act, busy }: TableProps) {
               onClick={() => edit(true)}
             >
               {warn || missing ? <TriangleAlert /> : <SlidersHorizontal />}
-              {lands.length} lands{warn ? ' · Check mana' : ''}
+              {lands.length} lands{warn ? ' · Check Flux' : ''}
             </button>
             <p className="muted">
               Each symbol needs a land of that school. Two symbols need two matching lands.

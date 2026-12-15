@@ -7,18 +7,18 @@ import { cursor, cursorHeader, expand, type Game } from '../src/snapshot'
 import { FEATURED_ID, featuredWorld } from '../src/featured'
 import type { World } from '../src/world'
 
-test('Wild Magic API with an isolated Workers runtime and real local D1 migrations', async (t) => {
+test('Maelstrom API with an isolated Workers runtime and real local D1 migrations', async (t) => {
   const server = createTestHarness({
     workers: [
       {
         config: {
-          name: 'wildmagic-test',
+          name: 'maelstrom-test',
           main: 'src/worker.ts',
           compatibility_date: '2026-10-05',
           d1_databases: [
             {
               binding: 'DB',
-              database_name: 'wildmagic-test',
+              database_name: 'maelstrom-test',
               database_id: '00000000-0000-4000-9000-000000000000',
               migrations_dir: 'migrations',
             },

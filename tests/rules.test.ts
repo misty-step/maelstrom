@@ -44,7 +44,7 @@ test('Inspection explains targeting, timing and familiar ability names without l
   assert.equal(keywordName('Venom'), 'Deathtouch')
   assert.equal(keywordName('Lifesteal'), 'Lifelink')
   assert.match(keywordText('Flying'), /Flying or Reach/)
-  assert.match(keywordText('Vigilance'), /tap this creature/)
+  assert.match(keywordText('Vigilance'), /exhaust this creature/)
   for (const c of world.cards) {
     const text = cardRules(c)
     assert.doesNotMatch(text, /undefined|Guard|Venom|Lifesteal/)

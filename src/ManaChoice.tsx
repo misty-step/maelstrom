@@ -62,7 +62,7 @@ export function ManaChoice({ battle, index, disabled, onCast }: Props) {
         <>
           {counter ? <Waves size={18} /> : <Sparkles size={18} />}
           <span>
-            {action} · {cost} mana
+            {action} · {cost} Flux
           </span>
           {modern && valid && (
             <span className="wm-cost" aria-label={'Uses ' + slots.map((i) => lands[i].school).join(', ')}>
@@ -101,7 +101,7 @@ export function ManaChoice({ battle, index, disabled, onCast }: Props) {
                     ? ' · Any school'
                     : ' · Uncheck to swap'}
               </div>
-              <div className="wm-pay-sources" role="group" aria-label="Choose lands to tap">
+              <div className="wm-pay-sources" role="group" aria-label="Choose lands to exhaust">
                 {available.map((i) => {
                   const source = lands[i]
                   const selected = slots.includes(i)
@@ -139,7 +139,7 @@ export function ManaChoice({ battle, index, disabled, onCast }: Props) {
               disabled={disabled || !valid}
             >
               <Snowflake size={18} />
-              Freeze creature · {cost} mana
+              Freeze creature · {cost} Flux
             </button>
           )}
         </div>

@@ -1,3 +1,4 @@
+import { assertOriginal } from './originality'
 import type { Card, School, World } from './world'
 import { beginBell, fightBell, bellView, stepBellBot, type BellDuel, type BellView } from './bell/index'
 import { autoLands, basic } from './edition'
@@ -410,6 +411,7 @@ function inLobby(room: Room, p: Seat, action: Action, world?: World, presence?: 
   if (action.type === 'idea') {
     if (typeof action.idea !== 'string' || action.idea.length > 160)
       throw Error('Ideas can be up to 160 characters.')
+    assertOriginal(action.idea)
     p.idea = action.idea.trim()
     return
   }

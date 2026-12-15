@@ -55,7 +55,7 @@ function advance(g: Game) {
       if (hours.length) {
         p.mana += hours.length
         g.record({ kind: 'bank', seat: p.id, amount: hours.length })
-        g.log(p.name + ' banks ' + hours.length + ' generic mana for the first main phase.')
+        g.log(p.name + ' banks ' + hours.length + ' generic Flux for the first main phase.')
         g.remove(hours, 'sacrifice')
       }
       break
@@ -535,7 +535,7 @@ export function prompt(g: Game, viewer: string) {
   if (d.priority !== viewer) return g.side(d.priority).name + ' to act'
   if (d.phase === 'Opening')
     return g.side(viewer).kept ? 'Choose cards to put on the bottom' : 'Keep seven or redraw?'
-  if (d.payment) return 'Choose mana sources'
+  if (d.payment) return 'Choose Flux sources'
   if (d.choice)
     return d.choice.item.mode === 'world-law'
       ? g.world.ruleName + ' · Bottom one card'

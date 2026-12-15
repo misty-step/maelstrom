@@ -204,7 +204,7 @@ test('Seeded duels complete with legal replies, passes and locked combat decisio
     passes = 0,
     counters = 0,
     clashes = 0
-  const games = process.env.WILD_MAGIC_BALANCE === 'full' ? 1000 : 100
+  const games = process.env.MAELSTROM_BALANCE === 'full' ? 1000 : 100
   let random = 4291
   for (let seed = 0; seed < games; seed++) {
     const world = generateWorld([], [], seed)
@@ -235,7 +235,7 @@ test('Seeded duels complete with legal replies, passes and locked combat decisio
         if (action.type === 'cast') {
           replies++
           if (action.target === UNDERTOW) counters++
-          assert.equal(cardType(b.hand[action.index]), 'Instant')
+          assert.equal(cardType(b.hand[action.index]), 'Reaction')
           assert.ok(canCast(b, action.index))
         } else {
           passes++

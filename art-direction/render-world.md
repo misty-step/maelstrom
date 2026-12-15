@@ -10,7 +10,7 @@ Use Node 26 with the project's dependencies installed and the standalone `nano-b
 node scripts/render-world.mjs /path/to/world.json
 ```
 
-This checks the 115 slots, cached sheets, model and ledger without calling a paid API. A new edition uses a separate `wildmagic-world-<seed>` ledger arm. The CLI estimates $0.12 per atlas and $0.60 for all five. The operator's cap applies to that arm's cumulative estimated spend. Provider billing may differ. A price change, missing balance or different model stops the command. Model fallback and automatic retries are disabled.
+This checks the 115 slots, cached sheets, model and ledger without calling a paid API. A new edition uses a separate `maelstrom-world-<seed>` ledger arm. The CLI estimates $0.12 per atlas and $0.60 for all five. The operator's cap applies to that arm's cumulative estimated spend. Provider billing may differ. A price change, missing balance or different model stops the command. Model fallback and automatic retries are disabled.
 
 ## Render and publish
 
@@ -26,12 +26,12 @@ Inspect all five sheets and the crops at phone and desktop sizes. Check for subj
 
 ## Resume
 
-The private cache at `~/.cache/wildmagic/art/<seed>/` holds the five original sheets, SHA-256 receipts and a fingerprint of the brief. Keep this cache for repacking. Reuse the same world file, brief templates and Nano Banana ledger. The command renders only missing sheets and verifies existing receipts. A different brief with the same seed is rejected on that workstation.
+The private cache at `~/.cache/maelstrom/art/<seed>/` holds the five original sheets, SHA-256 receipts and a fingerprint of the brief. Keep this cache for repacking. Reuse the same world file, brief templates and Nano Banana ledger. The command renders only missing sheets and verifies existing receipts. A different brief with the same seed is rejected on that workstation.
 
-If the process stopped unexpectedly, verify the PID in `~/.cache/wildmagic/art/render.lock` has exited before removing that stale lock. A `pending` file names a request whose billing state is uncertain. Inspect the provider's history and the CLI ledger first.
+If the process stopped unexpectedly, verify the PID in `~/.cache/maelstrom/art/render.lock` has exited before removing that stale lock. A `pending` file names a request whose billing state is uncertain. Inspect the provider's history and the CLI ledger first.
 
 ```sh
-nano-banana-3 --balance --arm "wildmagic-world-<seed>" --cap 0.60 --json
+nano-banana-3 --balance --arm "maelstrom-world-<seed>" --cap 0.60 --json
 ```
 
 When a charge is confirmed, recover the original output and verify its hash against the ledger. Save the matching digest in `<school>.png.sha256` beside the sheet. If no charge occurred, the missing sheet can be requested again. Only remove `pending` after reconciliation, then preview again. Never raise the cap or change the ledger to work around an unknown charge.
@@ -40,7 +40,7 @@ When a charge is confirmed, recover the original output and verify its hash agai
 
 ```sh
 node --test scripts/render-world.test.mjs
-WILDMAGIC_TEST_ATLASES=/path/to/atlases node --test scripts/render-world.test.mjs
+MAELSTROM_TEST_ATLASES=/path/to/atlases node --test scripts/render-world.test.mjs
 ```
 
 Both tests use a local provider substitute and isolated temporary output. The first uses a solid test image. The second exercises real crops from existing `ember0.png`, `tide0.png`, `bloom0.png`, `dusk0.png` and `dawn0.png` atlases without spending.

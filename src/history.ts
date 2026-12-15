@@ -25,7 +25,7 @@ export function battleHistory(b: BattleView) {
           ?.map((i) => side.lands[i]?.school)
           .filter(Boolean)
           .join(', ')
-        return actor + ' · Mana ' + change + (lands ? ' · ' + lands : '')
+        return actor + ' · Flux ' + change + (lands ? ' · ' + lands : '')
       }
       case 'draw':
         return actor + ' · Draw · Hand ' + change

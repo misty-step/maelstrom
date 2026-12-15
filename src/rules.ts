@@ -12,7 +12,7 @@ const keywords: Record<Keyword, [name: string, reminder: string]> = {
   Venom: ['Deathtouch', 'Any damage this creature deals to another creature is lethal.'],
   Trample: ['Trample', 'Excess damage from this attacking creature goes to the defending player.'],
   Shield: ['Shield', 'Prevent all damage from the next hit to this creature, then remove its Shield.'],
-  Vigilance: ['Vigilance', 'Attacking doesn’t tap this creature. It can still block.'],
+  Vigilance: ['Vigilance', 'Attacking doesn’t exhaust this creature. It can still block.'],
 }
 
 export function keywordName(k: Keyword) {

@@ -239,7 +239,7 @@ test('Blocking, a big arrival and a noncreature cast award only the correct side
       90,
     )
     const { p, q, d, g, add } = game(w)
-    assert.match(lawExample(w), /generic mana/)
+    assert.match(lawExample(w), /generic Flux/)
     const u = add(127)
     const spell = {
       kind: 'spell' as const,

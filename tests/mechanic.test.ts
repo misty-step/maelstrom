@@ -347,7 +347,7 @@ test('A bot keeps an instant ready for a response-themed world, then earns the r
 })
 
 test('Generated signature cards and world mechanics survive full drafts, with an independent once-per-turn limit per player.', (t) => {
-  const full = process.env.WILD_MAGIC_BALANCE === 'full'
+  const full = process.env.MAELSTROM_BALANCE === 'full'
   let games = 0,
     openingWins = 0,
     turns = 0,

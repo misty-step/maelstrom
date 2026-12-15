@@ -42,7 +42,7 @@ const when: Record<Timing, string> = {
   attack: 'you attack with one or more creatures',
   block: 'you block with one or more creatures',
   fall: 'a creature you control dies',
-  answer: 'you cast an instant while another spell is pending',
+  answer: 'you cast a reaction while another spell is pending',
   second: 'you cast your second nonland card of the turn',
 }
 const ifTrue: Record<Condition, string> = {
@@ -51,7 +51,7 @@ const ifTrue: Record<Condition, string> = {
   diverse: 'you control lands of at least two schools',
   behind: 'your life is no higher than your opponent’s',
   rich: 'you control at least four lands',
-  grave: 'you have at least two cards in your graveyard',
+  grave: 'you have at least two cards in your discard pile',
 }
 const benefit: Record<Reward, string> = {
   draw: 'draw a card',
@@ -79,7 +79,7 @@ const tactics: Record<Timing, string> = {
   attack: 'Draft creatures with Flying or Haste to start attacks early.',
   block: 'Draft creatures with Reach and keep a blocker ready.',
   fall: 'Trade small creatures in combat while keeping your bonus creatures alive.',
-  answer: 'Draft instants and leave mana open to answer a spell.',
+  answer: 'Draft reactions and leave Flux open to answer a spell.',
   second: 'Draft one-cost cards so you can cast two cards in a turn.',
 }
 export function draftHint(m: Mechanic) {

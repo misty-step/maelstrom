@@ -10,7 +10,7 @@ import { generateWorld, SCHOOLS } from '../src/world.ts'
 import { renderWorld } from './render-world.mjs'
 
 async function fixture(t) {
-  const root = await mkdtemp(join(tmpdir(), 'wildmagic-test-'))
+  const root = await mkdtemp(join(tmpdir(), 'maelstrom-test-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   await mkdir(join(root, 'src'))
   const manifest = join(root, 'src/editions.json')
@@ -23,7 +23,7 @@ async function fixture(t) {
   const run = (args) => {
     const get = (key) => args[args.indexOf(key) + 1]
     const arm = get('--arm')
-    assert.equal(arm, 'wildmagic-world-3610')
+    assert.equal(arm, 'maelstrom-world-3610')
     if (args.includes('--balance'))
       return { arm, cap_usd: Number(get('--cap')), remaining_usd: testing.remaining }
     const model = get('--model')
@@ -47,8 +47,8 @@ async function fixture(t) {
     assert.ok(args.includes('--approved'))
     if (testing.interrupt === key) throw new Error('simulated disconnect')
     attempts.push(key)
-    const input = process.env.WILDMAGIC_TEST_ATLASES
-      ? join(process.env.WILDMAGIC_TEST_ATLASES, key + '0.png')
+    const input = process.env.MAELSTROM_TEST_ATLASES
+      ? join(process.env.MAELSTROM_TEST_ATLASES, key + '0.png')
       : join(root, 'sample.png')
     copyFileSync(input, out)
     const sha256 = createHash('sha256').update(readFileSync(out)).digest('hex')
@@ -85,7 +85,7 @@ test('invalid art slots, unsigned seed overflow, missing cap and insufficient ba
 
 test('offline render resumes without double generation and publishes 115 WebP files as one edition', async (t) => {
   const { world, root, attempts, testing, manifest, options } = await fixture(t)
-  if (!process.env.WILDMAGIC_TEST_ATLASES)
+  if (!process.env.MAELSTROM_TEST_ATLASES)
     await sharp({
       create: {
         width: 3000,

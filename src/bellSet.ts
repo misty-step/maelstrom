@@ -59,7 +59,7 @@ export function bellWorld(): World {
     parents: [],
     ruleName: 'Borrowed time',
     ruleText:
-      'Bottle an Hour to bank one generic mana for your next first main phase. Crack it earlier to pay for an ability instead.',
+      'Bottle an Hour to bank one generic Flux for your next first main phase. Crack it earlier to pay for an ability instead.',
     design: {
       source: 'local',
       motifs: ['Glass Hours', 'Paper moths', 'Midnight auctions'],
@@ -70,7 +70,7 @@ export function bellWorld(): World {
         'ED · Profit from sacrifice',
         'EA · Attack in a crowd',
         'TB · Keep an Hour through dusk',
-        'TD · Reuse your graveyard',
+        'TD · Reuse your discard pile',
         'TA · Rescue and replay creatures',
         'BD · Pass on strength when creatures die',
         'BA · Move counters onto evasive threats',

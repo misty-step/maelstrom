@@ -122,7 +122,7 @@ export function BellTable({
           const ready = legal.some((m) => m.source === f.id)
           const fighting = f.attack || f.blocks.length > 0
           const flags = [
-            f.tapped ? 'Tapped' : '',
+            f.tapped ? 'Exhausted' : '',
             f.sick && c.kind === 'creature' ? 'New' : '',
             f.attack ? (f.blocked ? 'Blocked' : 'Attacking') : '',
             ...f.blocks.map((id) => 'Stops ' + (lookup(id)?.card.name ?? 'attacker')),
@@ -242,7 +242,7 @@ export function BellTable({
               one card on the bottom for each redraw.
             </p>
             <button className="learn-mana" onClick={() => show('mana')}>
-              <Gem size={16} /> Each land pays one mana · How to play
+              <Gem size={16} /> Each land pays one Flux · How to play
             </button>
           </div>
         ) : (
@@ -283,7 +283,7 @@ export function BellTable({
           <button title="Set notes" onClick={() => show('rules')}>
             <Hourglass />
           </button>
-          <button title="How mana works" aria-label="How mana works" onClick={() => show('mana')}>
+          <button title="How Flux works" aria-label="How Flux works" onClick={() => show('mana')}>
             <Gem />
           </button>
           <button
@@ -328,9 +328,9 @@ export function BellTable({
           {mine && !opening && (
             <div className="decision-help">
               {attack
-                ? 'Tap creatures to send or withdraw them.'
+                ? 'Exhaust creatures to send or withdraw them.'
                 : block
-                  ? 'Tap a blocker, then its attacker.'
+                  ? 'Exhaust a blocker, then its attacker.'
                   : legal.some((m) => m.kind === 'play')
                     ? 'One land per turn. It can pay for a spell right away.'
                     : paying && paying.hours + paying.taps.length > 0
@@ -395,13 +395,13 @@ export function BellTable({
           {(me.field.includes(detail) || foe.field.includes(detail)) && (
             <p className="field-status">
               {[
-                detail.tapped ? 'Tapped' : 'Ready',
+                detail.tapped ? 'Exhausted' : 'Ready',
                 detail.sick && detail.card.kind === 'creature' ? 'Summoning sickness' : '',
                 detail.attack ? (detail.blocked ? 'Blocked' : 'Attacking') : '',
                 ...detail.blocks.map((id) => 'Blocking ' + (lookup(id)?.card.name ?? 'an attacker')),
                 detail.freeze ? 'Skips next refresh' : '',
                 detail.noBlock ? 'Cannot block' : '',
-                detail.holding ? 'Holding an exiled card' : '',
+                detail.holding ? 'Holding an banished card' : '',
                 detail.shield ? 'Prevent ' + detail.shield + ' damage' : '',
                 detail.card.kind === 'creature'
                   ? detail.power + ' power · ' + detail.health + ' health · ' + detail.damage + ' damage'
@@ -424,7 +424,7 @@ export function BellTable({
         </Modal>
       )}
       {panel === 'mana' && (
-        <Modal title="Lands & mana" close={() => show(null)}>
+        <Modal title="Lands & Flux" close={() => show(null)}>
           <ManaGuide me={me} world={v.world!} />
         </Modal>
       )}
@@ -458,7 +458,7 @@ export function BellTable({
           {(['grave', 'exile'] as const).map((z) => (
             <section key={z}>
               <h3>
-                {z === 'grave' ? 'Graveyard' : 'Exile'} · {zone[z].length}
+                {z === 'grave' ? 'Discard pile' : 'Void'} · {zone[z].length}
               </h3>
               {zone[z].map((f) => (
                 <button key={f.id} className="bell-option" onClick={() => inspect(f.card)}>

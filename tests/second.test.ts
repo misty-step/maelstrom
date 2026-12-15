@@ -348,7 +348,7 @@ for (const responses of [false, true])
       let firstWins = 0
       let turns = 0
       let games = 0
-      const worlds = process.env.WILD_MAGIC_BALANCE === 'full' ? 500 : 50
+      const worlds = process.env.MAELSTROM_BALANCE === 'full' ? 500 : 50
       for (let n = 0; n < worlds; n++) {
         const set = generateWorld([], [], n)
         for (const [i, a] of SCHOOLS.entries())

@@ -1,3 +1,4 @@
+import {assertOriginal} from '../src/originality.ts'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -39,7 +40,7 @@ function briefs(world) {
     !Array.isArray(world.cards) ||
     world.cards.length !== SCHOOLS.length * count
   )
-    throw new Error('Expected a saved Wild Magic world with a numeric seed and 115 cards.')
+    throw new Error('Expected a saved Maelstrom world with a numeric seed and 115 cards.')
   const template = utf8(join(project, 'art-direction/atlas.txt'))
   const palettes = new Map(
     utf8(join(project, 'art-direction/schools.txt'))
@@ -69,6 +70,7 @@ function briefs(world) {
       ...rows,
       'Exactly 6 columns, 4 rows. Edge to edge. No text, borders or captions.',
     ].join('\n')
+    assertOriginal(prompt)
     return { key, prompt }
   })
 }
@@ -79,7 +81,7 @@ export async function renderWorld(
     approved = false,
     cap,
     root = project,
-    cache = join(homedir(), '.cache/wildmagic/art'),
+    cache = join(homedir(), '.cache/maelstrom/art'),
     run = invoke,
   } = {},
 ) {
@@ -90,7 +92,7 @@ export async function renderWorld(
   if (!/^0\.\d{1,2}$/.test(limit) || Number(limit) <= 0 || Number(limit) > 0.6)
     throw new Error('Choose a cap between $0.01 and $0.60.')
   const { seed } = world
-  const arm = 'wildmagic-world-' + seed
+  const arm = 'maelstrom-world-' + seed
   const manifest = join(root, 'src/editions.json')
   const output = join(root, 'public/art/worlds', String(seed))
   const folder = join(cache, String(seed))

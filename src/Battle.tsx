@@ -111,15 +111,15 @@ function unavailable(b: BattleView, i: number) {
   const c = b.hand[i]
   if (b.priority !== b.you.id) return 'Wait for your turn to act.'
   if (b.edition === 2) {
-    if (responding(b) && cardType(c) !== 'Instant') return 'Only instants can be cast in response.'
-    if (b.phase === 'block' && cardType(c) !== 'Instant')
-      return 'Only instants can be cast while defending.'
+    if (responding(b) && cardType(c) !== 'Reaction') return 'Only reactions can be cast in response.'
+    if (b.phase === 'block' && cardType(c) !== 'Reaction')
+      return 'Only reactions can be cast while defending.'
     if (cardType(c) === 'Land' && b.you.landPlayed) return 'You already played a land this turn.'
     if (payment(b, i) === null)
-      return 'You need ' + c.cost + ' mana, including ' + pips(c) + ' ' + c.school + '.'
+      return 'You need ' + c.cost + ' Flux, including ' + pips(c) + ' ' + c.school + '.'
   }
   if (b.phase === 'block' && c.kind === 'creature') return 'Only spells can be played while defending.'
-  if (castCost(b, i) > b.you.mana) return 'You need ' + castCost(b, i) + ' mana.'
+  if (castCost(b, i) > b.you.mana) return 'You need ' + castCost(b, i) + ' Flux.'
   if (c.kind === 'creature') return 'Your board already has ' + UNIT_LIMIT + ' creatures.'
   return undertowLimit(b, c) ?? 'No eligible targets in play.'
 }
@@ -325,7 +325,7 @@ export function playback(previous: BattleView, current: BattleView): Frame[] {
         side.mana = e.after!
         if (amount < 0 && e.indices) side.spent.push(...e.indices)
 
-        line = 'Mana ' + change
+        line = 'Flux ' + change
         duration = 310
         break
       case 'draw':
@@ -584,7 +584,7 @@ export function planPlayback(previous: BattleView | null, live: BattleView, pace
           ? (land ? land.line + ' · ' : actor + ' ') +
             (last.event.side === live.you.id ? 'spend ' : 'spends ') +
             spent +
-            ' mana'
+            ' Flux'
           : last.line,
       })
     } else if (frame.event.type === 'win') {
@@ -692,20 +692,20 @@ function Crest({
     .flatMap((e) => e.indices ?? [])
   const drew = effects.some((e) => e.side === side.id && e.type === 'draw')
   const ready = lands.length - spent.length
-  const names = lands.map((land, i) => land.school + (spent.includes(i) ? ' tapped' : ' untapped'))
+  const names = lands.map((land, i) => land.school + (spent.includes(i) ? ' exhausted' : ' ready'))
   const label =
     side.name +
     ', ' +
     life +
     ' life, ' +
     mana +
-    ' mana, ' +
+    ' Flux, ' +
     deckSize +
     ' in deck, ' +
     handSize +
     ' in hand, ' +
     grave.length +
-    ' in graveyard'
+    ' in discard pile'
   return (
     <div className={'wm-crest ' + (own ? 'own ' : 'other ') + (targetable ? 'wm-target' : '')}>
       <button
@@ -713,7 +713,7 @@ function Crest({
         onClick={targetable ? choose : open}
         title={targetable ? 'Hit ' + side.name : label + (names.length ? ' · ' + names.join(', ') : '')}
         aria-label={
-          (targetable ? 'Target ' : 'View field and graveyard for ') +
+          (targetable ? 'Target ' : 'View field and discard pile for ') +
           label +
           (names.length ? ', ' + names.join(', ') : '')
         }
@@ -741,12 +741,12 @@ function Crest({
         <span className="wm-pool">
           <span className="wm-stock">
             <b key={mana} className={changes.length ? 'flash' : ''}>
-              Mana {mana}
+              Flux {mana}
               <small>/{maxMana}</small>
             </b>
             {modern && (
               <span>
-                {ready} ready · {spent.length} tapped
+                {ready} ready · {spent.length} exhausted
               </span>
             )}
           </span>
@@ -788,7 +788,7 @@ function Crest({
             Deck<b>{deckSize}</b>
           </span>
           <span>
-            Graveyard<b>{grave.length}</b>
+            Discard pile<b>{grave.length}</b>
           </span>
         </span>
       </button>
@@ -850,7 +850,7 @@ function PendingSpells({ battle, inspect }: { battle: BattleView; inspect: Props
           <span> pending</span>
         </span>
       </button>
-      {yours && <small className="wm-reply-hint">Cast an instant or pass</small>}
+      {yours && <small className="wm-reply-hint">Cast a reaction or pass</small>}
       {showOrder && (
         <Modal title="Pending spells" close={() => openOrder(false)}>
           <p>
@@ -1151,7 +1151,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
           const status = unit.frozen
             ? 'Frozen'
             : unit.tapped && !declared
-              ? 'Tapped'
+              ? 'Exhausted'
               : unit.sick
                 ? 'Summoning sickness'
                 : 'Ready'
@@ -1319,7 +1319,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
         : 'Choose a gold target'
       : reply
         ? myTurn
-          ? 'Blocks locked · Instant or pass'
+          ? 'Blocks locked · Reaction or pass'
           : 'Blocks locked · Before damage'
         : !myTurn
           ? postcombat
@@ -1342,7 +1342,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
             : attacking && swing.length
               ? swing.length + ' attacking · ' + power + ' power'
               : modern && !you.landPlayed && hand.some((c) => cardType(c) === 'Land')
-                ? 'Play a land for mana'
+                ? 'Play a land for Flux'
                 : ready.length
                   ? 'Select attackers'
                   : playable
@@ -1406,7 +1406,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
             onChange={(e) => changePace(e.target.value as Pace)}
           >
             <option value="quick">Quick</option>
-            <option value="instant">Instant</option>
+            <option value="instant">Direct</option>
             <option value="detailed">Detailed</option>
           </select>
         </label>
@@ -1487,7 +1487,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
                       onClick={answer}
                       title={
                         reply
-                          ? 'Pass without casting an instant'
+                          ? 'Pass without casting a reaction'
                           : blocking
                             ? b.stack
                               ? 'Confirm blocks'
@@ -1553,7 +1553,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
                     ? cardType(card) === 'Land'
                       ? card.school + ' land'
                       : cardType(card) + ' · ' + costLabel(card)
-                    : castCost(b, i) + ' mana') +
+                    : castCost(b, i) + ' Flux') +
                   (live ? ' · playable' : '') +
                   (hint ? ' · ' + hint : '')
                 }
@@ -1606,7 +1606,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
       {creature && <Detail unit={creature} card={creature.card} close={() => look(null)} />}
       {focused && detail !== null && (
         <Detail card={focused} close={end}>
-          {!modern && focused.cost !== castCost(b, detail) && <p>Concord reduces the cost by 1 mana.</p>}
+          {!modern && focused.cost !== castCost(b, detail) && <p>Concord reduces the cost by 1 Flux.</p>}
           {previews[detail] && <p className="gold">{previews[detail].hint}</p>}
           {canCast(b, detail) ? (
             <>
@@ -1638,9 +1638,9 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
           )}
           <p>
             <b>Replay speed.</b> Quick groups combat and plays your cards immediately. Detailed shows each
-            action. Instant goes straight to the new board.{' '}
+            action. Direct goes straight to the new board.{' '}
             {reduced
-              ? 'Reduced motion keeps replay instant.'
+              ? 'Reduced motion disables replay motion.'
               : 'Press P to switch, or use the speed menu on the board.'}
           </p>
           {modern ? (
@@ -1651,15 +1651,15 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
           ) : null}
           {modern ? (
             <p>
-              <b>Lands.</b> Play one land from your hand each turn. A land gives one mana of its school
-              and untaps at the start of your turn. A slash marks a tapped land. Colored costs need that
+              <b>Lands.</b> Play one land from your hand each turn. A land gives one Flux of its school
+              and readies at the start of your turn. A slash marks an exhausted land. Colored costs need that
               school. The cast button shows which lands will pay.
-              {b.stack && ' Use Choose lands to keep a particular color available for an instant.'}
+              {b.stack && ' Use Choose lands to keep a particular color available for a reaction.'}
             </p>
           ) : (
             <p>
-              <b>Mana.</b> Refill and gain one capacity each turn, up to 10. The second player gets 1
-              bonus mana on their first two turns. Control two creatures of a school to reduce its costs
+              <b>Flux.</b> Refill and gain one capacity each turn, up to 10. The second player gets 1
+              bonus Flux on their first two turns. Control two creatures of a school to reduce its costs
               by 1, down to 1.
             </p>
           )}
@@ -1670,21 +1670,21 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
           {b.stack && (
             <>
               <p>
-                <b>Respond.</b> When your opponent casts a spell, you can cast an instant in response. Tap
+                <b>Respond.</b> When your opponent casts a spell, you can cast a reaction in response. Select
                 the pending spell to see the order. The newest spell resolves first. If its target is
-                gone, the spell goes to the graveyard without effect. Mana stays spent.
+                gone, the spell goes to the discard pile without effect. Flux stays spent.
               </p>
               <p>
-                <b>Undertow.</b> A common Tide freeze instant can instead counter the top opposing spell.
-                You need at least one Tide land per mana in that spell’s cost. Tapped Tide lands count.
+                <b>Undertow.</b> A common Tide freeze reaction can instead counter the top opposing spell.
+                You need at least one Tide land per Flux in that spell’s cost. Exhausted Tide lands count.
                 Both spells stay paid.
               </p>
               <p>
                 <b>Pass.</b> Casting hands the choice to your opponent. When both players pass, the next
-                spell resolves. You pass automatically if you have no legal instant.
+                spell resolves. You pass automatically if you have no legal reaction.
               </p>
               <p>
-                <b>Before damage.</b> Once blocks are locked, both players can cast instants again. Even
+                <b>Before damage.</b> Once blocks are locked, both players can cast reactions again. Even
                 if a blocker falls or freezes, the attacker stays blocked. Trample can still hit the
                 defending player.
               </p>
@@ -1692,13 +1692,13 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
           )}
           {b.postcombat && (
             <p>
-              <b>Second main phase.</b> After combat, spend remaining mana or play a land if you haven’t
+              <b>Second main phase.</b> After combat, spend remaining Flux or play a land if you haven’t
               played one this turn. You can attack only once per turn. If you have no legal plays, the
               turn ends automatically after combat.
             </p>
           )}
           <p>
-            <b>Defend.</b> Cast {modern ? 'instants' : 'spells'} with leftover mana. Select an attacker
+            <b>Defend.</b> Cast {modern ? 'instants' : 'spells'} with leftover Flux. Select an attacker
             and a blocker in either order to pair them. Select either again to undo. Matching numbers
             fight, and unblocked power hits your life. Surviving creatures heal at the end of the turn.
           </p>
@@ -1708,7 +1708,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
           </p>
           <p>
             <b>New.</b> Summoning sickness prevents attacking. A new creature can still block.
-            <b> Tapped.</b> Cannot block until it untaps. <b>Frozen.</b> Cannot attack or block while
+            <b> Exhausted.</b> Cannot block until it readies. <b>Frozen.</b> Cannot attack or block while
             frozen.
           </p>
           <p>
@@ -1716,7 +1716,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
             damage.
           </p>
           <p>
-            Tap a life portrait for the field and graveyard. The green hand number counts playable cards.
+            Select a life portrait for the field and discard pile. The green hand number counts playable cards.
             Hover a creature for its current abilities, or inspect it from its field.
           </p>
           <p className="muted">1–9 inspect · H hand · A select all · L log · Esc cancel</p>
@@ -1729,7 +1729,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
             return (
               <>
                 <p>
-                  {s.life} life · {s.deckSize} in deck · {s.handSize} in hand · {s.mana} mana
+                  {s.life} life · {s.deckSize} in deck · {s.handSize} in hand · {s.mana} Flux
                 </p>
                 {!!s.fatigue && <p>Next draw costs {s.fatigue + 1} life.</p>}
                 <h3>Creatures</h3>
@@ -1757,13 +1757,13 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
                       <button key={i} className="wm-land-row" onClick={() => inspect(c)}>
                         <SchoolIcon school={c.school} />
                         {c.name}
-                        <b>{s.spent.includes(i) ? 'Tapped' : 'Untapped'}</b>
+                        <b>{s.spent.includes(i) ? 'Exhausted' : 'Ready'}</b>
                       </button>
                     ))}
                   </>
                 )}
-                <h3>Graveyard</h3>
-                {!s.grave.length && <p className="muted">The graveyard is empty.</p>}
+                <h3>Discard pile</h3>
+                {!s.grave.length && <p className="muted">The discard pile is empty.</p>}
                 {s.grave
                   .slice()
                   .reverse()

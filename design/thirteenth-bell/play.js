@@ -244,7 +244,7 @@ function homePage() {
  ]
    .map(([id, t, d]) => `<button data-go="${id}"><b>${t} ↗</b>${d}</button>`)
    .join('')}</section>
- <p>${go('crossing', 'Next night · Where Mountains Go in Winter →', 'ink')}</p><p class="caption">Original Wild Magic design study · Local draft simulation and scripted combat decisions · No account or network required</p></div>`
+ <p>${go('crossing', 'Next night · Where Mountains Go in Winter →', 'ink')}</p><p class="caption">Original Maelstrom design study · Local draft simulation and scripted combat decisions · No account or network required</p></div>`
 }
 function paths(c) {
   return c.lanes

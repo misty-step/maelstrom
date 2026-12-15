@@ -3,10 +3,10 @@ import type { Event, Item, Option, Ref, Side, Unit } from './model'
 import type { Game } from './runtime'
 import { castOf, one, type Cast } from './words'
 
-export const SCRIPT_GUIDE = `Case-insensitive. A creature may have up to two keywords and two abilities separated by ; eg Flying;hit:draw or Haste;attack:burn2;die:summon. A keyword alone is fine. Artifact and Enchantment use one or two abilities eg second:grow;tap2:draw. Instant and Sorcery use just a body, eg burn3+heal2 or bounce/draw.
+export const SCRIPT_GUIDE = `Case-insensitive. A creature may have up to two keywords and two abilities separated by ; eg Flying;hit:draw or Haste;attack:burn2;die:summon. A keyword alone is fine. Artifact and Enchantment use one or two abilities eg second:grow;exhaust2:draw. Reaction and Ritual use just a body, eg burn3+heal2 or bounce/draw.
 Keywords Flying Haste Reach Trample Venom Lifesteal Vigilance Shield Ambush Menace.
-Ability = timing:body. Timings enter upkeep end second (your second spell) ally (another creature enters, once/turn) loss (another dies, once/turn) bottle (when you bottle, once/turn) tap1 through tap4 (activated, tap and pay that much generic). Creatures also have attack block hit (combat damage to player) die.
-Body = up to two effects joined by +. Use / to choose between two bodies. One target per body. Amounts 1 through 4, default 1. Untargeted draw heal drain mill (opponent) dredge (self mill) bottle summon (small token) beast (large token) rally (team +N/+0 this turn) discount (next spell this turn). Targeted burn (opponent or their creature), wound (enemy creature), grow (+1/+1 counters to friendly creature), boost (+N/+N friendly this turn). Targeted without amount freeze bounce kill (enemy creature), rescue (friendly creature), recover (return creature card in own graveyard to hand), cancel (counter opposing spell, Instant only).`
+Ability = timing:body. Timings enter upkeep end second (your second spell) ally (another creature enters, once/turn) loss (another dies, once/turn) bottle (when you bottle, once/turn) exhaust1 through exhaust4 (activated, exhaust and pay that much generic). Creatures also have attack block hit (combat damage to player) die.
+Body = up to two effects joined by +. Use / to choose between two bodies. One target per body. Amounts 1 through 4, default 1. Untargeted draw heal drain mill (opponent) dredge (self mill) bottle summon (small token) beast (large token) rally (team +N/+0 this turn) discount (next spell this turn). Targeted burn (opponent or their creature), wound (enemy creature), grow (+1/+1 counters to friendly creature), boost (+N/+N friendly this turn). Targeted without amount freeze bounce kill (enemy creature), rescue (friendly creature), recover (return creature card in own discard pile to hand), cancel (counter opposing spell, Reaction only).`
 
 const keywords = [
   'Flying',
@@ -84,7 +84,7 @@ const actions = {
     },
   },
   discount: {
-    text: (n) => 'your next spell this turn costs ' + n + ' less generic mana',
+    text: (n) => 'your next spell this turn costs ' + n + ' less generic Flux',
     run(g, p, n) {
       p.nextReduction += n
     },
@@ -117,7 +117,7 @@ const actions = {
   freeze: {
     target: 'enemy',
     single: true,
-    text: () => 'tap ' + enemy + ' and prevent it from untapping during that player’s next untap step',
+    text: () => 'exhaust ' + enemy + ' and prevent it from readying during that player’s next ready step',
     run(g, p, n, id) {
       const u = g.unit(id)!
       u.freeze = u.tapped = true
@@ -144,7 +144,7 @@ const actions = {
   recover: {
     target: 'grave',
     single: true,
-    text: () => 'return target creature card from your graveyard to your hand',
+    text: () => 'return target creature card from your discard pile to your hand',
     run: (g, p, n, id) => p.hand.push(g.take(id)),
   },
   cancel: {
@@ -164,7 +164,7 @@ function parseEffect(word: string, c: Card): Effect {
   const e = { effect: m[1] as keyof typeof actions, n: Number(m[2] || 1) }
   if (m[2] && action(e).single) throw Error('Effect takes no amount ' + word)
   if (e.effect === 'cancel' && (c.kind === 'creature' || c.subtype !== 'Instant'))
-    throw Error('Only an instant can cancel')
+    throw Error('Only a reaction can cancel')
   return e
 }
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
@@ -191,7 +191,7 @@ export function applyScript(card: Card, specString: string, world: World) {
   const script: Script = { keywords: [], rules: [] }
   const cast = castOf(world)
   const text: string[] = []
-  const parts = specString.replace(/\s/g, '').toLowerCase().split(';')
+  const parts = specString.replace(/\s/g, '').toLowerCase().replace(/exhaust([1-4]):/g, 'tap$1:').split(';')
   if (instant && parts.length !== 1) throw Error('Spell needs exactly one body')
   for (const part of parts) {
     const keyword = keywords.find((k) => k.toLowerCase() === part)
@@ -225,7 +225,7 @@ export function applyScript(card: Card, specString: string, world: World) {
       (instant
         ? cap(ability)
         : tap
-          ? 'Pay ' + when[3] + ' and tap this: ' + cap(ability)
+          ? 'Pay ' + when[3] + ' and exhaust this: ' + cap(ability)
           : timings[when] + ', ' + ability) + '.',
     )
   }
@@ -315,7 +315,7 @@ export function scriptAbilities(g: Game, p: Side, u: Unit, s: Script) {
           ...o,
           tap: true,
           cost: Number(when[3]),
-          label: 'Tap · ' + o.label,
+          label: 'Exhaust · ' + o.label,
         }))
       : [],
   )

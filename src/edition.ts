@@ -1,23 +1,23 @@
 import { SCHOOLS, type School, type Card, type World } from './world'
 
-export type CardType = 'Creature' | 'Instant' | 'Sorcery' | 'Artifact' | 'Enchantment' | 'Land'
+export type CardType = 'Creature' | 'Reaction' | 'Ritual' | 'Artifact' | 'Enchantment' | 'Land'
 export function cardType(c: Card): CardType {
   if (c.kind === 'creature') return 'Creature'
   if (c.bell) {
     if (c.subtype === 'Basic land') return 'Land'
     if (c.subtype?.includes('Artifact')) return 'Artifact'
     if (c.subtype === 'Enchantment') return 'Enchantment'
-    return c.subtype === 'Sorcery' ? 'Sorcery' : 'Instant'
+    return c.subtype === 'Sorcery' ? 'Ritual' : 'Reaction'
   }
   if (c.art === 23) return 'Land'
   if (c.art === 19) return 'Artifact'
   if (c.art === 20) return 'Enchantment'
   if (c.art === 22 || c.effect === 'blast' || c.effect === 'rally' || c.effect === 'draw')
-    return 'Sorcery'
-  return 'Instant'
+    return 'Ritual'
+  return 'Reaction'
 }
 export function hasUndertow(c: Card) {
-  return c.school === 'Tide' && c.rarity === 'common' && c.effect === 'frost' && cardType(c) === 'Instant'
+  return c.school === 'Tide' && c.rarity === 'common' && c.effect === 'frost' && cardType(c) === 'Reaction'
 }
 
 export function legendary(c: Card) {
@@ -50,7 +50,7 @@ export function landCard(school: School, seed: number): Card {
     cost: 0,
     power: 0,
     health: 0,
-    text: 'Provides 1 ' + school + ' mana each turn.',
+    text: 'Provides 1 ' + school + ' Flux each turn.',
   }
 }
 // A single school's minimum support, shared with the deck builder's warning.

@@ -79,7 +79,7 @@ test('A still board shows attackers, blockers, forecast, mana, spent sources and
     'battle-crest',
     'hit-count',
     'terrain spent',
-    '1 available mana',
+    '1 available Flux',
     'Skips its next refresh',
     'Prevent the next 1 damage',
     'Playback',

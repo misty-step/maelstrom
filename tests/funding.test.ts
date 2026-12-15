@@ -5,13 +5,15 @@ import { createTestHarness } from 'wrangler'
 import { readFileSync } from 'node:fs'
 import worker from '../src/worker'
 import { digest, nonce } from '../src/auth'
-import { hostKeys } from '../src/funding'
+import checkout from '../src/checkout'
 import { SCHOOLS } from '../src/world'
 import { plan, rows } from './designer-fixture'
 
 test('Host-funded multiplayer keeps keys private, charges the consenting host alone and survives a seat change', async (t) => {
   Object.defineProperty(crypto.subtle, 'timingSafeEqual', { configurable: true, value: timingSafeEqual })
-  t.after(() => { Reflect.deleteProperty(crypto.subtle, 'timingSafeEqual') })
+  t.after(() => {
+    Reflect.deleteProperty(crypto.subtle, 'timingSafeEqual')
+  })
   const harness = createTestHarness({
     workers: [
       {
@@ -37,9 +39,13 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   await w.applyD1Migrations('DB')
   const { DB } = await w.getEnv()
   const image = readFileSync('design/thirteenth-bell/art/001.webp')
+  let cleared = false
   const env = {
     DB,
-    KEY_VAULT: btoa(nonce().slice(0, 32)),
+    CHECKOUT: {
+      fetch: async (url: string, init: RequestInit) =>
+        checkout.fetch(new Request(url, init), { STRIPE_KEY: 'mock' }),
+    } as unknown as Fetcher,
     ASSETS: {} as Fetcher,
     NEON_KEY: 'operator-design',
     BELL_STUDIO_KEY: 'operator-art',
@@ -55,9 +61,29 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
     globalThis.fetch = original
   })
   const paid: string[] = []
+  let order = ''
   let editor = 0
   const personal = 'sk-or-v1-' + nonce()
   globalThis.fetch = async (url, init) => {
+    if (String(url).startsWith('https://api.stripe.com/')) {
+      if (init?.method === 'POST') {
+        const form = init.body as URLSearchParams
+        assert.equal(form.get('line_items[0][price_data][unit_amount]'), '1500')
+        order = String(form.get('client_reference_id'))
+      }
+      return Response.json({
+        id: 'cs_live_' + order.replaceAll('-', ''),
+        mode: 'payment',
+        livemode: true,
+        amount_total: 1500,
+        currency: 'usd',
+        client_reference_id: order,
+        metadata: { product: 'maelstrom-set-v1' },
+        status: cleared ? 'complete' : 'open',
+        payment_status: cleared ? 'paid' : 'unpaid',
+        url: 'https://checkout.stripe.com/example',
+      })
+    }
     if (!String(url).startsWith('https://openrouter.ai/')) return original(url, init)
     const token = new Headers(init?.headers).get('authorization')!
     if (String(url).endsWith('/key'))
@@ -87,7 +113,7 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
       choices: [{ message }],
     })
   }
-  const origin = 'https://wildmagic.mistystep.io'
+  const origin = 'https://maelstrom.mistystep.io'
   function client() {
     let cookie = '',
       id = ''
@@ -119,21 +145,22 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   const v = (await friend('guest', {})).user
   await friend('funding', undefined, 403)
   await friend('funding', { action: 'connect', key: personal }, 403)
-  const connected = await host('funding', { action: 'connect', key: personal })
-  const connection = connected.connection
-  assert.equal(connected.source, 'personal')
-  const record = await DB.prepare('SELECT sealed FROM host_keys WHERE user_id=?')
-    .bind(u.id)
-    .first<string>('sealed')
-  assert.ok(record && !record.includes(personal))
-  assert.deepEqual(
-    await hostKeys({ ...env, KEY_VAULT: btoa(nonce().slice(0, 32)) }, { owner: u.id, connection }),
-    {},
+  const connection = 'redeem'
+  await host('funding', { action: 'connect', key: personal }, 400)
+  await friend('rooms', { studio: true, solo: true, funding: 'studio' }, 403)
+  await host('rooms', { studio: true, solo: true, funding: 'studio' }, 402)
+  await host('rooms', { solo: true }, 402)
+  const free = await friend('rooms', { solo: true, worldId: 'bell' })
+  assert.equal(free.view.world.cards.length, 120)
+  assert.equal(
+    (await host('funding', { action: 'checkout' })).checkout,
+    'https://checkout.stripe.com/example',
   )
-  await friend('rooms', { studio: true, solo: true, funding: connection }, 403)
-  const free = await friend('rooms', { studio: true, solo: true })
-  await friend('rooms/' + free.code, { forge: true })
-  assert.equal((await friend('rooms/' + free.code)).view.world.cards.length, 120)
+  assert.equal((await host('funding?paid=true')).available, false)
+  await host('rooms', { studio: true, solo: true, funding: connection }, 402)
+  cleared = true
+  assert.equal((await host('funding')).available, true)
+  assert.equal((await host('funding')).available, true)
   assert.equal(paid.length, 0)
   const lobby = await host('rooms', { studio: true, idea: 'Reef' })
   const path = 'rooms/' + lobby.code
@@ -148,10 +175,10 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   await move(friend, { type: 'transfer', id: u.id })
   await move(host, { type: 'start' })
   assert.equal(paid.length, 0)
-  await host('rooms', { solo: true, studio: true, funding: connection }, 409)
+  await host('rooms', { solo: true, studio: true, funding: connection }, 402)
   for (let i = 0; i < 16; i++) {
     const snap = await friend(path)
-    assert.ok(!JSON.stringify(snap).includes(connection))
+    assert.ok(!JSON.stringify(snap).includes(order))
     if (!snap.making) break
     await friend(path, { forge: true })
   }
@@ -159,35 +186,34 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   assert.equal(world.cards.filter((c: any) => c.script).length, 120)
   assert.equal(world.name, plan.name)
   assert.equal(paid.length, 15)
-  assert.ok(paid.every((key) => key === 'Bearer ' + personal))
-  const usage = await host('funding')
-  assert.equal(usage.runs[0].calls, 15)
-  assert.equal(usage.runs[0].writing, 900000000)
-  assert.equal(usage.runs[0].art, 600000000)
-  assert.equal(usage.runs[0].pending, 0)
+  assert.equal(paid.filter((k) => k === 'Bearer operator-design').length, 9)
+  assert.equal(paid.filter((k) => k === 'Bearer operator-art').length, 6)
+  assert.equal((await host('funding')).available, false)
+  await host('rooms', { solo: true, studio: true, funding: 'redeem' }, 402)
   const player = (await operator('signup', { name: 'Staff', password })).user
   const alias = 'staff@example.invalid'
-  await DB.prepare('INSERT INTO host_keys(user_id,connection,alias_digest) VALUES(?,?,?)')
+  await DB.prepare('INSERT INTO studio_hosts(user_id,connection,alias_digest) VALUES(?,?,?)')
     .bind(player.id, nonce(), await digest(alias))
     .run()
   await operator('logout', {})
   assert.equal((await operator('login', { name: alias, password })).user.name, 'Staff')
-  assert.equal((await operator('funding')).source, 'studio')
-  assert.equal((await operator('funding')).runs.length, 0)
-  await operator('rooms', { solo: true, studio: true, funding: connection }, 409)
-  await operator('funding', { action: 'connect', key: personal }, 403)
-  const other = await host('rooms', { solo: true, studio: true, funding: connection })
-  await host('funding', { action: 'disconnect' })
+  assert.equal((await operator('funding')).studio, true)
+  await operator('rooms', { solo: true, studio: true, funding: 'redeem' }, 402)
+  // A second purchase with a provider outage must remain redeemable.
+  cleared = false
+  await host('funding', { action: 'checkout' })
+  cleared = true
+  assert.equal((await host('funding')).available, true)
+  const other = await host('rooms', { solo: true, studio: true, funding: 'redeem' })
+  const savedKey = env.NEON_KEY
+  env.NEON_KEY = ''
   await host('rooms/' + other.code, { forge: true })
+  env.NEON_KEY = savedKey
+  assert.equal((await host('funding')).available, true)
   assert.equal(paid.length, 15)
-  assert.equal((await host('rooms/' + other.code)).view.world.cards.length, 120)
-  assert.deepEqual(await hostKeys(env, { owner: u.id, connection }), {})
-  assert.equal((await host('funding')).runs.length, 2)
-  const newLink = await host('funding', { action: 'connect', key: personal })
-  const {code} = await host('recovery-code', {password})
-  await host('recover', {name:u.name, code, password:nonce()})
-  assert.equal((await host('funding')).source, null)
-  assert.deepEqual(await hostKeys(env, {owner:u.id,connection:newLink.connection}), {})
+  const { code } = await operator('recovery-code', { password })
+  await operator('recover', { name: 'Staff', code, password: nonce() })
+  assert.equal((await operator('funding')).studio, false)
   const evidence = await DB.prepare('SELECT detail FROM generation_events').all()
-  assert.ok(!JSON.stringify(evidence).includes(personal))
+  assert.ok(!JSON.stringify(evidence).includes('operator-art'))
 })

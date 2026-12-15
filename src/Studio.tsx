@@ -23,7 +23,7 @@ export function TokenGuide({ world }: { world: World }) {
             <small>
               {c.kind === 'creature'
                 ? c.power + '/' + c.health + (c.keyword ? ' · ' + c.keyword : '')
-                : 'Stored mana'}
+                : 'Stored Flux'}
             </small>
           </button>
         ))}
@@ -68,7 +68,7 @@ export function Routes({ world }: { world: World }) {
           : count +
             ' new paintings · ' +
             (all.length - count) +
-            ' library paintings. Your archive keeps this exact edition.'}
+            ' archive paintings. Your archive keeps this exact edition.'}
       </p>
     </details>
   )
@@ -88,18 +88,18 @@ export function BellHelp({ world }: { world: World }) {
       <h3>Keep or redraw</h3>
       <p>
         You start at 20 life. Redraw seven if you wish. When you keep, put one card on the bottom for each
-        redraw. The first player skips their first draw. An empty library loses on the next attempted
+        redraw. The first player skips their first draw. An empty deck loses on the next attempted
         draw.
       </p>
-      <h3>Mana and tokens</h3>
+      <h3>Flux and tokens</h3>
       <p>
         Play a land in either main phase, once per turn. Each colored symbol needs a matching land. Any
-        mana pays a numeral. {bankHelp(world)}
+        Flux pays a numeral. {bankHelp(world)}
       </p>
       <TokenGuide world={world} />
       <h3>Answer a play</h3>
       <p>
-        Choose a card to see legal plays. Choose a play to commit its costs and targets. Instants and
+        Choose a card to see legal plays. Choose a play to commit its costs and targets. Reactions and
         abilities can respond. Once both players pass, the top effect resolves first. When a creature with
         Bequeath dies, choose another surviving creature you control. It gets the printed number of +1/+1
         counters.
@@ -107,7 +107,7 @@ export function BellHelp({ world }: { world: World }) {
       <h3>Fight</h3>
       <p>
         Select attackers together, then confirm. Creatures need a turn to get ready unless they have
-        Haste. Tap to attack unless they have Vigilance. Each ready creature can block one attacker.
+        Haste. Exhaust to attack unless they have Vigilance. Each ready creature can block one attacker.
         Multiple blockers can gang up. Flying needs Flying or Reach to block. Trample sends excess
         through.
       </p>
