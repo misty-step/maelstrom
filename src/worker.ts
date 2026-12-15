@@ -24,6 +24,8 @@ interface Setup {
   worldId?: string
   remixIds?: string[]
   sourceTitle?: string
+  // A lobby may change hands without changing who selected its private source.
+  sourceOwner?: string
 }
 interface Table {
   room: Room
@@ -33,6 +35,17 @@ interface Table {
 const invalid = () => new RequestError(400, 'Check your request and try again.')
 const missing = () => new RequestError(404, 'No table found. Check your invite code.')
 const stale = () => new RequestError(409, 'The table changed. Check the latest cards and try again.')
+const heartbeatMs = 10_000
+const awayMs = 40_000
+// A cookie change in another tab must not silently move this tab to a friend's
+// seat. Existing clients without the optional seat header still use the cookie.
+function checkSeat(req: Request, userId: string) {
+  const expected = req.headers.get('X-WM-Seat')
+  if (expected !== null && expected !== userId) {
+    throw new RequestError(401, 'Your player changed in another tab. Reopen the table to continue.')
+  }
+  return expected !== null
+}
 const responseHeaders = { 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' }
 
 function json(data: unknown, status = 200, cookie?: string) {
@@ -109,17 +122,17 @@ async function featured(db: D1Database): Promise<World> {
   return row ? JSON.parse(row.data) : featuredWorld()
 }
 
-async function archived(db: D1Database, user: User, id: string): Promise<World> {
+async function archived(db: D1Database, userId: string, id: string): Promise<World> {
   if (id === FEATURED_ID) return featured(db)
   const row = await db
     .prepare('SELECT data FROM library l JOIN worlds w ON w.id=l.world_id WHERE l.user_id=? AND w.id=?')
-    .bind(user.id, id)
+    .bind(userId, id)
     .first<{ data: string }>()
   if (!row) throw new RequestError(404, 'That world is not in your archive.')
   return JSON.parse(row.data)
 }
 
-async function sources(db: D1Database, user: User, input: Body) {
+async function sources(db: D1Database, userId: string, input: Body) {
   const { worldId, remixIds } = input
   if (worldId != null && typeof worldId !== 'string') throw invalid()
   if (
@@ -134,7 +147,8 @@ async function sources(db: D1Database, user: User, input: Body) {
   const setup: Setup = {}
   if (worldId) setup.worldId = worldId
   else if (ids.length) setup.remixIds = ids
-  const parents = await Promise.all(ids.map((id) => archived(db, user, id)))
+  const parents = await Promise.all(ids.map((id) => archived(db, userId, id)))
+  if (parents.length) setup.sourceOwner = userId
   if (parents.length) setup.sourceTitle = parents.map((w) => w.name).join(' + ')
   return { setup, parents }
 }
@@ -184,12 +198,18 @@ function inviteCode() {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => alphabet[n % 32]).join('')
 }
 
-function tableResponse({ room, version, setup }: Table, user: User, cursor: string | null = null) {
+function tableResponse(
+  { room, version, setup }: Table,
+  user: User,
+  cursor: string | null = null,
+  online?: string[],
+) {
   const snapshot = {
     code: room.code,
     version,
     sourceTitle: setup.sourceTitle,
     redraft: !!setup.worldId,
+    ...(online && room.stage === 'lobby' && { online }),
     view: view(room, user.id),
   }
   const small = compact(snapshot, cursor)
@@ -219,44 +239,91 @@ async function loadTable(db: D1Database, code: string, userId?: string): Promise
   return restore(data)
 }
 
+// Updating presence must leave the room revision alone. That revision governs
+// simultaneous picks, host controls and the snapshot cache.
+async function heartbeat(db: D1Database, code: string, id: string, now: number) {
+  await db
+    .prepare(
+      `UPDATE seats SET last_seen=? WHERE code=? AND user_id=? AND last_seen<=?
+       AND EXISTS (SELECT 1 FROM rooms WHERE code=? AND phase='lobby')`,
+    )
+    .bind(now, code, id, now - heartbeatMs, code)
+    .run()
+}
+
 // Auth, membership and revision are checked together on every read. Never
 // read another seat's snapshot, even if the supplied revision happens to match.
 async function seated(env: Env, req: Request, code: string, since: number, body?: Body) {
   const key = await sessionKey(req)
+  const now = Date.now()
   const row =
     key &&
     (await env.DB.prepare(
       `
     SELECT a.id,a.name,a.password IS NULL AS guest,a.recovery_digest IS NOT NULL AS hasRecovery,r.version,r.setup,
-      CASE WHEN r.version != ? THEN r.state END AS state,w.data
+      CASE WHEN r.version != ? THEN r.state END AS state,w.data,seat.last_seen,
+      CASE WHEN r.phase='lobby' THEN (
+        SELECT json_group_array(m.user_id) FROM seats m
+        WHERE m.code=r.code AND (m.last_seen>=? OR m.user_id=s.user_id)
+      ) END AS online
     FROM sessions s JOIN accounts a ON s.user_id=a.id
     LEFT JOIN seats seat ON seat.user_id=s.user_id AND seat.code=?
     LEFT JOIN rooms r ON r.code=seat.code
     LEFT JOIN worlds w ON w.id=r.world_id AND r.version != ?
     WHERE s.digest=? AND s.expires>?`,
     )
-      .bind(since, code, since, key, Date.now())
-      .first<Stored & { id: string; name: string; guest: number; hasRecovery: number }>())
+      .bind(since, now - awayMs, code, since, key, now)
+      .first<
+        Stored & {
+          id: string
+          name: string
+          guest: number
+          hasRecovery: number
+          last_seen: number
+          online: string | null
+        }
+      >())
   if (!row) throw new RequestError(401, 'Sign in to continue.')
+  const presence = checkSeat(req, row.id)
   if (!row.version) throw missing()
-  if (!body && row.version === since) return json({ unchanged: true })
+  const connected: string[] = row.online ? JSON.parse(row.online) : []
+  if (row.online && row.last_seen <= now - heartbeatMs) await heartbeat(env.DB, code, row.id, now)
+  const online = presence && row.online ? connected : undefined
+  if (!body && row.version === since) return json({ unchanged: true, online })
   const user = { id: row.id, name: row.name, guest: !!row.guest, hasRecovery: !!row.hasRecovery }
   const table = restore(row)
   const cursor = req.headers.get(cursorHeader)
-  return body ? move(env, user, body, table, cursor) : tableResponse(table, user, cursor)
+  return body
+    ? move(env, user, body, table, cursor, connected, presence)
+    : tableResponse(table, user, cursor, online)
 }
 
 // Each D1 batch commits in order as one transaction. For an update, every
 // auxiliary write checks the exact same old revision as the final state write.
 // A lost race therefore cannot add a seat, leak a world or overwrite a move.
-async function persist(db: D1Database, table: Table, addUser: User | null, starting: boolean) {
+async function persist(
+  db: D1Database,
+  table: Table,
+  addUser: User | null,
+  starting: boolean,
+  removal?: { id: string; requireAway: boolean },
+) {
   const { room, setup, version } = table
   const { code, world, players, stage } = room
   const now = Date.now()
   const initial = version === 0
   const statements: D1PreparedStatement[] = []
-  const condition = initial ? '' : ' WHERE EXISTS (SELECT 1 FROM rooms WHERE code=? AND version=?)'
+  // A returning player's heartbeat can win without changing the room version.
+  // Check it again inside the transaction, both on membership and room state.
+  const check =
+    'code=? AND version=?' +
+    (removal?.requireAway
+      ? ' AND NOT EXISTS (SELECT 1 FROM seats WHERE code=? AND user_id=? AND last_seen>=?)'
+      : '')
+  const matches = 'EXISTS (SELECT 1 FROM rooms WHERE ' + check + ')'
+  const condition = initial ? '' : ' WHERE ' + matches
   const guard = initial ? [] : [code, version]
+  if (removal?.requireAway) guard.push(code, removal.id, now - awayMs)
   if (starting && world && (!setup.worldId || setup.worldId === FEATURED_ID)) {
     const insert = world.id === FEATURED_ID ? 'INSERT OR IGNORE' : 'INSERT'
     statements.push(
@@ -298,8 +365,15 @@ async function persist(db: D1Database, table: Table, addUser: User | null, start
   if (addUser) {
     statements.push(
       db
-        .prepare('INSERT INTO seats(code,user_id) SELECT ?,?' + condition)
-        .bind(code, addUser.id, ...guard),
+        .prepare('INSERT INTO seats(code,user_id,last_seen) SELECT ?,?,?' + condition)
+        .bind(code, addUser.id, now, ...guard),
+    )
+  }
+  if (removal) {
+    statements.push(
+      db
+        .prepare('DELETE FROM seats WHERE code=? AND user_id=? AND ' + matches)
+        .bind(code, removal.id, ...guard),
     )
   }
   if (starting && world) {
@@ -315,10 +389,10 @@ async function persist(db: D1Database, table: Table, addUser: User | null, start
     statements.push(
       db
         .prepare(
-          `UPDATE rooms SET updated=?,phase=?,title=?,players=?,world_id=?,state=?,version=version+1
-       WHERE code=? AND version=?`,
+          `UPDATE rooms SET updated=?,phase=?,title=?,players=?,world_id=?,state=?,setup=?,version=version+1
+       WHERE ` + check,
         )
-        .bind(...fields, ...guard),
+        .bind(...fields, JSON.stringify(setup), ...guard),
     )
   }
   const results = await db.batch(statements)
@@ -333,24 +407,59 @@ function idea(room: Room, user: User, value: unknown) {
   rules(() => act(room, user.id, { type: 'idea', idea: value }))
 }
 
-async function newTable(env: Env, user: User, body: Body) {
+function tablePlayer(user: User, nickname: unknown, room?: Room) {
+  let name = user.name
+  if (user.guest && nickname != null) {
+    if (typeof nickname !== 'string') throw invalid()
+    const value = nickname.normalize('NFC').trim().replace(/ +/g, ' ')
+    if (value) {
+      if (!/^[\p{L}\p{N}\p{M} ._’'-]{2,20}$/u.test(value) || !/[\p{L}\p{N}]/u.test(value)) {
+        throw new RequestError(
+          400,
+          'Use 2–20 letters, numbers, spaces, periods, underscores, dashes or apostrophes.',
+        )
+      }
+      name = value
+    }
+  }
+  const taken = new Set(room?.players.map((p) => p.name.toLowerCase()))
+  let label = name
+  for (let n = 2; taken.has(label.toLowerCase()); n++) label = name + ' (' + n + ')'
+  return { id: user.id, name: label }
+}
+
+async function newTable(env: Env, user: User, body: Body, presence: boolean) {
   if (body.solo != null && typeof body.solo !== 'boolean') throw invalid()
-  const { setup, parents } = await sources(env.DB, user, body)
-  const room = createRoom(inviteCode(), { id: user.id, name: user.name }, !!body.solo)
+  const { setup, parents } = await sources(env.DB, user.id, body)
+  const room = createRoom(inviteCode(), tablePlayer(user, body.nickname), !!body.solo)
   idea(room, user, body.idea)
   if (body.solo) await start(env, user, room, setup, parents)
   const table = { room, setup, version: 0 }
   await persist(env.DB, table, user, !!body.solo)
-  return tableResponse(table, user)
+  return tableResponse(table, user, null, presence ? [user.id] : undefined)
 }
 
-async function join(db: D1Database, user: User, body: Body, code: string) {
+async function join(db: D1Database, user: User, body: Body, code: string, presence: boolean) {
   for (let attempt = 0; attempt < 8; attempt++) {
     const table = await loadTable(db, code)
-    if (table.room.players.some((p) => p.id === user.id)) return tableResponse(table, user)
-    rules(() => joinRoom(table.room, { id: user.id, name: user.name }))
-    idea(table.room, user, body.idea)
-    if (await persist(db, table, user, false)) return tableResponse(table, user)
+    const seated = table.room.players.some((p) => p.id === user.id)
+    if (!seated) {
+      rules(() => joinRoom(table.room, tablePlayer(user, body.nickname, table.room)))
+      idea(table.room, user, body.idea)
+      if (!(await persist(db, table, user, false))) continue
+    }
+    if (table.room.stage === 'lobby') {
+      if (seated) await heartbeat(db, code, user.id, Date.now())
+      if (presence) {
+        const rows = await db
+          .prepare('SELECT user_id FROM seats WHERE code=? AND last_seen>=?')
+          .bind(code, Date.now() - awayMs)
+          .all<{ user_id: string }>()
+        const online = rows.results.map((r) => r.user_id)
+        return tableResponse(table, user, null, online)
+      }
+    }
+    return tableResponse(table, user)
   }
   throw stale()
 }
@@ -400,6 +509,14 @@ function parseAction(input: unknown): Action {
       )
         return action
       break
+    case 'transfer':
+    case 'dismiss':
+    case 'removeBot':
+      if (typeof action.id === 'string') return action
+      break
+    case 'leave':
+    case 'claim':
+    case 'handoff':
     case 'bot':
     case 'start':
     case 'pass':
@@ -409,10 +526,20 @@ function parseAction(input: unknown): Action {
   throw invalid()
 }
 
-async function move(env: Env, user: User, body: Body, initial: Table, cursor: string | null) {
+async function move(
+  env: Env,
+  user: User,
+  body: Body,
+  initial: Table,
+  cursor: string | null,
+  connected: string[],
+  presence: boolean,
+) {
   const action = parseAction(body.action)
   // Seats advance their sequence on each duel change, independently of parallel matches.
-  const rebase = !['bot', 'start'].includes(action.type)
+  const rebase = ['idea', 'pick', 'deck', 'pass', 'attack', 'block', 'cast', 'concede'].includes(
+    action.type,
+  )
   if (!Number.isSafeInteger(body.version) || (body.version as number) < 1) throw invalid()
   for (let attempt = 0; attempt < 8; attempt++) {
     const table = attempt === 0 ? initial : await loadTable(env.DB, initial.room.code, user.id)
@@ -425,14 +552,30 @@ async function move(env: Env, user: User, body: Body, initial: Table, cursor: st
     ) {
       throw stale()
     }
+    const priorHost = room.host
+    const removal =
+      action.type === 'leave'
+        ? { id: user.id, requireAway: false }
+        : action.type === 'claim' || action.type === 'dismiss'
+          ? { id: action.type === 'claim' ? priorHost : action.id, requireAway: true }
+          : undefined
     if (action.type === 'start') {
-      const { parents } = await sources(env.DB, user, { ...table.setup })
+      const { parents } = await sources(env.DB, table.setup.sourceOwner ?? user.id, { ...table.setup })
       await start(env, user, room, table.setup, parents)
     } else {
-      rules(() => act(room, user.id, action))
+      const away = removal?.requireAway && !connected.includes(removal.id)
+      rules(() =>
+        act(room, user.id, action, undefined, {
+          hostAway: !!away && action.type === 'claim',
+          awayId: away ? removal?.id : undefined,
+        }),
+      )
+      if (room.host !== priorHost && table.setup.sourceTitle) table.setup.sourceOwner ??= priorHost
     }
-    if (await persist(env.DB, table, null, action.type === 'start'))
-      return tableResponse(table, user, cursor)
+    if (await persist(env.DB, table, null, action.type === 'start', removal)) {
+      if (action.type === 'leave') return json({ left: true })
+      return tableResponse(table, user, cursor, presence ? connected : undefined)
+    }
     if (!rebase || body.seq == null) break
   }
   throw stale()
@@ -472,17 +615,17 @@ async function handle(req: Request, env: Env) {
   if (!user) throw new RequestError(401, 'Sign in to continue.')
   if (post && route === 'recovery-code') return json(await recoveryCode(db, req, body, user))
   if (!post && route.startsWith('worlds/')) {
-    return json({ world: await archived(db, user, route.slice(7)) })
+    return json({ world: await archived(db, user.id, route.slice(7)) })
   }
   if (post && route === 'rooms') {
     await throttle(db, req, 'create', 40)
-    return newTable(env, user, body)
+    return newTable(env, user, body, checkSeat(req, user.id))
   }
   if (!match) throw missing()
   const code = match[1].toUpperCase()
   if (match[2] && post) {
     await throttle(db, req, 'join', 60)
-    return join(db, user, body, code)
+    return join(db, user, body, code, checkSeat(req, user.id))
   }
   throw missing()
 }

@@ -33,6 +33,141 @@ test('Wild Magic API with an isolated Workers runtime and real local D1 migratio
   } = await server.listen()
   await server.getWorker().applyD1Migrations('DB')
 
+  const { DB } = await server.getWorker<{ DB: D1Database }>().getEnv()
+  // Move only this test seat's stored heartbeat into the past. The Worker
+  // still authenticates, applies the real clock and commits the move in D1.
+  const away = (code: string, userId: string) =>
+    DB.prepare('UPDATE seats SET last_seen=0 WHERE code=? AND user_id=?').bind(code, userId).run()
+
+  type Lobby = Game & { online: string[] }
+  async function seated<T = Lobby>(
+    client: Client,
+    id: string,
+    path: string,
+    input?: unknown,
+    status = 200,
+  ) {
+    const result = await fetch(origin + '/api/' + path, {
+      method: input === undefined ? 'GET' : 'POST',
+      headers: { origin, cookie: client.cookie, 'Content-Type': 'application/json', 'X-WM-Seat': id },
+      body: input === undefined ? undefined : JSON.stringify(input),
+    })
+    const data = (await result.json()) as T
+    assert.equal(result.status, status, path + ' HTTP ' + result.status)
+    return data
+  }
+
+  await t.test(
+    'An expected seat survives reloads and rejects another tab’s identity even at the same revision',
+    async () => {
+      const a = new Client(origin),
+        b = new Client(origin)
+      const alice = (await a.call('guest', {})).user!
+      const bob = (await b.call('guest', {})).user!
+      await a.call('rooms', { nickname: '<forbidden>' }, 400)
+      await seated(a, bob.id, 'rooms', {}, 401)
+      const first = await seated(a, alice.id, 'rooms', { nickname: '  Áster  ' })
+      const path = 'rooms/' + first.code
+      assert.deepEqual(first.online, [alice.id])
+      assert.equal(first.view.players[0].name, 'Áster')
+      await seated(b, alice.id, path + '/join', {}, 401)
+      const second = await seated(b, bob.id, path + '/join', { nickname: 'áster' })
+      assert.deepEqual(second.online.sort(), [alice.id, bob.id].sort())
+      assert.equal(second.view.players[1].name, 'áster (2)')
+      assert.equal((await a.call('me')).user!.name, alice.name)
+      assert.deepEqual((await a.table(first.code)).view.players, second.view.players)
+      const poll = path + '?since=' + second.version
+      await seated(a, bob.id, path, undefined, 401)
+      await seated(a, bob.id, poll, undefined, 401)
+      await seated(a, bob.id, path, { action: { type: 'bot' }, version: second.version }, 401)
+      assert.deepEqual(await a.call(poll), { unchanged: true })
+      const original = await a.table(first.code)
+      await a.act(original, { type: 'dismiss', id: bob.id }, 400)
+      await b.act(second, { type: 'claim' }, 400)
+      await away(first.code, alice.id)
+      assert.deepEqual(await seated(b, bob.id, poll), { unchanged: true, online: [bob.id] })
+      // An old tab can reconnect without incrementing the gameplay revision.
+      const returned = await seated<{ unchanged: boolean; online: string[] }>(a, alice.id, poll)
+      assert.equal(returned.unchanged, true)
+      assert.deepEqual(returned.online.sort(), [alice.id, bob.id].sort())
+      await b.act(second, { type: 'claim' }, 400)
+      await away(first.code, bob.id)
+      const dismissed = await a.act(original, { type: 'dismiss', id: bob.id })
+      assert.equal(dismissed.view.players.length, 1)
+      await b.call(path, undefined, 404)
+      assert.equal((await b.call('me')).rooms.length, 0)
+      await b.call(path + '/join', {})
+      await a.act(dismissed, { type: 'leave' }, 409)
+      const now = await a.table(first.code)
+      const bot = await a.act(now, { type: 'bot' })
+      const removed = await a.act(bot, { type: 'removeBot', id: bot.view.players[2].id })
+      assert.equal(removed.view.players.length, 2)
+      const transfer = await a.act(removed, { type: 'transfer', id: bob.id })
+      assert.equal(transfer.view.host, bob.id)
+      assert.deepEqual(await b.act(await b.table(first.code), { type: 'leave' }), { left: true })
+      await b.call(path, undefined, 404)
+      assert.equal((await a.table(first.code)).view.host, alice.id)
+    },
+  )
+
+  await t.test(
+    'Only one claim wins, preserving private redrafts, and an explicit bot handoff can finish a pack',
+    async () => {
+      const a = new Client(origin),
+        b = new Client(origin),
+        c = new Client(origin)
+      const alice = (await a.call('guest', {})).user!
+      await b.call('guest', {})
+      await c.call('guest', {})
+      const source = (await a.call<Game>('rooms', { solo: true, idea: 'A parliament of moths' })).view
+        .world!
+      const lobby = await a.call<Game>('rooms', { worldId: source.id })
+      const { code } = lobby
+      const path = 'rooms/' + code
+      await Promise.all([b, c].map((p) => p.call(path + '/join', {})))
+      const snapshots = await Promise.all([b.table(code), c.table(code)])
+      await b.call('worlds/' + source.id, undefined, 404)
+      await away(code, alice.id)
+      await a.table((await a.call<Game>('rooms', {})).code)
+      const statuses = await Promise.all(
+        [b, c].map(async (p, i) => {
+          const res = await fetch(origin + '/api/' + path, {
+            method: 'POST',
+            headers: { origin, cookie: p.cookie, 'content-type': 'application/json' },
+            body: JSON.stringify({
+              version: snapshots[i].version,
+              seq: snapshots[i].view.seq,
+              action: { type: 'claim' },
+            }),
+          })
+          await res.text()
+          return res.status
+        }),
+      )
+      assert.deepEqual([...statuses].sort(), [200, 409])
+      const [host, friend] = statuses[0] === 200 ? [b, c] : [c, b]
+      await a.call(path, undefined, 404)
+      const claimed = await host.table(code)
+      assert.equal(claimed.view.host, claimed.view.me)
+      assert.equal(claimed.view.players.length, 2)
+      assert.equal(claimed.view.world, null)
+      assert.ok(!('sourceOwner' in claimed))
+      const start = await host.act(claimed, { type: 'start' })
+      assert.deepEqual(start.view.world, source)
+      const peer = await friend.table(code)
+      await host.act(start, { type: 'pick', index: 0 })
+      await friend.act(peer, { type: 'handoff' }, 409)
+      const bot = await friend.act(await friend.table(code), { type: 'handoff' })
+      assert.equal(bot.view.pick, 2)
+      assert.equal(bot.view.players.find((p) => p.id === peer.view.me)?.bot, true)
+      assert.deepEqual(await friend.table(code), bot)
+      await friend.act(bot, { type: 'pick', index: 0 }, 400)
+      const human = await host.table(code)
+      assert.equal(human.view.pack.length, 14)
+      assert.ok(human.view.pack.every((card) => peer.view.pack.some((p) => p.id === card.id)))
+    },
+  )
+
   await t.test(
     'Guest upgrade retains the archive and rotates the session. Logout revokes it.',
     async () => {
