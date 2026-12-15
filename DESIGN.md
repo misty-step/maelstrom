@@ -44,3 +44,7 @@ Give the operator a private working desk at /admin. Put a searchable illustrated
 
 ### Game Master evidence
 Use the existing private generation timeline to show the model, creative decisions, playtest and revision evidence. Preserve a clear distinction between model work, engine checks and fallback editions. Give waiting tables a truthful account of progress.
+
+## Hosting
+
+Put a masked key form, provider allowance and private per-set costs in the account menu. At the moment of generation let the host choose between a local draft and a clearly priced provider commission. Keep setup and cost details out of guests’ views.
