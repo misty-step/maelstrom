@@ -3,6 +3,12 @@ import { SCHOOLS, type School, type Card, type World } from './world'
 export type CardType = 'Creature' | 'Instant' | 'Sorcery' | 'Artifact' | 'Enchantment' | 'Land'
 export function cardType(c: Card): CardType {
   if (c.kind === 'creature') return 'Creature'
+  if (c.bell) {
+    if (c.subtype === 'Basic land') return 'Land'
+    if (c.subtype?.includes('Artifact')) return 'Artifact'
+    if (c.subtype === 'Enchantment') return 'Enchantment'
+    return c.subtype === 'Sorcery' ? 'Sorcery' : 'Instant'
+  }
   if (c.art === 23) return 'Land'
   if (c.art === 19) return 'Artifact'
   if (c.art === 20) return 'Enchantment'
@@ -15,9 +21,11 @@ export function hasUndertow(c: Card) {
 }
 
 export function legendary(c: Card) {
+  if (c.bell) return !!c.subtype?.startsWith('Legendary')
   return c.rarity === 'mythic' || c.art === 22
 }
 export function pips(c: Card) {
+  if (c.symbols) return c.symbols.length
   if (c.art === 23) return 0
   return Math.min(
     c.cost,
@@ -46,19 +54,28 @@ export function landCard(school: School, seed: number): Card {
   }
 }
 // A single school's minimum support, shared with the deck builder's warning.
-export function minimumSources(cards: Card[]) {
+export function symbolsOf(c: Card, school: School) {
+  return c.symbols?.filter((s) => s === school).length ?? (c.school === school ? pips(c) : 0)
+}
+export function basic(world: World, school: School) {
+  return (
+    world.extras?.find((c) => c.school === school && cardType(c) === 'Land') ??
+    landCard(school, world.seed)
+  )
+}
+export function minimumSources(cards: Card[], school?: School) {
   if (!cards.length) return 0
-  if (cards.some((c) => pips(c) === 2)) return 6
+  if (cards.some((c) => (school ? symbolsOf(c, school) : pips(c)) >= 2)) return 6
   return cards.some((c) => c.cost <= 2) ? 4 : 3
 }
 
 export function autoLands(cards: Card[]): School[] {
-  const groups = SCHOOLS.map((s) => cards.filter((c) => c.school === s))
-  const weights = groups.map((group) =>
-    group.reduce((sum, c) => sum + pips(c) * (c.cost <= 2 ? 1.25 : 1), 0),
+  const groups = SCHOOLS.map((s) => cards.filter((c) => symbolsOf(c, s) > 0))
+  const weights = groups.map((group, i) =>
+    group.reduce((sum, c) => sum + symbolsOf(c, SCHOOLS[i]) * (c.cost <= 2 ? 1.25 : 1), 0),
   )
-  const floors = groups.map(minimumSources)
-  const counts = groups.map((group) => Math.max(0, ...group.map(pips)))
+  const floors = groups.map((group, i) => minimumSources(group, SCHOOLS[i]))
+  const counts = groups.map((group, i) => Math.max(0, ...group.map((c) => symbolsOf(c, SCHOOLS[i]))))
   while (counts.reduce((a, b) => a + b, 0) < 17) {
     // Cover the printed costs first. Spread shortages fairly if a manual
     // deck needs more than 17 sources, then allocate spare lands by demand.
@@ -104,6 +121,7 @@ export function showcase(world: World): Card[] {
     const picks = world.design.preview.flatMap((id) => world.cards.filter((c) => c.id === id))
     if (picks.length === 3) return picks
   }
+  if (world.bell) return [world.cards[8], world.cards[21], world.cards[47]]
   const rank = (a: Card, b: Card) => a.school.localeCompare(b.school) || a.art - b.art
   const choices = [...world.cards].sort(rank)
   const find = (art: number, school: School) => choices.find((c) => c.art === art && c.school === school)

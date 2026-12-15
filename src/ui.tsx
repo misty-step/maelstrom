@@ -76,11 +76,13 @@ export function Ornament() {
   )
 }
 export function coverArt(seed: number) {
+  if (seed === 130013) return '/art/bell/night.webp'
   if (seed === featuredSeed) return '/art/observatory.webp'
   const school = SCHOOLS[(seed >>> 6) % SCHOOLS.length].toLowerCase()
   return '/art/' + school + ((seed >>> 14) % 4) + '-23.webp'
 }
 export function artPath(card: Card) {
+  if (card.sheet) return '/api/paintings/' + card.sheet.id
   return '/art/' + printId(card) + '.webp'
 }
 export function thumbnail(card: Card) {
@@ -89,6 +91,22 @@ export function thumbnail(card: Card) {
 }
 
 export const Art = memo(function Art({ card, full = false }: { card: Card; full?: boolean }) {
+  if (card.sheet) {
+    const { tile } = card.sheet
+    // Show the inner square of one of 24 panels. A small inset hides gutters.
+    const x = tile % 6,
+      y = Math.floor(tile / 6)
+    return (
+      <span className="art atlas">
+        <span
+          style={{
+            backgroundImage: 'url(' + artPath(card) + ')',
+            backgroundPosition: x * 20 + '% ' + (y * 100) / 3 + '%',
+          }}
+        />
+      </span>
+    )
+  }
   return (
     <span
       className="art"
@@ -115,6 +133,8 @@ export const Art = memo(function Art({ card, full = false }: { card: Card; full?
   )
 })
 function typeLabel(c: Card, modern: boolean) {
+  if (c.bell && c.kind === 'creature' && c.subtype)
+    return c.subtype.startsWith('Legendary') ? c.subtype : 'Creature · ' + c.subtype
   return modern ? (legendary(c) ? 'Legendary ' : '') + cardType(c) : c.kind
 }
 function CardNotes({ card, modern, world }: { card: Card; modern: boolean; world?: World | null }) {
@@ -127,6 +147,17 @@ function CardNotes({ card, modern, world }: { card: Card; modern: boolean; world
         {typeLabel(card, modern)} · {modern ? costLabel(card) : card.cost + ' mana'}
       </span>
       {rules && <span className="codex-text">{rules}</span>}
+      {card.bell && /bottle|crack|hour/i.test(card.text) && (
+        <span className="timing">
+          Bottle creates Hours. Break all at your next first main for one generic mana each. Crack spends
+          one instead, once per ability each turn.
+        </span>
+      )}
+      {card.bell && /bequeath/i.test(card.text) && (
+        <span className="timing">
+          When this dies, put that many +1/+1 counters on another target creature you control.
+        </span>
+      )}
       {card.signature && world?.mechanic && (
         <span className="timing">
           <b>{world.ruleName}.</b> {world.ruleText}
@@ -134,9 +165,11 @@ function CardNotes({ card, modern, world }: { card: Card; modern: boolean; world
       )}
       {type === 'Instant' && (
         <span className="timing">
-          {responses
-            ? 'Cast in your main phase, in response to a spell, before you block or after blocks are locked.'
-            : 'Cast during your main phase or before you block.'}
+          {card.bell
+            ? 'Cast whenever you have priority, including on your opponent’s turn.'
+            : responses
+              ? 'Cast in your main phase, in response to a spell, before you block or after blocks are locked.'
+              : 'Cast during your main phase or before you block.'}
         </span>
       )}
       {type === 'Sorcery' && <span className="timing">Cast during your main phase.</span>}
@@ -222,7 +255,7 @@ export const CardFace = memo(function CardFace({
   return (
     <span
       ref={preview}
-      className={'card-face ' + c.rarity + (isLegend ? ' gilded' : '')}
+      className={'card-face ' + (c.bell ? 'authored ' : '') + c.rarity + (isLegend ? ' gilded' : '')}
       style={{ '--school': hues[c.school] } as CSSProperties}
     >
       <span className="portrait">
@@ -236,7 +269,7 @@ export const CardFace = memo(function CardFace({
         {modern &&
           Array.from({ length: isLand ? 1 : pips(c) }, (_, i) => (
             <i key={i}>
-              <SchoolIcon school={c.school} />
+              <SchoolIcon school={c.symbols?.[i] ?? c.school} />
             </i>
           ))}
       </span>
@@ -384,8 +417,9 @@ export function Rule({ world }: { world: World }) {
         </p>
       </div>
     )
-  const rule =
-    modern && world.rule === 'tide'
+  const rule = world.bell
+    ? world.ruleText
+    : modern && world.rule === 'tide'
       ? 'Draw an extra card when you play your third or sixth land.'
       : modern && world.rule === 'echo'
         ? 'When you play a second nonland card of a school in one turn, draw a card. Once per school.'

@@ -32,6 +32,7 @@ type LobbyProps = {
   v: View
   act: (a: Action) => void
   busy: boolean
+  studio?: boolean
   sourceTitle?: string
   redraft?: boolean
   online?: string[]
@@ -153,7 +154,7 @@ function Invitation({ code }: { code: string }) {
   )
 }
 
-export function Lobby({ v, act, busy, sourceTitle, redraft, online }: LobbyProps) {
+export function Lobby({ v, act, busy, studio, sourceTitle, redraft, online }: LobbyProps) {
   const mine = v.players.find((p) => p.id === v.me)!
   const [idea, setIdea] = useState(mine.idea)
   const [confirm, ask] = useState<{
@@ -282,7 +283,11 @@ export function Lobby({ v, act, busy, sourceTitle, redraft, online }: LobbyProps
                   Save
                 </button>
               </div>
-              <small>Everyone sees your idea. AI may help design the set.</small>
+              <small>
+                {studio
+                  ? 'Save your idea before the host starts. The game master uses the table’s ideas to design and illustrate 120 cards.'
+                  : 'Everyone sees your idea. AI may help design the set.'}
+              </small>
             </form>
           )}
           <div className="party-moves">

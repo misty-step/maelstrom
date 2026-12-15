@@ -24,6 +24,12 @@ export function keywordText(k: Keyword) {
 
 export function costLabel(c: Card) {
   if (cardType(c) === 'Land') return 'Land · free'
+  if (c.symbols)
+    return (
+      [...c.symbols, ...(c.cost > c.symbols.length ? [c.cost - c.symbols.length + ' any'] : [])].join(
+        ' + ',
+      ) || 'Token'
+    )
   const colored = pips(c)
   return colored + ' ' + c.school + (c.cost > colored ? ' + ' + (c.cost - colored) + ' any' : '')
 }
@@ -45,6 +51,7 @@ function shortEffect(c: Card) {
 }
 
 export function printed(c: Card, modern = true, responses = true): string {
+  if (c.bell) return c.text
   if (c.kind === 'creature') {
     const ability = c.keyword ? keywordName(c.keyword) : ''
     if (modern && c.signature && c.signatureName)
@@ -86,6 +93,7 @@ function spellRules(c: Card) {
 }
 
 export function cardRules(c: Card, modern = true, responses = true): string {
+  if (c.bell) return c.text
   const ability = c.keyword ? keywordName(c.keyword) + ' · ' + keywordText(c.keyword) : ''
   const base = c.kind === 'creature' ? ability : modern ? spellRules(c) : c.text
   const option =

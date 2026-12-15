@@ -98,7 +98,7 @@ export function browse(index: Entry[], search: string, filters: Filters, page: n
   const words = search.toLowerCase().trim().split(/\s+/).filter(Boolean)
   const matches = index.filter(
     ({ card, kind, name, text, tags, number }) =>
-      (!filters.school || card.school === filters.school) &&
+      (!filters.school || card.school === filters.school || card.symbols?.includes(filters.school)) &&
       (!filters.kind || (filters.kind === 'signature' ? !!card.signature : kind === filters.kind)) &&
       (!filters.rarity || card.rarity === filters.rarity) &&
       words.every((word) => {

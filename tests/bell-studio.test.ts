@@ -1,0 +1,145 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createTestHarness } from 'wrangler'
+import { Client } from './api-driver'
+import type { Game } from '../src/snapshot'
+import { compact, cursor, expand } from '../src/snapshot'
+import { bellWorld } from '../src/bellSet'
+import { autoLands, cardType, symbolsOf } from '../src/edition'
+import { advanceWork, book, painting, type StudioEnv, type Work } from '../src/commission'
+import { sheetCards } from '../src/gamemaster'
+import lines from '../src/bellSheets.json'
+
+test('All printed entries come from the six original design sheets with correct school costs', () => {
+  const expected = ['ember', 'tide', 'bloom', 'dusk', 'dawn', 'tokens'].flatMap((s) =>
+    readFileSync('design/thirteenth-bell/' + s + '.txt', 'utf8')
+      .trim()
+      .split(/\r?\n/),
+  )
+  assert.deepEqual(lines, expected)
+  const w = bellWorld()
+  assert.equal(w.cards.length, 120)
+  assert.equal(w.extras?.length, 8)
+  for (const c of [...w.cards, ...w.extras!]) {
+    const [, mana, , stats, text] = lines[c.bell! - 1].split('|')
+    assert.equal(c.text, text)
+    assert.equal(c.kind === 'creature', stats !== '-')
+    assert.equal(c.symbols?.length, mana.replace(/\d/g, '').length)
+    assert.ok(
+      readFileSync('design/thirteenth-bell/art/' + String(c.bell).padStart(3, '0') + '.webp').length >
+        500,
+    )
+  }
+  assert.equal(w.extras?.filter((c) => cardType(c) === 'Land').length, 5)
+  const sign = w.cards.find((c) => c.bell === 23)!
+  assert.equal(symbolsOf(sign, 'Ember'), 1)
+  assert.equal(symbolsOf(sign, 'Tide'), 1)
+  assert.equal(new Set(autoLands([sign])).size, 2)
+})
+
+test('A frozen brief survives racing players. Studio reservations and six sheets are durable and bounded', async (t) => {
+  const harness = createTestHarness({
+    workers: [
+      {
+        config: {
+          name: 'studio-test',
+          main: 'src/worker.ts',
+          compatibility_date: '2026-10-05',
+          d1_databases: [
+            {
+              binding: 'DB',
+              database_name: 'studio-test',
+              database_id: '00000000-0000-4000-9000-000000000000',
+              migrations_dir: 'migrations',
+            },
+          ],
+        },
+      },
+    ],
+  })
+  t.after(() => harness.close())
+  const {
+    url: { origin },
+  } = await harness.listen()
+  await harness.getWorker().applyD1Migrations('DB')
+  const { DB } = await harness.getWorker<{ DB: D1Database }>().getEnv()
+  const [a, b, outsider] = [new Client(origin), new Client(origin), new Client(origin)]
+  await Promise.all([a, b, outsider].map((c) => c.call('guest', {})))
+  const { code } = await a.call<Game>('rooms', { studio: true, idea: 'Singing clocks' })
+  const path = 'rooms/' + code
+  await b.call(path + '/join', { idea: 'Sky bridges' })
+  await a.act(await a.table(code), { type: 'start' })
+  assert.equal((await b.call<Game>(path)).making?.step, 0)
+  await b.act(await b.table(code), { type: 'idea', idea: 'Late change' }, 409)
+  await outsider.call(path + '/join', {}, 409)
+  await outsider.call(path, { forge: true }, 404)
+  await Promise.all([a, b].map((c) => c.call(path, { forge: true })))
+  const first = await a.table(code),
+    other = await b.table(code)
+  assert.equal(first.view.stage, 'draft')
+  assert.deepEqual(first.view.world, other.view.world)
+  assert.equal(first.view.world?.ideas.length, 2)
+  assert.equal(await DB.prepare('SELECT COUNT(*) n FROM worlds').first('n'), 1)
+  assert.equal(await DB.prepare('SELECT COUNT(*) n FROM library').first('n'), 2)
+  const codes = [code]
+  for (let i = 0; i < 10; i++) codes.push((await a.call<Game>('rooms', {})).code)
+  assert.ok(await book(DB, code))
+  const seats = await Promise.all(codes.map((c) => book(DB, c)))
+  assert.equal(seats.filter(Boolean).length, 10)
+  assert.equal(
+    await DB.prepare('SELECT SUM(reserved_cents) FROM commissions').first('SUM(reserved_cents)'),
+    720,
+  )
+  let calls = 0
+  const image = readFileSync('design/thirteenth-bell/art/001.webp')
+  const work: Work = { step: 1, proof: first.view.world!, painting: true }
+  const env: StudioEnv = {
+    DB,
+    BELL_STUDIO_KEY: 'local-only',
+    IMAGES: {
+      info: async () => ({ width: 3072, height: 2048 }),
+      input: () => ({
+        transform: () => ({ output: async () => ({ response: () => new Response(image) }) }),
+      }),
+    } as unknown as ImagesBinding,
+  }
+  const real = globalThis.fetch
+  t.after(() => {
+    globalThis.fetch = real
+  })
+  globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+    if (String(url) !== 'https://openrouter.ai/api/v1/chat/completions') return real(url, init)
+    calls++
+    if (calls === 4) return new Response('unavailable', { status: 503 })
+    return Response.json({
+      choices: [
+        {
+          message: {
+            images: [{ image_url: { url: 'data:image/webp;base64,' + image.toString('base64') } }],
+          },
+        },
+      ],
+    })
+  }) as typeof fetch
+  let final
+  for (let i = 0; i < 6; i++) {
+    const retry = structuredClone(work)
+    final = await advanceWork(env, code, work, [])
+    await advanceWork(env, code, retry, [])
+    assert.equal(calls, i + 1)
+  }
+  assert.ok(final)
+  assert.equal(final.cards.filter((c) => c.sheet).length, 96)
+  assert.equal(sheetCards(final, 3).filter((c) => c.sheet).length, 0)
+  assert.ok(final.extras?.every((c) => c.sheet))
+  assert.equal(new Set(final.cards.filter((c) => c.sheet).map((c) => JSON.stringify(c.sheet))).size, 96)
+  const art = await painting(DB, final.cards[0].sheet!.id)
+  assert.ok(Buffer.from(await art.arrayBuffer()).equals(image))
+  const data = {
+    ...first,
+    view: { ...first.view, world: final, pack: [final.extras![0], final.cards[5]] },
+  }
+  const raw = compact(data, cursor(data))
+  assert.deepEqual(expand(raw!, data).view.pack, data.view.pack)
+})

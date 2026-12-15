@@ -1,5 +1,6 @@
 import type { Card, School, World } from './world'
-import { autoLands, landCard } from './edition'
+import { beginBell, fightBell, bellView, stepBellBot, type BellDuel, type BellView } from './bell/index'
+import { autoLands, basic } from './edition'
 import type { CombatAction, BattleView, Duel } from './duel'
 export {
   responding,
@@ -26,6 +27,7 @@ export type Action =
   | { type: 'start' }
   | { type: 'pick'; index: number }
   | { type: 'deck'; indices: number[]; lands?: School[] }
+  | { type: 'bell'; index: number }
   | CombatAction
 export type Stage = 'lobby' | 'draft' | 'build' | 'battle' | 'complete'
 interface Seat extends Player {
@@ -59,6 +61,7 @@ export interface Room {
   pick: number
   bracket: Match[]
   champion: string | null
+  bellDuels?: BellDuel[]
   duels: Duel[]
   random: number
 }
@@ -79,6 +82,7 @@ export interface View {
   pick: number
   bracket: Match[]
   champion: string | null
+  bell?: BellView
   battle: BattleView | null
   previousBattle?: BattleView
 }
@@ -231,10 +235,7 @@ function draftOne(p: Seat, index: number) {
 
 function botPick(room: Room, p: Seat) {
   const { rule, mechanic } = room.world!
-  draftOne(
-    p,
-    draftChoice(cardsOf(room, p.pack), cardsOf(room, p.pool), rule, room.edition, mechanic),
-  )
+  draftOne(p, draftChoice(cardsOf(room, p.pack), cardsOf(room, p.pool), rule, room.edition, mechanic))
 }
 
 function suggestedDeck(room: Room, pool: Card[]) {
@@ -291,22 +292,25 @@ function submit(room: Room, p: Seat, indices: number[], lands?: School[]) {
   }
 }
 
+export function duelsOf(room: Room): (Duel | BellDuel)[] {
+  return room.bellDuels ?? room.duels
+}
 function latest(room: Room, id: string) {
-  return room.duels.findLast((duel) => duel.sides.some((side) => side.id === id))
+  return duelsOf(room).findLast((duel) => duel.sides.some((side) => side.id === id))
 }
 
-function nextRound(room: Room, remaining: Seat[]) {
-  const entrant = (p: Seat) => {
-    const deck = cardsOf(
-      room,
-      p.deck!.map((i) => p.pool[i]),
-    )
-    if (room.edition === 2) {
-      const mana = p.lands ?? autoLands(deck)
-      for (const school of mana) deck.push(landCard(school, room.world!.seed))
-    }
-    return { id: p.id, name: p.name, deck: shuffle(room, deck) }
+function entrant(room: Room, p: Seat) {
+  const deck = cardsOf(
+    room,
+    p.deck!.map((i) => p.pool[i]),
+  )
+  if (room.edition === 2) {
+    const mana = p.lands ?? autoLands(deck)
+    for (const school of mana) deck.push(basic(room.world!, school))
   }
+  return { id: p.id, name: p.name, deck: shuffle(room, deck) }
+}
+function nextRound(room: Room, remaining: Seat[]) {
   room.round++
   // Rebase only moves from independent matches. Starting a new round
   // invalidates even an old concession made by someone who had a bye.
@@ -318,17 +322,20 @@ function nextRound(room: Room, remaining: Seat[]) {
     room.bracket.push({ round: room.round, a: a.id, b: b?.id ?? null, winner: b ? null : a.id })
     if (b) {
       const [first, second] = random(room) < 0.5 ? [a, b] : [b, a]
-      room.duels.push(
-        beginDuel(
-          entrant(first),
-          entrant(second),
-          room.world!.rule,
-          room.edition,
-          room.postcombat,
-          room.responses,
-          room.world!.mechanic,
-        ),
-      )
+      if (room.world!.bell) {
+        ;(room.bellDuels ??= []).push(beginBell(entrant(room, first), entrant(room, second), room.world!))
+      } else
+        room.duels.push(
+          beginDuel(
+            entrant(room, first),
+            entrant(room, second),
+            room.world!.rule,
+            room.edition,
+            room.postcombat,
+            room.responses,
+            room.world!.mechanic,
+          ),
+        )
     }
   }
   for (const match of room.bracket.filter((m) => m.round === room.round && !m.winner))
@@ -336,25 +343,43 @@ function nextRound(room: Room, remaining: Seat[]) {
   advanceBracket(room)
 }
 
-function runBots(room: Room, duel: Duel) {
+function runBots(room: Room, duel: Duel | BellDuel) {
+  if (room.world!.bell) {
+    const game = duel as BellDuel
+    let remaining = 4000
+    while (!game.winner && player(room, game.priority).bot) {
+      if (--remaining === 0) throw Error('Duel exceeded its action limit.')
+      stepBellBot(game, room.world!)
+    }
+    return
+  }
+  duel = duel as Duel
   // A bot-only match terminates even on a stalled battlefield through fatigue.
   while (!duel.winner && player(room, duel.priority).bot) {
     fight(duel, duel.priority, botMove(duelView(duel, duel.priority)))
   }
 }
 
-function advanceDuel(room: Room, duel: Duel, actor: Seat) {
+function advanceDuel(room: Room, duel: Duel | BellDuel, actor: Seat) {
   const opposing = duel.sides.find((side) => side.id !== actor.id)!
   player(room, opposing.id).seq++
   runBots(room, duel)
   advanceBracket(room)
 }
 
-function advanceBracket(room: Room) {
+function advanceBracket(room: Room): void {
   const matches = room.bracket.filter((m) => m.round === room.round)
   for (const match of matches) {
     if (match.winner) continue
     const duel = latest(room, match.a)!
+    if (duel.winner === 'draw' && room.bellDuels) {
+      // A double knockout replays this pairing with new hands and a swapped start.
+      const [a, b] = duel.sides.map((s) => player(room, s.id))
+      const replay = beginBell(entrant(room, b), entrant(room, a), room.world!)
+      room.bellDuels[room.bellDuels.indexOf(duel as BellDuel)] = replay
+      runBots(room, replay)
+      return advanceBracket(room)
+    }
     if (duel.winner) {
       match.winner = duel.winner
       player(room, match.a === duel.winner ? match.b! : match.a).eliminated = true
@@ -461,7 +486,8 @@ export function act(
     submit(room, p, action.indices, action.lands)
   else if (
     room.stage === 'battle' &&
-    (action.type === 'cast' ||
+    (action.type === 'bell' ||
+      action.type === 'cast' ||
       action.type === 'pass' ||
       action.type === 'attack' ||
       action.type === 'block' ||
@@ -469,7 +495,13 @@ export function act(
   ) {
     const duel = latest(room, p.id)
     if (!duel || duel.winner) throw Error('There is no active duel for you.')
-    fight(duel, p.id, action)
+    if (room.world?.bell) {
+      if (action.type !== 'bell' && action.type !== 'concede') throw Error('Choose a listed action.')
+      fightBell(duel as BellDuel, p.id, action, room.world)
+    } else {
+      if (action.type === 'bell') throw Error('That action is not available here.')
+      fight(duel as Duel, p.id, action)
+    }
     advanceDuel(room, duel, p)
   } else throw Error('That action is not available now.')
   p.seq++
@@ -509,7 +541,8 @@ export function view(room: Room, userId: string): View {
     })),
     pack: stage === 'draft' && !p.picked ? cardsOf(room, p.pack) : [],
     recommended: stage === 'build' ? (p.deck ?? suggestedDeck(room, pool)) : [],
-    battle: duel ? duelView(duel, p.id) : null,
+    ...(duel && world?.bell ? { bell: bellView(duel as BellDuel, p.id, world) } : {}),
+    battle: duel && !world?.bell ? duelView(duel as Duel, p.id) : null,
     ...(previous ? { previousBattle: duelView(previous, p.id) } : {}),
   }
 }

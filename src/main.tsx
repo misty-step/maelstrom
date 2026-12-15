@@ -55,6 +55,9 @@ import {
   keywordText,
 } from './ui'
 import { Bracket, Draft, Builder, Result } from './Table'
+import { Workshop, Routes, BellHelp } from './Studio'
+import { BellTable } from './BellTable'
+import './bellSurface.css'
 import { Battle } from './Battle'
 import { listenForAudio, chime, soundOn, toggleAudio } from './audio'
 import type { Action } from './engine'
@@ -92,7 +95,7 @@ type Page =
   | 'menu'
   | 'depart'
   | null
-type Plan = { solo: boolean; worldId?: string; remixIds?: string[] }
+type Plan = { solo: boolean; studio?: boolean; worldId?: string; remixIds?: string[] }
 const empty: Account = { user: null, rooms: [], worlds: [] }
 const query = (key: string) => new URL(location.href).searchParams.get(key)?.toUpperCase() || ''
 const saw = (code: string) => {
@@ -125,7 +128,7 @@ async function api<T>(path: string, body?: unknown, base?: Game, seat = base?.vi
       ...(base?.view.world ? { [cursorHeader]: cursor(base) } : {}),
     },
     ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
-    signal: AbortSignal.timeout(18000),
+    signal: AbortSignal.timeout((body as { forge?: boolean })?.forge ? 125000 : 18000),
   })
   if (r.ok && base && r.headers.get(cursorHeader) === '1') {
     const text = await r.text()
@@ -415,6 +418,7 @@ function Recovery({
   )
 }
 function Inspirations({ world }: { world: World }) {
+  if (world.bell) return <Routes world={world} />
   if (world.id === FEATURED_ID) return null
   if (world.design)
     return (
@@ -481,7 +485,8 @@ function App() {
   const mine = v?.players.find((p) => p.id === v.me)
   const friends = v?.players.some((p) => p.id !== v.me && !p.bot)
   const handedOff = !!mine?.bot && v?.stage !== 'complete'
-  const canDepart = !!friends && !mine?.bot && !mine?.eliminated && v?.stage !== 'complete'
+  const canDepart =
+    !game?.making && !!friends && !mine?.bot && !mine?.eliminated && v?.stage !== 'complete'
   // Distinguish advancing from an open table from returning to an existing duel.
   const [watching, watch] = useState('')
   const [lastTable, follow] = useState('')
@@ -607,6 +612,24 @@ function App() {
       .catch(() => {})
   }
   useEffect(() => {
+    if (!game?.making) return
+    let active = true,
+      timer: number
+    async function advance() {
+      try {
+        await api('rooms/' + game!.code, { forge: true }, undefined, game!.view.me)
+      } catch {
+        /* resume on lease expiry */
+      }
+      if (active) timer = window.setTimeout(advance, 6000)
+    }
+    void advance()
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [game?.code, game?.making?.step])
+  useEffect(() => {
     if (!game || game.view.stage === 'complete') return
     const base = game
     let live = true,
@@ -614,7 +637,13 @@ function App() {
     const multiplayer =
       base.view.stage === 'lobby' || base.view.players.some((p) => !p.bot && p.id !== base.view.me)
     async function update() {
-      if (!live || pending || inFlight.current || document.hidden) return
+      if (
+        !live ||
+        pending ||
+        inFlight.current ||
+        (document.hidden && !(base.studio && base.view.stage === 'lobby'))
+      )
+        return
       pending = true
       try {
         const next = await api<Game | { unchanged: true; online?: string[] }>(
@@ -631,10 +660,26 @@ function App() {
           const left = next.view.players.find(
             (player) => player.bot && base.view.players.some((p) => p.id === player.id && !p.bot),
           )
+          if (base.view.stage === 'lobby' && next.view.stage === 'draft' && next.view.world) {
+            const title = next.view.world.name + ' is ready'
+            msg(title)
+            if (
+              document.hidden &&
+              typeof Notification !== 'undefined' &&
+              Notification.permission === 'granted'
+            ) {
+              try {
+                new Notification(title, {
+                  body: 'Return to table ' + base.code + ' for your first pack.',
+                  tag: base.code,
+                })
+              } catch {}
+            }
+          }
           if (left) msg('A bot has taken over for ' + left.name + '.')
           if (next.view.stage !== base.view.stage && next.view.stage !== 'complete') chime('reveal')
           else if (!base.view.pack.length && next.view.pack.length) chime('deal')
-          else if (next.view.stage === 'lobby') chime('pick')
+          else if (next.view.stage === 'lobby' && !next.making) chime('pick')
           setGame((last) => (last === base ? next : last))
         }
       } catch (e) {
@@ -733,7 +778,7 @@ function App() {
     void task(async () => setMe(await api<Account>('me')))
   }
   function start(p: Plan) {
-    setup(p)
+    setup({ ...p, studio: !p.worldId && !p.remixIds })
     write('')
     open('play')
   }
@@ -826,11 +871,13 @@ function App() {
   ) : null
   const tableProps = v ? { v, act, busy, inspect: see } : null
   const base =
-    plan.worldId === FEATURED_ID
-      ? featuredName
-      : plan.worldId
-        ? me.worlds.find((w) => w.id === plan.worldId)?.title || world?.name || 'Saved world'
-        : null
+    plan.worldId === 'bell'
+      ? 'The Thirteenth Bell'
+      : plan.worldId === FEATURED_ID
+        ? featuredName
+        : plan.worldId
+          ? me.worlds.find((w) => w.id === plan.worldId)?.title || world?.name || 'Saved world'
+          : null
   // A table link should never render the home screen or fetch its background.
   if (!loaded && query('table'))
     return (
@@ -846,7 +893,16 @@ function App() {
   return (
     <CardContext.Provider value={context}>
       <CardPreview />
-      <div className={'shell ' + (playing ? 'in-duel' : game ? 'in-table' : 'on-title')}>
+      <div
+        className={
+          'shell ' +
+          (playing || (v?.bell && !v.bell.winner && !handedOff)
+            ? 'in-duel'
+            : game
+              ? 'in-table'
+              : 'on-title')
+        }
+      >
         <div className="scenery" />
         {(!game || isReveal) && <Lights />}
         <header className="bar">
@@ -920,6 +976,13 @@ function App() {
                   <Users />
                   Play with friends
                 </button>
+                <button
+                  className="bell-shortcut link"
+                  disabled={!loaded || busy}
+                  onClick={() => viewWorld('bell', true)}
+                >
+                  <BookOpen size={18} /> Explore The Thirteenth Bell
+                </button>
                 <div className="title-links">
                   <button
                     className="link"
@@ -941,34 +1004,33 @@ function App() {
             </div>
             <button
               className="portal-book"
-              aria-label={'Explore ' + featuredName}
+              aria-label="Explore The Thirteenth Bell"
               disabled={busy || !loaded}
-              onClick={() => viewWorld(FEATURED_ID, true)}
+              onClick={() => viewWorld('bell', true)}
             >
               <span className="souvenirs" aria-hidden="true">
-                {['ember-5', 'tide-8', 'dusk-0'].map((id) => (
+                {['001', '022', '053'].map((id) => (
                   <span key={id}>
-                    <img
-                      src={'/art/mini/worlds/' + featuredSeed + '/' + id + '.webp'}
-                      alt=""
-                      fetchPriority="low"
-                    />
+                    <img src={'/art/mini/bell/' + id + '.webp'} alt="" fetchPriority="low" />
                     <Sigil size={20} />
                   </span>
                 ))}
               </span>
               <span className="portal-book-name">
-                <small>Featured set</small>
-                {featuredName}
+                <small>120 cards · Featured set</small>
+                The Thirteenth Bell
                 <ChevronRight size={17} />
               </span>
             </button>
           </main>
         ) : game && tableProps ? (
           <div className={'table-stage stage-' + v.stage}>
-            {v.stage === 'lobby' ? (
+            {game.making ? (
+              <Workshop game={game} />
+            ) : v.stage === 'lobby' ? (
               <Lobby
                 {...tableProps}
+                studio={game.studio}
                 sourceTitle={game.sourceTitle}
                 redraft={game.redraft}
                 online={game.online}
@@ -996,6 +1058,7 @@ function App() {
                       <span />
                     </div>
                     <Rule world={world} />
+                    {world.bell && <Routes world={world} />}
                     {modern && <SchoolGuide />}
                     <button
                       className="btn primary large"
@@ -1021,6 +1084,12 @@ function App() {
               <Draft {...tableProps} />
             ) : v.stage === 'build' ? (
               <Builder {...tableProps} />
+            ) : v.bell && !v.bell.winner ? (
+              <BellTable
+                key={v.code + '-' + v.round}
+                {...tableProps}
+                showBracket={() => open('bracket')}
+              />
             ) : playing ? (
               <Battle
                 key={fightKey}
@@ -1134,7 +1203,7 @@ function App() {
         )}
         {page === 'help' && (
           <Modal title="How to play" close={close}>
-            <How modern={modern} responses={responses} />
+            {world?.bell ? <BellHelp world={world} /> : <How modern={modern} responses={responses} />}
           </Modal>
         )}
         {(page === 'login' || page === 'signup') && (
@@ -1330,7 +1399,7 @@ function App() {
           <Modal
             title={
               base
-                ? (plan.worldId === FEATURED_ID ? 'Draft ' : 'Redraft ') + base
+                ? (plan.worldId === FEATURED_ID || plan.worldId === 'bell' ? 'Draft ' : 'Redraft ') + base
                 : plan.remixIds
                   ? 'Remix worlds'
                   : plan.solo
@@ -1351,6 +1420,29 @@ function App() {
                   ? 'Draft three packs of 15, choose 23 cards and add 17 lands. Face a rival mage at 20 life.'
                   : 'Invite up to seven friends. Draft together, then duel for the crown.'}
               </p>
+              {plan.worldId === 'bell' && (
+                <div className="bell-invite">
+                  At midnight you can buy an hour of tomorrow. The market closes at the thirteenth bell.
+                </div>
+              )}
+              {!base && !plan.remixIds && (
+                <div className="filters center">
+                  <button
+                    type="button"
+                    aria-pressed={plan.studio}
+                    onClick={() => setup({ ...plan, studio: true })}
+                  >
+                    Game master
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={!plan.studio}
+                    onClick={() => setup({ ...plan, studio: false })}
+                  >
+                    Quick classic
+                  </button>
+                </div>
+              )}
               {plan.worldId === FEATURED_ID && (
                 <div className="observatory">
                   <p>
@@ -1396,8 +1488,9 @@ function App() {
                     Suggest an idea
                   </button>
                   <small className="idea-hint">
-                    Name a place, a cast of characters and what they do. Your table shares these ideas and
-                    AI may help design the set.
+                    {plan.studio
+                      ? 'The game master combines everyone’s ideas into 120 cards. New illustrations can take a few minutes. Library paintings fill any gaps.'
+                      : 'Name a place, a cast of characters and what they do. Your ideas are shared at the table and may be used by AI.'}
                   </small>
                 </label>
               )}
@@ -1407,18 +1500,31 @@ function App() {
                 {plan.solo ? 'Start draft' : 'Create table'}
               </button>
               {!base && !plan.remixIds && (
-                <button
-                  type="button"
-                  className="feature"
-                  onClick={() => start({ solo: plan.solo, worldId: FEATURED_ID })}
-                >
-                  <img alt="" src={coverArt(featuredSeed)} />
-                  <span>
-                    <small>Featured world</small>
-                    {featuredName}
-                  </span>
-                  <ChevronRight />
-                </button>
+                <>
+                  <button
+                    className="feature"
+                    type="button"
+                    onClick={() => start({ solo: plan.solo, worldId: 'bell' })}
+                  >
+                    <img alt="" src="/art/bell/night.webp" />
+                    <span>
+                      <small>Featured · 120 cards</small>The Thirteenth Bell
+                    </span>
+                    <ChevronRight />
+                  </button>
+                  <button
+                    type="button"
+                    className="feature"
+                    onClick={() => start({ solo: plan.solo, worldId: FEATURED_ID })}
+                  >
+                    <img alt="" src={coverArt(featuredSeed)} />
+                    <span>
+                      <small>Classic world</small>
+                      {featuredName}
+                    </span>
+                    <ChevronRight />
+                  </button>
+                </>
               )}
               {!plan.solo && (
                 <button type="button" className="link full" onClick={() => open('join')}>

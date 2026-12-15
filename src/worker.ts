@@ -9,18 +9,22 @@ import {
   throttle,
 } from './auth'
 import type { Body, User } from './auth'
-import { act, createRoom, joinRoom, view } from './engine'
+import { bellWorld } from './bellSet'
+import { act, createRoom, duelsOf, joinRoom, view } from './engine'
 import type { Room, Action } from './engine'
 import { createWorld } from './generation'
 import { FEATURED_ID, featuredWorld } from './featured'
 import { SCHOOLS, type World } from './world'
 
-interface Env {
+import { advanceWork, painting, type Work, type StudioEnv } from './commission'
+interface Env extends StudioEnv {
   DB: D1Database
   ASSETS: Fetcher
   AI?: Ai
 }
 interface Setup {
+  studio?: boolean
+  job?: Work
   worldId?: string
   remixIds?: string[]
   sourceTitle?: string
@@ -123,6 +127,10 @@ async function featured(db: D1Database): Promise<World> {
 }
 
 async function archived(db: D1Database, userId: string, id: string): Promise<World> {
+  if (id === 'bell') {
+    const first = await db.prepare("SELECT data FROM worlds WHERE id='bell'").first<{ data: string }>()
+    return first ? JSON.parse(first.data) : bellWorld()
+  }
   if (id === FEATURED_ID) return featured(db)
   const row = await db
     .prepare('SELECT data FROM library l JOIN worlds w ON w.id=l.world_id WHERE l.user_id=? AND w.id=?')
@@ -145,6 +153,8 @@ async function sources(db: D1Database, userId: string, input: Body) {
   if (worldId && remixIds?.length) throw invalid()
   const ids = worldId ? [worldId] : Array.from(new Set<string>(remixIds ?? []))
   const setup: Setup = {}
+  if (input.studio != null && typeof input.studio !== 'boolean') throw invalid()
+  if (input.studio && !ids.length) setup.studio = true
   if (worldId) setup.worldId = worldId
   else if (ids.length) setup.remixIds = ids
   const parents = await Promise.all(ids.map((id) => archived(db, userId, id)))
@@ -165,6 +175,10 @@ function rules<T>(fn: () => T): T {
 async function start(env: Env, user: User, room: Room, setup: Setup, parents: World[]) {
   if (user.id !== room.host || room.stage !== 'lobby' || room.players.length < 2) {
     throw new RequestError(400, 'The host can start with at least two seats filled.')
+  }
+  if (setup.studio) {
+    setup.job = { step: 0 }
+    return
   }
   const ideas = room.players.map((p) => p.idea).filter(Boolean)
   // Redrafts reuse the saved cards without an art search or inference.
@@ -209,6 +223,8 @@ function tableResponse(
     version,
     sourceTitle: setup.sourceTitle,
     redraft: !!setup.worldId,
+    ...(setup.studio && { studio: true }),
+    ...(setup.job && { making: { step: setup.job.step, name: setup.job.proof?.name } }),
     ...(online && room.stage === 'lobby' && { online }),
     view: view(room, user.id),
   }
@@ -260,7 +276,7 @@ async function seated(env: Env, req: Request, code: string, since: number, body?
     key &&
     (await env.DB.prepare(
       `
-    SELECT a.id,a.name,a.password IS NULL AS guest,a.recovery_digest IS NOT NULL AS hasRecovery,r.version,r.setup,
+    SELECT a.id,a.name,a.password IS NULL AS guest,a.recovery_digest IS NOT NULL AS hasRecovery,r.version,CASE WHEN r.version != ? THEN r.setup END AS setup,
       CASE WHEN r.version != ? THEN r.state END AS state,w.data,seat.last_seen,
       CASE WHEN r.phase='lobby' THEN (
         SELECT json_group_array(m.user_id) FROM seats m
@@ -272,7 +288,7 @@ async function seated(env: Env, req: Request, code: string, since: number, body?
     LEFT JOIN worlds w ON w.id=r.world_id AND r.version != ?
     WHERE s.digest=? AND s.expires>?`,
     )
-      .bind(since, now - awayMs, code, since, key, now)
+      .bind(since, since, now - awayMs, code, since, key, now)
       .first<
         Stored & {
           id: string
@@ -293,6 +309,11 @@ async function seated(env: Env, req: Request, code: string, since: number, body?
   const user = { id: row.id, name: row.name, guest: !!row.guest, hasRecovery: !!row.hasRecovery }
   const table = restore(row)
   const cursor = req.headers.get(cursorHeader)
+  if (body?.forge === true) {
+    if (table.setup.job) await progress(env, table)
+    return json({ ok: true })
+  }
+  if (body && table.setup.job) throw stale()
   return body
     ? move(env, user, body, table, cursor, connected, presence)
     : tableResponse(table, user, cursor, online)
@@ -324,8 +345,12 @@ async function persist(
   const condition = initial ? '' : ' WHERE ' + matches
   const guard = initial ? [] : [code, version]
   if (removal?.requireAway) guard.push(code, removal.id, now - awayMs)
-  if (starting && world && (!setup.worldId || setup.worldId === FEATURED_ID)) {
-    const insert = world.id === FEATURED_ID ? 'INSERT OR IGNORE' : 'INSERT'
+  if (
+    starting &&
+    world &&
+    (!setup.worldId || setup.worldId === FEATURED_ID || setup.worldId === 'bell')
+  ) {
+    const insert = world.id === FEATURED_ID || world.id === 'bell' ? 'INSERT OR IGNORE' : 'INSERT'
     statements.push(
       db
         .prepare(
@@ -444,6 +469,7 @@ async function join(db: D1Database, user: User, body: Body, code: string, presen
     const table = await loadTable(db, code)
     const seated = table.room.players.some((p) => p.id === user.id)
     if (!seated) {
+      if (table.setup.job) throw new RequestError(409, 'The game master has already started.')
       rules(() => joinRoom(table.room, tablePlayer(user, body.nickname, table.room)))
       idea(table.room, user, body.idea)
       if (!(await persist(db, table, user, false))) continue
@@ -471,6 +497,7 @@ function parseAction(input: unknown): Action {
     case 'idea':
       if (typeof action.idea === 'string') return action
       break
+    case 'bell':
     case 'pick':
       if (Number.isInteger(action.index)) return action
       break
@@ -532,13 +559,14 @@ function parseAction(input: unknown): Action {
 function parallelDuel(room: Room, actor: string, action: Action) {
   if (
     room.stage !== 'battle' ||
-    !['cast', 'pass', 'attack', 'block'].includes(action.type) ||
+    !['bell', 'cast', 'pass', 'attack', 'block'].includes(action.type) ||
     room.bracket.filter((m) => !m.winner).length < 2
   )
     return
-  const index = room.duels.findIndex((d) => !d.winner && d.sides.some((s) => s.id === actor))
+  const duels = duelsOf(room)
+  const index = duels.findIndex((d) => !d.winner && d.sides.some((s) => s.id === actor))
   if (index < 0) return
-  const duel = room.duels[index]
+  const duel = duels[index]
   const [a, b] = duel.sides.map(({ id }) => {
     const i = room.players.findIndex((p) => p.id === id)
     return { path: `$.players[${i}]`, id, seq: room.players[i].seq }
@@ -563,7 +591,7 @@ async function persistDuel(
     )
     .bind(
       Date.now(),
-      `$.duels[${index}]`,
+      `$.${room.bellDuels ? 'bellDuels' : 'duels'}[${index}]`,
       JSON.stringify(duel),
       a.path + '.seq',
       a.seq + 1,
@@ -600,7 +628,7 @@ async function move(
 ) {
   const action = parseAction(body.action)
   // Seats advance their sequence on each duel change, independently of parallel matches.
-  const rebase = ['idea', 'pick', 'deck', 'pass', 'attack', 'block', 'cast', 'concede'].includes(
+  const rebase = ['bell', 'idea', 'pick', 'deck', 'pass', 'attack', 'block', 'cast', 'concede'].includes(
     action.type,
   )
   if (!Number.isSafeInteger(body.version) || (body.version as number) < 1) throw invalid()
@@ -608,6 +636,7 @@ async function move(
   for (let attempt = 0; attempt < attempts; attempt++) {
     const table = attempt === 0 ? initial : await loadTable(env.DB, initial.room.code, user.id)
     const room = table.room
+    if (table.setup.job) throw stale()
     const seat = room.players.find((p) => p.id === user.id)
     if (!seat) throw missing()
     if (
@@ -652,6 +681,27 @@ async function move(
   throw stale()
 }
 
+// Claim one bounded step. A revision protects against a slow worker waking
+// after lease expiry. Paid sheet identities live independently of the lease.
+async function progress(env: Env, table: Table) {
+  const job = table.setup.job
+  if (!job || (job.lease ?? 0) > Date.now()) return
+  const room = table.room
+  job.lease = Date.now() + 130000
+  const claim = await env.DB.prepare(
+    'UPDATE rooms SET setup=?, version=version+1, updated=? WHERE code=? AND version=?',
+  )
+    .bind(JSON.stringify(table.setup), Date.now(), room.code, table.version)
+    .run()
+  if (!claim.meta.changes) return
+  table.version++
+  const world = await advanceWork(env, room.code, job, room.players.map((p) => p.idea).filter(Boolean))
+  if (world) {
+    act(room, room.host, { type: 'start' }, world)
+    delete table.setup.job
+  }
+  await persist(env.DB, table, null, !!world)
+}
 async function handle(req: Request, env: Env) {
   const url = new URL(req.url)
   if (url.hostname !== 'wildmagic.mistystep.io') env = { DB: env.DB, ASSETS: env.ASSETS }
@@ -664,11 +714,14 @@ async function handle(req: Request, env: Env) {
     await db.prepare('SELECT code FROM rooms LIMIT 1').first()
     return json({ ok: true })
   }
+  const art = route.match(/^paintings\/([0-9a-f-]{36})$/)
+  if (art && !post) return painting(db, art[1])
   const body = post ? await readBody(req) : {}
   if (post && ['login', 'signup', 'guest', 'logout', 'recover'].includes(route)) {
     const result = await authenticate(db, req, route, body)
     return home(db, result.user, result.cookie)
   }
+  if (!post && route === 'worlds/bell') return json({ world: await archived(db, '', 'bell') })
   if (!post && route === 'worlds/' + FEATURED_ID) return json({ world: await featured(db) })
   const match = route.match(/^rooms\/([A-Z2-9]{6})(\/join)?$/i)
   if (match && !match[2]) {
@@ -702,6 +755,16 @@ async function handle(req: Request, env: Env) {
 }
 
 export default {
+  async scheduled(_event: ScheduledController, env: Env) {
+    // Finish abandoned tabs too. Active tables normally progress via POST.
+    const pending = await env.DB.prepare(
+      `SELECT code FROM rooms WHERE phase='lobby'
+      AND json_extract(setup,'$.job') IS NOT NULL AND updated<? ORDER BY updated LIMIT 3`,
+    )
+      .bind(Date.now() - 30000)
+      .all<{ code: string }>()
+    for (const { code } of pending.results) await progress(env, await loadTable(env.DB, code))
+  },
   async fetch(req: Request, env: Env): Promise<Response> {
     try {
       return await handle(req, env)

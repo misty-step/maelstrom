@@ -7,8 +7,12 @@ import sharp from 'sharp'
 // Only process the originals Vite copied into this build. Background paintings
 // don't have numbered slots. A standalone second pass must skip its own output.
 const root = 'dist/art'
+await mkdir(join(root, 'bell'), { recursive: true })
+for (const name of ['night', ...Array.from({ length: 128 }, (_, i) => String(i + 1).padStart(3, '0'))]) {
+  await copyFile('design/thirteenth-bell/art/' + name + '.webp', join(root, 'bell', name + '.webp'))
+}
 const paths = (await readdir(root, { recursive: true })).filter(
-  (path) => !path.startsWith('mini' + sep) && /-\d+\.webp$/.test(basename(path)),
+  (path) => !path.startsWith('mini' + sep) && /(?:^|-)\d+\.webp$/.test(basename(path)),
 )
 if (!paths.length) throw Error('Build the game before making card miniatures.')
 

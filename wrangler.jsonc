@@ -22,6 +22,8 @@
       "migrations_dir": "migrations",
     },
   ],
+  "images": { "binding": "IMAGES" },
+  "triggers": { "crons": ["*/2 * * * *"] },
   "ai": { "binding": "AI" },
   "observability": { "enabled": true },
 }

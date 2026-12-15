@@ -2,6 +2,7 @@ import { SCHOOLS, type Card } from './world'
 import editions from './editions.json'
 
 export function printId(card: Card) {
+  if (card.bell && card.illustration) return card.illustration
   const seed = parseInt(card.id.split('-')[0], 36) || 0
   const school = card.school.toLowerCase()
   if (card.art < 23 && (editions as number[]).includes(seed))

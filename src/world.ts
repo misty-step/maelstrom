@@ -7,6 +7,11 @@ export type Effect = 'burn' | 'heal' | 'draw' | 'grow' | 'frost' | 'siphon' | 'r
 export type Keyword =
   'Haste' | 'Flying' | 'Guard' | 'Lifesteal' | 'Venom' | 'Trample' | 'Shield' | 'Vigilance'
 export interface Card {
+  bell?: number
+  symbols?: School[]
+  subtype?: string
+  lanes?: string[]
+  sheet?: { id: string; tile: number }
   id: string
   name: string
   school: School
@@ -28,6 +33,12 @@ export interface Card {
   signatureName?: string
 }
 export interface World {
+  bell?: boolean
+  extras?: Card[]
+  bellLaw?: {
+    event: 'raid' | 'sale' | 'bottle' | 'pair' | 'inherit' | 'loss' | 'hit'
+    reward: 'heal' | 'hour' | 'drain' | 'mill'
+  }
   id: string
   name: string
   lore: string
@@ -37,6 +48,8 @@ export interface World {
   design?: {
     source: 'model' | 'local'
     motifs: string[]
+    style?: string
+    lanes?: string[]
     preview?: string[]
     factions?: string[]
   }

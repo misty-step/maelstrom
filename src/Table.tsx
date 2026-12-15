@@ -18,7 +18,7 @@ import {
   Eye,
 } from 'lucide-react'
 import { SCHOOLS, type Card, type School } from './world'
-import { autoLands, cardType, landCard, minimumSources, pips } from './edition'
+import { autoLands, cardType, basic, minimumSources, symbolsOf } from './edition'
 import { recommend } from './strategy'
 import { battleHistory } from './history'
 import {
@@ -176,7 +176,7 @@ export function Result({
                 : 'Tournament complete'
               : out
                 ? 'Eliminated'
-                : v.battle?.winner === v.me
+                : (v.bell ?? v.battle)?.winner === v.me
                   ? 'Duel won'
                   : 'Waiting for your duel'}
         </h1>
@@ -190,7 +190,7 @@ export function Result({
               : 'Your next duel starts when this round ends.'}
         </p>
         <Bracket v={v} />
-        {v.battle && (
+        {(v.bell || v.battle) && (
           <button className="link" onClick={() => showLog(true)}>
             <ScrollText /> View final moves
           </button>
@@ -214,6 +214,9 @@ export function Result({
         </div>
         {log && (
           <Modal title="Duel record" close={() => showLog(false)}>
+            {v.bell?.log.map((l, i) => (
+              <p key={i}>{l}</p>
+            ))}
             {v.battle && battleHistory(v.battle).map((l, i) => <p key={i}>{l}</p>)}
           </Modal>
         )}
@@ -314,9 +317,9 @@ type Planner = ReturnType<typeof usePlan>
 export function manaWarning(cards: Card[], lands: School[]) {
   const weak: School[] = []
   for (const s of SCHOOLS) {
-    const costs = cards.filter((c) => c.school === s)
+    const costs = cards.filter((c) => symbolsOf(c, s) > 0)
     if (!costs.length) continue
-    const needed = Math.max(...costs.map(pips))
+    const needed = Math.max(...costs.map((c) => symbolsOf(c, s)))
     const have = lands.filter((l) => l === s).length
     if (have < needed)
       return (
@@ -331,7 +334,7 @@ export function manaWarning(cards: Card[], lands: School[]) {
         ' ' +
         (have === 1 ? 'land.' : 'lands.')
       )
-    if (have < minimumSources(costs)) weak.push(s)
+    if (have < minimumSources(costs, s)) weak.push(s)
   }
   return weak.length
     ? 'Low on ' + new Intl.ListFormat('en').format(weak) + ' lands. Those cards may be slow to cast.'
@@ -385,8 +388,8 @@ function Lands({ v, plan, close }: { v: View; plan: Planner; close: () => void }
         </div>
         {SCHOOLS.map((s) => {
           const count = lands.filter((l) => l === s).length
-          const costs = active.filter((c) => c.school === s)
-          const land = landCard(s, v.world!.seed)
+          const costs = active.filter((c) => symbolsOf(c, s) > 0)
+          const land = basic(v.world!, s)
           return (
             <div className="land-line" key={s}>
               <button
@@ -401,7 +404,7 @@ function Lands({ v, plan, close }: { v: View; plan: Planner; close: () => void }
                   <b style={{ color: hues[s] }}>{s}</b>
                   <small>
                     {costs.length} {costs.length === 1 ? 'card' : 'cards'} ·{' '}
-                    {costs.reduce((sum, c) => sum + pips(c), 0)} symbols
+                    {costs.reduce((sum, c) => sum + symbolsOf(c, s), 0)} symbols
                   </small>
                 </span>
               </button>
@@ -461,7 +464,7 @@ export function poolChoices(pool: Card[], indices: number[], filter: PickFilter)
     .filter(
       ({ card, inDeck }) =>
         (filter.zone === 'All' || (filter.zone === 'Deck') === inDeck) &&
-        (filter.school === 'All' || filter.school === card.school) &&
+        (filter.school === 'All' || symbolsOf(card, filter.school) > 0) &&
         (!filter.cost || filter.cost === costGroup(card)),
     )
     .sort(({ card: a, i }, { card: b, i: j }) => {
@@ -834,7 +837,7 @@ export function Draft({ v, act, busy }: TableProps) {
             {SCHOOLS.map((s) => (
               <span key={s} title={s + ' picks'}>
                 <SchoolIcon school={s} size={16} />
-                {v.pool.filter((c) => c.school === s).length}
+                {v.pool.filter((c) => symbolsOf(c, s) > 0).length}
               </span>
             ))}
             <span className="ribbon-rule">{v.world?.ruleName}</span>

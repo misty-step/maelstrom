@@ -3,6 +3,8 @@ import { landCard } from './edition'
 import { SCHOOLS, type Card, type World } from './world'
 
 export type Game = {
+  studio?: boolean
+  making?: { step: number; name?: string }
   online?: string[]
   version: number
   code: string
@@ -29,7 +31,7 @@ const catalogs = new WeakMap<World, Map<string, Card>>()
 function catalog(world: World) {
   let cards = catalogs.get(world)
   if (!cards) {
-    cards = new Map(world.cards.map((c) => [c.id, c]))
+    cards = new Map([...world.cards, ...(world.extras ?? [])].map((c) => [c.id, c]))
     for (const s of SCHOOLS) {
       const land = landCard(s, world.seed)
       cards.set(land.id, land)

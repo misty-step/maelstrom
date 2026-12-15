@@ -49,7 +49,56 @@ function merit(card: Card) {
   return value[card.effect!] + 0.23 * (card.amount ?? 1) - 0.2 * card.cost
 }
 
+// Grade the actual two-school plans. Spells from authored editions have no
+// legacy effect number, so feeding them to merit() would yield NaN.
+const interaction = (c: Card) =>
+  /destroy target|damage to (any|target)|exile target|counter target|return target .* to its|fight/i.test(
+    c.text,
+  )
+function bellMerit(c: Card) {
+  const rarity = { common: 0, uncommon: 0.47, rare: 0.89, mythic: 1.2 }[c.rarity]
+  const body = c.kind === 'creature' ? 0.34 * (c.power + c.health) - 0.59 * c.cost : 0
+  const keyword = /flying|deathtouch|lifelink|double strike/i.test(c.text) ? 0.4 : 0
+  return 2.3 + rarity + body + keyword + (interaction(c) ? 1.14 : 0) - Math.max(0, c.cost - 4) * 0.25
+}
+function bellShortlist(pool: Card[], size: number) {
+  let best = -Infinity,
+    allowed: number[] = []
+  for (let a = 0; a < 5; a++)
+    for (let b = a + 1; b < 5; b++) {
+      const pair = [SCHOOLS[a], SCHOOLS[b]]
+      const lane = 'ETBDA'[a] + 'ETBDA'[b]
+      for (const third of SCHOOLS.filter((s) => !pair.includes(s))) {
+        const rank = pool
+          .map((c, i) => {
+            const off = (c.symbols ?? []).filter((s) => !pair.includes(s))
+            const penalty = off.some((s) => s !== third)
+              ? 12
+              : off.length
+                ? 2.5 + off.length * 0.6 + (c.cost < 3 ? 1 : 0)
+                : 0
+            return { i, score: bellMerit(c) + (c.lanes?.includes(lane) ? 0.57 : 0) - penalty }
+          })
+          .sort((x, y) => y.score - x.score)
+        const selected = rank.slice(0, size)
+        const n = selected.filter((x) => pool[x.i].kind === 'creature').length
+        const early = selected.filter((x) => pool[x.i].kind === 'creature' && pool[x.i].cost <= 2).length
+        const score =
+          selected.reduce((total, x) => total + x.score, 0) -
+          Math.max(0, 14 - n) * 1.3 -
+          Math.max(0, 6 - early)
+        if (score > best) {
+          best = score
+          allowed = rank
+            .filter((x, j) => j < size || pool[x.i].symbols?.every((s) => pair.includes(s)))
+            .map((x) => x.i)
+        }
+      }
+    }
+  return new Set(allowed)
+}
 function modernMerit(card: Card) {
+  if (card.bell) return bellMerit(card)
   const type = cardType(card)
   if (type === 'Artifact') return 5.1 - card.cost * 0.48
   if (type === 'Enchantment') return 4.4 - card.cost * 0.54
@@ -73,7 +122,7 @@ function synergy(card: Card, m?: Mechanic) {
 }
 
 function pickValue(card: Card, pool: Card[], legacy: Rule, modern = false, mechanic?: Mechanic) {
-  const rule = mechanic ? undefined : legacy
+  const rule = mechanic || card.bell ? undefined : legacy
   const creatures = pool.filter((c) => c.kind === 'creature')
   const early = creatures.filter((c) => c.cost <= 2).length
   const school = creatures.filter((c) => c.school === card.school).length
@@ -85,6 +134,9 @@ function pickValue(card: Card, pool: Card[], legacy: Rule, modern = false, mecha
   return (
     (modern ? modernMerit(card) : merit(card)) +
     synergy(card, mechanic) +
+    (card.bell
+      ? Math.min(1.3, pool.filter((p) => p.lanes?.some((l) => card.lanes?.includes(l))).length * 0.13)
+      : 0) +
     Math.min(school, 6) * (rule === 'echo' ? 0.24 : 0.13) -
     duplicate * 0.4 +
     (unit && needsUnits ? 1.6 : 0) +
@@ -115,6 +167,8 @@ export function draftChoice(
       // support the most double-symbol spells without forcing a third color.
       const ahead = SCHOOLS.filter((s) => pool.filter((c) => c.school === s).length > support).length
       score += Math.min(support, 5) * 0.18
+      if (card.bell && card.symbols?.some((s) => s !== card.school && !pool.some((p) => p.school === s)))
+        score -= Math.min(2, pool.length * 0.18)
       if (ahead >= 2) score -= Math.min(2.6, pool.length * 0.18) + 0.4 * (pips(card) - 1)
     }
     if (score > best) {
@@ -176,7 +230,11 @@ export function recommend(pool: Card[], rule: Rule, size = 20, mechanic?: Mechan
   const result: number[] = []
   const chosen: Card[] = []
   const modern = size === 23
-  const allowed = modern ? shortlist(pool, size, mechanic) : undefined
+  const allowed = pool[0]?.bell
+    ? bellShortlist(pool, size)
+    : modern
+      ? shortlist(pool, size, mechanic)
+      : undefined
   function add(predicate: (card: Card) => boolean, minimum: number) {
     while (result.length < size && chosen.filter(predicate).length < minimum) {
       let best = -Infinity,
@@ -203,7 +261,10 @@ export function recommend(pool: Card[], rule: Rule, size = 20, mechanic?: Mechan
   add(
     (card) =>
       (!modern || !['Enchantment', 'Artifact'].includes(cardType(card))) &&
-      (card.effect === 'burn' || card.effect === 'blast' || card.effect === 'frost'),
+      ((card.bell && interaction(card)) ||
+        card.effect === 'burn' ||
+        card.effect === 'blast' ||
+        card.effect === 'frost'),
     3,
   )
   add(() => true, size)

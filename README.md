@@ -7,12 +7,12 @@ A draft-only fantasy card game for one to eight people. Built as a standalone pr
 ## First game
 
 1. Choose **Play solo** for a bot opponent, or **Play with friends** to host. Friends can scan the QR code, follow an invite link or paste a six-character code. Guests can choose a table name. Each person needs a separate browser profile or device. Tabs share a session.
-2. Add a theme, ask for a suggestion, or try **The Drowned Observatory**. Its five schools have a complete custom illustration set. At a fresh table everyone can add an idea and the host can fill seats with bots.
-3. On a new set, open **How this set was made** to see the ideas, factions and whether a model helped design the rule. In the gallery, use the type filter to find the creatures that react to it. Take one card at a time from three packs of 15. Hover, focus or tap again to inspect a card. Lock a pick to pass the pack. Open **Picks** for a gallery, list or mana curve and move cards between the deck and bench. These plans stay in this browser until you lock a deck. The server keeps every pick.
+2. Choose **The Thirteenth Bell** for the illustrated midnight market or **Game master** to invent a world. Save each person’s idea before the host starts. The table locks during generation. It can take several minutes to paint the cards. Leave the tab open for a chime and optional browser notification. Reopen the same table to resume. **Quick classic** and **The Drowned Observatory** keep the earlier duel format.
+3. Open **Ten draft plans** to see how each pair works. The notes list the ideas, design and illustration source. Take one card at a time from three packs of 15. Hover, focus or tap again to inspect a card. Lock a pick to pass the pack. Open **Picks** for a gallery, list or mana curve and move cards between the deck and bench. These plans stay in this browser until you lock a deck. The server keeps every pick.
 4. Take 23 picks and 17 basic lands into a duel. A two-school deck with plenty of early creatures is a good start. Check the land suggestion and adjust it if you want to splash another school.
-5. Bring your rival from 20 life to zero. The opening hand has four spells and three lands, favoring an early play when possible. The first player skips the first draw. The other draws twice on their first turn. Play a free land each turn. Each colored symbol needs one matching land and a number accepts any school. Use the suggested payment or choose specific lands when that would preserve a different color. Spent lands refresh on your turn.
-6. Attacking taps a creature unless it has Vigilance. Tapped creatures cannot block until they untap. While defending, spend remaining mana on instants or pair a creature and an attacker in either order. Check the projected damage before confirming. Shield stops the next hit, so two shielded creatures can both survive a clash. **Log** records their shields breaking. Quick playback shows your casts immediately and groups combat. In a duel, press P or use the replay selector for Instant or Detailed playback. Tournaments use simultaneous elimination rounds with byes when needed.
-7. Open **My worlds** to browse the illustrated set, redraft the same cards, or remix one or two worlds. Select a world’s title during a game to search all 115 cards or filter by school, type and rarity. A redraft deals fresh packs. The menu also lets you return to unfinished tables.
+5. Bring your rival from 20 life to zero. In Bell and Game Master duels, draw seven. Each redraw means one more card to put on the bottom after you keep. The first player skips the first draw. Play a free land each turn. Each colored symbol needs one matching land and a number accepts any school. Use the suggested payment or choose specific lands when that would preserve a different color. Spent lands refresh on your turn.
+6. Attacking taps a creature unless it has Vigilance. Tapped creatures cannot block until they untap. Choose attackers or blockers, then lock the group. Multiple creatures can block the same attacker. Check the projected damage before confirming. The action list shows the choices available to you. Select a card to narrow that list. Tap it again to inspect it. Use the book icon for the duel record. Tournaments use simultaneous elimination rounds with byes when needed.
+7. Open **My worlds** to browse the illustrated set, redraft the same cards, or remix one or two worlds. Select a world’s title during a game to search the set or filter by school, type and rarity. A redraft deals fresh packs. The menu also lets you return to unfinished tables.
 
 ### Keeping a group together
 
@@ -22,7 +22,15 @@ If you need to leave permanently, open **Game menu** and choose **Leave lobby** 
 
 The lobby follows Parlor’s accessible QR invitation pattern using `qrcode.react` directly. Room authority, sign-in, heartbeats and durable tournament state live together in the Worker and D1.
 
-At new tables, announcing a spell commits mana and targets and gives the opponent a chance to respond with an instant. The latest spell resolves first. A cast yields priority to the opponent. After a spell resolves, the active player has first choice if there are more spells pending. Two passes resolve the next spell. A player with no legal instant automatically passes. Cast bonuses apply immediately, entry bonuses wait for resolution, and a spell whose target becomes illegal goes to the graveyard without changing targets. With **Undertow**, a common Tide freeze spell can instead counter a pending opposing spell whose cost is at most the number of Tide lands you control, including spent lands. Canceling a spell never refunds mana.
+### Bell and Game Master editions
+
+The server owns opening hands, private choices, mana, targeting, stack order, combat and cleanup. Two passes resolve one item. Players automatically pass if there is no alternative. Triggers from paying costs sit above the paid spell. Lands and opening decisions bypass the stack. The two main phases allow one land play between them. Multiple blockers, first and double strike, evasion, combat tricks, damage assignment, delayed effects, tokens, sacrifice, counters, simultaneous deaths and exhaustion use the same resolver in both editions. A simultaneous knockout replays the pairing.
+
+The public set has 120 cards and eight extra designs. [The study sheets](design/thirteenth-bell/) supply the original text and art. The [launch adjustments](src/bell/balance.ts) change ten numbers on the manifest before publication. Each set uses stable recipe numbers independent of the name and artwork. D1 keeps the finished world and card assignments. A suspended choice stores data only. The server regenerates legal actions at the current seat revision before applying a choice.
+
+### Classic duels
+
+At classic tables, announcing a spell commits mana and targets and gives the opponent a chance to respond with an instant. The latest spell resolves first. A cast yields priority to the opponent. After a spell resolves, the active player has first choice if there are more spells pending. Two passes resolve the next spell. A player with no legal instant automatically passes. Cast bonuses apply immediately, entry bonuses wait for resolution, and a spell whose target becomes illegal goes to the graveyard without changing targets. With **Undertow**, a common Tide freeze spell can instead counter a pending opposing spell whose cost is at most the number of Tide lands you control, including spent lands. Canceling a spell never refunds mana.
 
 Both players can cast instants after blocks lock and before damage. A blocked attacker stays blocked when its blocker falls or freezes. Trample still gets through. New tables offer a second main phase if you attack and still have a legal play after combat. You can cast another spell or play your land for the turn. You keep the same mana and cannot attack twice. Older tables retain their original casting and combat timing.
 
@@ -45,7 +53,7 @@ npm run build
 npm start
 ```
 
-Open http://127.0.0.1:8787. For UI development, run `npm run dev` in a second terminal with the Worker still running. Vite proxies API requests to port 8787. Local tables use the seeded generator. The hosted AI call is disabled on local hosts. No image credentials belong in the application.
+Open http://127.0.0.1:8787. For UI development, run `npm run dev` in a second terminal with the Worker still running. Vite proxies API requests to port 8787. Local tables use the seeded generator. The hosted AI call is disabled on local hosts. Store image credentials only in the hosted Worker’s secret store.
 
 ```sh
 npm run typecheck
@@ -53,18 +61,33 @@ npm test
 WILD_MAGIC_BALANCE=full npm test
 npm run playtest
 node --import tsx tests/friends.mts
+node --import tsx tests/bell-friends.mts
+node --import tsx tests/bell-friends.mts http://127.0.0.1:8787 --studio
+node --import tsx tests/bell-league.mts 80
+node --import tsx tests/bell-engine-sim.mts 5400 25317
+node --import tsx tests/bell-engine-sim.mts 5400 25317 study
 ```
 
 The tests include a real local Workers runtime with isolated migrated D1, parallel moves, account and session checks, private packs, full drafts and brackets, React component output, combat controls, card images and a statistical balance check. The long run covers 5,000 single-school duels each for first edition, second edition before responses, and second edition with responses. The friends test uses eight isolated guest sessions with automated picks and legal plays, zero in-room bots and a shared champion assertion. It takes an optional origin. The playtest command uses two HTTP clients against the running service. It creates test accounts and rooms in whichever database you target. For a deliberate live test use `npm run playtest -- https://wildmagic.mistystep.io`. To play the full Observatory bracket with a guest and seven bots, use `node --import tsx tests/tournament.mts` with the same optional origin.
 
 ## World generation and costs
 
-- Every new world has 115 generated cards across five schools. Each second-edition pack opens with a rare slot with a one-in-eight chance of a mythic, followed by three uncommons and eleven commons. Each school gets at least two commons. Private pack randomness is independent of the public art seed.
+### Game Master
+
+The Worker combines suggestions into a setting, art direction, ten two-school draft plans and a rule built from 26 supported trigger and reward combinations. It composes the Bell recipes with keyword grants and changes to costs and stats. Custom names, flavor and individual scene briefs are written per school. Model output cannot supply code or arbitrary game actions. Up to eight commissions per UTC day can use Workers AI for a proposal and five chapters. A seeded local writer takes over on missing or invalid output.
+
+Each fresh Game Master edition can commission six Nano Banana 3 sheets through the secret `BELL_STUDIO_KEY`. The provider key has a one-time $7.20 limit. D1 reserves 72 cents for a set, up to ten sets total. The reservation includes failures. Each sheet is claimed before the provider call, never retried after uncertain delivery. A missing key, exhausted allowance or failed sheet uses original Bell library paintings for those slots. Each successful 6 × 4 sheet is compressed by the Images binding and saved once in D1. The client crops each painting. The public gallery counts commissioned and library illustrations. No redraft starts new generation.
+
+Only seated clients may request the next step. A two-minute scheduled worker also advances abandoned jobs. The 130-second lease allows recovery from disconnects. Player suggestions and generated creative descriptions can be processed by the configured providers. Private game states and accounts stay in D1. Include `commissions` and `paintings` when backing up or restoring.
+
+### Quick classic
+
+- Each classic world has 115 generated cards across five schools. Each second-edition pack opens with a rare slot with a one-in-eight chance of a mythic, followed by three uncommons and eleven commons. Each school gets at least two commons. Private pack randomness is independent of the public art seed.
 - The server supports eight trigger timings, six conditions and four rewards. A world rule triggers at most once per player per turn. Five creatures per school have an additional effect when their controller triggers the rule. Every newly opened pack from a custom set contains at least one of the 25. Draft bots, deck recommendations and duels use the same mechanic. Legacy worlds retain their original rules.
 - A table that contributes ideas may use [Workers AI structured output](https://developers.cloudflare.com/workers-ai/features/json-mode/) to propose the title, story, motifs, factions and a named mechanic. The server validates those fields and executes only supported choices. It excludes the two most recent trigger timings and last reward from the model’s options, and uses the host’s recent library to avoid repeats. Suggestions and selected remix titles may be sent to the model. Other saved stories and cards stay in the game database.
 - There are 24 model attempts per UTC day for the whole site, including up to 16 for guests. A new set uses at most one request with a 360-token output budget and an 8.5-second deadline. If the request is unavailable, invalid or late, the local designer can build a complete set. Sets labeled **Local design** may still use accepted fiction from a partially valid response. A redraft never requires inference.
 - Each set selects 115 distinct paintings from 644 original Nano Banana 3 illustrations. The selector compares subjects and tags to the ideas, motifs and factions, gives signature cards first choice and avoids recently used art where possible. Twenty separate landscapes illustrate the lands. Stored assignments keep a card’s identity across packs, reloads and redrafts. The build creates 224px WebP thumbnails for cards and reserves full paintings for inspection.
-- No player action calls a paid image model. The [illustration planner](art-direction/theme-library.md) can prepare a sheet for the five legends and nineteen weakest matches. The [full illustration guide](art-direction/render-world.md) covers bespoke sets. The launch ledger estimates $2.64 for the initial 22 renders, $0.60 for the five featured school sheets and $0.36 for three more sheets. Hosting and [text inference](https://developers.cloudflare.com/workers-ai/platform/pricing/) use the connected Cloudflare account.
+- Classic tables use existing illustrations. The [illustration planner](art-direction/theme-library.md) can prepare a sheet for the five legends and nineteen weakest matches. The [full illustration guide](art-direction/render-world.md) covers bespoke sets. The launch ledger estimates $2.64 for the initial 22 renders, $0.60 for the five featured school sheets and $0.36 for three more sheets. Hosting and [text inference](https://developers.cloudflare.com/workers-ai/platform/pricing/) use the connected Cloudflare account.
 - The image manifest and artwork must ship together. See [the public edition](src/featured.ts) and [its card list](https://wildmagic.mistystep.io/api/worlds/moonfall).
 
 ## Operations
