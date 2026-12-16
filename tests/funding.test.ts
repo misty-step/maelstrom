@@ -199,6 +199,21 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   assert.equal(await DB.prepare('SELECT count(*) n FROM stripe_customers').first('n'), 0)
   assert.equal((await host('funding?paid=true')).available, false)
   await host('rooms', { ...solo, funding: connection }, 402)
+  const held = await host('rooms', { studio: true, idea })
+  const heldPath = 'rooms/' + held.code
+  await friend(heldPath + '/join', {})
+  await host('funding', { ...buy, table: held.code })
+  await DB.prepare('UPDATE seats SET last_seen=0 WHERE code=? AND user_id=?').bind(held.code, u.id).run()
+  const away = await friend(heldPath)
+  assert.ok(away.online.includes(u.id))
+  await friend(heldPath, { action: { type: 'claim' }, version: away.version }, 400)
+  assert.equal((await host(heldPath)).view.host, u.id)
+  assert.equal(
+    await DB.prepare('SELECT checkout_until FROM seats WHERE code=? AND user_id=?')
+      .bind(held.code, u.id)
+      .first('checkout_until'),
+    0,
+  )
   cleared = true
   const firstCustomer = 'cus_' + order.replaceAll('-', '')
   await Promise.all([settle(env), settle(env)])

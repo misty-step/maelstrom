@@ -185,7 +185,7 @@ function Totals({ data }: { data: Index }) {
           <label>Recorded spend</label>
           <strong>{money(result.costs)}</strong>
           <small className={spend.priced !== spend.calls ? 'ld-warning' : ''}>
-            {num(spend.priced)} of {num(spend.calls)} calls priced
+            {num(spend.priced)} of {num(spend.calls)} {spend.calls === 1 ? 'call' : 'calls'} priced
           </small>
         </div>
         <div>
@@ -619,7 +619,7 @@ function Costs({ item, entry, trace }: { item: LedgerItem; entry: Entry; trace: 
                         (missing ? ' · partial counts' : '') +
                         ' · ' +
                         text.length +
-                        ' calls'
+                        (text.length === 1 ? ' call' : ' calls')
                       : 'No writing calls recorded'
                     : 'Token counts unavailable'}
                 </small>

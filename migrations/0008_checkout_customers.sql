@@ -11,3 +11,10 @@ CREATE TABLE stripe_customers (
   customer TEXT UNIQUE NOT NULL CHECK(customer GLOB 'cus_*'),
   first_purchase TEXT UNIQUE NOT NULL REFERENCES purchases(id)
 ) STRICT;
+
+-- Keep the checkout return on the same one of the two supported origins.
+ALTER TABLE purchases ADD COLUMN return_legacy INTEGER NOT NULL DEFAULT 0
+  CHECK(return_legacy IN (0,1));
+
+-- Give a host time at Checkout. Its next lobby heartbeat releases this hold.
+ALTER TABLE seats ADD COLUMN checkout_until INTEGER NOT NULL DEFAULT 0;

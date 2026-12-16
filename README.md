@@ -26,7 +26,7 @@ The public domain is maelstrom.mistystep.io. The original Cloudflare service, da
 
 ### Keeping a group together
 
-The lobby shows the roster and each idea. The host can add or remove a bot, pass the crown to a friend and start the draft. A lobby player is marked away after 40 seconds without a heartbeat. The host can free an away seat. If the host is away, another player can take over and release the old seat. Either player can rejoin before the first pack. After the draft starts, a connection loss never gives away a seat. Reopen the table in the same profile, or use **Resume game**. Save your guest account before changing devices.
+The lobby shows the roster and each idea. The host can add or remove a bot, pass the crown to a friend and start the draft. A lobby player is marked away after 40 seconds without a heartbeat. Checkout holds the host seat until the next heartbeat or the one-hour checkout deadline. The host can free an away seat. If the host is away, another player can take over and release the old seat. Either player can rejoin before the first pack. After the draft starts, a connection loss never gives away a seat. Reopen the table in the same profile, or use **Resume game**. Save your guest account before changing devices.
 
 If you need to leave permanently, open **Game menu** and choose **Leave lobby** before play or **Hand seat to a bot** during play. This requires another human at the table. The bot keeps locked choices and finishes on your behalf. This cannot be undone. **Save and return to menu** keeps your seat and the other players wait for you.
 

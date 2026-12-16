@@ -100,6 +100,11 @@ test('Stripe Checkout saves a card only with permission and asks again for every
   result = { ...paid, payment_status: 'unpaid' }
   assert.deepEqual(await (await send({ id })).json(), { id, paid: false, expired: false, url: null })
 
+  result = paid
+  await send({ legacy: true })
+  assert.equal(calls.at(-1)?.form?.get('cancel_url'), 'https://wildmagic.mistystep.io/?purchase=cancel')
+  await send({ legacy: 'https://other.invalid' })
+  assert.equal(calls.at(-1)?.form?.get('success_url'), 'https://maelstrom.mistystep.io/?purchase=return')
   // A live v1 payment can still settle. It cannot bind a new saved payment method.
   result = { ...paid, metadata: { product: 'maelstrom-set-v1' }, customer: null }
   assert.equal((await send({ id })).status, 409)

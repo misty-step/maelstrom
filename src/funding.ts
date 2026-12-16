@@ -22,6 +22,7 @@ type Order = {
   owner: string
   created: number
   return_table: string | null
+  return_legacy: number
   customer: string | null
 }
 const unspent = `paid IS NOT NULL AND NOT EXISTS
@@ -95,7 +96,7 @@ export async function hostKeys(env: FundingEnv, s?: Sponsor, code?: string): Pro
   return valid ? { NEON_KEY: env.NEON_KEY, BELL_STUDIO_KEY: env.BELL_STUDIO_KEY } : {}
 }
 
-const openOrders = `SELECT p.id,p.owner,p.checkout,p.created,p.return_table,c.customer
+const openOrders = `SELECT p.id,p.owner,p.checkout,p.created,p.return_table,p.return_legacy,c.customer
  FROM purchases p LEFT JOIN stripe_customers c ON c.owner=p.owner
  WHERE p.paid IS NULL AND p.expired IS NULL`
 
@@ -109,7 +110,12 @@ async function reconcile(env: FundingEnv, o: Order) {
     body: JSON.stringify({
       order: o.id,
       id: o.checkout,
-      ...(current && { table: o.return_table, created: o.created, customer: o.customer ?? undefined }),
+      ...(current && {
+        table: o.return_table,
+        legacy: !!o.return_legacy,
+        created: o.created,
+        customer: o.customer ?? undefined,
+      }),
     }),
   })
   if (!response.ok) throw unavailable()
@@ -194,27 +200,48 @@ export async function funding(env: FundingEnv, req: Request, user: User, body: B
       .prepare(openOrders + ' AND p.owner=?')
       .bind(user.id)
       .first<Order>()
+  const legacy = Number(new URL(req.url).hostname === 'wildmagic.mistystep.io')
+  const table = typeof body.table === 'string' && /^[A-Z2-9]{6}$/.test(body.table) ? body.table : ''
   if (buy) await releaseOrphans(db)
   let o = await open()
   const prior = await credit(db, user.id)
   if (buy && !prior && !o) {
     const limit = await slots(env)
     if (!env.CHECKOUT || !limit) throw new RequestError(409, 'Custom orders are paused. Try a free set.')
-    const table = typeof body.table === 'string' && /^[A-Z2-9]{6}$/.test(body.table) ? body.table : ''
     await db
       .prepare(
-        `INSERT OR IGNORE INTO purchases(id,owner,created,amount,return_table)
-      SELECT ?,?,?,?,? WHERE (${held}) < ? AND NOT EXISTS
+        `INSERT OR IGNORE INTO purchases(id,owner,created,amount,return_table,return_legacy)
+      SELECT ?,?,?,?,?,? WHERE (${held}) < ? AND NOT EXISTS
       (SELECT 1 FROM purchases p WHERE owner=? AND ${unspent})
       AND NOT EXISTS (SELECT 1 FROM rooms WHERE json_extract(setup,'$.sponsor.owner')=? AND json_extract(setup,'$.job') IS NOT NULL)`,
       )
-      .bind(crypto.randomUUID(), user.id, Date.now(), price, table, limit, user.id, user.id)
+      .bind(crypto.randomUUID(), user.id, Date.now(), price, table, legacy, limit, user.id, user.id)
       .run()
     o = await open()
     if (!o) throw new RequestError(409, 'Availability changed. Check your order status.')
   }
   // GET and cron may retrieve a Session, but creating one requires a deliberate POST.
   const url = !prior && o && (buy || o.checkout) ? await reconcile(env, o) : undefined
+  if (buy && url && o) {
+    if (o.return_legacy !== legacy)
+      throw new RequestError(
+        409,
+        'Resume this checkout on ' + (o.return_legacy ? 'wildmagic' : 'maelstrom') + '.mistystep.io.',
+      )
+    if (table) {
+      // The same pending order may be reopened from a different table. Protect
+      // the current host, never a client-selected seat or a non-host player.
+      const now = Date.now()
+      await db
+        .prepare(
+          `UPDATE seats SET checkout_until=?, last_seen=? WHERE user_id=? AND code=?
+         AND EXISTS (SELECT 1 FROM rooms r WHERE r.code=seats.code AND r.phase='lobby'
+           AND json_extract(r.state,'$.host')=seats.user_id AND json_extract(r.setup,'$.studio')=1)`,
+        )
+        .bind(Math.min(now + 3600000, o.created + 3600000), now, user.id, table)
+        .run()
+    }
+  }
   const available = !!(prior || (await credit(db, user.id)))
   const ready = available
     ? await capacity(env)

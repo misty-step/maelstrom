@@ -590,6 +590,11 @@ function App() {
       }
       if ((error.status === 401 || error.status === 404) && game && !page) lostSeat(error.status)
       if (error.status === 401 && !game && (page === 'play' || page === 'join')) {
+        if (page === 'play' && plan.studio) {
+          // Remount with the new session's draft and undo history only.
+          location.reload()
+          return
+        }
         setMe(await api<Account>('me').catch(() => empty))
       }
     } finally {

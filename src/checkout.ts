@@ -2,7 +2,6 @@
 // customer, return host or charge an attached card without a new Checkout.
 import { price } from './price'
 
-const origin = 'https://maelstrom.mistystep.io'
 const sessionID = /^cs_live_[a-zA-Z0-9]+$/
 const customerID = /^cus_[a-zA-Z0-9]+$/
 
@@ -10,6 +9,7 @@ type Order = {
   order: string
   id?: string | null
   table?: string
+  legacy?: boolean
   // Omitted for checkout sessions started by the previous release.
   created?: number
   customer?: string
@@ -17,7 +17,7 @@ type Order = {
 
 export default {
   async fetch(req: Request, env: { STRIPE_KEY: string }) {
-    const { order, id, table, created, customer } = await req.json<Order>()
+    const { order, id, table, created, customer, legacy } = await req.json<Order>()
     const current = created !== undefined
     if (
       !/^[a-f0-9-]{36}$/.test(order) ||
@@ -26,6 +26,8 @@ export default {
       (customer != null && (!current || !customerID.test(customer)))
     )
       return new Response(null, { status: 400 })
+    const origin =
+      current && legacy === true ? 'https://wildmagic.mistystep.io' : 'https://maelstrom.mistystep.io'
     const back = origin + '/?' + (table && /^[A-Z2-9]{6}$/.test(table) ? 'table=' + table + '&' : '')
     const product = current ? 'maelstrom-set-v2' : 'maelstrom-set-v1'
     const body = new URLSearchParams({

@@ -282,7 +282,7 @@ async function loadTable(db: D1Database, code: string, userId?: string): Promise
 async function heartbeat(db: D1Database, code: string, id: string, now: number) {
   await db
     .prepare(
-      `UPDATE seats SET last_seen=? WHERE code=? AND user_id=? AND last_seen<=?
+      `UPDATE seats SET last_seen=?, checkout_until=0 WHERE code=? AND user_id=? AND last_seen<=?
        AND EXISTS (SELECT 1 FROM rooms WHERE code=? AND phase='lobby')`,
     )
     .bind(now, code, id, now - heartbeatMs, code)
@@ -302,7 +302,7 @@ async function seated(env: Env, req: Request, code: string, since: number, body?
       CASE WHEN r.version != ? THEN r.state END AS state,w.data,seat.last_seen,
       CASE WHEN r.phase='lobby' THEN (
         SELECT json_group_array(m.user_id) FROM seats m
-        WHERE m.code=r.code AND (m.last_seen>=? OR m.user_id=s.user_id)
+        WHERE m.code=r.code AND (m.last_seen>=? OR m.checkout_until>? OR m.user_id=s.user_id)
       ) END AS online
     FROM sessions s JOIN accounts a ON s.user_id=a.id
     LEFT JOIN seats seat ON seat.user_id=s.user_id AND seat.code=?
@@ -310,7 +310,7 @@ async function seated(env: Env, req: Request, code: string, since: number, body?
     LEFT JOIN worlds w ON w.id=r.world_id AND r.version != ?
     WHERE s.digest=? AND s.expires>?`,
     )
-      .bind(since, since, now - awayMs, code, since, key, now)
+      .bind(since, since, now - awayMs, now, code, since, key, now)
       .first<
         Stored & {
           id: string
@@ -395,12 +395,12 @@ async function persist(
   const check =
     'code=? AND version=?' +
     (removal?.requireAway
-      ? ' AND NOT EXISTS (SELECT 1 FROM seats WHERE code=? AND user_id=? AND last_seen>=?)'
+      ? ' AND NOT EXISTS (SELECT 1 FROM seats WHERE code=? AND user_id=? AND (last_seen>=? OR checkout_until>?))'
       : '')
   const matches = 'EXISTS (SELECT 1 FROM rooms WHERE ' + check + ')'
   const condition = initial ? '' : ' WHERE ' + matches
   const guard = initial ? [] : [code, version]
-  if (removal?.requireAway) guard.push(code, removal.id, now - awayMs)
+  if (removal?.requireAway) guard.push(code, removal.id, now - awayMs, now)
   if (
     starting &&
     world &&
@@ -548,8 +548,8 @@ async function join(db: D1Database, user: User, body: Body, code: string, presen
       if (seated) await heartbeat(db, code, user.id, Date.now())
       if (presence) {
         const rows = await db
-          .prepare('SELECT user_id FROM seats WHERE code=? AND last_seen>=?')
-          .bind(code, Date.now() - awayMs)
+          .prepare('SELECT user_id FROM seats WHERE code=? AND (last_seen>=? OR checkout_until>?)')
+          .bind(code, Date.now() - awayMs, Date.now())
           .all<{ user_id: string }>()
         const online = rows.results.map((r) => r.user_id)
         return tableResponse(table, user, null, online)
