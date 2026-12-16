@@ -72,7 +72,7 @@ export function Routes({ world, creditReleased }: { world: World; creditReleased
                   schools[l] ? <SchoolIcon school={schools[l]} key={j} size={17} /> : null,
                 )}
               </span>
-              {colorText(lane).replace(/^[ETBDA]{2}\s*[·:+-]?\s*/, '')}
+              {(world.design?.families ? lane : colorText(lane)).replace(/^[ETBDA]{2}\s*[·:+-]?\s*/, '')}
             </li>
           ))}
         </ul>

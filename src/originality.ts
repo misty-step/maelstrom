@@ -152,6 +152,9 @@ export function normalizeRules(text: string) {
 }
 export function readEdition(data: string): World {
   const w = JSON.parse(data) as World
+  // The card-family compiler already prints current terms. Legacy prose
+  // migration can otherwise rename a card in the middle of a draft tip.
+  if (w.design?.families?.length) return w
   w.ruleText = normalizeRules(w.ruleText)
   if (w.design?.lanes) w.design.lanes = w.design.lanes.map(normalizeRules)
   for (const c of [...w.cards, ...(w.extras ?? [])]) {

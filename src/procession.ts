@@ -183,7 +183,7 @@ export function projectMaking(work: Work): Making {
       id: 'hook',
       label: 'The draft challenge',
       title: copy(proof?.ruleName ?? plan?.law, 50),
-      text: copy(proof ? (proof.design?.hook ?? proof.ruleText) : plan?.hook, 260, true),
+      text: copy(proof ? (proof.design?.hook ?? proof.ruleText) : plan?.hook, 260),
     })
     for (const [i, family] of families.entries()) {
       if (!family || !validFamily(family)) continue
@@ -237,7 +237,10 @@ export function projectMaking(work: Work): Making {
         label: 'Draft plan',
         school: first,
         title: colorName(first) + ' & ' + colorName(second),
-        text: colorText(copy(plan.lanes[i], 240, true)).replace(/^[ETBDA]{2}\s*[:·–-]?\s*/, ''),
+        text: (families?.length
+          ? copy(plan.lanes[i], 240)
+          : colorText(copy(plan.lanes[i], 240, true))
+        ).replace(/^[ETBDA]{2}\s*[:·–-]?\s*/, ''),
       })
     }
   }

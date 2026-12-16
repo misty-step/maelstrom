@@ -12,7 +12,8 @@ import { ManaGuide } from '../src/BellPieces'
 import { createRoom, view } from '../src/engine'
 import { projectMaking } from '../src/procession'
 import { browse, indexSet, SetLibrary } from '../src/SetLibrary'
-import { TokenGuide } from '../src/Studio'
+import { readEdition } from '../src/originality'
+import { Routes, TokenGuide } from '../src/Studio'
 import { openStudio } from '../src/studioAgent'
 import { CardContext, CardInspection, Rule } from '../src/ui'
 import { plan } from './designer-fixture'
@@ -143,4 +144,25 @@ test('A short repeated life gain does not crowd out a different example', () => 
   const html = render(h(Rule, { world: w }))
   assert.match(html, /Quiet Hour.*gain 2 life/)
   assert.match(html, /Last Chorus.*draw 2 cards/)
+})
+
+test('A draft tip names its actual card in the preview, saved file and gallery', () => {
+  const tip = 'Use Ember-Snip Volley to set up Tide Singer and Dawn of Glass.'
+  const designer = {
+    ...openStudio(['Tide']),
+    plan: {
+      ...plan,
+      lanes: [tip, ...plan.lanes.slice(1)],
+      families,
+      hook,
+      event: 'cards',
+      reward: 'cards',
+    },
+  }
+  const making = projectMaking({ step: 0, designer })
+  assert.equal(making.pages.find((p) => p.id === 'lane-ET')!.text, tip)
+  const w = edition()
+  w.design!.lanes = ['ET · ' + tip]
+  const restored = readEdition(JSON.stringify(w))
+  assert.ok(render(h(Routes, { world: restored })).includes(tip))
 })
