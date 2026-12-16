@@ -78,7 +78,7 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
         assert.equal(form.get('line_items[0][price_data][unit_amount]'), '1500')
         order = String(form.get('client_reference_id'))
         id = 'cs_live_' + order.replaceAll('-', '')
-        assert.equal(new Headers(init.headers).get('Idempotency-Key'), 'maelstrom-' + order)
+        assert.equal(new Headers(init.headers).get('Idempotency-Key'), 'maelstrom-set-v2-' + order)
         if (sessions.has(id)) assert.equal(String(form), String(sessions.get(id)))
         sessions.set(id, form)
         created++

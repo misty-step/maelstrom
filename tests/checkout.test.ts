@@ -48,7 +48,7 @@ test('Stripe Checkout saves a card only with permission and asks again for every
   const initial = calls[0]
   assert.equal(initial.path, 'https://api.stripe.com/v1/checkout/sessions')
   assert.equal(initial.method, 'POST')
-  assert.equal(initial.headers.get('idempotency-key'), 'maelstrom-' + order)
+  assert.equal(initial.headers.get('idempotency-key'), 'maelstrom-set-v2-' + order)
   const form = initial.form!
   assert.equal(form.get('customer_creation'), 'always')
   assert.equal(form.has('customer'), false)
@@ -57,7 +57,9 @@ test('Stripe Checkout saves a card only with permission and asks again for every
   assert.equal(form.get('line_items[0][price_data][unit_amount]'), '1500')
   assert.equal(form.get('line_items[0][price_data][currency]'), 'usd')
   assert.equal(form.get('line_items[0][quantity]'), '1')
-  assert.equal(form.get('payment_method_types[0]'), 'card')
+  assert.equal(initial.headers.get('stripe-version'), '2026-11-18.endive')
+  assert.equal(form.get('allowed_payment_method_types[0]'), 'card')
+  assert.equal(form.has('payment_method_types[0]'), false)
   assert.equal(form.get('success_url'), 'https://maelstrom.mistystep.io/?table=ABC234&purchase=return')
   assert.equal(form.get('cancel_url'), 'https://maelstrom.mistystep.io/?table=ABC234&purchase=cancel')
   assert.equal(form.get('expires_at'), String(Math.floor(created / 1000) + 3600))

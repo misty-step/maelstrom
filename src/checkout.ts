@@ -32,7 +32,7 @@ export default {
     const product = current ? 'maelstrom-set-v2' : 'maelstrom-set-v1'
     const body = new URLSearchParams({
       mode: 'payment',
-      'payment_method_types[0]': 'card',
+      [current ? 'allowed_payment_method_types[0]' : 'payment_method_types[0]']: 'card',
       client_reference_id: order,
       'metadata[product]': product,
       'line_items[0][quantity]': '1',
@@ -63,7 +63,7 @@ export default {
       headers: {
         Authorization: 'Bearer ' + env.STRIPE_KEY,
         ...(current ? { 'Stripe-Version': '2026-11-18.endive' } : {}),
-        ...(id ? {} : { 'Idempotency-Key': 'maelstrom-' + order }),
+        ...(id ? {} : { 'Idempotency-Key': (current ? 'maelstrom-set-v2-' : 'maelstrom-') + order }),
       },
       body: id ? undefined : body,
     })
