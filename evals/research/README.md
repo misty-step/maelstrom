@@ -63,3 +63,21 @@ Following [Richard Sutton's argument for general methods](https://www.cs.utexas.
 
 The next meaningful test is a blinded comparison of the same briefs across many fresh runs. Include an explicit request for deferred mana as a positive control. Include a world with a single famous hero whose surrounding decks should work without them. Record missed picks, confused reads and remembered plays alongside win rates. A bot cannot tell us which common someone will ask to play with again.
 
+## Rehearsal · The Striding Stage
+
+The two suggestions were “On a windswept archipelago the islands travel on enormous stilts” and “Two rival puppet companies stage tomorrow’s weather. One child keeps cutting the strings.” One live designer chose four actions and two creature tokens. The set had zero storage scripts, replacement offers or mentions of Bottle.
+
+The first writing run surfaced three problems. The draft notes promised ways to fix mana and sacrifice creatures that never made it into the cards. The guide's preference for short text showed life gain three times. The editor spent four rounds changing the cards near the ends of the bot rankings. We added a required revision of all ten pieces of draft advice, diversified example payoffs, and delayed individual win-rate rankings until the designer requested a fresh sample. We reran the editor from the same first 120 cards. It asked for new pods before balancing, made two revisions and tested each. The red-green tip now explains how discounts bring a large creature into play earlier. The red-black tip calls for combat trades.
+
+We replayed the first complete file and this second editor's approved file separately on seed `1645292441`. Each completed 2,048 games across 128 eight-seat pods. The seed, seats and pack streams match across files. Changing cards can change picks and therefore the decks. Here is the approved file.
+
+| Action | What a player does | Cards / commons | Fresh packs with it out of 3,072 | Games with a trigger | Top source's share | Matched games before → after disabling leaders |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Cue | Cast a second spell | 10 / 3 | 2,182 | 813 | 15.6% | 7 → 7 |
+| Hoist | Bring in a creature token | 18 / 5 | 2,724 | 1,072 | 17.2% | 20 → 19 |
+| Snip | Lose another creature | 19 / 5 | 2,739 | 1,215 | 17.4% | 23 → 19 |
+| Stride | Bring in a creature with at least four power | 21 / 6 | 2,818 | 1,447 | 19.9% | 24 → 17 |
+
+All 120 cards were cast and all 144 scripted branches reached resolution at least once. A branch can still lose its target. In 1,760 of 2,048 comparisons a different pool changed the bot’s opening pick. All four mechanics still fired during the 32 paired stress games. Stride lost seven games of exposure and deserves a closer look. The range of observed two-color win rates narrowed from 35.9–60.6% to 42.8–57.4%. The most successful pair in the latter run contributed just 148 seat-games. These are observations in one environment. Draft pods share cards, decks, opponents and bot behavior.
+
+A separate headless playthrough took 45 picks, built a 23-spell deck with 17 lands and reached a concrete choice in the first file. Saving two common Mist-Shoal Prompters for the same turn let the second spell grow the first creature from 1/2 to 2/3. The second entered as a 1/2. Reloading preserved both the board and the log. This was an automated, writing-only rehearsal with archive art. No fresh paintings, public listing, payment or human draft were involved.

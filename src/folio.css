@@ -589,7 +589,8 @@
 .rule.family-guide {
   display: grid;
   width: 100%;
-  gap: 7px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 12px 22px;
   line-height: 1.24;
   overflow-wrap: anywhere;
 }
@@ -604,6 +605,7 @@
 }
 .family-guide article {
   display: grid;
+  min-width: 0;
   align-content: start;
   gap: 4px;
   padding-top: 8px;
@@ -621,9 +623,8 @@
   font: italic 1em/1.25 var(--serif);
   margin: 0 0 4px;
 }
-.rule.family-guide {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  column-gap: 22px;
+.rule.family-guide:has(article:nth-of-type(4)) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(40%, 320px)), 1fr));
 }
 .family-guide > strong,
 .family-guide > span {
