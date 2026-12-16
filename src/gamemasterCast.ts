@@ -19,6 +19,8 @@ export function designTokens(
   proposal: Record<string, unknown> | undefined,
   recent: World[],
 ) {
+  // Family editions already have their printed cast, which may be empty.
+  if (w.design?.families?.length) return
   const salt = hash(w.seed, w.ideas.join(' '))
   const pick = <T>(group: readonly T[], key: string) => group[hash(salt, key) % group.length]
   const nouns = motifs
@@ -133,6 +135,9 @@ for (const p of paintings) {
   pool.get(id)!.push(p)
 }
 export function castLibrary(w: World, motifs: string[], recent: World[]) {
+  // The archive supplies fallback prints. Keep authored subjects and types
+  // intact so subsequent commissions still see the Game Master's own briefs.
+  const authored = !!w.cards[0]?.script
   const avoided = new Set(
     recent
       .slice(0, 2)
@@ -154,7 +159,7 @@ export function castLibrary(w: World, motifs: string[], recent: World[]) {
         (_, i) => c.school.toLowerCase() + ((hash(salt, 'land' + id) + i) % 4) + '-23',
       )
       c.illustration = options.find((art) => !avoided.has(art)) ?? options[0]
-      c.subject = 'unbroken landscape'
+      if (!authored) c.subject = 'unbroken landscape'
       continue
     }
     const legend = c.subtype?.startsWith('Legendary')
@@ -232,7 +237,7 @@ export function castLibrary(w: World, motifs: string[], recent: World[]) {
     c.illustration = art.id
     used.add(art.id)
     subjects.add(art.subject)
-    if (id > 125) continue
+    if (authored || id > 125) continue
     c.subject = art.subject
     if (role) c.subtype = (legend ? 'Legendary · ' : '') + art.subject
   }

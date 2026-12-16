@@ -701,7 +701,7 @@ function Pile({ v, close }: { v: View; close: () => void }) {
 }
 
 const packKeys = '1234567890qwert'
-export function Draft({ v, act, busy }: TableProps) {
+export function Draft({ v, act, busy, inspect }: TableProps) {
   const [guide, setGuide] = useState(false)
   const [flight, setFlight] = useState<{ card: Card; style: CSSProperties } | null>(null)
   const last = v.pool.at(-1)
@@ -880,18 +880,21 @@ export function Draft({ v, act, busy }: TableProps) {
             ))}
             {v.world?.design?.commission ? (
               <button className="read-law" onClick={() => setGuide(true)}>
-                <Sparkles size={14} /> {v.world.ruleName}
+                <Sparkles size={14} />{' '}
+                {v.world.design?.families?.length ? 'Set mechanics' : v.world.ruleName}
               </button>
             ) : (
               <span className="ribbon-rule">{v.world?.ruleName}</span>
             )}
             {guide && v.world && (
               <Modal title={v.world.ruleName} close={() => setGuide(false)}>
-                <Rule world={v.world} />
-                <p>
-                  Look for the gold rule name on creatures. When the rule triggers, choose the normal
-                  reward or one alternative from a creature you control.
-                </p>
+                <Rule world={v.world} inspect={inspect} />
+                {!v.world.design?.families?.length && (
+                  <p>
+                    Look for the gold rule name on creatures. When the rule triggers, choose the normal
+                    reward or one alternative from a creature you control.
+                  </p>
+                )}
               </Modal>
             )}
           </div>

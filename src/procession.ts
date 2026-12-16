@@ -1,3 +1,4 @@
+import { familyText, validFamily } from './families'
 import { castRule, type Cast } from './bell/words'
 import { colorName, colorText } from './colors'
 import type { Work } from './commission'
@@ -48,7 +49,9 @@ function status({ proof, designer, step, retakes }: Work): Pick<Making, 'phase' 
         progress:
           !retakes && designer && proof.cards[0]?.script
             ? 'Reviewing the illustrations'
-            : 'Painting lands and tokens',
+            : proof.extras?.some((c) => c.bell! > 125)
+              ? 'Painting lands and tokens'
+              : 'Painting lands',
       }
     return {
       phase: 'painting',
@@ -174,20 +177,40 @@ export function projectMaking(work: Work): Making {
     title: name ?? '',
     text: copy(proof?.lore ?? plan?.lore, 260),
   })
-  let rule = proof?.ruleText
-  if (!proof && designer && plan?.tokens?.length === 3) {
-    const law = composeLaw('', designer.seed, plan)
-    rule = castRule(law.text, plan.tokens as Cast, plan.ruleOptions ? plan.scout : undefined)
+  const families = proof ? proof.design?.families : plan?.families
+  if (families?.length) {
+    add({
+      id: 'hook',
+      label: 'The draft challenge',
+      title: copy(proof?.ruleName ?? plan?.law, 50),
+      text: copy(proof ? (proof.design?.hook ?? proof.ruleText) : plan?.hook, 260, true),
+    })
+    for (const [i, family] of families.entries()) {
+      if (!family || !validFamily(family)) continue
+      const story = copy(family.story, 180)
+      add({
+        id: 'family-' + i,
+        label: 'Set mechanic · ' + (i + 1) + ' of ' + families.length,
+        title: copy(family.name, 50),
+        text: [story, familyText(family) + ', the card’s effect triggers.'].filter(Boolean).join(' '),
+      })
+    }
+  } else {
+    let rule = proof?.ruleText
+    if (!proof && designer && plan?.tokens?.length === 3) {
+      const law = composeLaw('', designer.seed, plan)
+      rule = castRule(law.text, plan.tokens as Cast, plan.ruleOptions ? plan.scout : undefined)
+    }
+    add({
+      id: 'rule',
+      label: 'World rule',
+      title: copy(proof?.ruleName ?? plan?.law, 50),
+      text: copy(rule, 280, true),
+    })
   }
-  add({
-    id: 'rule',
-    label: 'World rule',
-    title: copy(proof?.ruleName ?? plan?.law, 50),
-    text: copy(rule, 280, true),
-  })
   if (plan && (!proof || proof.name === plan.name)) {
     const story = proof?.design?.ruleStory ?? plan.ruleOptions?.find((o) => o.event === plan.event)?.story
-    if (story)
+    if (!families?.length && story)
       add({
         id: 'rule-story',
         label: 'Behind the rule',

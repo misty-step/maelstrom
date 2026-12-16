@@ -40,7 +40,13 @@ const facets = new Set(
 )
 
 // Index the public set once. A search or page change never fetches another snapshot.
-export function indexSet(cards: Card[], modern: boolean, responses = true, factions?: string[]) {
+export function indexSet(
+  cards: Card[],
+  modern: boolean,
+  responses = true,
+  factions?: string[],
+  world?: World,
+) {
   return cards
     .map((card, i) => {
       const kind = modern ? cardType(card) : card.kind === 'creature' ? 'Creature' : 'Spell'
@@ -58,7 +64,9 @@ export function indexSet(cards: Card[], modern: boolean, responses = true, facti
         name: card.name.toLowerCase(),
         tags: [
           ...new Set((card.symbols?.length ? card.symbols : [card.school]).map((s) => colors[s])),
-          ...reminders(card).map((r) => r.name),
+          ...reminders(card, world)
+            .filter((r) => !r.family)
+            .map((r) => r.name),
           type,
           card.rarity,
           card.keyword,
@@ -97,7 +105,11 @@ export function browse(index: Entry[], search: string, filters: Filters, page: n
           ? !!(card.signature || card.invocation)
           : filters.kind === 'tokens'
             ? (card.bell ?? 0) > 125
-            : kind === filters.kind)) &&
+            : filters.kind.startsWith('family-')
+              ? card.script?.rules.some(
+                  (r) => r.family !== undefined && filters.kind === 'family-' + r.family,
+                )
+              : kind === filters.kind)) &&
       (!filters.rarity || card.rarity === filters.rarity) &&
       words.every((word) => {
         if (/^#\d+$/.test(word)) return number === Number(word.slice(1))
@@ -128,9 +140,10 @@ const Painting = memo(function Painting({ item, inspect }: { item: Entry; inspec
 export function SetLibrary({ world, inspect }: Props) {
   const { modern, responses } = useContext(CardContext)
   const factions = world.design?.factions
+  const families = world.design?.families
   const index = useMemo(
-    () => indexSet(world.cards, modern, responses, factions),
-    [world.cards, modern, responses, factions],
+    () => indexSet(world.cards, modern, responses, factions, world),
+    [world, modern, responses, factions],
   )
   const tokens = useMemo(
     () => indexSet(world.extras?.filter((c) => c.bell! > 125) ?? [], modern, responses),
@@ -214,9 +227,21 @@ export function SetLibrary({ world, inspect }: Props) {
           onChange={(e) => filter({ kind: e.target.value })}
         >
           <option value="">All types</option>
-          {world.design?.commission && <option value="tokens">Tokens · 3</option>}
-          {(world.mechanic || world.design?.commission) && (
-            <option value="signature">{world.ruleName} creatures</option>
+          {world.design?.commission && tokens.length > 0 && (
+            <option value="tokens">Tokens · {tokens.length}</option>
+          )}
+          {families?.length ? (
+            <optgroup label="Set mechanics">
+              {families.map((family, i) => (
+                <option key={i} value={'family-' + i}>
+                  {family.name}
+                </option>
+              ))}
+            </optgroup>
+          ) : (
+            (world.mechanic || world.design?.commission) && (
+              <option value="signature">{world.ruleName} creatures</option>
+            )
           )}
           {(modern ? kinds : ['Creature', 'Spell']).map((kind) => (
             <option key={kind}>{kind}</option>

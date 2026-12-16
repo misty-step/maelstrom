@@ -73,3 +73,5 @@ In a newly commissioned set, lead from a concrete event in the world to its play
 ## A night at the table
 
 Unseal each new pack with a brief cascade of illustrated cards. Keep the next pick available throughout. Pair the live mana curve with concrete interactions from the player's picks. Ground combat lines in the cards' positions. Let each edition's music and lighting carry through to a celebratory tournament result. Honor mute and reduced motion. Show off the art on a permanent public collection page with clear solo and group actions. A private feedback request never stands between a player and their next round.
+
+Teach new sets through the decisions on their cards. Introduce each shared ability by its name and actual condition. Keep the card’s effect with it and show only the tokens the set uses. A card-specific mechanic has no shared ready indicator. A global rule applies on its own and should never look like it requires an example creature. Let the opening illustrations introduce several sides of the world.

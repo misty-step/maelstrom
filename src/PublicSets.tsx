@@ -1,3 +1,4 @@
+import { ruleLabel } from './bell/words'
 import { useEffect, useState } from 'react'
 import {
   ArrowLeft,
@@ -274,7 +275,7 @@ export function PublicBook({
           }}
         >
           <BookOpen size={19} />
-          {world.ruleName} · World rule
+          {world.ruleName} · {ruleLabel(world)}
         </a>
         <SetActions edition={edition} world={world} />
       </div>

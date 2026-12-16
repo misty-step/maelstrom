@@ -1,3 +1,4 @@
+import { ruleLabel } from './bell/words'
 import { colorName } from './colors'
 import { AccountForm, Passkeys, authenticateKey } from './Identity'
 import { listed, noonfall, premieres } from './catalog'
@@ -854,6 +855,28 @@ function App() {
     </p>
   ) : null
   const tableProps = v ? { v, act, busy, inspect: see } : null
+  const packActions =
+    isReveal && game && world ? (
+      <>
+        <button
+          className="btn primary large"
+          onClick={() => {
+            try {
+              sessionStorage.setItem('seen-' + game.code, 'yes')
+            } catch {}
+            reveal(game.code)
+            chime('deal')
+          }}
+        >
+          <Sparkles />
+          Open first pack
+        </button>
+        <button className="link examine" onClick={() => open('gallery')}>
+          <BookOpen size={18} />
+          Explore all {world.cards.length} cards
+        </button>
+      </>
+    ) : null
   const base = plan.worldId
     ? (listed(plan.worldId)?.title ??
       me.worlds.find((w) => w.id === plan.worldId)?.title ??
@@ -1074,34 +1097,19 @@ function App() {
                     </div>
                     <h1>{world.name}</h1>
                     <p className="lore">{world.lore}</p>
+                    {world.design?.families && packActions}
                     <TokenGuide world={world} />
                   </div>
                   <div className="reveal-play">
                     <div className="reveal-label">
                       <span />
-                      <Sigil size={23} /> World rule
+                      <Sigil size={23} /> {ruleLabel(world)}
                       <span />
                     </div>
                     <Rule world={world} inspect={see} />
                     {world.bell && <Routes world={world} creditReleased={game.creditReleased} />}
                     {modern && <SchoolGuide />}
-                    <button
-                      className="btn primary large"
-                      onClick={() => {
-                        try {
-                          sessionStorage.setItem('seen-' + game.code, 'yes')
-                        } catch {}
-                        reveal(game.code)
-                        chime('deal')
-                      }}
-                    >
-                      <Sparkles />
-                      Open first pack
-                    </button>
-                    <button className="link examine" onClick={() => open('gallery')}>
-                      <BookOpen size={18} />
-                      Explore all {world.cards.length} cards
-                    </button>
+                    {!world.design?.families && packActions}
                   </div>
                 </section>
               </div>
@@ -1156,7 +1164,7 @@ function App() {
             </a>
             {world && (
               <button className="btn full" onClick={() => open('rule')}>
-                World rule
+                {ruleLabel(world)}
               </button>
             )}
             {v?.bracket.length ? (
@@ -1207,7 +1215,8 @@ function App() {
           <Modal title={world.name} close={close} wide>
             <details className="world-notes" open={page === 'rule'}>
               <summary>
-                {world.ruleName} · World rule {modern && ' & mana'}
+                {world.ruleName} · {ruleLabel(world)}
+                {modern && ' & mana'}
               </summary>
               <p className="lore">{world.lore}</p>
               <Rule world={world} inspect={see} />
@@ -1724,7 +1733,9 @@ function App() {
         {page === 'world' && book && (
           <Modal title={book.name} close={() => open(fromPortal ? null : 'worlds')} wide>
             <details className="world-notes">
-              <summary>{book.ruleName} · World rule &amp; mana</summary>
+              <summary>
+                {book.ruleName} · {ruleLabel(book)} &amp; mana
+              </summary>
               <p className="lore">{book.lore}</p>
               <Rule world={book} inspect={see} />
               <TokenGuide world={book} />
@@ -1763,7 +1774,7 @@ function App() {
             <p className="muted">
               {plan.worldId || game?.redraft
                 ? 'Dealing the first packs…'
-                : 'Designing the world rule, casting its characters and matching paintings…'}
+                : 'Designing the cards, casting characters and matching paintings…'}
             </p>
           </Modal>
         )}

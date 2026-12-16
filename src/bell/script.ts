@@ -1,12 +1,17 @@
+import { creatureOnly, familyText, familyTriggers } from '../families'
 import type { Card, World } from '../world'
 import type { Event, Item, Option, Ref, Side, Unit } from './model'
 import type { Game } from './runtime'
 import { castOf, discountText, one, type Cast } from './words'
 
-export const SCRIPT_GUIDE = `Case-insensitive. A creature may have up to two keywords and two abilities separated by ; eg Flying;hit:draw or Haste;attack:burn2;die:summon. A keyword alone is fine. Artifact and Enchantment use one or two abilities eg second:grow;exhaust2:draw. Reaction and Ritual use just a body, eg burn3+heal2 or bounce/draw.
+export const scriptGuide = (
+  storage: boolean,
+) => `Case-insensitive. A creature may have up to two keywords and two abilities separated by ; eg Flying;hit:draw or Haste;attack:burn2;die:summon. A keyword alone is fine. Artifact and Enchantment use one or two abilities eg second:grow;exhaust2:draw. Reaction and Ritual use just a body, eg burn3+heal2 or bounce/draw.
 Keywords Flying Haste Reach Trample Venom Lifesteal Vigilance Shield Ambush Menace.
-Ability = timing:body. Timings enter upkeep end second (your second spell) ally (another creature enters, once/turn) loss (another dies, once/turn) bottle (when you bottle, once/turn) exhaust1 through exhaust4 (activated, exhaust and pay that much mana of any color or colorless). Creatures also have attack block hit (combat damage to player) die.
-Body = up to two effects joined by +. Use / to choose between two bodies. One target per body. Amounts 1 through 4, default 1. Untargeted draw heal drain mill (opponent) dredge (self mill) bottle summon (small token) beast (large token) rally (team +N/+0 this turn) discount (next spell this turn). Targeted burn (opponent or their creature), wound (enemy creature), grow (+1/+1 counters to friendly creature), boost (+N/+N friendly this turn). Targeted without amount freeze bounce kill (enemy creature), rescue (friendly creature), recover (return creature card in own discard pile to hand), cancel (counter opposing spell, Reaction only).`
+Ability = timing:body. Timings enter upkeep end second (your second spell) ally (another creature enters, once/turn) loss (another dies, once/turn)${storage ? ' bottle (when you bottle, once/turn)' : ''} exhaust1 through exhaust4 (activated, exhaust and pay that much mana of any color or colorless). Creatures also have attack block hit (combat damage to player) die.
+Body = up to two effects joined by +. Use / to choose between two bodies. One target per body. Amounts 1 through 4, default 1. Untargeted draw heal drain mill (opponent) dredge (self mill)${storage ? ' bottle' : ''} summon (small token) beast (large token) rally (team +N/+0 this turn) discount (next spell this turn). Targeted burn (opponent or their creature), wound (enemy creature), grow (+1/+1 counters to friendly creature), boost (+N/+N friendly this turn). Targeted without amount freeze bounce kill (enemy creature), rescue (friendly creature), recover (return creature card in own discard pile to hand), cancel (counter opposing spell, Reaction only).`
+
+export const SCRIPT_GUIDE = scriptGuide(true)
 
 const keywords = [
   'Flying',
@@ -36,7 +41,7 @@ const timings: Record<string, string> = {
 
 type Target = 'enemy' | 'ally' | 'either' | 'grave' | 'spell'
 type Effect = { effect: keyof typeof actions; n: number }
-export type Script = { keywords: string[]; rules: { when: string; modes: Effect[][] }[] }
+export type Script = { keywords: string[]; rules: { when: string; family?: number; modes: Effect[][] }[] }
 interface Action {
   target?: Target
   single?: boolean
@@ -171,6 +176,12 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 const bodyText = (effects: Effect[], cast: Cast) =>
   effects.map((e) => action(e).text(e.n, cast)).join(', then ')
 
+export function abilityText({ modes }: Script['rules'][number], cast: Cast) {
+  return modes.length === 1
+    ? bodyText(modes[0], cast)
+    : 'choose one — ' + modes.map((m) => bodyText(m, cast)).join(' or ')
+}
+
 /** A card contains only validated, serializable instructions. Its number remains
  * the stable table identifier, never a reference to a legacy rules recipe. */
 export function applyScript(card: Card, specString: string, world: World) {
@@ -207,7 +218,10 @@ export function applyScript(card: Card, specString: string, world: World) {
     }
     const [when, body, extra] = instant ? ['cast', part] : part.split(':')
     const tap = /^tap[1-4]$/.test(when)
-    if (!body || extra !== undefined || (!instant && !tap && !Object.hasOwn(timings, when)))
+    const index = /^m[1-4]$/.test(when) ? Number(when[1]) - 1 : -1
+    const family = world.design?.families?.[index]
+    if (family && !creature && creatureOnly(family)) throw Error('Only creatures can use ' + when)
+    if (!body || extra !== undefined || (!instant && !tap && !family && !Object.hasOwn(timings, when)))
       throw Error('Invalid timing or missing effect ' + part)
     if (!creature && ['attack', 'block', 'hit', 'die'].includes(when))
       throw Error('Only creatures can ' + when)
@@ -220,17 +234,20 @@ export function applyScript(card: Card, specString: string, world: World) {
       return effects
     })
     if (modes.length > 2) throw Error('Choose at most two modes')
-    script.rules.push({ when, modes })
-    const ability =
-      modes.length === 1
-        ? bodyText(modes[0], cast)
-        : 'choose one — ' + modes.map((m) => bodyText(m, cast)).join(' or ')
+    if (
+      world.design?.families &&
+      (when === 'bottle' || modes.flat().some((e) => e.effect === 'bottle')) &&
+      !world.extras?.some((c) => c.bell === 126 && c.name)
+    )
+      throw Error('This set has no stored mana. Choose an available timing and effect.')
+    script.rules.push(family ? { when, modes, family: index } : { when, modes })
+    const ability = abilityText(script.rules[script.rules.length - 1], cast)
     text.push(
       (instant
         ? cap(ability)
         : tap
           ? 'Pay ' + when[3] + ' mana and exhaust this → ' + cap(ability)
-          : timings[when] + ', ' + ability) + '.',
+          : (family ? family.name + ' — ' + familyText(family) : timings[when]) + ', ' + ability) + '.',
     )
   }
   if (script.keywords.length) text.unshift(script.keywords.join(', ') + '.')
@@ -326,7 +343,16 @@ export function scriptAbilities(g: Game, p: Side, u: Unit, s: Script) {
 }
 export function scriptTriggers(g: Game, p: Side, u: Unit, e: Event, s: Script) {
   const self = e.units.some((t) => t.id === u.id)
-  s.rules.forEach(({ when }, i) => {
+  s.rules.forEach(({ when, family }, i) => {
+    if (family !== undefined) {
+      const f = g.world.design?.families?.[family]
+      if (!f || u.used.includes(when) || !familyTriggers(f, g, p, u, e)) return
+      // Consume before queueing so two copies can each trigger but neither
+      // can trigger itself recursively. The normal turn reset clears used.
+      u.used.push(when)
+      g.trigger(p, u, [], i)
+      return
+    }
     const matches =
       when === 'ally' || when === 'loss'
         ? e.kind === (when === 'ally' ? 'enter' : 'die') &&

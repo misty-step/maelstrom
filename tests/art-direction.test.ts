@@ -1,9 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { compileFile } from '../src/designFile'
-import { sheetPrompt, sheetCards } from '../src/gamemasterArt'
+import { sheetPrompt, sheetCards, SHEET_COUNT, SHEET_CENTS } from '../src/gamemasterArt'
 import { composition } from '../src/gamemasterScenes'
-import { retakeDirections } from '../src/artEditor'
+import { retakeDirections, selectRetakes } from '../src/artEditor'
+import { advanceWork, type StudioEnv, type Work } from '../src/commission'
 import { quality } from '../src/quality'
 import { SCHOOLS } from '../src/world'
 import { rows, plan } from './designer-fixture'
@@ -23,6 +24,129 @@ const panels = (prompt: string) =>
     .split('\n')
     .filter((s) => s.startsWith('Row '))
     .flatMap((s) => s.slice(s.indexOf(': ') + 2).split(' | '))
+
+function familyEdition(mask: number) {
+  const effects = ['bottle', 'summon', 'beast'].filter((_, i) => mask & (1 << i))
+  const skipResource = mask & 1 ? 0 : 1
+  const { world, issues } = compileFile({
+    id: 'reefs',
+    seed: 51,
+    ideas: ['Underwater music'],
+    plan: {
+      ...plan,
+      tokens: plan.tokens.slice(skipResource),
+      tokenScenes: plan.tokenScenes.slice(skipResource),
+      event: 'cards',
+      reward: 'cards',
+      hook: 'Will you sing alone or wait for the chorus?',
+      families: [{ name: 'Verse', when: 'solo', condition: 'always', story: 'One voice carries.' }],
+    },
+    rows: SCHOOLS.flatMap((_, i) =>
+      rows(i).map((row, k) => {
+        const parts = row.split('|')
+        parts[4] = ['m1:heal', 'm1:drain', ...effects.map((e) => 'die:' + e)][k] ?? 'Flying'
+        return parts.join('|')
+      }),
+    ),
+  })
+  assert.deepEqual(issues, [])
+  assert.ok(world)
+  return world
+}
+
+test('Each combination of printed tokens shares the same six sheets and gives spare tiles to repaints', () => {
+  assert.equal(SHEET_COUNT * SHEET_CENTS, 84)
+  for (let mask = 0; mask < 8; mask++) {
+    const w = familyEdition(mask)
+    w.extras!.reverse()
+    const tokens = [126, 127, 128].filter((_, i) => mask & (1 << i))
+    const extras = [25, 50, 75, 100, 125, ...tokens]
+    const all = Array.from({ length: SHEET_COUNT }, (_, i) => sheetCards(w, i)).flat()
+    assert.equal(all.length, 125 + tokens.length)
+    assert.equal(new Set(all.map((c) => c.illustration)).size, all.length)
+    assert.deepEqual(
+      sheetCards(w, 5).map((c) => c.bell),
+      extras,
+    )
+    const slots = selectRetakes(w, [1, 1, 25, 126, ...w.cards.map((c) => c.bell)])
+    assert.equal(slots.length, 24 - extras.length)
+    const notes = retakeDirections(
+      slots,
+      slots.map((n) => [n, 'Use a fresh angle ' + n]),
+    )
+    for (const retakes of [[], slots.slice(0, 2), slots]) {
+      const assigned = sheetCards(w, 5, retakes)
+      assert.deepEqual(
+        assigned.map((c) => c.bell),
+        [...extras, ...retakes],
+      )
+      const cells = panels(sheetPrompt(w, 5, retakes, notes))
+      assert.equal(cells.length, 24)
+      assert.equal(new Set(cells.map((s) => s.split(': ')[0])).size, 24)
+      assert.equal(cells.filter((s) => s.includes('Restage this action')).length, retakes.length)
+      for (const [i, c] of assigned.entries()) {
+        assert.ok(cells[i].includes(c.name + ' — ' + c.subject))
+        if (i >= extras.length) assert.ok(cells[i].endsWith(notes[c.bell!]))
+      }
+      for (const [i, title] of plan.tokens.entries()) {
+        const present = tokens.includes(126 + i)
+        assert.equal(
+          cells.some((s) => s.includes(title + ' — ' + plan.tokenScenes[i])),
+          present,
+        )
+        assert.equal(
+          cells.some((s) => s.includes(title)),
+          present,
+        )
+      }
+    }
+  }
+})
+
+test('A resumed sixth sheet proofs and stores only assigned crops, keeping a lone high-numbered token', async () => {
+  // Every tile has a distinct brightness. The final sixteen are only padding.
+  const rgb = Uint8Array.from(
+    { length: 60 * 40 * 3 },
+    (_, j) => 11 * (Math.floor(j / 1800) * 6 + (Math.floor(j / 30) % 6)),
+  )
+  const env = {
+    BELL_STUDIO_KEY: 'unused',
+    DB: {
+      prepare: () => ({
+        bind: () => ({
+          run: async () => ({ meta: { changes: 0 } }),
+          first: async (key?: string) => (key === 'image' ? new ArrayBuffer(1) : { id: 'saved' }),
+        }),
+      }),
+    },
+    IMAGES: {
+      input: () => ({
+        transform: () => ({ output: async () => ({ response: () => new Response(rgb) }) }),
+      }),
+    },
+  } as unknown as StudioEnv
+  const work: Work = { step: 6, proof: familyEdition(4), painting: true, retakes: [1, 1, 25, 128, 31] }
+  const world = await advanceWork(env, 'ROOM', work, [])
+  assert.ok(world)
+  assert.equal(work.samples!.length, 8)
+  const assigned = [...world.cards, ...world.extras!].filter((c) => c.sheet)
+  assert.deepEqual(
+    assigned.sort((a, b) => a.sheet!.tile - b.sheet!.tile).map((c) => [c.bell, c.sheet!.tile]),
+    [25, 50, 75, 100, 125, 128, 1, 31].map((n, i) => [n, i]),
+  )
+})
+
+test('Only family editions may omit tokens and every edition still needs five distinct lands', () => {
+  const legacy = commissioned(29)
+  legacy.extras!.pop()
+  assert.throws(() => sheetCards(legacy, 5), /Incomplete edition/)
+  const w = familyEdition(7)
+  w.extras!.shift()
+  assert.throws(() => sheetPrompt(w, 0), /Incomplete edition/)
+  const invalid = familyEdition(4)
+  invalid.extras!.at(-1)!.bell = 129
+  assert.throws(() => sheetPrompt(invalid, 5), /Incomplete edition/)
+})
 
 test('Each repaint keeps its actor, takes a new angle and follows only the direction for this cell, including on resume', () => {
   const w = commissioned(38)

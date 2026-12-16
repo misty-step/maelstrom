@@ -1,3 +1,4 @@
+import { validFamily, familyKey } from './families'
 import { designKey } from './quality'
 import { color } from './colors'
 import { original, screenEdition } from './originality'
@@ -52,19 +53,47 @@ export function validatePlan(input: unknown, requireOptions = false): Plan {
     !group(p.factions, 5, 70) ||
     !group(p.regions, 5, 70) ||
     !group(p.lanes, 10, 460) ||
-    !group(p.tokens, 3, 34) ||
-    !group(p.tokenScenes, 3, 460) ||
+    !(group(p.tokens, 3, 34) || (p.families && group(p.tokens, 2, 34))) ||
+    !group(p.tokenScenes, p.tokens.length, 460) ||
     !Array.isArray(p.motifs) ||
     !p.motifs.length ||
     p.motifs.length > 16 ||
     !p.motifs.every((s) => check(s, 50)) ||
-    !validRule(p.event, p.reward)
+    (p.families
+      ? p.event !== 'cards' || p.reward !== 'cards' || !!p.ruleOptions
+      : !validRule(p.event, p.reward))
   )
     throw Error('Invalid world contract')
-  if (requireOptions || p.ruleOptions !== undefined) {
+  if (p.families || requireOptions || p.ruleOptions !== undefined) {
     distinct([...p.tokens, ...p.regions], 'token and land name')
     distinct(p.tokenScenes, 'token scene')
     distinct(p.lanes.map(laneText), 'draft strategy')
+    if (p.families) {
+      if (
+        !check(p.hook, 260) ||
+        !Array.isArray(p.families) ||
+        p.families.length < 1 ||
+        p.families.length > 4 ||
+        p.families.some(
+          (f) =>
+            !f ||
+            !check(f.name, 42) ||
+            !check(f.story, 180) ||
+            !check(f.when) ||
+            !check(f.condition) ||
+            !validFamily(f),
+        )
+      )
+        throw Error(
+          'Invalid families. Use 1–4 named timings and conditions from vocabulary with short stories and hook.',
+        )
+      distinct(
+        p.families.map((f) => f.name),
+        'mechanic name',
+      )
+      distinct(p.families.map(familyKey), 'trigger and condition')
+      return p
+    }
     const options = p.ruleOptions
     if (
       !Array.isArray(options) ||
@@ -99,13 +128,14 @@ export function compileFile(file: FileState, recent: World[] = []) {
   validatePlan(p)
   // Share the basic lands and token vocabulary with saved duels. None of the
   // 120 spells, creatures, costs, abilities or draft strategies come from Bell.
+  const tokens = p.tokens.length === 2 ? ['', ...p.tokens] : p.tokens
   const extras: Card[] = Array.from({ length: 8 }, (_, i) => ({
     id: '',
     school: SCHOOLS[i % 5],
     bell: i < 5 ? 25 * (i + 1) : 121 + i,
     kind: i < 6 ? 'spell' : 'creature',
-    name: p.tokens[i - 5] ?? '',
-    subtype: i < 5 ? 'Basic land' : i === 5 ? 'Artifact token' : p.tokens[i - 5] + ' token',
+    name: tokens[i - 5] ?? '',
+    subtype: i < 5 ? 'Basic land' : i === 5 ? 'Artifact token' : tokens[i - 5] + ' token',
     art: i < 5 ? 23 : i === 5 ? 19 : 0,
     rarity: 'common',
     cost: 0,
@@ -123,7 +153,7 @@ export function compileFile(file: FileState, recent: World[] = []) {
   }))
 
   extras[6].keyword = p.scout as Card['keyword']
-  const law = composeLaw('', seed, p)
+  const law = p.families ? undefined : composeLaw('', seed, p)
   const world: World = {
     bell: true,
     id,
@@ -134,16 +164,17 @@ export function compileFile(file: FileState, recent: World[] = []) {
     name: p.name,
     lore: p.lore,
     ruleName: p.law,
-    ruleText: law.text,
-    bellLaw: law.law,
+    ruleText: law?.text ?? p.hook!,
+    bellLaw: law?.law,
     cards: [],
     extras,
     design: {
       commission: 2,
+      ...(p.families ? { families: p.families.map((f) => ({ ...f })), hook: p.hook } : {}),
       ruleStory: p.ruleOptions?.find((o) => o.event === p.event)?.story,
       source: 'model',
-      motifs: p.motifs,
-      factions: p.factions,
+      motifs: [...p.motifs],
+      factions: [...p.factions],
       style: p.style,
       lanes: p.lanes.map((s, i) => pairs[i] + ' · ' + laneText(s)),
     },
@@ -162,9 +193,10 @@ export function compileFile(file: FileState, recent: World[] = []) {
         ' skies'
     }
   }
-  world.ruleText = castRule(world.ruleText, p.tokens as Cast, p.ruleOptions ? p.scout : undefined)
+  if (law)
+    world.ruleText = castRule(world.ruleText, p.tokens as Cast, p.ruleOptions ? p.scout : undefined)
   extras.slice(-3).forEach((c, i) => {
-    c.subject = p.tokenScenes[i]
+    c.subject = p.tokenScenes[i + p.tokens.length - 3]
     c.flavor = undefined
   })
   const used = new Set(extras.map((c) => designKey(c.name)))
@@ -240,7 +272,7 @@ export function compileFile(file: FileState, recent: World[] = []) {
         const key = offer[1].toLowerCase() as Invocation
         if (!permanent || subtype.startsWith('Legendary'))
           throw Error('Only nonlegendary creatures can offer a replacement')
-        if (!Object.hasOwn(outcomes, key) || key === p.reward || !legalReward(law.law.event, key))
+        if (!Object.hasOwn(outcomes, key) || key === p.reward || !law || !legalReward(law.law.event, key))
           throw Error('Choose a legal offer different from the normal reward')
         card.invocation = key
         card.text = invocationText(card, world) + ' ' + card.text
@@ -278,17 +310,59 @@ export function compileFile(file: FileState, recent: World[] = []) {
       issues.push({ slot: i * 25 + 1, problem: 'School needs nine creatures including a common' })
   }
   if (issues.length) return { issues }
-  world.design!.preview = [21, 46, 70].map((i) => world.cards[i].id)
-  if (p.ruleOptions) {
-    // Teach the choice on a cheap printed common, with room for its own text.
-    const lead = world.cards
-      .filter((c) => c.invocation && c.rarity === 'common')
-      .sort((a, b) => a.cost - b.cost || a.text.length - b.text.length)[0]
-    world.design!.preview = [lead.id, ...world.design!.preview!.filter((id) => id !== lead.id).slice(-2)]
-  } else buildInvocations(world, undefined)
-  const all = [...world.cards, ...extras]
-  const saved = all.map((c) => ({ subtype: c.subtype, subject: c.subject }))
+  if (p.families) {
+    const rules = world.cards.flatMap((c) => c.script!.rules)
+    const usedEffects = new Set(rules.flatMap((r) => r.modes.flat().map((e) => e.effect)))
+    if (rules.some((r) => r.when === 'bottle') && !usedEffects.has('bottle'))
+      issues.push({ slot: 0, problem: 'Add a source of stored mana or remove the unusable timing.' })
+    const printed = [usedEffects.has('bottle'), usedEffects.has('summon'), usedEffects.has('beast')]
+    world.extras = extras.filter((c) => c.bell! < 126 || printed[c.bell! - 126])
+    // Rotate the art by seed and spread the introduction across mechanics,
+    // colors and rarities. A cover is never an input to a game rule.
+    const showcase: Card[] = []
+    const choose = (pool: Card[]) => {
+      const fresh = pool.filter((c) => !showcase.some((s) => c.school === s.school))
+      const choices = fresh.length ? fresh : pool.filter((c) => !showcase.includes(c))
+      if (choices.length && showcase.length < 3) showcase.push(choices[(seed >>> 0) % choices.length])
+    }
+    for (const [index, f] of p.families.entries()) {
+      const members = world.cards.filter((c) => c.script!.rules.some((r) => r.family === index))
+      const common = members.filter((c) => c.rarity === 'common')
+      const payoffs = common.map((c) =>
+        c
+          .script!.rules.find((r) => r.family === index)!
+          .modes.map((m) => m.map((e) => e.effect).join('+'))
+          .sort()
+          .join('/'),
+      )
+      if (new Set(payoffs).size < 2)
+        issues.push({
+          slot: 0,
+          problem:
+            f.name +
+            ' (m' +
+            (index + 1) +
+            ') needs two commons with different payoffs. Current slots ' +
+            (common.map((c) => c.bell).join(', ') || 'none'),
+        })
+      choose(members)
+    }
+    choose(world.cards.filter((c) => c.rarity === 'rare' || c.rarity === 'mythic'))
+    choose(world.cards)
+    world.design!.preview = showcase.map((c) => c.id)
+  } else {
+    world.design!.preview = [21, 46, 70].map((i) => world.cards[i].id)
+    if (p.ruleOptions) {
+      // Teach the choice on a cheap printed common, with room for its own text.
+      const lead = world.cards
+        .filter((c) => c.invocation && c.rarity === 'common')
+        .sort((a, b) => a.cost - b.cost || a.text.length - b.text.length)[0]
+      world.design!.preview = [
+        lead.id,
+        ...world.design!.preview!.filter((id) => id !== lead.id).slice(-2),
+      ]
+    } else buildInvocations(world, undefined)
+  }
   castLibrary(world, p.motifs, recent)
-  all.forEach((c, i) => Object.assign(c, saved[i]))
   return { world: screenEdition(world), issues }
 }

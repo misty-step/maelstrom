@@ -28,7 +28,28 @@ function operation(description: string, parameters: object) {
 }
 const note = { type: 'string', description: 'A short public decision and its effect on this set.' }
 const decision = record({ note })
+const families = list(record({ name: string, when: string, condition: string, story: string }))
 export const toolkit = {
+  design_set: operation(
+    'Choose a world after comparing the decisions its players would make. Define shared abilities on cards.',
+    record({
+      name: string,
+      lore: string,
+      concepts: strings,
+      decision: string,
+      hook: string,
+      law: string,
+      families,
+      motifs: strings,
+      style: string,
+      factions: strings,
+      regions: strings,
+      tokens: strings,
+      tokenScenes: strings,
+      scout: string,
+      lanes: strings,
+    }),
+  ),
   design_world: operation(
     'Commit the chosen world, compared rules, cast, strategies and art direction for this table.',
     record({
@@ -59,6 +80,23 @@ export const toolkit = {
     record({ slots: list(integer), note }),
   ),
   playtest: operation('Play a fresh sample of drafts and duels using the current cards.', decision),
+  restore: operation('Undo the last revision. Retest the previous file before any decision.', decision),
+  refine: operation(
+    'Revise this file and verify ten player-facing lane tips against the resulting cards. Supply complete replacement rows only for changed slots. Keep unchanged timings by omitting families.',
+    record(
+      {
+        changes: list(record({ slot: integer, row: string })),
+        families,
+        hook: string,
+        lanes: strings,
+        law: string,
+        lore: string,
+        style: string,
+        note,
+      },
+      ['lanes', 'note'],
+    ),
+  ),
   revise: operation(
     'Revise this set atomically, then recompile and simulate again. Use complete replacement rows.',
     record(
@@ -84,7 +122,7 @@ export const toolkit = {
     decision,
   ),
   inspect_proofs: operation(
-    'Review your paintings. Select at most 16 card numbers for repainting on the last sheet.',
+    'Review your paintings. Select card numbers to repaint within the stated limit for this sheet.',
     record({
       slots: list(integer),
       changes: list(record({ slot: integer, direction: string })),
@@ -146,9 +184,10 @@ export function readCall(allowed: ToolName[], calls?: Call[]) {
     if (new Set(slots).size !== slots.length) throw Error('Invalid duplicate edit')
     data.changes = data.changes.map((c: { slot: number; direction?: string; row?: string }) => [
       c.slot,
-      fn.name === 'revise' ? c.row : c.direction,
+      fn.name === 'revise' || fn.name === 'refine' ? c.row : c.direction,
     ])
   }
-  if (['inspect', 'playtest', 'revise', 'publish', 'decline'].includes(fn.name)) data.tool = fn.name
+  if (['inspect', 'playtest', 'revise', 'refine', 'restore', 'publish', 'decline'].includes(fn.name))
+    data.tool = fn.name
   return JSON.stringify(data)
 }

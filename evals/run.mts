@@ -3,7 +3,7 @@
 import fs from 'node:fs'
 import { challenge } from './variety'
 import { provider, goal } from '../src/director'
-import { openStudio, designTurn, exhausted } from '../src/studioAgent'
+import { openStudio, openSet, designTurn, exhausted } from '../src/studioAgent'
 import { validatePlan } from '../src/designFile'
 import { quality } from '../src/quality'
 import { simulate } from '../src/simulation'
@@ -14,7 +14,10 @@ if (!key || !brief || !out)
 fs.mkdirSync(out, { mode: 0o700 })
 const save = (name: string, x: unknown) =>
   fs.writeFileSync(out + '/' + name + '.json', JSON.stringify(x), { mode: 0o600, flag: 'wx' })
-const s = openStudio(JSON.parse(fs.readFileSync(brief, 'utf8')), 2505695731)
+const s = (pitch || process.env.PITCH_VARIANT ? openStudio : openSet)(
+  JSON.parse(fs.readFileSync(brief, 'utf8')),
+  2505695731,
+)
 if (pitch) {
   const receipt = JSON.parse(fs.readFileSync(pitch, 'utf8'))
   s.plan = validatePlan(JSON.parse(receipt.content))

@@ -138,6 +138,10 @@ export function BellTable({
       ),
       f.counters ? f.counters + (f.counters === 1 ? ' counter' : ' counters') : '',
       f.used.includes('activate') ? 'Activated this turn' : '',
+      ...(f.card.script?.rules ?? []).flatMap(({ when, family }) => {
+        const name = family === undefined ? undefined : v.world!.design?.families?.[family]?.name
+        return name && f.used.includes(when) ? [name + ' triggered this turn'] : []
+      }),
     ]
       .filter(Boolean)
       .join(' · ')
@@ -417,20 +421,28 @@ export function BellTable({
             <Flag />
           </button>
         </nav>
-        {v.world!.design?.commission && !opening && (
-          <button
-            className="duel-law"
-            onClick={() => show('rules')}
-            aria-label={v.world!.ruleName + ' · ' + (me.lawUsed ? 'Used' : 'Available') + ' this turn'}
-          >
-            <strong>{v.world!.ruleName}</strong>
-            <span>
-              <i className={me.lawUsed ? 'used' : ''} /> You · {me.lawUsed ? 'Used' : 'Ready'}
-            </span>
-            <span>
-              <i className={foe.lawUsed ? 'used' : ''} /> Rival · {foe.lawUsed ? 'Used' : 'Ready'}
-            </span>
+        {v.world!.design?.families?.length && !opening ? (
+          <button className="duel-law" onClick={() => show('rules')}>
+            <strong>Set mechanics</strong>
           </button>
+        ) : (
+          v.world!.design?.commission &&
+          v.world!.bellLaw &&
+          !opening && (
+            <button
+              className="duel-law"
+              onClick={() => show('rules')}
+              aria-label={v.world!.ruleName + ' · ' + (me.lawUsed ? 'Used' : 'Available') + ' this turn'}
+            >
+              <strong>{v.world!.ruleName}</strong>
+              <span>
+                <i className={me.lawUsed ? 'used' : ''} /> You · {me.lawUsed ? 'Used' : 'Ready'}
+              </span>
+              <span>
+                <i className={foe.lawUsed ? 'used' : ''} /> Rival · {foe.lawUsed ? 'Used' : 'Ready'}
+              </span>
+            </button>
+          )
         )}
         <div data-piece="decision" className="bell-prompt" aria-live="polite">
           <small>
@@ -536,7 +548,7 @@ export function BellTable({
       )}
       {panel === 'rules' && (
         <Modal title={v.world!.name} close={() => show(null)}>
-          <Rule world={v.world!} />
+          <Rule world={v.world!} inspect={inspect} />
           <TokenGuide world={v.world!} />
           <Routes world={v.world!} />
           <a

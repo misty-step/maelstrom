@@ -22,16 +22,23 @@ const abilities: Record<string, string> = {
   'Double strike': 'Deals combat damage before ordinary creatures and again with them if it survives.',
   Bequeath: 'When this dies, put that many +1/+1 counters on another creature you control.',
 }
-export type Reminder = { name: string; body: string }
+export type Reminder = { name: string; body: string; family?: boolean }
 export function reminders(card: Card, world?: World | null, extra: string[] = []): Reminder[] {
   const result: Reminder[] = []
   const add = (name: string, body: string) => result.push({ name, body })
   const keys = new Set([...(card.script?.keywords ?? []), ...extra])
   // A law such as “Shield Exchange” or a token named “Flying Fish” is not an ability.
-  const text =
+  let text =
     card.invocation && world && card.text.startsWith(world.ruleName + ' — ')
       ? card.text.slice(world.ruleName.length)
       : card.text
+  for (const { family } of card.script?.rules ?? []) {
+    if (family === undefined) continue
+    const mechanic = world?.design?.families?.[family]
+    if (!mechanic) continue
+    text = text.replace(mechanic.name + ' — ', '')
+    result.push({ name: mechanic.name, body: mechanic.story, family: true })
+  }
   // Classic creatures already have their keyword definition in cardRules.
   for (const [name, body] of Object.entries(abilities)) {
     if (keys.has(name) || (card.bell && !card.script && new RegExp('\\b' + name + '\\b', 'i').test(text)))
@@ -51,6 +58,7 @@ export function reminders(card: Card, world?: World | null, extra: string[] = []
       card.invocation === 'hour')
   if (
     card.bell !== 126 &&
+    (!world?.design?.families?.length || world.extras?.some((t) => t.bell === 126)) &&
     (invokesBank || /\bbottl(?:e|es|ed|ing)\b/i.test(text) || text.includes(resource))
   ) {
     add(

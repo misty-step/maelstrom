@@ -1,8 +1,9 @@
 import { costLabel } from './rules'
-import { session } from './studioTools'
+import { session, type ToolName } from './studioTools'
 import { compileFile, validatePlan, type FileState } from './designFile'
 import {
   invent,
+  inventSet,
   writeFile,
   review,
   remember,
@@ -21,6 +22,9 @@ export interface StudioState extends Meter {
   id: string
   seed: number
   ideas: string[]
+  format?: 'cards'
+  testSeed?: number
+  previous?: { plan: Plan; rows: string[]; revised: boolean; report?: ReturnType<typeof snapshot> }
   memory?: Lens[]
   plan?: Plan
   rows: string[]
@@ -51,6 +55,10 @@ export function openStudio(
     unknown: 0,
   }
 }
+// The absence of a version on a saved job selects its original tool contract.
+export function openSet(ideas: string[], seed?: number): StudioState {
+  return { ...openStudio(ideas, seed), format: 'cards' }
+}
 export function applyEdit(s: StudioState, a: Action) {
   const edits = a.changes ?? []
   if (!Array.isArray(edits) || edits.length > 120) throw Error('Invalid edits')
@@ -71,6 +79,13 @@ export function applyEdit(s: StudioState, a: Action) {
     next[n - 1 - Math.floor(n / 25)] = v
   }
   const p = { ...s.plan! }
+  if (p.families) {
+    if (a.event !== undefined || a.reward !== undefined || a.story !== undefined)
+      throw Error('Invalid world edit. Revise families instead.')
+    if (a.families !== undefined) p.families = a.families
+    if (a.hook !== undefined) p.hook = a.hook
+    if (a.lanes !== undefined) p.lanes = a.lanes
+  } else if (a.families || a.hook || a.lanes) throw Error('Invalid edit on an older set.')
   if (p.ruleOptions && (a.story !== undefined || a.event !== undefined || a.reward !== undefined)) {
     if (
       ((a.event && a.event !== p.event) || (a.reward && a.reward !== p.reward)) &&
@@ -94,6 +109,28 @@ export function applyEdit(s: StudioState, a: Action) {
   s.revised = true
   return edits.map(([n]) => n)
 }
+// Keep a compact comparison from the last test. The unredacted old file stays
+// inside the checkpoint, outside the model prompt and outside the player feed.
+function snapshot(sim: ReturnType<typeof simulate>) {
+  return {
+    seed: sim.seed,
+    games: sim.completed,
+    failed: sim.failed,
+    turns: sim.turns.median,
+    mechanisms: sim.families.map((f) => ({
+      name: f.name,
+      games: f.games,
+      slots: f.slots,
+      top: f.busiestShare,
+      remaining: f.withoutBusiest.games,
+    })),
+    choices: sim.pickTension.changed,
+    cardsCast: sim.cards.cast,
+    slow: sim.decisions.noCastByTurnSix,
+    withoutDecks: sim.pairs.filter((p) => !p.decks).map((p) => p.lane),
+  }
+}
+
 export function evidence(file: FileState, prior: World[], games: number, seed: number) {
   const { world, issues } = compileFile(file, prior)
   if (!world) return { feedback: { issues }, world, ok: false }
@@ -104,10 +141,29 @@ export function evidence(file: FileState, prior: World[], games: number, seed: n
       slot: 0,
       problem: 'This trigger and payoff repeat a recent set. Change the rule and story.',
     })
+  if (file.plan.families) {
+    for (const f of sim.families) {
+      if (!f.commonSlots || f.slots < 2)
+        issues.push({
+          slot: f.busiestSlot ?? 0,
+          problem:
+            f.name +
+            ' needs two sources seen in play, including a common. Check timing, cost, targets and enablers.',
+        })
+      if (f.withoutBusiest.failed)
+        issues.push({ slot: f.busiestSlot ?? 0, problem: 'Replay failed. Check the simulation errors.' })
+    }
+    if (q.overlap.slice(1).some((o) => o.sameLaw && o.scriptPatterns === 120))
+      issues.push({
+        slot: 0,
+        problem:
+          'All ability patterns and shared triggers repeat a recent set. Change the actual decisions.',
+      })
+  }
   const ok =
     !issues.length &&
     !sim.failed &&
-    !!sim.law.games &&
+    (file.plan.families ? !!sim.families.length : !!sim.law.games) &&
     (!file.plan.ruleOptions || sim.law.commonChoiceGames > 0) &&
     q.scripted === 120 &&
     !q.repeatedNames &&
@@ -128,11 +184,39 @@ export async function designTurn(
 ) {
   const round = s.round
   s.turn++
-  s.memory ??= prior.slice(0, 2).map(remember)
+  const cards = s.format === 'cards'
+  s.memory ??= prior
+    .slice(0, 2)
+    .map(remember)
+    .map((lens) =>
+      cards
+        ? {
+            name: 'prior edition',
+            rule: '',
+            cast: [],
+            patterns:
+              lens.patterns ??
+              (lens.mechanics ? [lens.mechanics.event + '.' + lens.mechanics.reward] : []),
+          }
+        : lens,
+    )
   if (!s.plan) {
-    const input = { ...invent(s.ideas, s.memory, s.seed), session: session(s) }
+    const input = {
+      ...(cards ? inventSet(s.ideas, s.seed) : invent(s.ideas, s.memory, s.seed)),
+      session: session(s),
+    }
     if (s.error) Object.assign(input, { validation: s.error })
-    const plan = validatePlan(await ask('Worlds · ' + s.turn, input, 14000, [], ['design_world']), true)
+    const pitch = await ask(
+      'Worlds · ' + s.turn,
+      input,
+      14000,
+      [],
+      [cards ? 'design_set' : 'design_world'],
+    )
+    const plan = validatePlan(
+      cards ? { ...(pitch as object), event: 'cards', reward: 'cards' } : pitch,
+      true,
+    )
     if (prior.some((w) => w.bellLaw?.event === plan.event && w.bellLaw?.reward === plan.reward))
       throw Error('Invalid rule. Choose a different trigger and reward combination from recent tables.')
     s.plan = plan
@@ -166,7 +250,12 @@ export async function designTurn(
   // The last edit still needs an independent test and a decision. Never let
   // a last-minute revision silently exhaust the review budget or auto-publish.
   const final = round >= 5
-  const { world, feedback, ok } = evidence(file, prior, games ?? (final ? 512 : 256), s.seed + round)
+  const { world, feedback, ok } = evidence(
+    file,
+    prior,
+    games ?? (final ? 512 : 256),
+    cards ? (s.testSeed ?? s.seed) : s.seed + round,
+  )
   const sim = feedback.simulation
   if (sim) s.tests = { round: round + 1, duels: sim.completed, drafts: sim.drafts }
   else delete s.tests
@@ -181,8 +270,9 @@ export async function designTurn(
           ' drafts. ' +
           sim.cards.cast +
           ' cards cast. ' +
-          sim.law.choices +
-          ' choices of reward.'
+          (cards
+            ? sim.families.reduce((n, f) => n + f.triggers, 0) + ' card abilities observed.'
+            : sim.law.choices + ' choices of reward.')
       : feedback.issues.length + ' card issues to repair.',
     ok ? 'ok' : 'invalid',
     sim
@@ -194,13 +284,31 @@ export async function designTurn(
             sim.firstSeat.wins +
             ' of ' +
             sim.completed,
-          'World rule · ' +
-            sim.law.triggers +
-            ' triggers in ' +
-            sim.law.games +
-            ' games · ' +
-            sim.law.alternatives +
-            ' alternate payouts',
+          ...(cards
+            ? sim.families.map(
+                (f) =>
+                  f.name +
+                  ' · ' +
+                  f.packs +
+                  '/' +
+                  sim.packs +
+                  ' packs · ' +
+                  f.slots +
+                  ' sources in play · without leading abilities ' +
+                  f.withoutBusiest.games +
+                  ' games vs ' +
+                  f.withoutBusiest.baselineGames +
+                  ' before',
+              )
+            : [
+                'World rule · ' +
+                  sim.law.triggers +
+                  ' triggers in ' +
+                  sim.law.games +
+                  ' games · ' +
+                  sim.law.alternatives +
+                  ' alternate payouts',
+              ]),
           ...sim.pairs.map(
             (p) => p.lane + ' · ' + p.decks + ' decks · ' + p.wins + ' wins in ' + p.games + ' games',
           ),
@@ -235,6 +343,25 @@ export async function designTurn(
     s.rows,
     {
       ...feedback,
+      ...(cards && sim
+        ? {
+            beforeRevision: s.previous?.report,
+            commonSupport: world?.cards
+              .filter((c) => c.rarity === 'common')
+              .map((c) => [c.bell, c.lanes?.[0], c.script?.rules.map((r) => r.when)]),
+            simulation: {
+              ...sim,
+              law: undefined,
+              // Single-card win rates mainly measure the decks that took them.
+              // Include them only when the editor asks for another sample.
+              cards:
+                s.testSeed === undefined
+                  ? { ...sim.cards, highestDeckWinRates: undefined, lowestDeckWinRates: undefined }
+                  : sim.cards,
+              families: sim.families.map((f) => ({ ...f, bySlot: f.bySlot.slice(0, 4) })),
+            },
+          }
+        : {}),
       printed,
       canPublish,
       validation: s.error,
@@ -249,16 +376,21 @@ export async function designTurn(
     s.log,
     round,
   )
+  const allowed: ToolName[] = final
+    ? ['publish', 'decline']
+    : [
+        cards ? 'refine' : 'revise',
+        'inspect',
+        'playtest',
+        ...(canPublish ? ['publish' as const] : []),
+        ...(cards && s.previous && (s.previous.revised || round < 4) ? ['restore' as const] : []),
+      ]
   const pick = (await ask(
     'Editor · ' + s.turn,
     { ...request, session: session(s) },
     17000,
     [],
-    final
-      ? ['publish', 'decline']
-      : canPublish
-        ? ['revise', 'inspect', 'playtest', 'publish']
-        : ['revise', 'inspect', 'playtest'],
+    allowed,
   )) as Action
   if (!pick || typeof pick.note !== 'string' || !pick.note.trim() || pick.note.length > 1800)
     throw Error('Missing editorial note')
@@ -268,7 +400,27 @@ export async function designTurn(
   s.round++
   let info: string[] = []
   switch (pick.tool) {
+    case 'refine': {
+      if (!cards || !pick.lanes) throw Error('Missing verified draft tips')
+      const before = {
+        plan: s.plan,
+        rows: s.rows,
+        revised: s.revised,
+        report: sim ? snapshot(sim) : undefined,
+      }
+      info = ['Updated slots · ' + applyEdit(s, pick).join(', ')]
+      s.previous = before
+      break
+    }
+    case 'restore': {
+      if (!s.previous || !allowed.includes('restore')) throw Error('Invalid restore')
+      const { plan, rows, revised, report } = s.previous
+      Object.assign(s, { plan, rows, revised, testSeed: report?.seed })
+      delete s.previous
+      break
+    }
     case 'revise':
+      if (cards) throw Error('Use refine for this set')
       info = ['Updated slots · ' + applyEdit(s, pick).join(', ')]
       break
     case 'inspect':
@@ -280,6 +432,7 @@ export async function designTurn(
       s.inspection = pick.slots.slice(0, 120)
       break
     case 'playtest':
+      if (cards) s.testSeed = s.seed + s.round
       break
     case 'decline':
       s.declined = true
@@ -288,6 +441,9 @@ export async function designTurn(
       if (
         !canPublish ||
         pick.changes?.length ||
+        pick.families ||
+        pick.hook ||
+        pick.lanes ||
         pick.event ||
         pick.law ||
         pick.reward ||
@@ -299,6 +455,28 @@ export async function designTurn(
       break
     default:
       throw Error('Invalid tool selection')
+  }
+  if (pick.tool === 'publish') {
+    if (cards && world) {
+      // Never show this stream while revising. Noise in win rates cannot block
+      // a set. A real engine failure must be repaired or the job must stop.
+      const check = simulate(world, games ?? 128, (s.seed ^ 0x9e3779b9) >>> 0)
+      const failed = check.failed || check.families.some((f) => f.withoutBusiest.failed)
+      await trace?.step(
+        'Independent pod check',
+        check.completed + ' of ' + check.games + ' games completed.',
+        failed ? 'invalid' : 'ok',
+        [JSON.stringify(snapshot(check))],
+      )
+      if (failed) {
+        s.log.push('Check failed · ' + (check.failures[0]?.reason ?? 'A replay failed'))
+        s.revised = false
+        s.error = 'Independent games failed. Repair the design before publishing.'
+        if (final) s.declined = true
+        return
+      }
+    }
+    delete s.previous
   }
   s.log.push(pick.tool + ' · ' + pick.note)
   await trace?.step('Tool · ' + pick.tool, pick.note, 'ok', info)

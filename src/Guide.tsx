@@ -81,8 +81,8 @@ const opening = (
       in a night market where you can buy an hour of tomorrow. You can play for free as a guest.
     </p>
     <p>
-      Read the world rule, then choose <b>Open first pack</b>. Try taking a cheap creature. You’ll have 44
-      more picks to find it some friends.
+      Read the set mechanics, then choose <b>Open first pack</b>. Try taking a cheap creature. You’ll have
+      44 more picks to find it some friends.
     </p>
     <p className="guide-note">
       These rules cover new custom sets and all but one of the <a href="/sets">free sets</a>. Playing{' '}
@@ -239,10 +239,10 @@ const mana = (
     </p>
     <h3>Storing mana</h3>
     <p>
-      <b>Bottle 1</b> makes one storage token. At the start of your next first main phase, all your
-      storage tokens break. Each gives you <b>1 colorless mana</b> for that phase. It automatically pays
-      the numbered part of a cost before you spend lands. Any unused mana from the tokens expires when you
-      leave that phase.
+      Some sets let you store mana. <b>Bottle 1</b> makes one storage token. At the start of your next
+      first main phase, all your storage tokens break. Each gives you <b>1 colorless mana</b> for that
+      phase. It automatically pays the numbered part of a cost before you spend lands. Any unused mana
+      from the tokens expires when you leave that phase.
     </p>
     <div className="guide-example">
       <Painting number={126} />
@@ -297,6 +297,18 @@ const duels = (
       the gem explains your available mana and the book opens the duel record. Use the double arrows to
       change playback speed.
     </p>
+    <h3>Set mechanics</h3>
+    <p>
+      Cards with the same gold ability name share a trigger. The effects can vary. For example, one
+      creature might let you draw when you attack with exactly one creature. Another might give you life
+      for the same attack. If you control both, you get both effects. Each tracks its own once-per-turn
+      limit.
+    </p>
+    <p>
+      Open <b>Set mechanics</b> to compare examples. Use the card gallery’s type filter to find every card
+      with that ability.
+    </p>
+    <h3>World rules</h3>
     <p>
       In a set with a world rule, watch for <b>Ready</b> or <b>Used</b>. When the rule triggers, choose
       its usual reward or one alternative from a card you control. A card that says
@@ -550,7 +562,7 @@ const observatory = (
       <img loading="lazy" alt="" width="120" height="120" src="/art/observatory.webp" />
       <p>
         The Drowned Observatory uses an earlier duel format. You still draft 45 cards, bring 23 picks and
-        17 lands, and play at 20 life. Read its world rule before your first pick.
+        17 lands, and play at 20 life. Check its mechanics before your first pick.
       </p>
     </div>
     <h3>What changes at this table?</h3>

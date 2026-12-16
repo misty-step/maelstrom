@@ -32,7 +32,12 @@ export function castRule(text: string, cast: Cast, scout?: string) {
   return rule
 }
 
+export function ruleLabel(world: World) {
+  return world.design?.families?.length ? 'Set mechanics' : 'World rule'
+}
+
 export function bankHelp(world?: World | null) {
+  if (world?.design?.families?.length && !world.extras?.some((c) => c.bell === 126)) return ''
   return tokenText(
     'Bottle 1 creates an Hour. At the start of your next first main phase, all your Hours break. Each gives 1 colorless mana for that phase only.' +
       (world?.cards[0]?.script ? '' : ' Crack spends an Hour early, once per ability each turn.'),

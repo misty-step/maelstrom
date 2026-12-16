@@ -352,10 +352,12 @@
   height: 1px;
   background: var(--edge);
 }
+.reveal-story .btn,
 .reveal-play .btn {
   width: 100%;
   margin-top: 6px;
 }
+.reveal-story .examine,
 .reveal-play .examine {
   margin-top: -14px;
   color: var(--gold);
@@ -401,6 +403,7 @@
     line-height: 1.24;
     padding: 10px;
   }
+  .reveal-story .examine,
   .reveal-play .examine {
     margin-top: -7px;
   }
@@ -410,6 +413,7 @@
     padding-top: 12px;
     margin-top: 0;
   }
+  .reveal-story .btn,
   .reveal-play .btn {
     margin-top: 0;
   }
@@ -581,6 +585,77 @@
 .rule-illustration:hover,
 .rule-illustration:focus-visible {
   color: var(--ivory);
+}
+.rule.family-guide {
+  display: grid;
+  width: 100%;
+  gap: 7px;
+  line-height: 1.24;
+  overflow-wrap: anywhere;
+}
+.family-guide > strong {
+  font: 600 1.12em/1.15 var(--serif);
+  color: var(--ivory);
+}
+.family-guide > span,
+.family-guide small {
+  color: #b7cfcd;
+  font-size: 0.91em;
+}
+.family-guide article {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid #d6ad6945;
+}
+.reveal-play:has(.family-guide) {
+  gap: 12px;
+  padding: clamp(16px, 2vw, 30px);
+}
+.reveal-play .family-guide article > em {
+  display: none;
+}
+.family-guide article > em {
+  color: #bfd5d0;
+  font: italic 1em/1.25 var(--serif);
+  margin: 0 0 4px;
+}
+.rule.family-guide {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  column-gap: 22px;
+}
+.family-guide > strong,
+.family-guide > span {
+  grid-column: 1 / -1;
+}
+.family-guide article > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.family-guide b {
+  font: 600 1.15em/1.08 var(--serif);
+}
+.family-guide small,
+.family-guide .another-example {
+  flex: none;
+}
+.family-guide .rule-illustration {
+  text-align: left;
+  color: var(--ivory);
+  font-weight: 500;
+}
+.family-guide .another-example {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--gold);
+  font-size: 0.91em;
+}
+.family-guide button:is(:hover, :focus-visible) {
+  color: var(--accent);
 }
 @container (max-width:445px) {
   .reading {

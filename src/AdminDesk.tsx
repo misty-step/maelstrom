@@ -16,7 +16,8 @@ import {
   Palette,
   Layers3,
 } from 'lucide-react'
-import { Art, CardContext, Detail, Sigil, coverArt, artPath } from './ui'
+import { Art, CardContext, Detail, Rule, Sigil, coverArt, artPath } from './ui'
+import { familyKey } from './families'
 import { SetLibrary } from './SetLibrary'
 import {
   artMinimum,
@@ -789,8 +790,8 @@ function Costs({ item, entry, trace }: { item: LedgerItem; entry: Entry; trace: 
               </p>
               <p>
                 When the studio is funded, one call paints 24 scenes at a time. Five sheets cover the
-                draft. The sixth supplies five lands and three tokens. archive paintings cover gaps. The
-                finished set is saved once for every player.
+                draft. The sixth covers five lands, any tokens the set uses and selected repaints. Archive
+                paintings cover gaps. The finished set is saved once for every player.
               </p>
             </>
           ) : (
@@ -971,7 +972,7 @@ function Edition({ world: w, inspect }: { world: World; inspect: (c: Card) => vo
           </div>
           <p>{w.lore}</p>
           <h3>{w.ruleName}</h3>
-          <p>{w.ruleText}</p>
+          {w.design?.families?.length ? <Rule world={w} inspect={inspect} /> : <p>{w.ruleText}</p>}
           {w.design?.style && (
             <>
               <h3>Art direction</h3>
@@ -1038,6 +1039,8 @@ function Overlap({ a, b }: { a: World; b: World }) {
   const commonPlans = match((w) => w.design?.lanes ?? [])
   const repeats = cards(a).length - new Set(cards(a).map(painting)).size
   const same = identity(a) === identity(b)
+  const hasFamilies = !!(a.design?.families?.length || b.design?.families?.length)
+  const triggers = match((w) => w.design?.families?.map(familyKey) ?? [])
   return (
     <>
       <div className="ld-pair">
@@ -1054,6 +1057,9 @@ function Overlap({ a, b }: { a: World; b: World }) {
             <p>
               <b>{w.ruleName}</b> · {w.ruleText}
             </p>
+            {!!w.design?.families?.length && (
+              <p className="ld-sub">{w.design.families.map((f) => f.name).join(' · ')}</p>
+            )}
             {tokens(w).length > 0 && (
               <p className="ld-sub">
                 {tokens(w)
@@ -1065,10 +1071,19 @@ function Overlap({ a, b }: { a: World; b: World }) {
         ))}
       </div>
       <div className="ld-similar">
-        <p>
-          <b>{same ? 'Same rule' : 'Different rules'}</b> · Compares triggers and rewards across named
-          rules.
-        </p>
+        {hasFamilies ? (
+          <p>
+            <b>
+              {triggers.length} shared card {triggers.length === 1 ? 'mechanic' : 'mechanics'}
+            </b>{' '}
+            · Compares triggers and conditions across named abilities. Effects can differ.
+          </p>
+        ) : (
+          <p>
+            <b>{same ? 'Same rule' : 'Different rules'}</b> · Compares triggers and rewards across named
+            rules.
+          </p>
+        )}
         <p>
           <b>{commonArt.length} shared painting IDs</b> · {repeats} duplicate assignments inside {a.name}.
         </p>

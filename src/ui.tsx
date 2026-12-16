@@ -1,6 +1,8 @@
 import { colorName } from './colors'
 import { reminders } from './reminders'
-import { lawExampleCard, lawExample } from './bell/words'
+import { castOf, lawExampleCard, lawExample } from './bell/words'
+import { abilityText } from './bell/script'
+import { familyText, type Family } from './families'
 import { previewFor } from './preview'
 import { printed, cardRules, costLabel } from './rules'
 export { keywordName, keywordText, costLabel, cardRules } from './rules'
@@ -14,6 +16,7 @@ import {
   useContext,
   useEffect,
   useRef,
+  useState,
   type ReactNode,
   type CSSProperties,
 } from 'react'
@@ -186,8 +189,8 @@ function CardNotes({
           )}
         </span>
       )}
-      {terms.map(({ name, body }) => (
-        <span key={name} className="timing">
+      {terms.map(({ name, body, family }) => (
+        <span key={family ? 'family-' + name : name} className="timing">
           <b>{name}</b> {body}
         </span>
       ))}
@@ -278,6 +281,28 @@ export const FieldArt = memo(function FieldArt({ unit }: { unit: Unit }) {
   )
 })
 
+// A name is ornamental only where the script actually defines that ability.
+function markAbilities(card: Card, text: string, world?: World | null) {
+  const families = world?.design?.families
+  if (!families?.length || !card.script) return text
+  const parts: ReactNode[] = []
+  let start = 0
+  for (const { family } of card.script.rules) {
+    if (family === undefined) continue
+    const name = families[family]?.name
+    const at = name ? text.indexOf(name + ' — ', start) : -1
+    if (at < 0) continue
+    parts.push(
+      text.slice(start, at),
+      <b key={family} className="law-name">
+        {name}
+      </b>,
+    )
+    start = at + name.length
+  }
+  return [...parts, text.slice(start)]
+}
+
 export const CardFace = memo(function CardFace({
   card: c,
   cost,
@@ -351,7 +376,7 @@ export const CardFace = memo(function CardFace({
                 {text.slice(world.ruleName.length)}
               </>
             ) : (
-              text
+              markAbilities(c, text, world)
             )}
           </span>
         ) : (
@@ -489,9 +514,134 @@ function RuleExample({
     </span>
   )
 }
+// Prefer ordinary cards beyond the cover. A card can have two abilities, so
+// leave the shared example for the other row if it has fewer choices.
+function examplesFor(world: World, families: Family[]) {
+  const preview = new Set(world.design?.preview)
+  const groups = families.map((_, i) =>
+    world.cards
+      .filter((card) => card.script?.rules.some((r) => r.family === i))
+      .sort(
+        (a, b) =>
+          Number(preview.has(a.id)) - Number(preview.has(b.id)) ||
+          Number(b.rarity === 'common') - Number(a.rarity === 'common') ||
+          a.text.length - b.text.length,
+      ),
+  )
+  // Prefer distinct payoffs. Sorting by brevity alone often shows the
+  // same small heal on four otherwise unrelated mechanics.
+  const selected: string[] = []
+  const payoffs: string[] = []
+  function choose(i: number): boolean {
+    if (i === groups.length) return true
+    const choices = groups[i].map((card) => {
+      const { modes } = card.script!.rules.find((r) => r.family === i)!
+      const payoff = modes
+        .map((m) => m.map((e) => e.effect).join('+'))
+        .sort()
+        .join('/')
+      return { card, payoff }
+    })
+    choices.sort((a, b) => Number(payoffs.includes(a.payoff)) - Number(payoffs.includes(b.payoff)))
+    for (const { card, payoff } of choices) {
+      if (selected.includes(card.id)) continue
+      selected.push(card.id)
+      payoffs.push(payoff)
+      if (choose(i + 1)) return true
+      selected.pop()
+      payoffs.pop()
+    }
+    return false
+  }
+  choose(0)
+  return { groups, selected }
+}
+
+function FamilyExample({ card, inspect }: { card: Card; inspect: (card: Card) => void }) {
+  const preview = useCardPreview(card)
+  return (
+    <button
+      className="rule-illustration"
+      onClick={() => inspect(card)}
+      aria-label={'Inspect ' + card.name}
+    >
+      <span ref={preview} className="rule-thumb">
+        <Art card={card} />
+      </span>
+      {card.name}
+    </button>
+  )
+}
+
+function FamilyGuide({
+  world,
+  families,
+  inspect,
+}: {
+  world: World
+  families: Family[]
+  inspect?: (card: Card) => void
+}) {
+  const [detail, show] = useState<Card>()
+  const { groups, selected } = examplesFor(world, families)
+  const [ids, select] = useState(selected)
+  const cast = castOf(world)
+  return (
+    <section className="rule family-guide" aria-label="Set mechanics">
+      <strong>{world.design?.hook ?? world.ruleText}</strong>
+      <span>Each card has its own payoff. Choose Next to see another.</span>
+      {families.map((family, i) => {
+        const cards = groups[i]
+        const at = cards.findIndex((c) => c.id === ids[i])
+        const card = cards[at]
+        const rule = card?.script?.rules.find((r) => r.family === i)
+        const next = cards
+          .slice(at + 1)
+          .concat(cards.slice(0, at))
+          .find((c) => !ids.includes(c.id))
+        return (
+          <article key={i}>
+            <div>
+              <b>{family.name}</b>
+              <small>
+                {cards.length} {cards.length === 1 ? 'card' : 'cards'}
+              </small>
+            </div>
+            <em>{family.story}</em>
+            {card && rule ? (
+              <>
+                <div>
+                  <FamilyExample card={card} inspect={inspect ?? show} />
+                  {next && (
+                    <button
+                      className="another-example"
+                      aria-label={'Next ' + family.name + ' example'}
+                      onClick={() => select(ids.map((id, j) => (j === i ? next.id : id)))}
+                    >
+                      Next <ChevronRight size={15} />
+                    </button>
+                  )}
+                </div>
+                <span aria-live="polite">
+                  {familyText(family)}, {abilityText(rule, cast)}.
+                </span>
+              </>
+            ) : (
+              <span>{familyText(family)}, the card’s effect triggers.</span>
+            )}
+          </article>
+        )
+      })}
+      {detail && <Detail card={detail} close={() => show(undefined)} />}
+    </section>
+  )
+}
+
 export function Rule({ world, inspect }: { world: World; inspect?: (card: Card) => void }) {
-  const example = world.design?.commission ? lawExampleCard(world) : undefined
   const { modern } = useContext(CardContext)
+  if (world.design?.families?.length)
+    return <FamilyGuide key={world.id} world={world} families={world.design.families} inspect={inspect} />
+  const example = world.design?.commission ? lawExampleCard(world) : undefined
   if (world.mechanic)
     return (
       <div className="rule set-mechanic">

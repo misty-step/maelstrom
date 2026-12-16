@@ -1,4 +1,5 @@
 import { cardType, symbolsOf } from './edition'
+import { familyText, validFamily, type Family } from './families'
 import { SCHOOLS, type Card } from './world'
 
 /** Count physical copies. The candidate stays distinct until the server confirms a pick. */
@@ -26,7 +27,7 @@ export function manaDemand(cards: Card[], candidate?: Card) {
 // Authored cards use fixed rules slots in bell/effects.ts. New editions can
 // replace any of those slots with a script, in which case only that script
 // supplies its abilities. Never infer a trigger from lore or a shared color.
-function traits(c: Card, modern: boolean) {
+function traits(c: Card, modern: boolean, families?: readonly Family[]) {
   const slot = (...ids: number[]) => !!c.bell && !c.script && ids.includes(c.bell)
   const legacy = !c.bell && modern
   const rules = c.script?.rules ?? []
@@ -35,6 +36,12 @@ function traits(c: Card, modern: boolean) {
   const spell = !c.bell && (!modern || ['Ritual', 'Reaction'].includes(cardType(c)))
   return {
     card: c,
+    families: rules.flatMap(({ family }) => {
+      const f = family === undefined ? undefined : families?.[family]
+      return f && validFamily(f) ? [f] : []
+    }),
+    gain: effects.has('heal') || effects.has('drain') || c.script?.keywords.includes('Lifesteal'),
+    quick: c.subtype === 'Instant' || c.script?.keywords.includes('Ambush'),
     bottle:
       effects.has('bottle') ||
       slot(1, 5, 11, 12, 15, 17, 22, 23, 24, 29, 35, 40, 42, 44, 51, 53, 54, 60, 67, 69, 79, 88, 98, 118),
@@ -97,6 +104,51 @@ function traits(c: Card, modern: boolean) {
 
 type Traits = ReturnType<typeof traits>
 
+// A family lives on the second card. The first may supply the event itself
+// or help meet a prerequisite before that event. Leave both visible.
+function familyHint(a: Traits, b: Traits, f: Family) {
+  const { card } = a
+  if (cardType(card) === 'Land') return
+  if (a.token && (f.when === 'muster' || f.when === 'ally'))
+    return 'Make a creature token with the second card in play.'
+  if (f.when === 'inherit' && a.counter) return 'Put a +1/+1 counter on a creature you control.'
+  if (f.when === 'homecoming' && a.replay) return 'Return a nontoken creature to your hand.'
+  if (f.when === 'pair' && card.cost <= 2) return 'A cheap spell leaves more mana for a second cast.'
+  if (f.when === 'cheap' && card.cost <= 2) return 'The first card costs two mana or less.'
+  if (f.when === 'response' && a.quick) return 'Hold the first card for your opponent’s turn.'
+  if (f.when === 'craft' && card.kind === 'spell') return 'The first card is a noncreature spell.'
+  if (f.when === 'titan' && card.kind === 'creature' && card.power >= 4)
+    return 'The first creature has enough power as printed.'
+  if (f.when === 'ally' && card.kind === 'creature')
+    return 'Play the second card before the first creature.'
+  if (f.when === 'enter' && a.replay && b.card.kind === 'creature')
+    return 'Return the second creature to hand and cast it again.'
+  if (f.when === 'loss' && a.death) return 'Trading the first creature can put both abilities to work.'
+  if (f.when === 'guard' && a.token) return 'Keep a creature token back to block.'
+  if (f.when === 'raid' && a.token) return 'Creature tokens can join the attack on a later turn.'
+  if (f.when === 'breach' && a.flying) return 'Try attacking over ground blockers with the flier.'
+  if (f.condition === 'veteran' && a.counter)
+    return 'Use the first card to put a +1/+1 counter on a creature.'
+  if (f.condition === 'relic' && (a.bottle || card.subtype === 'Artifact'))
+    return 'Keep the artifact in play until the ability can trigger.'
+  if (f.condition === 'deep' && a.millSelf) return 'Mill your own deck to fill your discard pile.'
+  if (f.condition === 'renewed' && a.gain && f.when !== 'upkeep')
+    return 'Look for a chance to gain life earlier in the turn.'
+  if (a.token && (f.condition === 'token' || f.condition === 'crowd'))
+    return 'Build up your board with creature tokens first.'
+}
+
+function familyInteraction(a: Traits, b: Traits) {
+  for (const f of b.families) {
+    const hint = familyHint(a, b, f)
+    if (hint) {
+      const timing = familyText(f).replace('when this ', 'when the second card ')
+      return hint + ' ' + timing + ', ' + f.name + ' can trigger.'
+    }
+  }
+  return ''
+}
+
 // The first card supplies the resource or action, the second rewards it.
 // A possible line of play never implies the cards are free or a trigger is guaranteed.
 function interaction(a: Traits, b: Traits) {
@@ -129,18 +181,27 @@ function interaction(a: Traits, b: Traits) {
 export type CardLink = { first: Card; second: Card; reason: string }
 
 /** Report distinct interactions. Two copies of one design don't pad the list. */
-export function cardLinks(cards: Card[], modern: boolean, candidate?: Card): CardLink[] {
+export function cardLinks(
+  cards: Card[],
+  modern: boolean,
+  candidate?: Card,
+  families?: readonly Family[],
+): CardLink[] {
   const distinct = Array.from(new Map(cards.map((c) => [c.id, c])).values())
-  const profiles = distinct.map((c) => traits(c, modern))
-  const leads = candidate ? [traits(candidate, modern)] : profiles
+  const profiles = distinct.map((c) => traits(c, modern, families))
+  const leads = candidate ? [traits(candidate, modern, families)] : profiles
   const links: CardLink[] = []
   for (const [i, a] of leads.entries()) {
     for (const b of candidate ? profiles : profiles.slice(i + 1)) {
       if (a.card.id === b.card.id) continue
-      const forward = interaction(a, b)
-      const reverse = !forward && interaction(b, a)
-      if (forward) links.push({ first: a.card, second: b.card, reason: forward })
-      else if (reverse) links.push({ first: b.card, second: a.card, reason: reverse })
+      // Prefer the named set mechanic in either direction over a generic link.
+      for (const explain of [familyInteraction, interaction]) {
+        const forward = explain(a, b)
+        const reverse = !forward && explain(b, a)
+        if (forward) links.push({ first: a.card, second: b.card, reason: forward })
+        else if (reverse) links.push({ first: b.card, second: a.card, reason: reverse })
+        if (forward || reverse) break
+      }
     }
   }
   return links

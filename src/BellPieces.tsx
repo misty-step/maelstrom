@@ -76,6 +76,8 @@ export const Marks = memo(function Marks({ f, status }: { f: Face; status: strin
   if (f.noBlock) badges.push([ShieldOff, 'Cannot block', 'hot'])
   if (f.holding) badges.push([Link, 'Holding a banished card'])
   if (f.used.includes('activate')) badges.push([Check, 'Activated this turn'])
+  if (f.card.script?.rules.some((r) => r.family !== undefined && f.used.includes(r.when)))
+    badges.push([Sparkles, 'Ability triggered this turn', 'boon'])
   if (f.card.bell === 126) badges.push([Hourglass, 'Bottled until your next first main phase'])
   if (prism(f)) badges.push([Gem, 'One mana of any color'])
   if (f.shield > 0) badges.push([ShieldCheck, 'Prevent the next ' + f.shield + ' damage', 'cold'])
@@ -401,6 +403,7 @@ export function TurnDial({ d }: { d: BellView }) {
 }
 
 export function ManaGuide({ me, world }: { me: Board; world?: World }) {
+  const bank = bankHelp(world)
   const example = me.field.find(land)
   const s = example?.card.school ?? 'Ember'
   return (
@@ -418,9 +421,11 @@ export function ManaGuide({ me, world }: { me: Board; world?: World }) {
         it, pay three mana in all. The extra two can be any color or colorless. A discount reduces only
         the number.
       </p>
-      <p>
-        <Hourglass /> {bankHelp(world)}
-      </p>
+      {bank && (
+        <p>
+          <Hourglass /> {bank}
+        </p>
+      )}
       <div className="legend">
         {[
           [Timer, 'New creature or waiting'],

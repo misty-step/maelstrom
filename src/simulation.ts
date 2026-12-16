@@ -3,8 +3,10 @@ import type { Beat, Group, Item, Option } from './bell/model'
 import { Game, shuffle } from './bell/runtime'
 import { decision, settle } from './bell/turn'
 import { autoLands, basic, minimumSources, symbolsOf } from './edition'
+import { completeEdition } from './editionSlots'
 import { act, createRoom, joinRoom } from './engine'
 import { draftChoice, recommend } from './strategy'
+import { DraftEvidence, type FamilyHit } from './draftEvidence'
 import { SCHOOLS, type World } from './world'
 
 // One independently seeded draft supplies two rounds of four pairings. Play
@@ -54,7 +56,7 @@ class Results {
   }
 }
 
-function draft(world: World, seed: number) {
+function draft(world: World, seed: number, evidence: DraftEvidence) {
   const player = (i: number) => ({ id: String(i), name: 'Seat ' + i })
   const byId = new Map(world.cards.map((c) => [c.id, c]))
   const room = createRoom('TEST', player(0), false, seed)
@@ -65,6 +67,8 @@ function draft(world: World, seed: number) {
     for (const [i, seat] of room.players.entries()) {
       const pack = seat.pack.map((id) => byId.get(id)!)
       const index = draftChoice(pack, pools[i], world.rule, room.edition, world.mechanic)
+      if (pick % 15 === 0)
+        evidence.opening(pack, pools[i], pools[(i + 1) % pools.length], index, room.edition)
       act(room, seat.id, { type: 'pick', index })
       pools[i].push(pack[index])
     }
@@ -109,6 +113,7 @@ function draft(world: World, seed: number) {
 // Game, decision and settle are the same resolver and choices used by stepBellBot.
 class Match extends Game {
   casts = new Map<string, number[]>()
+  familyHits: FamilyHit[] = []
   menus: {
     seat: string
     rewards: Set<string>
@@ -122,6 +127,7 @@ class Match extends Game {
   responses = 0
   forks = 0
   actions = 0
+  peakTriggers = 0
   scriptTriggers = 0
   scriptActivations = 0
   scriptResolutions = 0
@@ -149,7 +155,17 @@ class Match extends Game {
     super.finish(item)
   }
   override queue(group: Group, opt: Option) {
-    if (opt.mode === 'script') this.scriptTriggers++
+    if (opt.mode === 'script') {
+      this.scriptTriggers++
+      if (this.world.design?.families)
+        this.peakTriggers = Math.max(
+          this.peakTriggers,
+          1 + this.d.stack.filter((i) => i.kind === 'trigger').length,
+        )
+      const slot = group.source.n
+      const family = this.card(slot).script?.rules[Number(opt.data?.[0])]?.family
+      if (family !== undefined) this.familyHits.push({ family, slot, controller: group.controller })
+    }
     if (opt.mode === 'world-law') {
       // A trigger can be forced. Count each reward type and printed slot at
       // most once per menu, even when several copies of a creature are in play.
@@ -194,20 +210,29 @@ class Match extends Game {
   }
 }
 
+type Seat = ReturnType<typeof draft>[number]
+function deal(world: World, a: Seat, b: Seat, seed: number, reverse: boolean) {
+  const d = beginBell(a, b, world, stream(seed))
+  if (reverse) {
+    d.sides.reverse()
+    d.active = d.priority = b.id
+    d.log = [b.name + ' plays first.']
+  }
+  return new Match(d, world)
+}
+
+function replayDeal(a: Seat, b: Seat, seed: number, reverse: boolean) {
+  return (variant: World) => {
+    const replay = deal(variant, a, b, seed, reverse)
+    replay.play()
+    return replay.familyHits
+  }
+}
+
 export function simulate(world: World, games: number, seed: number) {
   if (!Number.isInteger(games) || games < 1 || games > 10000) throw Error('Choose 1 to 10000 games')
   if (!Number.isSafeInteger(seed)) throw Error('Use an integer seed')
-  const all = world.cards.concat(world.extras ?? [])
-  if (
-    !world.bell ||
-    world.cards.length !== 120 ||
-    all.length !== 128 ||
-    new Set(all.map((c) => c.id)).size !== 128 ||
-    new Set(all.map((c) => c.bell)).size !== 128 ||
-    all.some((c) => !Number.isInteger(c.bell) || c.bell! < 1 || c.bell! > 128) ||
-    world.cards.some((c) => c.bell! >= 125 || c.bell! % 25 === 0)
-  )
-    throw Error('Simulation needs an authored edition with 120 distinct slots')
+  if (!completeEdition(world)) throw Error('Simulation needs an authored edition with 120 distinct slots')
   const cards = new Map(
     world.cards.map((c) => [
       c.bell!,
@@ -239,6 +264,7 @@ export function simulate(world: World, games: number, seed: number) {
       ]
     }),
   )
+  const evidence = new DraftEvidence(world)
   const first = new Results()
   const random = stream(seed)
   const nextSeed = () => Math.floor(random() * 2 ** 32)
@@ -261,6 +287,7 @@ export function simulate(world: World, games: number, seed: number) {
   const abilities = { triggersQueued: 0, activations: 0, resolutionAttempts: 0 }
   const decks = { total: 0, splash: 0, lowSources: 0, fewerThanSixEarlyCreatures: 0 }
   const turns: number[] = []
+  const peaks: number[] = []
   const failures: { game: number; draftSeed: number; reason: string }[] = []
   let drafts = 0,
     draws = 0,
@@ -283,7 +310,7 @@ export function simulate(world: World, games: number, seed: number) {
     }
     let seats: ReturnType<typeof draft>
     try {
-      seats = draft(world, draftSeed)
+      seats = draft(world, draftSeed, evidence)
     } catch (error) {
       failed(start + 1, error)
       continue
@@ -309,17 +336,15 @@ export function simulate(world: World, games: number, seed: number) {
       const b = seats[4 + ((match + Math.floor(match / 4)) % 4)]
       let g: Match | undefined
       try {
-        const d = beginBell(a, b, world, stream(deals[match]))
-        if (i % 2) {
-          d.sides.reverse()
-          d.active = d.priority = b.id
-          d.log = [b.name + ' plays first.']
-        }
-        g = new Match(d, world)
+        const reverse = !!(i % 2)
+        g = deal(world, a, b, deals[match], reverse)
+        const d = g.d
         const winner = g.play()
+        evidence.played(g.familyHits, a, b, replayDeal(a, b, deals[match], reverse))
         first.add(start, d.sides[0].id === winner)
         draws += Number(winner === 'draw')
         turns.push(d.turn)
+        peaks.push(g.peakTriggers)
         actions += g.actions
         forks += g.forks
         responses += g.responses
@@ -393,6 +418,7 @@ export function simulate(world: World, games: number, seed: number) {
   }
   const completed = turns.length
   turns.sort((a, b) => a - b)
+  peaks.sort((a, b) => a - b)
   const quantile = (q: number) => turns[Math.ceil(completed * q) - 1] ?? null
   const rows = Array.from(cards.values())
   const branches = world.cards.flatMap(
@@ -478,8 +504,25 @@ export function simulate(world: World, games: number, seed: number) {
   // Associations with inclusion in the starting deck avoid the survivor
   // bias of measuring games where a late bomb actually made it onto the stack.
   const leaders = sampled.sort((a, b) => b.wins / b.games - a.wins / a.games)
+  const evidenceReport = evidence.report()
+  if (evidenceReport.replayError)
+    warnings.push('Inspect missing-card replays. ' + evidenceReport.replayError)
+  for (const f of evidenceReport.families) {
+    if (!f.games) warnings.push(f.name + ' never triggered. Check the condition and legal targets.')
+    else if (!f.commonSlots)
+      warnings.push(f.name + ' never triggered on a common. Check cost and support.')
+    const without = f.withoutBusiest
+    if (without.baselineGames && !without.games && without.baselineLeaderGames)
+      warnings.push(
+        f.name +
+          ' disappeared when leading cards lost their family text. Check slot ' +
+          f.busiestSlot +
+          ' and its alternatives.',
+      )
+  }
   return {
-    simulatorVersion: 2,
+    simulatorVersion: evidenceReport.families.length ? 3 : 2,
+    ...evidenceReport,
     seed,
     games,
     drafts,
@@ -499,6 +542,14 @@ export function simulate(world: World, games: number, seed: number) {
     decisions: {
       actions,
       multiSourceMenus: forks,
+      ...(world.design?.families
+        ? {
+            simultaneousTriggers: {
+              p90: peaks[Math.ceil(peaks.length * 0.9) - 1] ?? 0,
+              max: peaks.at(-1) ?? 0,
+            },
+          }
+        : {}),
       spellsInResponse: responses,
       noCastByTurnSix: ratio(slow, 2 * completed),
     },

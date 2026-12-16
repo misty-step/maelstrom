@@ -19,22 +19,21 @@ function TokenPortrait({ card }: { card: Card }) {
 }
 export function TokenGuide({ world }: { world: World }) {
   const [detail, show] = useState<Card>()
-  if (!world.design?.commission) return null
+  const tokens = world.extras?.filter((c) => c.bell! > 125)
+  if (!world.design?.commission || !tokens?.length) return null
   return (
     <div className="set-tokens" role="group" aria-label="Tokens in this set">
-      {world
-        .extras!.filter((c) => c.bell! > 125)
-        .map((c) => (
-          <button key={c.id} onClick={() => show(c)} aria-label={'Inspect token ' + c.name}>
-            <TokenPortrait card={c} />
-            <strong>{c.name}</strong>
-            <small>
-              {c.kind === 'creature'
-                ? c.power + '/' + c.health + (c.keyword ? ' · ' + keywordName(c.keyword) : '')
-                : 'Stored mana'}
-            </small>
-          </button>
-        ))}
+      {tokens.map((c) => (
+        <button key={c.id} onClick={() => show(c)} aria-label={'Inspect token ' + c.name}>
+          <TokenPortrait card={c} />
+          <strong>{c.name}</strong>
+          <small>
+            {c.kind === 'creature'
+              ? c.power + '/' + c.health + (c.keyword ? ' · ' + keywordName(c.keyword) : '')
+              : 'Stored mana'}
+          </small>
+        </button>
+      ))}
       {detail && <Detail card={detail} close={() => show(undefined)} />}
     </div>
   )
@@ -56,7 +55,9 @@ export function Routes({ world, creditReleased }: { world: World; creditReleased
           {world.design?.commission && (
             <>
               <br />
-              <small>Illustrations · {fresh} new · {cards.length - fresh} from the archive</small>
+              <small>
+                Illustrations · {fresh} new · {cards.length - fresh} from the archive
+              </small>
             </>
           )}
         </summary>
@@ -95,20 +96,20 @@ const activities = {
   world: [
     'Looking for a story in your ideas',
     'Imagining rival versions of this world',
-    'Finding a rule that fits the story',
+    'Exploring how the story changes play',
     'Choosing the colors and light of the world',
   ],
   cards: [
     'Writing creatures and spells',
     'Giving each color a way to win',
-    'Weaving the world rule into card abilities',
+    'Linking cards through shared abilities',
     'Pairing colors that play well together',
   ],
   testing: [
     'Checking how the cards play together',
     'Reviewing the strength of each color pair',
     'Looking for ways to counter the strongest decks',
-    'Checking the world rule in play',
+    'Testing draft plans in play',
   ],
   painting: [
     'Choosing a point of view for each scene',

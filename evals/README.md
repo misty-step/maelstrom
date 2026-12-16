@@ -1,5 +1,9 @@
 # Evaluating the Game Master
 
+The [design study](research/README.md) covers 35 historical sets, the causes of repetition and the current experiment. New writing trials start with the same card-driven designer as production. An explicit saved pitch or the legacy pitch experiment still uses the older contract. Run `node --import tsx evals/audit.mts` to check the published examples or pass JSON paths to compare actual triggers and effects across complete editions. The audit never commissions writing or art.
+
+Read `sim.families` alongside `sim.packs` in a rehearsal. Each row reports opening packs with a member, triggered slots and pairs, and the proportion of triggers from its busiest slot. The paired replay suppresses the leaders’ family text together across up to 32 original games. Compare games with games on that subsample. The opening-pack swap in `sim.pickTension` tests the current bot’s pool sensitivity. Its example is a starting point for human review. `sim.decisions.simultaneousTriggers` reports the 90th percentile and maximum of each game's peak trigger count on the stack.
+
 The [frozen protocol](protocol.md) defines the experiment. [Six draft-night cases](briefs.json) are a first screen for regressions. They cannot certify that a game is fun or that a rare failure is absent. Players' private commission files stay out of this repository.
 
 ## Try it offline

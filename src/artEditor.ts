@@ -1,4 +1,5 @@
 import { original } from './originality'
+import { retakeCapacity } from './gamemasterArt'
 import type { StudioState } from './studioAgent'
 import { session } from './studioTools'
 import { provider } from './director'
@@ -15,7 +16,7 @@ export function selectRetakes(world: World, slots: unknown) {
   for (const rarity of ['mythic', 'rare', 'uncommon', 'common']) {
     for (const c of world.cards) if (c.rarity === rarity && !c.sheet) picked.add(c.bell!)
   }
-  return [...picked].slice(0, 16)
+  return [...picked].slice(0, retakeCapacity(world))
 }
 
 // A proof reader can only redirect selected cells. Keep its notes, private
@@ -23,7 +24,7 @@ export function selectRetakes(world: World, slots: unknown) {
 export function retakeDirections(slots: number[], changes: unknown) {
   const result: Record<number, string> = {}
   if (!Array.isArray(changes)) return result
-  for (const row of changes.slice(0, 16)) {
+  for (const row of changes) {
     if (!Array.isArray(row) || row.length !== 2) continue
     const [n, text] = row
     if (
@@ -81,7 +82,7 @@ export async function artReview(
           set: meter.plan,
           style: world.design?.style,
           layout,
-          task: 'Inspect the actual paintings. Each image is a six-column four-row sheet. Entries are [tile position from one, card number, title, brief]. Find repeated compositions, same backgrounds, broken crops, illegible grid or mismatched subjects. Pick up to 16 card numbers most deserving a repaint. For each repaint give a fresh setting and focal point in 6–14 words, retaining the subject and action. Describe only the desired scene. Give specific visible findings in your note. Empty arrays if sound.',
+          task: `Inspect the actual paintings. Each image is a six-column four-row sheet. Entries are [tile position from one, card number, title, brief]. Find repeated compositions, same backgrounds, broken crops, illegible grid or mismatched subjects. Pick up to ${retakeCapacity(world)} card numbers most deserving a repaint. For each repaint give a fresh setting and focal point in 6–14 words, retaining the subject and action. Describe only the desired scene. Give specific visible findings in your note. Empty arrays if sound.`,
         },
         9000,
         images,

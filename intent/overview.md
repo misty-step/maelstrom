@@ -112,3 +112,9 @@ I can understand the cost, every keyword and the world rule from a card, includi
 Each new pack should feel like opening a collection. I can see how each pick changes my curve, mana and opportunities for cards to work together. I can follow attacks, blockers and spell targets across the table, hear the character of this world and celebrate the tournament winner. I can always play immediately and mute or reduce effects.
 
 I can follow a permanent link to a curated public world, explore the collection and play it with friends without paying. Only deliberately selected editions appear publicly. Keep private worlds and draft decisions private. Support an eight-person rehearsal with anonymous operational measurements and private feedback after duels. Separate actual player feedback from automated tests.
+
+## Designing a set through play
+
+The Game Master can express the world through several families of cards. Each family has a recognizable action, a condition the player can influence, and different payoffs. A world can play without a universal reward or any stored mana. Ordinary cards must carry the promise without a particular showpiece. A common can do different jobs for different decks. Keep the art and fiction connected to consequences that the game actually resolves.
+
+During design, measure exposure in packs, choices in real decks and effects in play. Check whether the set survives losing its most important card. Compare the underlying patterns to recent sets, give the Game Master specific evidence it can act on and retest revisions. Keep existing games and in-progress designs readable and playable. Show players how to recognize the mechanics across the set without implying they need one special card.

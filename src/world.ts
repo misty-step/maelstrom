@@ -66,6 +66,8 @@ export interface World {
   design?: {
     source: 'model' | 'local'
     commission?: 2
+    families?: import('./families').Family[]
+    hook?: string
     ruleStory?: string
     motifs: string[]
     style?: string

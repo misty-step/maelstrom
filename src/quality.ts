@@ -1,6 +1,7 @@
 // Feedback for revisions. These diagnostics are not a taste score and cannot
 // authorize publication. Only aggregates and the *current* file's slot numbers
 // leave this function, even when comparison worlds contain private suggestions.
+import { familyKey } from './families'
 import { bellWorld } from './bellSet'
 import { castOf } from './bell/words'
 import type { Card, World } from './world'
@@ -50,14 +51,16 @@ function surface(c: Card) {
 
 // Compare instructions rather than punctuation, slot IDs or stat changes.
 // Preserve effect order inside a mode. Sorting choices removes cosmetic swaps.
-function scriptPattern(c: Card) {
+function scriptPattern(c: Card, world: World) {
   if (!c.script) return ''
   const { keywords, rules } = c.script
   return [
     ...keywords,
     ...rules.map(
       (r) =>
-        r.when.replace(/^tap[1-4]$/, 'tap') +
+        (r.family === undefined
+          ? r.when.replace(/^tap[1-4]$/, 'tap')
+          : familyKey(world.design!.families![r.family])) +
         ':' +
         r.modes
           .map((m) => m.map((e) => e.effect).join('+'))
@@ -98,12 +101,17 @@ function signatures(world: World) {
   const abilities = world.cards.map((c) => rules(c.text))
   return {
     abilities,
-    patterns: world.cards.map(scriptPattern),
+    shared: world.design?.families?.map(familyKey) ?? [],
+    patterns: world.cards.map((c) => scriptPattern(c, world)),
     builds: world.cards.map((c, i) =>
       JSON.stringify([c.kind, c.cost, c.symbols ?? [], c.power, c.health, abilities[i]]),
     ),
     plans: (world.design?.lanes ?? []).map(designKey),
-    law: world.bellLaw ? world.bellLaw.event + '/' + world.bellLaw.reward : rules(world.ruleText),
+    law: world.design?.families
+      ? world.design.families.map(familyKey).sort().join('/')
+      : world.bellLaw
+        ? world.bellLaw.event + '/' + world.bellLaw.reward
+        : rules(world.ruleText),
     title: world.cards.map((c) => designKey(c.name)),
     flavor: world.cards.map((c) => designKey(c.flavor)),
     scenes: designs.map((c) => designKey(c.subject)),
@@ -209,6 +217,9 @@ export function quality(world: World, prior: World[] = []) {
       return {
         source: i ? 'recent-' + i : 'Bell',
         sameLaw: Boolean(file.law) && file.law === before.law,
+        ...(file.shared.length
+          ? { repeatedTriggers: file.shared.filter((k) => before.shared.includes(k)) }
+          : {}),
         rules: overlaps(file.abilities, before.abilities),
         scriptPatterns: overlaps(file.patterns, before.patterns),
         builds: overlaps(file.builds, before.builds),

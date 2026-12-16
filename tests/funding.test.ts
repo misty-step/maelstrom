@@ -11,14 +11,13 @@ import { SCHOOLS } from '../src/world'
 import { pairs } from '../src/director'
 import { plan, rows } from './designer-fixture'
 
-// Each chapter covers all four partner colors at common and chooses the
-// three cards that offer the player a different reward.
+// Each chapter contributes different common payoffs to the same mechanic.
 function chapter(i: number) {
   const partners = pairs.filter((pair) => pair.includes('ETBDA'[i]))
   return rows(i).map((row, k) => {
     const fields = row.split('|')
     if (k < 12) fields[7] = partners[k % partners.length]
-    if (k < 3) fields[4] += ';offer:' + ['grow', 'drain', 'summon'][k]
+    if (k < 3) fields[4] = 'm1:' + ['heal', 'drain', 'summon'][k]
     return fields.join('|')
   })
 }
@@ -112,20 +111,23 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
       })
     if (prompt.file)
       return ++editor === 1
-        ? tool('revise', {
+        ? tool('refine', {
+            lanes: plan.lanes,
             changes: [{ slot: 1, row: chapter(0)[0].replace('Shrimp 1', 'Conductor') }],
             note: 'Bring the conductor to the front.',
           })
         : tool('publish', { note: 'Playtested the revised file.' })
-    return tool('design_world', {
-      ...plan,
-      ruleOptions: [
+    const { event, reward, ...design } = plan
+    return tool('design_set', {
+      ...design,
+      hook: 'Can you fill the reef with music before the tide turns?',
+      families: [
         {
-          event: 'hit',
-          reward: 'study',
-          story: 'Each note that carries across the reef reveals another lost verse.',
+          name: 'Chorus',
+          when: 'enter',
+          condition: 'always',
+          story: 'Each new voice strengthens the song.',
         },
-        { event: 'raid', reward: 'heal', story: 'Singing in harmony restores cracked shells.' },
       ],
     })
   }
@@ -299,10 +301,11 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   assert.equal(world.cards.filter((c: any) => c.script).length, 120)
   assert.equal(world.name, plan.name)
   assert.equal(world.cards[0].name, 'Conductor')
-  assert.equal(world.cards.filter((c: any) => c.invocation).length, 15)
+  assert.equal(world.cards.filter((c: any) => c.invocation).length, 0)
+  assert.equal(world.cards.filter((c: any) => c.script.rules.some((r: any) => r.family === 0)).length, 15)
   assert.deepEqual(
     calls.map((c) => c.name),
-    ['design_world', ...SCHOOLS.map(() => 'write_cards'), 'revise', 'publish', 'inspect_proofs'],
+    ['design_set', ...SCHOOLS.map(() => 'write_cards'), 'refine', 'publish', 'inspect_proofs'],
   )
   assert.ok(calls[0].id)
   assert.ok(calls.every((c) => c.id === calls[0].id && c.tools.includes(c.name)))

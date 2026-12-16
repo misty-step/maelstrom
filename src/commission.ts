@@ -12,7 +12,7 @@ import { proofTiles, samples } from './proofArt'
 import { reserve } from './auth'
 import { designMinimum } from './ledger'
 import { allowance, type StudioKeys } from './allowance'
-import { designTurn, exhausted, openStudio, type StudioState } from './studioAgent'
+import { designTurn, exhausted, openSet, type StudioState } from './studioAgent'
 import { provider } from './director'
 import { artReview } from './artEditor'
 
@@ -78,7 +78,7 @@ async function illustrate(
         receipt = await trace.begin('Art sheet ' + (sheet + 1), 'art', {
           summary:
             sheet === 5
-              ? 'Five lands and three tokens.'
+              ? 'Five lands · ' + (world.extras!.length - 5) + ' tokens.'
               : 'Illustrate designs ' + (24 * sheet + 1) + '–' + (24 * sheet + 24) + '.',
           prompt: sheetPrompt(world, sheet, retakes, directions),
         })
@@ -117,12 +117,7 @@ async function illustrate(
     .bind(code, sheet)
     .first<{ id: string }>()
   if (!row) return
-  const cards = sheetCards(world, sheet)
-  if (sheet === 5)
-    for (const n of retakes) {
-      const c = world.cards.find((c) => c.bell === n)
-      if (c && !cards.includes(c)) cards.push(c)
-    }
+  const cards = sheetCards(world, sheet, retakes)
   let approved: boolean[] = []
   if (world.design?.commission) {
     try {
@@ -218,7 +213,7 @@ export async function advanceWork(
           8,
         )
       ) {
-        work.designer = openStudio(ideas)
+        work.designer = openSet(ideas)
         await trace?.step(
           'Game Master',
           'Gemini 4 Neon · medium effort · ' + prior.length + ' prior editions available.',

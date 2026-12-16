@@ -1,6 +1,6 @@
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useContext, useMemo, useState, type CSSProperties } from 'react'
 import { ArrowRight, ChevronRight, Crown } from 'lucide-react'
-import { Art, Detail, Modal, SchoolIcon, Sigil, hues } from './ui'
+import { Art, CardContext, Detail, Modal, SchoolIcon, Sigil, hues } from './ui'
 import { cardLinks, manaCurve, manaDemand } from './draftAnalysis'
 import { showcase } from './edition'
 import type { Card, World } from './world'
@@ -58,7 +58,11 @@ export function DraftLens({ cards, modern, candidate, draft }: AnalysisProps) {
   const [open, setOpen] = useState(false)
   const [focus, inspect] = useState<Card | null>(null)
   const [expanded, expand] = useState(false)
-  const links = useMemo(() => cardLinks(cards, modern, candidate), [cards, modern, candidate])
+  const families = useContext(CardContext).world?.design?.families
+  const links = useMemo(
+    () => cardLinks(cards, modern, candidate, families),
+    [cards, modern, candidate, families],
+  )
   const examples = expanded ? links : links.slice(0, 6)
   const first = examples[0]
   const partner = candidate && first && (first.first.id === candidate.id ? first.second : first.first)

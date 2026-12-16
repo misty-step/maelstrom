@@ -1,5 +1,6 @@
 import { assertOriginal } from './originality'
 import { composition } from './gamemasterScenes'
+import { completeEdition } from './editionSlots'
 import type { World } from './world'
 
 import { sheetCount as SHEET_COUNT, sheetCents as SHEET_CENTS } from './ledger'
@@ -7,15 +8,23 @@ export { SHEET_COUNT, SHEET_CENTS }
 import { illustrator as model, type Receipt } from './trace'
 const endpoint = 'https://openrouter.ai/api/v1/chat/completions'
 
-// The first five sheets cover the whole draft. The last sheet holds the five
-// basics and three tokens, with alternate scenes in its unassigned cells.
-export function sheetCards(world: World, sheet: number) {
+// Use the same layout to direct the illustrator, proof the returned grid and
+// store crops on resume. Unassigned padding never gets a card or a proof.
+export function sheetCards(world: World, sheet: number, retakes: number[] = []) {
   if (!Number.isInteger(sheet) || sheet < 0 || sheet >= SHEET_COUNT) throw Error('Unknown art sheet')
-  const cards = (sheet === 5 ? [...(world.extras ?? [])] : [...world.cards]).sort(
-    (a, b) => a.bell! - b.bell!,
-  )
-  if (!world.bell || cards.length !== (sheet === 5 ? 8 : 120)) throw Error('Incomplete edition')
-  return sheet === 5 ? cards : cards.slice(sheet * 24, sheet * 24 + 24)
+  if (!completeEdition(world)) throw Error('Incomplete edition')
+  const cards = [...(sheet === 5 ? world.extras! : world.cards)].sort((a, b) => a.bell! - b.bell!)
+  if (sheet !== 5) return cards.slice(sheet * 24, sheet * 24 + 24)
+  for (const n of retakes) {
+    if (cards.length === 24) break
+    const card = world.cards.find((c) => c.bell === n)
+    if (card && !cards.includes(card)) cards.push(card)
+  }
+  return cards
+}
+
+export function retakeCapacity(world: World) {
+  return 24 - sheetCards(world, 5).length
 }
 
 export function sheetPrompt(
@@ -24,15 +33,12 @@ export function sheetPrompt(
   retakes: number[] = [],
   directions: Record<number, string> = {},
 ) {
-  const cards = sheetCards(world, sheet)
-  const originals = cards.length
+  const cards = sheetCards(world, sheet, retakes)
+  const originals = sheet === 5 ? world.extras!.length : cards.length
+  const assigned = cards.length
   if (sheet === 5) {
-    for (const n of retakes.slice(0, 16)) {
-      const card = world.cards.find((c) => c.bell === n)
-      if (card && !cards.includes(card)) cards.push(card)
-    }
     // Fill unused panels with other scenes from this edition. Fixed props or
-    // returning to the same subject can leak into the eight assigned panels.
+    // returning to the same subject can leak into the assigned panels.
     const pool = world.cards.filter((c) => !cards.includes(c))
     const free = 24 - cards.length
     for (let i = 0; i < free; i++) cards.push(pool[Math.floor((i * pool.length) / free)])
@@ -50,7 +56,7 @@ export function sheetPrompt(
       }
     }
     shots.add(shot)
-    const change = i >= originals && retakes.includes(n) ? directions[n] : undefined
+    const change = i >= originals && i < assigned ? directions[n] : undefined
     return shot + ': ' + c.name + ' — ' + c.subject + (change ? '. Restage this action: ' + change : '')
   })
   // No account data, history, original player messages or private deck info.
