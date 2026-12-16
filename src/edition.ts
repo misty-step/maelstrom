@@ -1,3 +1,4 @@
+import { color } from './colors'
 import { SCHOOLS, type School, type Card, type World } from './world'
 
 export type CardType = 'Creature' | 'Reaction' | 'Ritual' | 'Artifact' | 'Enchantment' | 'Land'
@@ -12,12 +13,13 @@ export function cardType(c: Card): CardType {
   if (c.art === 23) return 'Land'
   if (c.art === 19) return 'Artifact'
   if (c.art === 20) return 'Enchantment'
-  if (c.art === 22 || c.effect === 'blast' || c.effect === 'rally' || c.effect === 'draw')
-    return 'Ritual'
+  if (c.art === 22 || c.effect === 'blast' || c.effect === 'rally' || c.effect === 'draw') return 'Ritual'
   return 'Reaction'
 }
 export function hasUndertow(c: Card) {
-  return c.school === 'Tide' && c.rarity === 'common' && c.effect === 'frost' && cardType(c) === 'Reaction'
+  return (
+    c.school === 'Tide' && c.rarity === 'common' && c.effect === 'frost' && cardType(c) === 'Reaction'
+  )
 }
 
 export function legendary(c: Card) {
@@ -50,7 +52,7 @@ export function landCard(school: School, seed: number): Card {
     cost: 0,
     power: 0,
     health: 0,
-    text: 'Provides 1 ' + school + ' Flux each turn.',
+    text: 'Provides 1 ' + color(school) + ' mana each turn.',
   }
 }
 // A single school's minimum support, shared with the deck builder's warning.
@@ -108,8 +110,10 @@ export function trait(c: Card, brief = false): string {
         : 'When this enchantment enters, it deals 1 damage to your opponent. It does so again whenever you cast another noncreature spell on your turn.'
     case 22:
       return brief
-        ? 'Draw one per prior ' + c.school + ' card.'
-        : 'Then draw a card for each ' + c.school + ' card you played earlier this turn, including lands.'
+        ? 'Draw one per prior ' + color(c.school) + ' card.'
+        : 'Then draw a card for each ' +
+            color(c.school) +
+            ' card you played earlier this turn, including lands.'
     default:
       return ''
   }

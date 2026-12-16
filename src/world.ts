@@ -52,6 +52,9 @@ export interface World {
       | 'craft'
       | 'muster'
       | 'titan'
+      | 'solo'
+      | 'homecoming'
+      | 'response'
     reward: LawReward
   }
   id: string
@@ -63,6 +66,7 @@ export interface World {
   design?: {
     source: 'model' | 'local'
     commission?: 2
+    ruleStory?: string
     motifs: string[]
     style?: string
     lanes?: string[]
@@ -86,12 +90,12 @@ export const KEYWORDS: Record<Keyword, string> = {
   Vigilance: 'Attacking leaves this creature ready to block.',
 }
 export const RULES: Record<Rule, { name: string; text: string }> = {
-  tide: { name: 'Twin Moons', text: 'Each player draws an extra card when their Flux rises to 3 or 6.' },
+  tide: { name: 'Twin Moons', text: 'Each player draws an extra card when their mana rises to 3 or 6.' },
   bloom: { name: 'Heartwood', text: 'The first creature you play each turn gets +1/+1.' },
   embers: { name: 'Starfall', text: 'Your first spell each turn deals 2 extra damage to your opponent.' },
   echo: {
     name: 'Resonance',
-    text: 'Draw a card when you play a second card of the same school in a turn. Once per school.',
+    text: 'Draw a card when you play a second card of the same color in a turn. Once per color.',
   },
   mist: { name: 'Silver Veil', text: 'The first creature you play each turn gains Shield.' },
 }

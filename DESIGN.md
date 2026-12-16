@@ -4,13 +4,13 @@ A playable illuminated fantasy book. A bright painterly otherworld in deep blues
 
 The welcome scene pairs a moonlit spirit fox with the single-line wordmark. Frame archived worlds with a painted landscape. Keep the world's rule and draft composition accessible during selection. Cards carry the ability name in play and the full explanation on inspection. Restore the same illustration when a card reappears in a later session.
 
-Open on a representative mixture of art, abilities and rarity. Use the same printed rarity, colored costs, rules and italic flavor across drafting, building and inspecting. Make the first tap informative and support keyboard focus. Give life, flux, deck, hand and discard explicit names. Stage moves in order, bring attackers forward, label combat pairs and distinguish exhausted creatures. Keep controls beside the field on wide screens and in reach on phones. Respect reduced motion. Use quiet, textured paper, wood, glass and air sounds for hover, contact, motion and resolution. Honor mute everywhere.
+Open on a representative mixture of art, abilities and rarity. Use the same printed rarity, colored costs, rules and italic flavor across drafting, building and inspecting. Make the first tap informative and support keyboard focus. Give life, mana, deck, hand and discard explicit names. Stage moves in order, bring attackers forward, label combat pairs and distinguish exhausted creatures. Keep controls beside the field on wide screens and in reach on phones. Respect reduced motion. Use quiet, textured paper, wood, glass and air sounds for hover, contact, motion and resolution. Honor mute everywhere.
 
 Show the whole set as a searchable gallery of illustrated cards. Reveal more as needed to keep opening and browsing light. Keep power and health in front of every rim and glow. Give new worlds a more playful range of paintings with unexpected subjects, expressive gestures and strong silhouettes at hand size. Keep movement short and keep sound off the input path.
 
 Hovering a card keeps a fixed hit area. Lift its face a few pixels without resizing the text. Show one quiet rules preview at a time, anchored to the stationary slot. Moving between adjacent cards should never restart the entire reveal or obscure the pointer. Focus provides the same information and reduced motion keeps the cards still.
 
-Keep the battlefield visible during responses. Show the next spell to resolve, its caster and target, the order of pending spells and who can respond. Distinguish an invitation to respond from the choice of blockers. Keep committed pairs visible until combat ends. Allow a quick cast with the suggested flux and an optional way to choose lands when it matters.
+Keep the battlefield visible during responses. Show the next spell to resolve, its caster and target, the order of pending spells and who can respond. Distinguish an invitation to respond from the choice of blockers. Keep committed pairs visible until combat ends. Allow a quick cast with the suggested mana and an optional way to choose lands when it matters.
 
 When Undertow is available, name the opposing spell that would be canceled and keep the usual creature target available separately. Explain the Tide land requirement on the card.
 
@@ -20,7 +20,7 @@ Show the world mechanic in plain language with a concrete example of what to dra
 
 Open on the painted portal with solo play, hosting and joining within easy reach. Let the player see the cards they can draft. Treat the invite as a ticket to a particular table. Show its readable six-character code beside the share action and give each seat a distinct illustrated portrait, name, role and connection state. Keep the roster visible next to the host controls on wide screens and use a single scrollable column on phones. Show who is still choosing during draft and deck building. Give a reconnecting player a clear way back. Keep leaving the table distinct from closing it for later.
 
-On wide screens, put a small fan of illustrated cards near the foot of the portal painting. It opens the featured collection directly. Give the first pack a two-page reveal, with portraits and story across from the playable rule, flux key and pack control. On narrow screens keep the pack control above the extra explanation. In the lobby, lead with a shareable invitation and let a phone scan the host’s QR code.
+On wide screens, put a small fan of illustrated cards near the foot of the portal painting. It opens the featured collection directly. Give the first pack a two-page reveal, with portraits and story across from the playable rule, mana key and pack control. On narrow screens keep the pack control above the extra explanation. In the lobby, lead with a shareable invitation and let a phone scan the host’s QR code.
 
 ## Design study · The Thirteenth Bell
 
@@ -32,7 +32,7 @@ Bring the study’s readable printed cards, illustrated set identity, pair guida
 
 ## The moving table
 
-Give each player a bank of illustrated lands. Color, number and orientation show ready and spent flux. Trace payment from the selected sources into the card. Lift attackers toward the center line, brace defenders and draw their connections. Keep wounds, counters, protection, restrictions and legal plays legible in a still frame. Pair short sounds with physical actions. Preserve a quiet mode and reduced motion. Leave decisions available during playback.
+Give each player a bank of illustrated lands. Color, number and orientation show ready and spent mana. Trace payment from the selected sources into the card. Lift attackers toward the center line, brace defenders and draw their connections. Keep wounds, counters, protection, restrictions and legal plays legible in a still frame. Pair short sounds with physical actions. Preserve a quiet mode and reduced motion. Leave decisions available during playback.
 
 ## Reading a new set
 
@@ -51,7 +51,7 @@ Lead with the free curated editions. Let a signed-in host buy a $15 custom set o
 
 ## Maelstrom identity
 
-Use a single gold Maelstrom wordmark. Lead with full-bleed painting, an inset vertical price rail, a crest for combat stats at the upper edge and centered titling over the ink wash. Use five distinct geometric glyphs for Ember, Tide, Bloom, Dusk and Dawn. Use Flux, Exhaust, Ready, Reaction, Ritual, Discard, Void and Deck in play, teaching and generated prose. Separate the host’s one-time price, any available purchase and the free draft choice. Show the outcome of returning from checkout.
+Use a single gold Maelstrom wordmark. Lead with full-bleed painting, an inset vertical price rail, a crest for combat stats at the upper edge and centered titling over the ink wash. Use five distinct geometric glyphs for red, blue, green, black and white. Use mana, Exhaust, Ready, Reaction, Ritual, Discard, Void and Deck in play, teaching and generated prose. Separate the host’s one-time price, any available purchase and the free draft choice. Show the outcome of returning from checkout.
 
 ## Finding your way
 
@@ -62,3 +62,10 @@ Label sign-in and account creation explicitly. Support password managers and dev
 Lead with Create custom set. Give the player space to write one vivid idea and a way to discover dozens of surprising starting points. Keep the price beside the decision. Make review, editing and returning after payment effortless. Keep internal billing and implementation language out of the player experience.
 
 Center the title in the table header. Use the Manaburn kit’s illuminated edges, layered ink and measured motion as references. Make the wait worth watching with real milestones and emerging world details, restrained musical cues and a quiet reduced-motion view. Keep cost, receipts and outstanding obligations easy to compare in the private ledger.
+
+
+## Inspecting a card
+
+On hover or focus in a collection, open a large illuminated card with the entire painting, cost, stats and readable abilities. Keep its source visible. Touch and click open the same information for longer reading. Explain all keywords and world-rule choices beside the card. Use the five colors and distinct glyphs consistently. Separate the total mana cost, its required colors and the amount payable with any mana. Show completed art and rotate truthful stage updates as a set is made.
+
+In a newly commissioned set, lead from a concrete event in the world to its playable rule. Use a creature the designer deliberately wrote for that choice as the example.

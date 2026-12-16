@@ -5,12 +5,20 @@ import { createTestHarness } from 'wrangler'
 import { Client } from './api-driver'
 import type { Game } from '../src/snapshot'
 import { compact, cursor, expand } from '../src/snapshot'
+import { normalizeRules } from '../src/originality'
 import { bellWorld } from '../src/bellSet'
 import { autoLands, cardType, symbolsOf } from '../src/edition'
 import { provider } from '../src/director'
 import { openStudio, exhausted } from '../src/studioAgent'
 import { Trace } from '../src/trace'
-import { advanceWork, book, painting, type StudioEnv, type Work } from '../src/commission'
+import {
+  comparisonWorlds,
+  advanceWork,
+  book,
+  painting,
+  type StudioEnv,
+  type Work,
+} from '../src/commission'
 import { sheetCards } from '../src/gamemaster'
 import lines from '../src/bellSheets.json'
 
@@ -26,7 +34,8 @@ test('All printed entries come from the six original design sheets with correct 
   assert.equal(w.extras?.length, 8)
   for (const c of [...w.cards, ...w.extras!]) {
     const [, mana, , stats, text] = lines[c.bell! - 1].split('|')
-    assert.equal(c.text, text)
+    assert.equal(c.text, normalizeRules(text))
+    assert.doesNotMatch(c.text, /\bFlux\b/i)
     assert.equal(c.kind === 'creature', stats !== '-')
     assert.equal(c.symbols?.length, mana.replace(/\d/g, '').length)
     assert.ok(
@@ -85,6 +94,9 @@ test('A frozen brief survives racing players. Studio reservations and six sheets
   assert.equal(first.view.world?.ideas.length, 2)
   assert.equal(await DB.prepare('SELECT COUNT(*) n FROM worlds').first('n'), 1)
   assert.equal(await DB.prepare('SELECT COUNT(*) n FROM library').first('n'), 2)
+  const running: Work = { step: 0 }
+  const ids = (work: Work) => comparisonWorlds(DB, code, work).then((sets) => sets.map((w) => w.id))
+  assert.deepEqual(await ids(running), [first.view.world!.id])
   // Reuse only a participant's own recent design history. A fresh room
   // must rotate the rule and the cast even when the same players return.
   const next = await b.call<Game>('rooms', { studio: true, idea: 'Sky bridges' })
@@ -92,6 +104,10 @@ test('A frozen brief survives racing players. Studio reservations and six sheets
   await b.act(await b.table(next.code), { type: 'start' })
   await a.call('rooms/' + next.code, { forge: true })
   const later = (await a.table(next.code)).view.world!
+  // A different table just finished. A lease retry must see exactly the
+  // earlier history even if the participant now has a new edition.
+  assert.deepEqual(await ids(structuredClone(running)), [first.view.world!.id])
+  assert.deepEqual(new Set(await ids({ step: 0 })), new Set([later.id, first.view.world!.id]))
   assert.notEqual(later.bellLaw?.event, first.view.world?.bellLaw?.event)
   const older = first.view.world!.extras!.slice(5).map((c) => c.name)
   assert.ok(later.extras!.slice(5).every((c) => !older.includes(c.name)))
@@ -185,16 +201,26 @@ test('A frozen brief survives racing players. Studio reservations and six sheets
         if (fetches === 2) return new Response('', { status: 402 })
         return Response.json({
           usage: { cost: 0.145 },
-          choices: [{ message: { content: '{"rows":["chapter"]}' } }],
+          choices: [
+            {
+              finish_reason: 'tool_calls',
+              message: {
+                tool_calls: [
+                  { function: { name: 'write_cards', arguments: '{"rows":["chapter"],"note":"Next"}' } },
+                ],
+              },
+            },
+          ],
         })
       }) as typeof fetch
       const state = () => openStudio(['silk'])
       const ask = (s = state()) => provider('synthetic', s, new Trace(DB, run))
-      const chapter = (s: ReturnType<typeof state>) => ask(s)('Dawn · 2', { school: 'Dawn' }, 16000)
+      const chapter = (s: ReturnType<typeof state>) =>
+        ask(s)('Dawn · 2', { school: 'Dawn' }, 16000, [], ['write_cards'])
       const before = state(),
         after = state()
-      assert.deepEqual(await chapter(before), { rows: ['chapter'] })
-      assert.deepEqual(await chapter(after), { rows: ['chapter'] })
+      assert.deepEqual(await chapter(before), { rows: ['chapter'], note: 'Next' })
+      assert.deepEqual(await chapter(after), { rows: ['chapter'], note: 'Next' })
       assert.equal(after.nano, 145000000)
       assert.equal(after.calls, 1)
       assert.equal(fetches, 1)

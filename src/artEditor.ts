@@ -1,4 +1,7 @@
-import { provider, type Meter } from './director'
+import { original } from './originality'
+import type { StudioState } from './studioAgent'
+import { session } from './studioTools'
+import { provider } from './director'
 import type { Trace } from './trace'
 import type { World } from './world'
 
@@ -15,10 +18,33 @@ export function selectRetakes(world: World, slots: unknown) {
   return [...picked].slice(0, 16)
 }
 
+// A proof reader can only redirect selected cells. Keep its notes, private
+// trace and malformed instructions out of the illustrator's prompt.
+export function retakeDirections(slots: number[], changes: unknown) {
+  const result: Record<number, string> = {}
+  if (!Array.isArray(changes)) return result
+  for (const row of changes.slice(0, 16)) {
+    if (!Array.isArray(row) || row.length !== 2) continue
+    const [n, text] = row
+    if (
+      !slots.includes(n) ||
+      result[n] ||
+      typeof text !== 'string' ||
+      !text.trim() ||
+      text.length > 150 ||
+      /[|<>\u0000-\u001f\u2028-\u202e]|https?:\/\/|\S+@\S+/iu.test(text) ||
+      !original(text)
+    )
+      continue
+    result[n] = text.trim()
+  }
+  return result
+}
+
 export async function artReview(
   env: { IMAGES?: ImagesBinding; NEON_KEY?: string; DB: D1Database },
   world: World,
-  meter: Meter,
+  meter: StudioState,
   trace?: Trace,
 ) {
   const images: string[] = []
@@ -51,19 +77,22 @@ export async function artReview(
         'Visual review',
         {
           tool: 'inspect_proofs',
+          session: session(meter),
+          set: meter.plan,
           style: world.design?.style,
           layout,
-          task: 'Inspect the actual paintings. Each image is a six-column four-row sheet. Entries are [tile position from one, card number, title, brief]. Find repeated compositions, same backgrounds, broken crops, illegible grid or mismatched subjects. Pick up to 16 card numbers most deserving a repaint. Return {"slots":[card numbers],"note":"specific visible findings"}. Empty slots array if sound.',
+          task: 'Inspect the actual paintings. Each image is a six-column four-row sheet. Entries are [tile position from one, card number, title, brief]. Find repeated compositions, same backgrounds, broken crops, illegible grid or mismatched subjects. Pick up to 16 card numbers most deserving a repaint. For each repaint give a fresh setting and focal point in 6–14 words, retaining the subject and action. Describe only the desired scene. Give specific visible findings in your note. Empty arrays if sound.',
         },
         9000,
         images,
-      )) as { slots: unknown; note: string }
+        ['inspect_proofs'],
+      )) as { slots: unknown; changes?: unknown; note: string }
       if (!Array.isArray(res.slots) || typeof res.note !== 'string') throw Error('Invalid proof response')
       const ids = selectRetakes(world, res.slots)
       await trace?.step('Retouch list', res.note.slice(0, 1200), 'ok', [
         'Sixth sheet replacement slots · ' + ids.join(', '),
       ])
-      return ids
+      return { slots: ids, directions: retakeDirections(ids, res.changes) }
     }
   } catch {
     await trace?.step(
@@ -72,5 +101,5 @@ export async function artReview(
       'fallback',
     )
   }
-  return selectRetakes(world, [])
+  return { slots: selectRetakes(world, []), directions: {} }
 }

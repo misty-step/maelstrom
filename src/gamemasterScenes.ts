@@ -4,30 +4,30 @@ import type { Card } from './world'
 // Each school gets a permutation of the staging plan. Keep camera positions
 // separate from the action so the chapter writer cannot erase them.
 const views = [
-  'Looking through a keyhole',
+  'Through a narrow opening',
   'Overhead spiral',
   'Extreme close-up in profile',
-  'Tiny figure against open sky',
-  'Cutaway through the ground',
-  'Reflection in rippling water',
+  'Tiny figure in a vast space',
+  'Layered cutaway',
+  'Fragmented reflection',
   'Backlit double silhouette',
   'At floor level looking up',
   'Distant panorama with a diagonal path',
-  'Backstage over one shoulder',
+  'Over one shoulder',
   'Face split by hard shadow',
-  'Through a broken arch',
+  'Foreground edges frame the action',
   'Side-on chase with speed streaks',
-  'Inside a translucent object',
-  'Underwater looking up',
-  'Forced perspective, a hand near the lens',
-  'Upside-down falling figure',
-  'Symmetric ritual circle',
-  'Intimate candlelit interior',
-  'From a rooftop looking down',
+  'Soft background, crisp near detail',
+  'Looking straight up from below',
+  'Foreshortened gesture towards us',
+  'Weightless with inverted perspective',
+  'Centered radial symmetry',
+  'Intimate pool of light',
+  'High oblique view',
   'Detail of a single moving part',
-  'Long shadows on a wall',
+  'Long intersecting shadows',
   'Steeply tilted horizon',
-  'Worm’s-eye view through foliage',
+  'Rim light along the contour',
 ]
 const stages = [
   'coaxing a tiny % silhouette from a leaping spark',
@@ -162,10 +162,10 @@ export function composition(n: number, seed: number) {
   if (n % 25 === 0)
     return [
       'Aerial vista',
-      'View from a boat',
+      'Horizon at eye level',
       'Towering verticals',
       'Below the horizon',
-      'From a distant summit',
+      'Distant layered ridgelines',
     ][school]
   const slot = (n - 1) % 25
   const step = [1, 5, 7, 11, 13, 17, 19, 23][hash(seed, 'angle' + school) % 8]

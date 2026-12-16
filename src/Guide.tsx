@@ -10,7 +10,8 @@ import {
   Swords,
   X,
 } from 'lucide-react'
-import { CardFace, SchoolIcon, Sigil, hues } from './ui'
+import { CardFace, CardContext, Detail, SchoolIcon, Sigil, hues } from './ui'
+import { colorName } from './colors'
 import { SCHOOLS } from './world'
 import { bellWorld } from './bellSet'
 import { priceLabel } from './price'
@@ -18,6 +19,22 @@ import './guide.css'
 
 const bell = bellWorld()
 const hourEater = bell.cards.find((card) => card.id === 'bell-019')!
+
+function ExampleCard() {
+  const [open, inspect] = useState(false)
+  return (
+    <CardContext.Provider value={{ modern: true, world: bell }}>
+      <button
+        className="guide-print"
+        aria-label={'Inspect ' + hourEater.name}
+        onClick={() => inspect(true)}
+      >
+        <CardFace card={hourEater} />
+      </button>
+      {open && <Detail card={hourEater} close={() => inspect(false)} />}
+    </CardContext.Provider>
+  )
+}
 
 function Painting({ number }: { number: number }) {
   return (
@@ -117,13 +134,13 @@ const draft = (
     <h3>What makes a good pick?</h3>
     <p>
       In the first few picks, look for creatures you can play early and spells that deal with a threat.
-      Watch which <a href="#flux">schools</a> keep reaching you. A strong card arriving late can be a clue
+      Watch which <a href="#mana">colors</a> keep reaching you. A strong card arriving late can be a clue
       that your neighbor is collecting something else.
     </p>
     <p>
-      Open <b>Ten draft plans</b> in the set notes for ideas. In The Thirteenth Bell, Ember and Tide
-      reward casting two spells in a turn. Ember and Bloom can use stored Flux to bring out a giant early.
-      The same cheap spell might fit both plans.
+      Open <b>Ten draft plans</b> in the set notes for ideas. In The Thirteenth Bell, red and blue reward
+      casting two spells in a turn. Red and green can use stored mana to bring out a giant early. The same
+      cheap spell might fit both plans.
     </p>
     <p>
       Open <b>Picks</b> to see what you’ve taken and start planning your deck. Changes carry into
@@ -166,14 +183,14 @@ const deck = (
       </div>
     </div>
     <p>
-      Try this split for your first deck. Favor two schools and include several creatures that cost two or
-      three Flux. The cost chart shows your curve. If most cards cost five or more, you’ll struggle to
+      Try this split for your first deck. Favor two colors and include several creatures that cost two or
+      three mana. The cost chart shows your curve. If most cards cost five or more, you’ll struggle to
       defend yourself early.
     </p>
     <p>
       Choose <b>Auto-build</b> for a starting point. Move cards between your deck and bench, then open
-      your lands and use <b>Auto lands</b>. For two evenly split schools, try nine lands of one and eight
-      of the other. Favor the school you need early or see twice on a single card.
+      your lands and use <b>Auto lands</b>. For two evenly split colors, try nine lands of one and eight
+      of the other. Favor the color you need early or see twice on a single card.
     </p>
     <p>
       Choose <b>Ready to duel</b> once you’re satisfied. The deck stays locked for the whole tournament.
@@ -182,30 +199,28 @@ const deck = (
   </>
 )
 
-const flux = (
+const mana = (
   <>
     <p>
-      Flux is what you spend to cast spells. Play one land from your hand for free each turn, during
-      either of your main phases. Each basic land supplies one Flux of its school right away. Spending it
-      exhausts the land. It readies at the start of your next turn.
+      You spend mana to cast spells and pay for abilities. Play one land per turn for free, during either
+      main phase with an empty stack. A basic land can supply one mana of its color right away. Spending
+      it exhausts the land. It normally readies at the start of your next turn.
     </p>
     <div className="guide-schools">
       {SCHOOLS.map((school) => (
         <span key={school} style={{ color: hues[school] }}>
           <SchoolIcon school={school} size={22} />
-          {school}
+          {colorName(school)}
         </span>
       ))}
     </div>
     <div className="guide-anatomy">
-      <div>
-        <CardFace card={hourEater} />
-      </div>
+      <ExampleCard />
       <div>
         <h3>Reading a card</h3>
         <p>
-          <b>Cost on the left.</b> Each symbol needs one matching Flux. A number accepts any school. The
-          Hour Eater costs two Ember plus three of any kind. Five lands with just one Ember won’t do.
+          <b>Cost on the left.</b> The Hour Eater costs <b>5 mana</b>. Its two red symbols each need one
+          red mana. Pay the 3 with any combination of colors or colorless mana.
         </p>
         <p>
           <b>Stats at the top.</b> This 4/4 creature deals 4 damage in combat and dies if it takes 4
@@ -214,22 +229,27 @@ const flux = (
       </div>
     </div>
     <p>
+      The number is the <b>generic cost</b>. If a spell costs 1 less, that number goes down by 1. The Hour
+      Eater would cost <b>4 mana</b>, still including two red. A discount can’t remove a colored symbol.
+    </p>
+    <p>
       Check the highlighted sources before you commit. When several payments work, choose the one that
-      leaves the school you’ll need for a <a href="#responses">Reaction</a> ready. Use{' '}
+      leaves the color you’ll need for a <a href="#responses">Reaction</a> ready. Use{' '}
       <b>Cancel payment</b> to reconsider before you pay.
     </p>
-    <h3>Storing Flux</h3>
+    <h3>Storing mana</h3>
     <p>
-      <b>Bottle</b> makes a storage token. At the start of your next first main phase, all your stored
-      tokens break together. Each pays one generic Flux toward a number. Unused stored Flux expires when
-      you leave that phase.
+      <b>Bottle 1</b> makes one storage token. At the start of your next first main phase, all your
+      storage tokens break. Each gives you <b>1 colorless mana</b> for that phase. It automatically pays
+      the numbered part of a cost before you spend lands. Any unused mana from the tokens expires when you
+      leave that phase.
     </p>
     <div className="guide-example">
       <Painting number={126} />
       <p>
-        In The Thirteenth Bell, that token is an <b>Hour</b>. Four lands including two Ember, plus one
-        Hour, can cast The Hour Eater. Or use a <b>Crack</b> ability to spend the Hour early for the
-        printed effect, once per ability per turn.
+        In The Thirteenth Bell, that token is an <b>Hour</b>. Four lands including two red, plus one Hour,
+        can cast The Hour Eater. Or use a <b>Crack</b> ability to spend the Hour early for the printed
+        effect, once per ability per turn.
       </p>
     </div>
   </>
@@ -243,7 +263,7 @@ const duels = (
     </p>
     <h3>Keep or redraw</h3>
     <p>
-      Draw seven cards. Look for two to four lands, the schools you need and an early play.
+      Draw seven cards. Look for two to four lands, the colors you need and an early play.
       <b> Redraw</b> shuffles your hand back and deals seven new cards. When you keep, put one card on the
       bottom of your deck for each redraw. Redraw twice and you’ll start with five cards.
     </p>
@@ -274,13 +294,18 @@ const duels = (
     <h3>Finding your next move</h3>
     <p>
       Follow <b>Your decision</b>. The table skips steps with no choices. The hourglass opens set notes,
-      the gem explains your available Flux and the book opens the duel record. Use the double arrows to
+      the gem explains your available mana and the book opens the duel record. Use the double arrows to
       change playback speed.
     </p>
     <p>
-      In a world with a choice of rewards, watch for <b>Ready</b> or <b>Used</b> beside the rule. When it
-      triggers, take the normal reward or one replacement offered by a card you control. Each player
-      tracks their own use.
+      In a set with a world rule, watch for <b>Ready</b> or <b>Used</b>. When the rule triggers, choose
+      its usual reward or one alternative from a card you control. A card that says
+      <b> instead</b> replaces the reward for that trigger. You still have to meet the original condition.
+      Each player tracks their own use.
+    </p>
+    <p>
+      For example, if the rule asks you to attack with two creatures, you can keep a third creature back
+      to defend. If that defender offers an alternative reward, you can still choose it.
     </p>
   </>
 )
@@ -322,7 +347,7 @@ const responses = (
     </div>
     <p>
       If the target leaves before a spell resolves, that spell can’t hit it or switch to another target. A
-      countered spell also leaves the stack. In both cases, the spent Flux stays spent.
+      countered spell also leaves the stack. In both cases, the spent mana stays spent.
     </p>
   </>
 )
@@ -422,7 +447,11 @@ const terms = [
   ],
   [
     'Bottle & Crack',
-    'Bottle makes a storage token. Crack spends one early to activate the printed ability.',
+    'Bottle makes the stated number of storage tokens. Each turns into 1 colorless mana for your next first main phase. Crack spends a token early to activate the printed ability.',
+  ],
+  [
+    'Colorless mana',
+    'Mana with no color. Spend it on the numbered part of a cost. A colored symbol always needs its matching color.',
   ],
   [
     'Counter',
@@ -444,18 +473,25 @@ const terms = [
     'Flying & Reach',
     'Only a creature with Flying or Reach can block a flying attacker. Reach alone doesn’t let it fly on attack.',
   ],
+  [
+    'Generic cost',
+    'The number beside the colored symbols. Any mana can pay it. A discount lowers only this number, to a minimum of zero.',
+  ],
   ['Haste', 'This creature can attack on the turn it arrives.'],
   ['Legendary', 'If you control multiple copies of the same legend, choose one to keep. The others die.'],
   ['Lifesteal', 'You gain life equal to the damage dealt. Damage that was prevented doesn’t count.'],
   ['Menace', 'Block this attacker with at least two creatures or let it through.'],
-  ['Mill', 'Move the specified number of cards from the top of your deck to your discard pile.'],
+  [
+    'Mill',
+    'The named player moves that many cards from the top of their deck to their discard pile. If no player is named, mill your own deck.',
+  ],
   [
     'Sacrifice',
     'Give up a card or token you control on the field to pay a cost or follow an effect. A creature sacrificed this way dies.',
   ],
   [
     'Shield',
-    'Prevent the first batch of damage to this creature, then lose the Shield. A printed prevention amount absorbs only that much.',
+    'Prevent all damage this creature would take at one time, then its Shield breaks. If two blockers hit it together, both hits are stopped. A separate effect that prevents a fixed amount stops only that much.',
   ],
   [
     'Token',
@@ -530,9 +566,9 @@ const observatory = (
         undo. You can’t combine several blockers. Frozen creatures can’t attack or block.
       </li>
       <li>
-        <b>Undertow.</b> A common Tide freeze Reaction can instead counter an opposing spell on top of the
-        stack. Count all your Tide lands, even exhausted ones. With three, you can counter a spell costing
-        up to three Flux. Both spells stay paid.
+        <b>Undertow.</b> A common blue freeze Reaction can instead counter an opposing spell on top of the
+        stack. Count all your blue lands, even exhausted ones. With three, you can counter a spell costing
+        up to three mana. Both spells stay paid.
       </li>
       <li>
         <b>Abilities.</b> Lifelink heals you like Lifesteal. Deathtouch makes damage to creatures lethal
@@ -542,7 +578,7 @@ const observatory = (
     <h3>Observatory controls</h3>
     <p>
       Choose a life portrait to see the field and discard pile. The green hand number counts playable
-      cards. Use <b>Choose lands</b> to save a school for later.
+      cards. Use <b>Choose lands</b> to keep a color ready for later.
     </p>
     <dl className="guide-keys">
       <dt>1–9 / H</dt>
@@ -555,8 +591,9 @@ const observatory = (
     <h3>Older saved games</h3>
     <p>
       A table with ten-card packs uses first-edition rules. Draft three packs, bring 20 picks and start at
-      18 life. Flux grows by one a turn up to ten. The second player gets one extra Flux on each of their
-      first two turns. Two creatures of the same school make its cards cost one less, to a minimum of one.
+      18 life. Mana grows by one a turn up to ten. The second player gets one extra mana on each of their
+      first two turns. Two creatures of the same color make cards of that color cost one less, to a
+      minimum of one.
     </p>
   </>
 )
@@ -592,7 +629,7 @@ const chapters = [
   { id: 'tables', title: 'Playing with friends', body: tables },
   { id: 'draft', title: 'Drafting a pack', body: draft },
   { id: 'deck', title: 'Building a deck', body: deck },
-  { id: 'flux', title: 'Lands & Flux', body: flux },
+  { id: 'mana', title: 'Lands & mana', body: mana },
   { id: 'duels', title: 'Playing a turn', body: duels },
   { id: 'responses', title: 'Reactions & the stack', body: responses },
   { id: 'combat', title: 'Attacking & blocking', body: combat },
@@ -652,7 +689,8 @@ function GuideNav() {
   useLayoutEffect(() => {
     setIndex(searchIndex())
     const sections = chapters.map(({ id }) => document.getElementById(id)!)
-    const target = document.getElementById(window.location.hash.slice(1))
+    const anchor = window.location.hash.slice(1)
+    const target = document.getElementById(anchor === 'flux' ? 'mana' : anchor)
     if (target) target.scrollIntoView()
     let frame = 0
     const update = () => {

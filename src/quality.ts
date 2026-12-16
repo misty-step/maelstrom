@@ -6,7 +6,7 @@ import { castOf } from './bell/words'
 import type { Card, World } from './world'
 
 const clean = (s = '') => s.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ')
-const prose = (s = '') =>
+export const designKey = (s = '') =>
   clean(s)
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
@@ -17,7 +17,7 @@ const stop = new Set(
 )
 function words(s = '') {
   return new Set(
-    prose(s)
+    designKey(s)
       .split(' ')
       .filter((t) => t && !stop.has(t) && (t.length >= 3 || /[^a-z]/.test(t)))
       .map((t) => t.replace(/(?<!s)s$/, '')),
@@ -102,14 +102,33 @@ function signatures(world: World) {
     builds: world.cards.map((c, i) =>
       JSON.stringify([c.kind, c.cost, c.symbols ?? [], c.power, c.health, abilities[i]]),
     ),
-    plans: (world.design?.lanes ?? []).map(prose),
+    plans: (world.design?.lanes ?? []).map(designKey),
     law: world.bellLaw ? world.bellLaw.event + '/' + world.bellLaw.reward : rules(world.ruleText),
-    title: world.cards.map((c) => prose(c.name)),
-    flavor: world.cards.map((c) => prose(c.flavor)),
-    scenes: designs.map((c) => prose(c.subject)),
+    title: world.cards.map((c) => designKey(c.name)),
+    flavor: world.cards.map((c) => designKey(c.flavor)),
+    scenes: designs.map((c) => designKey(c.subject)),
     art: designs.map(surface),
-    tokens: (world.extras ?? []).filter((c) => Number(c.bell) >= 126).map((c) => prose(c.name)),
+    tokens: (world.extras ?? []).filter((c) => Number(c.bell) >= 126).map((c) => designKey(c.name)),
   }
+}
+
+// Writers work in parallel. Give the editor the slots that share a named
+// setting even when their foregrounds have nothing in common. A recurring
+// place can be intentional, so this is a review cue, never a publishing gate.
+function sharedBackdrops(cards: Card[]) {
+  const groups = new Map<string, number[]>()
+  for (const c of cards) {
+    if (!c.bell) continue
+    const place = clean(c.subject).match(
+      /^.*\b(?:in front of|backed by|against|beside|behind|under|aboard|before|at|beneath|inside|outside|above|in|on) (?:a |an |the )?([^.,;!?]+)[.,;!?]*$/u,
+    )?.[1]
+    if (!place || words(place).size < 2) continue
+    const key = designKey(place)
+    const slots = groups.get(key) ?? []
+    slots.push(c.bell)
+    groups.set(key, slots)
+  }
+  return [...groups.values()].filter((g) => g.length > 1).slice(0, 12)
 }
 
 // Compare descriptions separately from image IDs. Repeated locations can
@@ -156,7 +175,7 @@ export function quality(world: World, prior: World[] = []) {
     uniqueRules: new Set(file.abilities.filter(Boolean)).size,
     uniquePatterns: new Set(mechanics.filter(Boolean)).size,
     repeatedBuilds: repeated(file.builds),
-    repeatedNames: repeated(all.map((c) => prose(c.name))),
+    repeatedNames: repeated(all.map((c) => designKey(c.name))),
     uniquePlans: new Set(file.plans.map((p) => p.replace(/^[a-z]{2} /, '')).filter(Boolean)).size,
     // Lexical evidence by seat, excluding lore. Metaphors and proper nouns
     // need the blinded brief review even if all contributions have matches.
@@ -183,6 +202,7 @@ export function quality(world: World, prior: World[] = []) {
       missingScenes: file.scenes.filter((v) => !v).length,
       repeatedScenes: repeated(file.scenes),
       closeScenes: scenePairs(all),
+      sharedBackdrops: sharedBackdrops(cards),
     },
     overlap: [bellWorld(), ...prior].map((other, i) => {
       const before = signatures(other)

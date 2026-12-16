@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { original, prose } from '../src/originality'
+import { normalizeRules, original, prose, readEdition } from '../src/originality'
 import { compileFile, validatePlan } from '../src/designFile'
 import { sheetPrompt } from '../src/gamemasterArt'
 import { grammar } from '../src/director'
@@ -8,6 +8,7 @@ import { openStudio } from '../src/studioAgent'
 import { plan, rows } from './designer-fixture'
 import { SCHOOLS } from '../src/world'
 import { cardType } from '../src/edition'
+import { alternateReward, bankHelp, invocationText, lawExampleCard } from '../src/bell/words'
 
 test('New creative work excludes reserved identities, including accents and split words', () => {
   for (const value of [
@@ -69,6 +70,58 @@ test('Names, types, scenes and flavor are inspected on every revision and at ill
   assert.equal(cardType(world.cards.find((c) => c.name === 'Glaze')!), 'Reaction')
   world.cards[0].subject = 'art by John Avon'
   assert.throws(() => sheetPrompt(world, 0))
-  assert.doesNotMatch(grammar, /\b(mana|tap|untap|instant|sorcery|graveyard|exile|library)\b/i)
-  assert.equal(prose('Tap for mana. Cast an instant.'), 'Exhaust for Flux. Cast a reaction.')
+  assert.match(grammar, /total mana cost/)
+  assert.doesNotMatch(grammar, /\b(flux|tap|untap|instant|sorcery|graveyard|exile|library)\b/i)
+  assert.equal(prose('Tap for mana. Cast an instant.'), 'Exhaust for mana. Cast a reaction.')
+})
+
+test('Archived rules show named colors and clear alternatives without changing costs, scripts or names', () => {
+  const file = {
+    ...openStudio(['An expedition to find water'], 47),
+    plan: {
+      ...plan,
+      event: 'raid',
+      reward: 'discount',
+      law: 'Siphon Run',
+      tokens: ['Water Flask', 'Ember Cub', 'Tide Giant'],
+    },
+    rows: SCHOOLS.flatMap((_, i) => rows(i)),
+  }
+  const old = compileFile(file).world!
+  const lead = lawExampleCard(old)!
+  lead.name = 'Aqueduct Skyskipper'
+  lead.invocation = 'grow'
+  lead.text =
+    'Siphon Run — Instead, put a +1/+1 counter on this creature. Flying. When this enters, bottle 1.'
+  old.ruleText =
+    'Each turn, the first time you attack with at least two creatures, your next spell this turn costs 1 less generic Flux.'
+  const blue = old.extras![1]
+  blue.text = 'Exhaust → Add one Tide Flux.'
+  old.extras![5].text =
+    'At the start of your first main phase, break these together. Each pays one generic Flux in that phase.'
+  const set = readEdition(JSON.stringify(old))
+  const card = lawExampleCard(set)!
+  assert.equal(card.name, lead.name)
+  assert.equal(card.text, invocationText(card, set) + ' Flying. When this enters, bottle 1.')
+  assert.equal(alternateReward(card, set), 'put a +1/+1 counter on this creature')
+  assert.match(
+    set.ruleText,
+    /attack with at least two creatures.*costs 1 less mana .*colored costs stay the same/,
+  )
+  assert.match(
+    bankHelp(set),
+    /Bottle 1 creates a Water Flask.*first main phase.*colorless mana for that phase only/,
+  )
+  assert.doesNotMatch(bankHelp(set), /Crack/)
+  assert.match(set.extras![5].text, /colorless mana for that phase only/)
+  assert.equal(set.extras![1].text, 'Exhaust → Add one blue mana.')
+  assert.equal(set.extras![6].name, 'Ember Cub')
+  assert.equal(
+    normalizeRules('Create an Ember Cub. Pay 2 generic mana.'),
+    'Create an Ember Cub. Pay 2 generic mana.',
+  )
+  assert.deepEqual(card.script, lead.script)
+  assert.deepEqual(card.symbols, lead.symbols)
+  assert.deepEqual(set.bellLaw, old.bellLaw)
+  assert.deepEqual(readEdition(JSON.stringify(set)), set)
 })

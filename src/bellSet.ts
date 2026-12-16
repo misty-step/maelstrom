@@ -1,3 +1,4 @@
+import { normalizeRules } from './originality'
 import { tuneBell } from './bell/balance'
 import lines from './bellSheets.json'
 import { SCHOOLS, type School, type World, type Card } from './world'
@@ -15,7 +16,7 @@ function read(line: string, i: number): Card {
     name,
     subtype,
     subject,
-    text,
+    text: normalizeRules(text),
     flavor,
     school: SCHOOLS[Math.floor(i / 25)] ?? 'Dawn',
     symbols: glyphs,
@@ -59,7 +60,7 @@ export function bellWorld(): World {
     parents: [],
     ruleName: 'Borrowed time',
     ruleText:
-      'Bottle an Hour to bank one generic Flux for your next first main phase. Crack it earlier to pay for an ability instead.',
+      'Bottle 1 creates an Hour. Each Hour gives you 1 colorless mana during your next first main phase. You can spend it sooner on a Crack ability.',
     design: {
       source: 'local',
       motifs: ['Glass Hours', 'Paper moths', 'Midnight auctions'],

@@ -1,0 +1,154 @@
+import type { StudioState } from './studioAgent'
+
+// The durable context is the work itself, plus the designer's public decisions.
+// Rebuild it at each tool boundary. No provider-side session or raw transcript
+// is required to recover the same Game Master after an interrupted request.
+export function session(s: StudioState) {
+  return {
+    id: s.id,
+    turn: s.turn,
+    ideas: s.ideas,
+    decisions: s.log.slice(),
+    recent: s.memory,
+    validation: s.error,
+    tests: s.tests,
+    callsLeft: 16 - s.calls,
+    editsLeft: Math.max(0, 5 - s.round),
+  }
+}
+const string = { type: 'string' }
+const integer = { type: 'integer' }
+const list = (items: object) => ({ type: 'array', items })
+const strings = list(string)
+function record(properties: Record<string, object>, required = Object.keys(properties)) {
+  return { type: 'object', properties, required, additionalProperties: false }
+}
+function operation(description: string, parameters: object) {
+  return { description, parameters }
+}
+const note = { type: 'string', description: 'A short public decision and its effect on this set.' }
+const decision = record({ note })
+export const toolkit = {
+  design_world: operation(
+    'Commit the chosen world, compared rules, cast, strategies and art direction for this table.',
+    record({
+      name: string,
+      lore: string,
+      concepts: strings,
+      decision: string,
+      ruleOptions: list(record({ event: string, reward: string, story: string })),
+      event: string,
+      reward: string,
+      law: string,
+      motifs: strings,
+      style: string,
+      factions: strings,
+      regions: strings,
+      tokens: strings,
+      tokenScenes: strings,
+      scout: string,
+      lanes: strings,
+    }),
+  ),
+  write_cards: operation(
+    'Add the next 24 cards to your set. Carry forward one decision that matters to the next chapter.',
+    record({ rows: strings, note }),
+  ),
+  inspect: operation(
+    'Check the final printed text, costs, art and abilities for selected draft slots.',
+    record({ slots: list(integer), note }),
+  ),
+  playtest: operation('Play a fresh sample of drafts and duels using the current cards.', decision),
+  revise: operation(
+    'Revise this set atomically, then recompile and simulate again. Use complete replacement rows.',
+    record(
+      {
+        changes: list(record({ slot: integer, row: string })),
+        event: string,
+        reward: string,
+        story: string,
+        lore: string,
+        style: string,
+        law: string,
+        note,
+      },
+      ['note'],
+    ),
+  ),
+  publish: operation(
+    'Approve the exact tested design and commission its illustrations. No simultaneous edits.',
+    decision,
+  ),
+  decline: operation(
+    'Withhold the design if serious problems remain. Explain the specific blocker in your note.',
+    decision,
+  ),
+  inspect_proofs: operation(
+    'Review your paintings. Select at most 16 card numbers for repainting on the last sheet.',
+    record({
+      slots: list(integer),
+      changes: list(record({ slot: integer, direction: string })),
+      note,
+    }),
+  ),
+}
+export type ToolName = keyof typeof toolkit
+export function functions(allowed: ToolName[]) {
+  return allowed.map((name) => ({ type: 'function', function: { name, ...toolkit[name] } }))
+}
+export type Call = { function?: { name: string; arguments: string } }
+// The provider can return valid JSON that violates a nested field of the tool schema.
+function validate(value: unknown, schema: object) {
+  const spec = schema as ReturnType<typeof record> & { items: object }
+  switch (spec.type) {
+    case 'array':
+      if (!Array.isArray(value)) throw Error('Invalid list')
+      for (const item of value) validate(item, spec.items)
+      break
+    case 'object':
+      if (!value || Array.isArray(value) || typeof value !== 'object') throw Error('Invalid arguments')
+      if (spec.required.some((key) => !Object.hasOwn(value, key))) throw Error('Missing field')
+      for (const [key, item] of Object.entries(value)) {
+        if (!Object.hasOwn(spec.properties, key)) throw Error('Unknown field')
+        validate(item, spec.properties[key])
+      }
+      break
+    case 'integer':
+      if (!Number.isSafeInteger(value)) throw Error('Invalid integer')
+      break
+    case 'string':
+      if (typeof value !== 'string') throw Error('Invalid string')
+      break
+    default:
+      throw Error('Invalid schema')
+  }
+}
+// Do not execute or record partial output, extra calls or tools outside this step.
+export function readCall(allowed: ToolName[], calls?: Call[]) {
+  const fn = calls?.[0]?.function
+  if (
+    !fn ||
+    calls?.length !== 1 ||
+    !allowed.includes(fn.name as ToolName) ||
+    typeof fn.arguments !== 'string' ||
+    fn.arguments.length > 50000
+  )
+    throw Error('Invalid tool call')
+  const data = JSON.parse(fn.arguments)
+  validate(data, toolkit[fn.name as ToolName].parameters)
+  if (
+    fn.name === 'write_cards' &&
+    (typeof data.note !== 'string' || !data.note.trim() || data.note.length > 900)
+  )
+    throw Error('Invalid chapter note')
+  if (data.changes !== undefined) {
+    const slots = data.changes.map((c: { slot: number }) => c.slot)
+    if (new Set(slots).size !== slots.length) throw Error('Invalid duplicate edit')
+    data.changes = data.changes.map((c: { slot: number; direction?: string; row?: string }) => [
+      c.slot,
+      fn.name === 'revise' ? c.row : c.direction,
+    ])
+  }
+  if (['inspect', 'playtest', 'revise', 'publish', 'decline'].includes(fn.name)) data.tool = fn.name
+  return JSON.stringify(data)
+}

@@ -3,7 +3,7 @@ import test from 'node:test'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { BellTable } from '../src/BellTable'
-import { shortfall } from '../src/BellPieces'
+import { handStatus, shortfall } from '../src/BellPieces'
 import { bellWorld } from '../src/bellSet'
 import { beginBell } from '../src/bell'
 import { Game as Resolver } from '../src/bell/runtime'
@@ -33,8 +33,14 @@ test('The hand reports missing colors, generic mana, prism and discounts using r
     const d = snapshot().view.bell!
     return shortfall(d.hand[0], d.me)
   }
+  const hint = () => {
+    const d = snapshot().view.bell!
+    return handStatus(d.hand[0], d.me, false).hint
+  }
   assert.deepEqual(need(), { missing: ['Ember'], generic: 1 })
+  assert.equal(hint(), 'Need 1 red mana and 1 more mana of any kind')
   a.mana = 2
+  assert.equal(hint(), 'Need 1 red mana')
   assert.deepEqual(need(), { missing: ['Ember'], generic: 0 })
   const prism = g.token(a, 62)
   assert.deepEqual(need(), { missing: [], generic: 0 })
@@ -44,6 +50,16 @@ test('The hand reports missing colors, generic mana, prism and discounts using r
   assert.deepEqual(need(), { missing: ['Ember'], generic: 0 })
   g.token(a, 25)
   assert.deepEqual(need(), { missing: [], generic: 0 })
+})
+
+test('Mana choices distinguish colorless sources from colored requirements and keep repeated colors together', () => {
+  const { a, g } = table()
+  g.token(a, 25)
+  g.token(a, 25)
+  g.token(a, 50)
+  a.mana = 1
+  assert.equal(g.plans(a, 4, ['Ember', 'Ember'])[0].label, '1 colorless + 2 red + 1 blue')
+  assert.deepEqual(g.plans(a, 4, ['Ember', 'Ember', 'Ember']), [])
 })
 
 test('A still board shows attackers, blockers, forecast, mana, spent sources and status icons', () => {
@@ -79,7 +95,10 @@ test('A still board shows attackers, blockers, forecast, mana, spent sources and
     'battle-crest',
     'hit-count',
     'terrain spent',
-    '1 available Flux',
+    '1 mana available',
+    'data-hint="Need 1 red mana"',
+    'Ready · 1 blue mana',
+    'Exhausted · 1 red mana',
     'Skips its next refresh',
     'Prevent the next 1 damage',
     'Playback',

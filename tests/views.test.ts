@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { stat } from 'node:fs/promises'
+import { color } from '../src/colors'
 import { Lobby } from '../src/Party'
 import { Draft, Builder, Result, planFor, planKey, poolChoices, manaWarning } from '../src/Table'
 import { CardFace, artPath, coverArt, cardRules, keywordName, costLabel, CardContext } from '../src/ui'
@@ -49,7 +50,13 @@ test('The draft and builder present all and only the local seat’s available ch
     'Deck',
     'Bench',
     'Sort picks by',
-    'Filter by school',
+    'Filter by color',
+    'All colors',
+    'Blue',
+    'Red',
+    'Black',
+    'Green',
+    'White',
     'Filter by cost',
     '17 lands',
   ])
@@ -217,8 +224,8 @@ test('Filtering and sorting keep original pick positions across schools, costs a
 
 test('Mana advice calls out uncastable double symbols and weak sources without blocking a legal splash', () => {
   const card = featuredWorld().cards.find((c) => pips(c) === 2)!
-  assert.ok(manaWarning([card], [card.school]).includes('need 2 ' + card.school))
-  assert.ok(manaWarning([card], [card.school, card.school]).includes('Low on ' + card.school))
+  assert.ok(manaWarning([card], [card.school]).includes('need 2 ' + color(card.school) + ' mana'))
+  assert.ok(manaWarning([card], [card.school, card.school]).includes('Low on ' + color(card.school)))
   assert.equal(manaWarning([card], Array(8).fill(card.school)), '')
 })
 

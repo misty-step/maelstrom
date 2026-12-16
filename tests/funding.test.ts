@@ -8,7 +8,20 @@ import { digest, nonce } from '../src/auth'
 import checkout from '../src/checkout'
 import { hostKeys, settle } from '../src/funding'
 import { SCHOOLS } from '../src/world'
+import { pairs } from '../src/director'
 import { plan, rows } from './designer-fixture'
+
+// Each chapter covers all four partner colors at common and chooses the
+// three cards that offer the player a different reward.
+function chapter(i: number) {
+  const partners = pairs.filter((pair) => pair.includes('ETBDA'[i]))
+  return rows(i).map((row, k) => {
+    const fields = row.split('|')
+    if (k < 12) fields[7] = partners[k % partners.length]
+    if (k < 3) fields[4] += ';offer:' + ['grow', 'drain', 'summon'][k]
+    return fields.join('|')
+  })
+}
 
 test('Host-funded multiplayer keeps keys private, charges the consenting host alone and survives a seat change', async (t) => {
   Object.defineProperty(crypto.subtle, 'timingSafeEqual', { configurable: true, value: timingSafeEqual })
@@ -68,6 +81,54 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   let expired = false
   let created = 0
   let editor = 0
+  const calls: { id: string; name: string; tools: string[]; school?: string; used?: string[] }[] = []
+  function designResponse(body: any) {
+    const input = body.messages[1].content
+    const prompt = JSON.parse(typeof input === 'string' ? input : input[0].text)
+    function tool(name: string, args: object) {
+      calls.push({
+        id: prompt.session?.id,
+        name,
+        tools: body.tools?.map((t: any) => t.function.name) ?? [],
+        school: prompt.school,
+        used: prompt.used,
+      })
+      return {
+        tool_calls: [
+          {
+            id: 'call_' + calls.length,
+            type: 'function',
+            function: { name, arguments: JSON.stringify(args) },
+          },
+        ],
+      }
+    }
+    if (Array.isArray(input))
+      return tool('inspect_proofs', { slots: [], changes: [], note: 'Each illustration is distinct.' })
+    if (prompt.school)
+      return tool('write_cards', {
+        rows: chapter(SCHOOLS.indexOf(prompt.school)),
+        note: 'Added the next voice in the chorus.',
+      })
+    if (prompt.file)
+      return ++editor === 1
+        ? tool('revise', {
+            changes: [{ slot: 1, row: chapter(0)[0].replace('Shrimp 1', 'Conductor') }],
+            note: 'Bring the conductor to the front.',
+          })
+        : tool('publish', { note: 'Playtested the revised file.' })
+    return tool('design_world', {
+      ...plan,
+      ruleOptions: [
+        {
+          event: 'hit',
+          reward: 'study',
+          story: 'Each note that carries across the reef reveals another lost verse.',
+        },
+        { event: 'raid', reward: 'heal', story: 'Singing in harmony restores cracked shells.' },
+      ],
+    })
+  }
   let balance = 8
   const personal = 'sk-or-v1-' + nonce()
   globalThis.fetch = async (url, init) => {
@@ -108,24 +169,9 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
       return Response.json({ data: { limit: 10, limit_remaining: balance, limit_reset: null } })
     paid.push(token)
     const body = JSON.parse(String(init?.body))
-    const input = body.messages[1]?.content
-    const prompt = typeof input === 'string' ? JSON.parse(input) : null
-    const out = !prompt
-      ? { slots: [], note: 'ok' }
-      : prompt.school
-        ? { rows: rows(SCHOOLS.indexOf(prompt.school)) }
-        : prompt.file
-          ? ++editor === 1
-            ? {
-                tool: 'revise',
-                changes: [[1, rows(0)[0].replace('Shrimp 1', 'Conductor')]],
-                note: 'focus',
-              }
-            : { tool: 'publish', note: 'tested' }
-          : plan
     const message = body.modalities
       ? { images: [{ image_url: { url: 'data:image/webp;base64,' + image.toString('base64') } }] }
-      : { content: JSON.stringify(out) }
+      : designResponse(body)
     return Response.json({
       usage: { cost: 0.1, prompt_tokens: 30, completion_tokens: 70 },
       choices: [{ message }],
@@ -241,15 +287,31 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   await move(host, { type: 'start' })
   assert.equal(paid.length, 0)
   await host('rooms', { ...solo, funding: connection }, 402)
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 20; i++) {
     const snap = await friend(path)
     assert.ok(!JSON.stringify(snap).includes(order))
     if (!snap.making) break
     await friend(path, { forge: true })
   }
-  const world = (await host(path)).view.world
+  const delivered = await host(path)
+  assert.equal('creditReleased' in delivered, false)
+  const world = delivered.view.world
   assert.equal(world.cards.filter((c: any) => c.script).length, 120)
   assert.equal(world.name, plan.name)
+  assert.equal(world.cards[0].name, 'Conductor')
+  assert.equal(world.cards.filter((c: any) => c.invocation).length, 15)
+  assert.deepEqual(
+    calls.map((c) => c.name),
+    ['design_world', ...SCHOOLS.map(() => 'write_cards'), 'revise', 'publish', 'inspect_proofs'],
+  )
+  assert.ok(calls[0].id)
+  assert.ok(calls.every((c) => c.id === calls[0].id && c.tools.includes(c.name)))
+  for (const [i, school] of SCHOOLS.entries()) {
+    const step = calls[i + 1]
+    assert.equal(step.school, school)
+    assert.equal(step.used?.length, i * 24)
+    if (i) assert.ok(JSON.stringify(step.used).includes('Shrimp ' + ((i - 1) * 25 + 1)))
+  }
   assert.equal(paid.length, 15)
   assert.equal(paid.filter((k) => k === 'Bearer operator-design').length, 9)
   assert.equal(paid.filter((k) => k === 'Bearer operator-art').length, 6)
@@ -298,11 +360,22 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   assert.equal(next.get('saved_payment_method_options[payment_method_remove]'), 'enabled')
   cleared = true
   assert.equal((await host('funding')).available, true)
-  const other = await host('rooms', { ...solo, funding: 'redeem' })
+  const started = await host(heldPath, {
+    action: { type: 'start' },
+    version: (await host(heldPath)).version,
+    funding: 'redeem',
+  })
+  assert.equal('creditReleased' in started, false)
   const savedKey = env.NEON_KEY
   env.NEON_KEY = ''
-  await host('rooms/' + other.code, { forge: true })
+  await friend(heldPath, { forge: true })
   env.NEON_KEY = savedKey
+  const fallback = await host(heldPath)
+  assert.equal(fallback.creditReleased, true)
+  assert.equal(fallback.view.world.design.source, 'local')
+  assert.equal('creditReleased' in (await friend(heldPath)), false)
+  const redraft = await host('rooms', { solo: true, worldId: fallback.view.world.id })
+  assert.equal('creditReleased' in redraft, false)
   assert.equal((await host('funding')).available, true)
   assert.equal(paid.length, 15)
   const { code } = await operator('recovery-code', { password })

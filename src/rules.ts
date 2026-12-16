@@ -1,3 +1,4 @@
+import { color } from './colors'
 import { cardType, hasUndertow, pips, trait } from './edition'
 import { signatureText } from './mechanic'
 import type { Card, Keyword } from './world'
@@ -22,16 +23,18 @@ export function keywordText(k: Keyword) {
   return keywords[k][1]
 }
 
-export function costLabel(c: Card) {
+// The number is generic. It can be paid with colored or colorless mana.
+export function costLabel(c: Card, cost = c.cost) {
   if (cardType(c) === 'Land') return 'Land · free'
-  if (c.symbols)
-    return (
-      [...c.symbols, ...(c.cost > c.symbols.length ? [c.cost - c.symbols.length + ' any'] : [])].join(
-        ' + ',
-      ) || 'Token'
-    )
-  const colored = pips(c)
-  return colored + ' ' + c.school + (c.cost > colored ? ' + ' + (c.cost - colored) + ' any' : '')
+  if (c.bell && c.bell > 125) return 'Token'
+  if (!cost) return '0 mana'
+  const required = c.symbols ?? Array.from({ length: pips(c) }, () => c.school)
+  const counts = new Map<typeof c.school, number>()
+  for (const s of required) counts.set(s, (counts.get(s) ?? 0) + 1)
+  const parts = Array.from(counts, ([s, n]) => n + ' ' + color(s))
+  const generic = cost - required.length
+  if (generic > 0) parts.push(parts.length ? generic + ' of any kind' : 'any kind')
+  return cost + ' mana · ' + parts.join(' + ')
 }
 
 function shortEffect(c: Card) {
@@ -52,6 +55,7 @@ function shortEffect(c: Card) {
 
 export function printed(c: Card, modern = true, responses = true): string {
   if (c.bell) return c.text
+  if (modern && cardType(c) === 'Land') return 'Provides 1 ' + color(c.school) + ' mana each turn.'
   if (c.kind === 'creature') {
     const ability = c.keyword ? keywordName(c.keyword) : ''
     if (modern && c.signature && c.signatureName)
@@ -94,11 +98,12 @@ function spellRules(c: Card) {
 
 export function cardRules(c: Card, modern = true, responses = true): string {
   if (c.bell) return c.text
+  if (modern && cardType(c) === 'Land') return 'Provides 1 ' + color(c.school) + ' mana each turn.'
   const ability = c.keyword ? keywordName(c.keyword) + ' · ' + keywordText(c.keyword) : ''
   const base = c.kind === 'creature' ? ability : modern ? spellRules(c) : c.text
   const option =
     modern && responses && hasUndertow(c)
-      ? 'Undertow · Instead of freezing a creature, you may counter the opposing spell next to resolve if its cost is no greater than the number of Tide lands you control.'
+      ? 'Undertow · Instead of freezing a creature, you may counter the opposing spell next to resolve if its cost is no greater than the number of blue lands you control.'
       : ''
   const special = modern && c.signature && c.signatureName && signatureText(c.signature, c.signatureName)
   return [base, option, special, modern && trait(c)].filter(Boolean).join(' ')

@@ -5,7 +5,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createRoom, view } from '../src/engine'
 import { compileFile } from '../src/designFile'
 import { projectMaking } from '../src/procession'
-import { Workshop } from '../src/Studio'
+import { Routes, Workshop } from '../src/Studio'
+import { bellWorld } from '../src/bellSet'
 import { designTurn, openStudio } from '../src/studioAgent'
 import { SCHOOLS } from '../src/world'
 import { plan, rows } from './designer-fixture'
@@ -87,4 +88,59 @@ test('A resumed illustration stage shows only saved artwork, with no samples, pr
   assert.doesNotMatch(html, /Secret|<progress|Misty Step|Gemini/)
   assert.match(projectMaking({ step: 6, proof, designer }).progress, /Reviewing/)
   assert.match(projectMaking({ step: 6, proof, designer, retakes: [] }).progress, /lands and tokens/)
+})
+
+test('Set notes count new and archive art across cards, lands and tokens separately from credit', () => {
+  const world = compileFile({ ...artist(), rows: schoolRows() }).world!
+  const notes = (creditReleased = false) =>
+    renderToStaticMarkup(createElement(Routes, { world, creditReleased }))
+  assert.match(notes(true), /returned your set credit.*<details/)
+  assert.match(notes(), /0 new · 128 from the archive/)
+  const id = crypto.randomUUID()
+  world.cards[0].sheet = { id, tile: 0 }
+  world.extras![0].sheet = { id, tile: 1 }
+  world.extras![5].sheet = { id, tile: 2 }
+  assert.match(notes(), /3 new · 125 from the archive.*<\/summary>/)
+  assert.doesNotMatch(notes(), /credit/)
+  const published = renderToStaticMarkup(createElement(Routes, { world: bellWorld() }))
+  assert.doesNotMatch(published, /Illustrations/)
+})
+
+test('Art gallery puts each new sheet first, retaining every earlier painting and the world notes', () => {
+  const designer = { ...artist(), rows: schoolRows() }
+  const proof = compileFile(designer).world!
+  const first = crypto.randomUUID(),
+    second = crypto.randomUUID()
+  for (const [i, c] of proof.cards.slice(0, 48).entries()) {
+    c.sheet = { id: i < 24 ? first : second, tile: i % 24 }
+    c.subject = 'Secret scene'
+  }
+  proof.cards[21].subtype = 'Legendary Hero'
+  proof.cards[45].subtype = 'Legendary Bard'
+  proof.cards[48].sheet = { id: second, tile: 24 }
+  proof.cards[49].sheet = { id: second, tile: 0.5 }
+  const making = projectMaking({ step: 3, proof, designer })
+  const scenes = making.pages.filter((p) => p.painting)
+  assert.match(making.progress, /^48 cards illustrated/)
+  assert.equal(scenes.length, 48)
+  assert.equal(scenes[0].title, proof.cards[45].name)
+  assert.deepEqual(scenes[0].painting, { id: second, tile: 21 })
+  assert.deepEqual(scenes[24].painting, { id: first, tile: 21 })
+  assert.equal(new Set(scenes.map((p) => p.id)).size, 48)
+  assert.equal(making.pages.find((p) => p.id === 'lane-ET')!.title, 'Red & Blue')
+  assert.equal(making.pages.find((p) => p.id === 'story')!.text, proof.lore)
+  const room = createRoom('REEF23', { id: 'singer', name: 'Singer' }, true)
+  const html = renderToStaticMarkup(
+    createElement(Workshop, {
+      game: { code: room.code, version: 3, view: view(room, 'singer'), making },
+    }),
+  )
+  assert.match(html, /Art gallery/)
+  assert.match(html, /Set notes/)
+  assert.match(html, /Saved illustrations/)
+  assert.match(html, /Choosing a point of view/)
+  assert.match(html, /left:-300%;top:-300%/)
+  assert.equal((html.match(/<img /g) ?? []).length, 6)
+  assert.doesNotMatch(html, /Secret|Flux/)
+  assert.ok(!html.includes(first), 'offscreen sheets are lazy')
 })

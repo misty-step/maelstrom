@@ -37,7 +37,7 @@
 .card-face.authored .card-frame {
   inset: 40% 0 0;
 }
-.card-face.authored .card-text.dense {
+.card-face.authored:where(:not(.reading *)) .card-text.dense {
   font-size: 6cqw;
   -webkit-line-clamp: 5;
   max-height: 33cqw;

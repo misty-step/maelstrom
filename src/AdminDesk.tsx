@@ -721,7 +721,7 @@ function EvidenceText({ text }: { text: string }) {
         : data.scriptCoverage
           ? 'Card and illustration checks'
           : data.rows
-            ? 'School designs'
+            ? 'Card designs'
             : data.tool
               ? 'Editorial action'
               : 'Structured record'
@@ -829,7 +829,7 @@ function Timeline({ item, entry }: { item: LedgerItem; entry: Entry }) {
       <h3>Agent trace</h3>
       <p>
         {entry.steps.length
-          ? 'Open a step for inputs, timing, usage and validation. Five school chapters can run at the same time.'
+          ? 'Open a step for inputs, timing, usage and validation. One Game Master carries its decisions from each chapter to the next.'
           : item.drafting
             ? 'Waiting for the first step.'
             : item.family === 'Published'

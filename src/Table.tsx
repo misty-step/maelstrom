@@ -1,3 +1,4 @@
+import { color, colorName } from './colors'
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   Check,
@@ -327,18 +328,20 @@ export function manaWarning(cards: Card[], lands: School[]) {
         'Some cards need ' +
         needed +
         ' ' +
-        s +
-        ' Flux. You have ' +
+        color(s) +
+        ' mana. You have ' +
         have +
         ' ' +
-        s +
+        color(s) +
         ' ' +
         (have === 1 ? 'land.' : 'lands.')
       )
     if (have < minimumSources(costs, s)) weak.push(s)
   }
   return weak.length
-    ? 'Low on ' + new Intl.ListFormat('en').format(weak) + ' lands. Those cards may be slow to cast.'
+    ? 'Low on ' +
+        new Intl.ListFormat('en').format(weak.map(color)) +
+        ' lands. Those cards may be slow to cast.'
     : ''
 }
 
@@ -354,7 +357,7 @@ function LandSummary({ plan, edit }: { plan: Planner; edit?: () => void }) {
       )}
       <div className="land-counts" aria-label="Basic lands">
         {SCHOOLS.map((s) => (
-          <span key={s} title={s + ' lands'}>
+          <span key={s} title={colorName(s) + ' lands'}>
             <SchoolIcon school={s} size={16} />
             {plan.lands.filter((l) => l === s).length}
           </span>
@@ -378,7 +381,8 @@ function Lands({ v, plan, close }: { v: View; plan: Planner; close: () => void }
     <Modal title="Basic lands" close={close}>
       <div className="land-editor">
         <p>
-          Play one land each turn. Each school symbol needs one matching land. Any land pays the rest.
+          Play one land each turn. Match each colored symbol with a land of that color. Any land can pay
+          the numbered part.
         </p>
         <div className="row space">
           <b aria-live="polite">{lands.length} / 17 lands</b>
@@ -402,7 +406,7 @@ function Lands({ v, plan, close }: { v: View; plan: Planner; close: () => void }
                   <Art card={land} />
                 </span>
                 <span>
-                  <b style={{ color: hues[s] }}>{s}</b>
+                  <b style={{ color: hues[s] }}>{colorName(s)}</b>
                   <small>
                     {costs.length} {costs.length === 1 ? 'card' : 'cards'} ·{' '}
                     {costs.reduce((sum, c) => sum + symbolsOf(c, s), 0)} symbols
@@ -412,7 +416,7 @@ function Lands({ v, plan, close }: { v: View; plan: Planner; close: () => void }
               <button
                 className="icon"
                 disabled={!count}
-                aria-label={'Remove ' + s + ' land'}
+                aria-label={'Remove ' + color(s) + ' land'}
                 onClick={() => setLands(lands.filter((_, i) => i !== lands.indexOf(s)))}
               >
                 <Minus />
@@ -421,7 +425,7 @@ function Lands({ v, plan, close }: { v: View; plan: Planner; close: () => void }
               <button
                 className="icon"
                 disabled={lands.length === 17}
-                aria-label={'Add ' + s + ' land'}
+                aria-label={'Add ' + color(s) + ' land'}
                 onClick={() => setLands([...lands, s])}
               >
                 <Plus />
@@ -431,7 +435,7 @@ function Lands({ v, plan, close }: { v: View; plan: Planner; close: () => void }
         })}
         <p className="land-tip">
           {lands.length === 17
-            ? 'Remove a land to make room for another school.'
+            ? 'Remove a land to make room for another color.'
             : 'Choose ' + (17 - lands.length) + ' more to complete your deck.'}
         </p>
         {warning && (
@@ -456,7 +460,7 @@ type Sort = 'Cost' | 'School' | 'Pick'
 type PickFilter = { zone: Zone; school: School | 'All'; cost: number; sort: Sort }
 const defaultFilter: PickFilter = { zone: 'All', school: 'All', cost: 0, sort: 'Cost' }
 const costGroup = (c: Card) => Math.min(c.cost, 7)
-const costName = (value: number) => (value === 7 ? '7+ Flux' : value + ' Flux')
+const costName = (value: number) => (value === 7 ? '7+ mana' : value + ' mana')
 
 export function poolChoices(pool: Card[], indices: number[], filter: PickFilter) {
   const deck = new Set(indices)
@@ -558,13 +562,15 @@ function Pool({ v, plan }: { v: View; plan: Planner }) {
       </div>
       <div className="pick-filters">
         <select
-          aria-label="Filter by school"
+          aria-label="Filter by color"
           value={filter.school}
           onChange={(e) => setFilter({ ...filter, school: e.target.value as PickFilter['school'] })}
         >
-          <option value="All">All schools</option>
+          <option value="All">All colors</option>
           {SCHOOLS.map((s) => (
-            <option key={s}>{s}</option>
+            <option key={s} value={s}>
+              {colorName(s)}
+            </option>
           ))}
         </select>
         <select
@@ -587,7 +593,7 @@ function Pool({ v, plan }: { v: View; plan: Planner }) {
             onChange={(e) => setFilter({ ...filter, sort: e.target.value as Sort })}
           >
             <option>Cost</option>
-            <option>School</option>
+            <option value="School">Color</option>
             <option value="Pick">Pick order</option>
           </select>
         </label>
@@ -799,7 +805,7 @@ export function Draft({ v, act, busy }: TableProps) {
       ', cost ' +
       (modern ? costLabel(c) : c.cost) +
       ', ' +
-      c.school +
+      colorName(c.school) +
       ' ' +
       kind +
       ', ' +
@@ -837,7 +843,7 @@ export function Draft({ v, act, busy }: TableProps) {
           <PassGuide v={v} />
           <div className="draft-schools">
             {SCHOOLS.map((s) => (
-              <span key={s} title={s + ' picks'}>
+              <span key={s} title={colorName(s) + ' picks'}>
                 <SchoolIcon school={s} size={16} />
                 {v.pool.filter((c) => symbolsOf(c, s) > 0).length}
               </span>
@@ -906,7 +912,7 @@ export function Draft({ v, act, busy }: TableProps) {
                 <Eye size={18} />
                 <b>{card.name}</b>
                 <span style={{ color: hues[card.school] }}>
-                  {modern ? costLabel(card) : card.cost + ' Flux'}
+                  {modern ? costLabel(card) : card.cost + ' mana'}
                 </span>
               </span>
               <span className="pick-ability" aria-live="polite">
@@ -920,7 +926,7 @@ export function Draft({ v, act, busy }: TableProps) {
             <div className="pick-hint">
               <p>Choose a card, then pass the pack.</p>
               <small>
-                {modern ? 'Favor two schools for reliable Flux.' : 'Match schools to earn a discount.'}
+                {modern ? 'Favor two colors for reliable mana.' : 'Match colors to earn a discount.'}
               </small>
               <small className="key-hint">Arrows to select · Enter to lock · P for picks</small>
             </div>
@@ -965,8 +971,8 @@ export function Builder({ v, act, busy }: TableProps) {
           <ReadyCount v={v} />
         </div>
         <p>
-          {modern ? 'Choose 23 picks and 17 basic lands.' : 'Choose 20 picks.'} Select a card to move it. Use
-          the eye to inspect.
+          {modern ? 'Choose 23 picks and 17 basic lands.' : 'Choose 20 picks.'} Select a card to move it.
+          Use the eye to inspect.
         </p>
       </div>
       <aside className="build-summary">
@@ -991,14 +997,14 @@ export function Builder({ v, act, busy }: TableProps) {
               onClick={() => edit(true)}
             >
               {warn || missing ? <TriangleAlert /> : <SlidersHorizontal />}
-              {lands.length} lands{warn ? ' · Check Flux' : ''}
+              {lands.length} lands{warn ? ' · Check mana' : ''}
             </button>
             <p className="muted">
-              Each symbol needs a land of that school. Two symbols need two matching lands.
+              Each colored symbol needs one matching land. Two red symbols need two red lands.
             </p>
           </>
         ) : (
-          <p className="muted">Two creatures of the same school make its cards cost one less.</p>
+          <p className="muted">Two creatures of the same color make cards of that color cost one less.</p>
         )}
         <button
           className="btn primary full"

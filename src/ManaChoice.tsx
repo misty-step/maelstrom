@@ -1,3 +1,4 @@
+import { color, colorName } from './colors'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Mountain, RotateCcw, SlidersHorizontal, Snowflake, Sparkles, Waves } from 'lucide-react'
 import { UNDERTOW } from './duel'
@@ -56,16 +57,19 @@ export function ManaChoice({ battle, index, disabled, onCast }: Props) {
       {land ? (
         <>
           <Mountain size={18} />
-          Play land · {card.school}
+          Play land · {colorName(card.school)}
         </>
       ) : (
         <>
           {counter ? <Waves size={18} /> : <Sparkles size={18} />}
           <span>
-            {action} · {cost} Flux
+            {action} · {cost} mana
           </span>
           {modern && valid && (
-            <span className="wm-cost" aria-label={'Uses ' + slots.map((i) => lands[i].school).join(', ')}>
+            <span
+              className="wm-cost"
+              aria-label={'Uses ' + slots.map((i) => color(lands[i].school)).join(', ')}
+            >
               {slots.map((i) => (
                 <SchoolIcon key={i} school={lands[i].school} />
               ))}
@@ -96,9 +100,9 @@ export function ManaChoice({ battle, index, disabled, onCast }: Props) {
                   {slots.length} of {cost} selected
                 </b>
                 {needed > 0
-                  ? ' · Need ' + needed + ' ' + card.school
+                  ? ' · Need ' + needed + ' ' + color(card.school) + ' mana'
                   : remaining > 0
-                    ? ' · Any school'
+                    ? ' · Any color'
                     : ' · Uncheck to swap'}
               </div>
               <div className="wm-pay-sources" role="group" aria-label="Choose lands to exhaust">
@@ -111,14 +115,14 @@ export function ManaChoice({ battle, index, disabled, onCast }: Props) {
                       key={i}
                       type="button"
                       aria-pressed={selected}
-                      aria-label={source.school + ' land ' + (i + 1) + ', ' + source.name}
+                      aria-label={colorName(source.school) + ' land ' + (i + 1) + ', ' + source.name}
                       disabled={disabled || (!selected && !allowed)}
                       onClick={() =>
                         setManual(selected ? slots.filter((slot) => slot !== i) : [...slots, i])
                       }
                     >
                       <SchoolIcon school={source.school} />
-                      {source.school}
+                      {colorName(source.school)}
                       <Check size={14} />
                     </button>
                   )
@@ -139,7 +143,7 @@ export function ManaChoice({ battle, index, disabled, onCast }: Props) {
               disabled={disabled || !valid}
             >
               <Snowflake size={18} />
-              Freeze creature · {cost} Flux
+              Freeze creature · {cost} mana
             </button>
           )}
         </div>

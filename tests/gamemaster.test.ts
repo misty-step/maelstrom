@@ -65,6 +65,37 @@ test('Every seat leaves a mark on every school, even with no storyteller', async
   assert.deepEqual(a, JSON.parse(JSON.stringify(a)))
 })
 
+test('Missing lore uses the selected event even when the engine adds new triggers', async () => {
+  const clues: Record<keyof typeof events, RegExp> = {
+    solo: /one rider alone/,
+    homecoming: /scout home/,
+    response: /whispered a reply/,
+    raid: /crossed the border in pairs/,
+    sale: /sold the last crossing/,
+    bottle: /bottle the sunlight/,
+    pair: /second voice/,
+    inherit: /planted a crown/,
+    loss: /lantern for each of the missing/,
+    hit: /struck it/,
+    guard: /built a wall/,
+    craft: /illustrated a map/,
+    muster: /thousand came back/,
+    titan: /sleeping giant/,
+  }
+  for (const event of Object.keys(events) as (keyof typeof events)[]) {
+    const w = await commissionWorld(
+      ['Migrating islands'],
+      {
+        run: async () => ({ response: { event, reward: 'heal' } }),
+      },
+      41,
+    )
+    assert.equal(w.bellLaw?.event, event)
+    assert.match(w.lore, clues[event], event)
+    assert.doesNotMatch(w.lore, /undefined/)
+  }
+})
+
 test('Commissioned editions keep the mana curve, 120 executable recipes, gear and pair signals', async () => {
   const base = bellWorld()
   const saves = new Set<string>()
@@ -181,7 +212,7 @@ test('Bad AI output cannot forge a card, inject code, reference a URL, set an ar
       assert.ok(!((event === 'sale' || event === 'bottle') && law.reward === 'hour'))
       combinations.add(JSON.stringify(law))
     }
-  assert.equal(combinations.size, 74)
+  assert.equal(combinations.size, 95)
 })
 
 test('The six bounded Nano Banana sheets cover exactly 128 unique subjects and accept no returned URLs', async (t) => {

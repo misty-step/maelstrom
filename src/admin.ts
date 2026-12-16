@@ -1,3 +1,4 @@
+import { readEdition } from './originality'
 import { digest, nonce, RequestError, throttle, type Body } from './auth'
 import { balances, type StudioKeys } from './allowance'
 import type { Entry, Index, LedgerItem, Stage, Sales, Spend } from './ledger'
@@ -155,7 +156,7 @@ async function detail(db: D1Database, id: string): Promise<Entry> {
     result: e.result ? JSON.parse(String(e.result)) : null,
   })) as Stage[]
   return {
-    world: row.data ? JSON.parse(row.data) : null,
+    world: row.data ? readEdition(row.data) : null,
     steps,
     sheets: sheets.results as Entry['sheets'],
   }

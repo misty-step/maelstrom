@@ -48,7 +48,7 @@ const when: Record<Timing, string> = {
 const ifTrue: Record<Condition, string> = {
   always: '',
   company: 'you control at least two creatures',
-  diverse: 'you control lands of at least two schools',
+  diverse: 'you control lands of at least two colors',
   behind: 'your life is no higher than your opponent’s',
   rich: 'you control at least four lands',
   grave: 'you have at least two cards in your discard pile',
@@ -79,7 +79,7 @@ const tactics: Record<Timing, string> = {
   attack: 'Draft creatures with Flying or Haste to start attacks early.',
   block: 'Draft creatures with Reach and keep a blocker ready.',
   fall: 'Trade small creatures in combat while keeping your bonus creatures alive.',
-  answer: 'Draft reactions and leave Flux open to answer a spell.',
+  answer: 'Draft reactions and leave mana available to answer a spell.',
   second: 'Draft one-cost cards so you can cast two cards in a turn.',
 }
 export function draftHint(m: Mechanic) {

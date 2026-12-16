@@ -1,3 +1,4 @@
+import { colorName } from './colors'
 import { AccountForm, Passkeys, authenticateKey } from './Identity'
 import { noonfall } from './catalog'
 import { briefKey, saved, remember, checkoutKey, checkoutContext } from './briefStore'
@@ -238,7 +239,7 @@ function Inspirations({ world }: { world: World }) {
         {world.design.factions?.map((name, i) => (
           <div key={i} style={{ color: hues[SCHOOLS[i]] }}>
             <SchoolIcon school={SCHOOLS[i]} size={16} />
-            <b>{SCHOOLS[i]}</b>
+            <b>{colorName(SCHOOLS[i])}</b>
             <span>{name}</span>
           </div>
         ))}
@@ -967,8 +968,8 @@ function App() {
                       <Sigil size={23} /> World rule
                       <span />
                     </div>
-                    <Rule world={world} />
-                    {world.bell && <Routes world={world} />}
+                    <Rule world={world} inspect={see} />
+                    {world.bell && <Routes world={world} creditReleased={game.creditReleased} />}
                     {modern && <SchoolGuide />}
                     <button
                       className="btn primary large"
@@ -1091,22 +1092,19 @@ function App() {
           <Modal title={world.name} close={close} wide>
             <details className="world-notes" open={page === 'rule'}>
               <summary>
-                {world.ruleName} · World rule {modern && ' & Flux'}
+                {world.ruleName} · World rule {modern && ' & mana'}
               </summary>
               <p className="lore">{world.lore}</p>
-              <Rule world={world} />
+              <Rule world={world} inspect={see} />
               <TokenGuide world={world} />
               <Inspirations world={world} />
               {modern ? (
-                <>
-                  <SchoolGuide />
-                  <p>
-                    Each colored symbol needs one matching land. The number costs additional Flux of any
-                    color.
-                  </p>
-                </>
+                <SchoolGuide />
               ) : (
-                <p>First edition · Two creatures from one school discount that school’s cards by one.</p>
+                <p>
+                  First edition · If you control two creatures of one color, cards of that color cost 1
+                  less mana.
+                </p>
               )}
               <a className="link" {...guide}>
                 How to play
@@ -1574,9 +1572,10 @@ function App() {
         {page === 'world' && book && (
           <Modal title={book.name} close={() => open(fromPortal ? null : 'worlds')} wide>
             <details className="world-notes">
-              <summary>{book.ruleName} · World rule &amp; Flux</summary>
+              <summary>{book.ruleName} · World rule &amp; mana</summary>
               <p className="lore">{book.lore}</p>
-              <Rule world={book} />
+              <Rule world={book} inspect={see} />
+              <TokenGuide world={book} />
               <Inspirations world={book} />
               <SchoolGuide />
             </details>
@@ -1616,10 +1615,24 @@ function App() {
 const root = createRoot(document.getElementById('root')!)
 if (/^\/admin\/?$/.test(location.pathname)) {
   document.title = 'Generation ledger · Maelstrom'
-  void import('./AdminDesk').then(({ AdminDesk }) => root.render(<AdminDesk />))
+  void import('./AdminDesk').then(({ AdminDesk }) =>
+    root.render(
+      <>
+        <CardPreview />
+        <AdminDesk />
+      </>,
+    ),
+  )
 } else if (/^\/how-to-play\/?$/.test(location.pathname)) {
   document.title = 'How to play · Maelstrom'
-  void import('./Guide').then(({ Guide }) => root.render(<Guide />))
+  void import('./Guide').then(({ Guide }) =>
+    root.render(
+      <>
+        <CardPreview />
+        <Guide />
+      </>,
+    ),
+  )
 } else {
   preload(query('table') ? '/art/arena.webp' : '/art/portal.webp', { as: 'image' })
   root.render(<App />)

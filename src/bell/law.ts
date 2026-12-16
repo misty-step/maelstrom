@@ -8,6 +8,9 @@ export function checkLaw(g: Game, { p, kind, units, spell }: Event) {
     law = w.bellLaw
   if (!law || p.law) return
   const matches = {
+    solo: kind === 'attack' && units.length === 1,
+    homecoming: kind === 'return' && units.some((u) => u.n < 126),
+    response: kind === 'cast' && g.d.active !== p.id,
     raid: kind === 'attack' && units.length >= 2,
     sale: kind === 'sacrifice',
     bottle: kind === 'bottle',

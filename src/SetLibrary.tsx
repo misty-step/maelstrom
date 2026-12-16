@@ -1,3 +1,5 @@
+import { reminders } from './reminders'
+import { colors, colorName } from './colors'
 import { memo, useContext, useDeferredValue, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { cardType, legendary } from './edition'
@@ -7,33 +9,23 @@ import { KEYWORDS, SCHOOLS, type Card, type Keyword, type School, type World } f
 export function SchoolGuide() {
   return (
     <div className="school-guide">
-      <div className="school-key" aria-label="Five schools of Flux">
+      <div className="school-key" aria-label="Five colors of mana">
         {SCHOOLS.map((school) => (
           <span key={school} style={{ color: hues[school] }}>
             <SchoolIcon school={school} size={17} />
-            <b>
-              {school}
-              <small>{colors[school]}</small>
-            </b>
+            <b>{colorName(school)}</b>
           </span>
         ))}
       </div>
       <p>
-        Each school is a Flux color. After drafting, add 17 basic lands to your 23 picks. Play one land
-        per turn to supply its color.
+        Each symbol costs one mana of its color. Pay the number with any mana, including colorless. Add 17
+        basic lands to your 23 picks. Play one land per turn.
       </p>
     </div>
   )
 }
 
 const perPage = 12
-const colors: Record<School, string> = {
-  Ember: 'red',
-  Tide: 'blue',
-  Bloom: 'green',
-  Dusk: 'black',
-  Dawn: 'white',
-}
 const kinds = ['Creature', 'Reaction', 'Ritual', 'Artifact', 'Enchantment']
 const rarities = ['Common', 'Uncommon', 'Rare', 'Mythic']
 // An exact query like Reach should find the creatures with that ability.
@@ -53,19 +45,20 @@ export function indexSet(cards: Card[], modern: boolean, responses = true, facti
     .map((card, i) => {
       const kind = modern ? cardType(card) : card.kind === 'creature' ? 'Creature' : 'Spell'
       const type = modern && legendary(card) ? 'Legendary ' + kind : kind
-      const cost = modern ? costLabel(card) : card.cost + ' Flux'
+      const cost = modern ? costLabel(card) : card.cost + ' mana'
       const rules = cardRules(card, modern, responses)
       const stats = card.kind === 'creature' ? card.power + ' power, ' + card.health + ' health' : ''
       return {
         card,
         kind,
         number: i + 1,
-        label: ['Inspect ' + card.name, card.school, type, card.rarity, cost, stats, rules]
+        label: ['Inspect ' + card.name, colorName(card.school), type, card.rarity, cost, stats, rules]
           .filter(Boolean)
           .join(', '),
         name: card.name.toLowerCase(),
         tags: [
-          colors[card.school],
+          ...new Set((card.symbols?.length ? card.symbols : [card.school]).map((s) => colors[s])),
+          ...reminders(card).map((r) => r.name),
           type,
           card.rarity,
           card.keyword,
@@ -76,6 +69,7 @@ export function indexSet(cards: Card[], modern: boolean, responses = true, facti
           .split(' '),
         text: [
           card.school,
+          card.subtype,
           factions?.[SCHOOLS.indexOf(card.school)],
           type,
           card.rarity,
@@ -206,7 +200,7 @@ export function SetLibrary({ world, inspect }: Props) {
           <input
             type="search"
             aria-label="Search this set"
-            placeholder={factions ? 'Name, faction, ability or #001' : 'Name, school, ability or #001'}
+            placeholder={factions ? 'Name, faction, ability or #001' : 'Name, color, ability or #001'}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
@@ -244,7 +238,7 @@ export function SetLibrary({ world, inspect }: Props) {
       <div
         className={'set-schools' + (factions ? ' by-faction' : '')}
         role="group"
-        aria-label="Filter by school"
+        aria-label="Filter by color"
       >
         <button aria-pressed={!filters.school} onClick={() => filter({ school: '' })}>
           All
@@ -257,7 +251,7 @@ export function SetLibrary({ world, inspect }: Props) {
             style={{ color: hues[school] }}
           >
             <span>
-              <SchoolIcon school={school} size={16} /> {school}
+              <SchoolIcon school={school} size={16} /> {colorName(school)}
             </span>
             {factions?.[i] && <small>{factions[i]}</small>}
           </button>

@@ -430,6 +430,12 @@
   gap: clamp(20px, 2.4vw, 32px);
   margin-bottom: 28px;
 }
+.guide-print {
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: zoom-in;
+}
 .guide-anatomy h3:first-child {
   margin-top: 0;
 }
@@ -740,7 +746,7 @@
     display: flex;
     flex-direction: column;
   }
-  .guide-anatomy > div:first-child {
+  .guide-anatomy > .guide-print {
     width: min(235px, 75%);
   }
   .guide-example,

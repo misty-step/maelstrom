@@ -128,7 +128,6 @@
 .work-chart,
 .work-portal,
 .work-vortex,
-.work-paint,
 .work-mote,
 .work-school {
   position: absolute;
@@ -215,10 +214,141 @@
   height: 57%;
   filter: drop-shadow(0 0 10px #ffc76b85);
 }
+/* Each illustrated card arrives as a square tile. Frame the full scene and
+   keep its title and caption beside it, clear of the painting. */
+.work-leaf[data-gallery='true'] {
+  margin: 24px 0;
+}
+.work-frame {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: min(90%, max(280px, 45svh), 400px);
+  aspect-ratio: 1;
+  --mist: color-mix(in srgb, var(--aura) 28%, transparent);
+  color: var(--gold);
+  background: radial-gradient(ellipse, #163945, #061420);
+  box-shadow:
+    0 16px 40px #010711b0,
+    0 0 12px var(--mist),
+    0 0 0 3px #071823,
+    0 0 0 4px #ac885a;
+}
+.work-frame .work-mist {
+  z-index: -1;
+  inset: -32%;
+}
+.work-frame::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  pointer-events: none;
+  --edge-line: linear-gradient(#ffe2a9, #ddb575);
+  background:
+    var(--edge-line) left top,
+    var(--edge-line) right top,
+    var(--edge-line) left bottom,
+    var(--edge-line) right bottom,
+    var(--edge-line) left top,
+    var(--edge-line) right top,
+    var(--edge-line) left bottom,
+    var(--edge-line) right bottom;
+  background-size:
+    25px 2px,
+    25px 2px,
+    25px 2px,
+    25px 2px,
+    2px 25px,
+    2px 25px,
+    2px 25px,
+    2px 25px;
+  background-repeat: no-repeat;
+}
 .work-paint {
-  inset: -3%;
-  background-size: 600% 400%;
-  box-shadow: inset 0 0 24px 2px #030f22;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.work-paint img {
+  position: absolute;
+  max-width: none;
+  width: 600%;
+  height: 400%;
+  opacity: 0;
+}
+.work-paint[data-ready='true'] img {
+  opacity: 1;
+}
+.work-paint > span {
+  position: relative;
+  top: 22%;
+  color: var(--ivory);
+}
+.work-switch {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 10px;
+}
+.work-switch button {
+  letter-spacing: 0.025em;
+  color: var(--muted);
+  font-weight: 500;
+  min-height: 44px;
+  border-bottom: 1px solid #ebcd8c40;
+}
+.work-switch button:is([aria-pressed='true'], :hover) {
+  border-color: currentColor;
+  color: var(--gold);
+}
+.work-leaf[data-gallery='true'] .work-copy {
+  min-height: 165px;
+}
+.work-strip {
+  display: flex;
+  gap: clamp(6px, 1vw, 12px);
+  margin: 17px 0;
+}
+.work-strip button {
+  position: relative;
+  background: #132632;
+  width: min(17%, 64px);
+  aspect-ratio: 1;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #c4b38f78;
+  opacity: 0.73;
+}
+.work-strip button:is(:hover, :focus-visible, [aria-pressed='true']) {
+  box-shadow:
+    0 0 0 2px #10202a,
+    0 0 0 3px var(--gold);
+  opacity: 1;
+}
+.work-activity {
+  margin: 3px auto 0;
+  color: #b2cdcf;
+  font-size: 0.92rem;
+  text-wrap: balance;
+}
+.work-activity > span {
+  display: inline-block;
+}
+.work-dots {
+  white-space: nowrap;
+  margin-left: 6px;
+}
+.work-dots i {
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  margin: 0 1.5px;
+  background: var(--gold);
+  border-radius: 50%;
 }
 .work-mote {
   width: 3px;
@@ -328,6 +458,33 @@
   .work-sky {
     width: clamp(180px, 29svh, 290px);
   }
+  .work-frame {
+    width: min(83%, 32svh);
+    margin: 4px 0 6px;
+  }
+  .work-leaf[data-gallery='true'] {
+    margin: 14px 0;
+  }
+  .work-leaf[data-gallery='true'] .work-copy {
+    min-height: 98px;
+  }
+  .work-switch,
+  .work-strip {
+    justify-content: center;
+  }
+  .work-switch {
+    margin-bottom: 8px;
+  }
+  .work-strip {
+    margin: 12px 0;
+    gap: 9px;
+  }
+  .work-strip button {
+    width: min(15%, 51px);
+  }
+  .work-activity {
+    font-size: 0.85rem;
+  }
   .work-folio {
     text-align: center;
     border: 0;
@@ -368,7 +525,8 @@
   .work-inner {
     padding: 12px 0;
   }
-  .work-sky {
+  .work-sky,
+  .work-frame {
     width: 210px;
   }
   .work-copy {
@@ -431,10 +589,27 @@
     animation: work-pulse 2s ease-in-out alternate infinite;
   }
   .work-copy,
-  .work-paint {
+  .work-frame .work-paint[data-ready='true'],
+  .work-activity > span:first-child {
     animation: work-rise 0.75s var(--ease);
   }
   .work-mote {
     animation: work-flit linear infinite;
+  }
+  .workshop[data-playing='true'] .work-dots i {
+    animation: work-pulse 0.9s ease-in-out alternate infinite;
+  }
+  .workshop[data-playing='true'] .work-dots i:nth-child(2) {
+    animation-delay: -0.3s;
+  }
+  .workshop[data-playing='true'] .work-dots i:nth-child(3) {
+    animation-delay: -0.6s;
+  }
+  .workshop[data-playing='false']
+    :is(.work-stars, .work-lens, .work-vortex, .work-mist, .work-mote, li[aria-current] span) {
+    animation-play-state: paused;
+  }
+  .work-frame .work-paint[data-ready='true'] {
+    animation-duration: 0.45s;
   }
 }

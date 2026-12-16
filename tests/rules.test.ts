@@ -1,3 +1,4 @@
+import { color } from '../src/colors'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { beginDuel, fight } from '../src/duel'
@@ -54,7 +55,7 @@ test('Inspection explains targeting, timing and familiar ability names without l
     } else if (cardType(c) === 'Artifact') {
       assert.equal(text, cardRules(relic))
     } else if (c.art === 22) {
-      assert.ok(text.includes(c.school + ' card you played earlier this turn, including lands'))
+      assert.ok(text.includes(color(c.school) + ' card you played earlier this turn, including lands'))
     } else if (c.effect === 'grow') {
       assert.match(text, /Target creature you control/)
       assert.match(text, /permanently/)

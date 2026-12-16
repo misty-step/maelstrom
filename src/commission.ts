@@ -29,7 +29,9 @@ export interface Work {
   proof?: World
   samples?: string[]
   designer?: StudioState
+  comparisonIds?: string[]
   retakes?: number[]
+  retakeDirections?: Record<number, string>
 }
 const cents = SHEET_COUNT * SHEET_CENTS
 // The provider enforces the money limit. Reserve only outstanding work and
@@ -56,6 +58,7 @@ async function illustrate(
   history: string[],
   trace?: Trace,
   retakes: number[] = [],
+  directions?: Record<number, string>,
 ) {
   const id = crypto.randomUUID()
   const db = env.DB
@@ -77,9 +80,9 @@ async function illustrate(
             sheet === 5
               ? 'Five lands and three tokens.'
               : 'Illustrate designs ' + (24 * sheet + 1) + '–' + (24 * sheet + 24) + '.',
-          prompt: sheetPrompt(world, sheet, retakes),
+          prompt: sheetPrompt(world, sheet, retakes, directions),
         })
-      const { bytes } = await paintSheet(world, sheet, env.BELL_STUDIO_KEY!, receipt, retakes)
+      const { bytes } = await paintSheet(world, sheet, env.BELL_STUDIO_KEY!, receipt, retakes, directions)
       const input = () => new Response(bytes as Uint8Array<ArrayBuffer>).body!
       stage = 'dimensions'
       const info = await env.IMAGES!.info(input())
@@ -166,6 +169,26 @@ async function illustrate(
   })
 }
 
+export async function comparisonWorlds(db: D1Database, code: string, work: Work) {
+  // Freeze the comparison set before the first paid call. A different room
+  // finishing mid-job must not change a replay, simulation or scene assignment.
+  const recent = work.comparisonIds
+    ? await db
+        .prepare(`SELECT w.id,w.data FROM json_each(?) j JOIN worlds w ON w.id=j.value ORDER BY j.key`)
+        .bind(JSON.stringify(work.comparisonIds))
+        .all<{ id: string; data: string }>()
+    : await db
+        .prepare(
+          `SELECT w.id,w.data FROM worlds w JOIN library l ON l.world_id=w.id
+         WHERE l.user_id IN (SELECT user_id FROM seats WHERE code=?) AND json_extract(w.data,'$.design.commission')=2
+         GROUP BY w.id ORDER BY MAX(l.created) DESC,w.id LIMIT 2`,
+        )
+        .bind(code)
+        .all<{ id: string; data: string }>()
+  work.comparisonIds ??= recent.results.map((r) => r.id)
+  return recent.results.map((row) => JSON.parse(row.data) as World)
+}
+
 // Each committed step can be resumed by any seated client or a scheduled worker.
 // Only the finished manifest ever becomes a draft or appears in the archive.
 export async function advanceWork(
@@ -177,15 +200,7 @@ export async function advanceWork(
 ) {
   if (!work.proof) {
     const neon = env.NEON_KEY
-    // Cool down only this table's recent editions. No other group's prompts or identities reach the model.
-    const recent = await env.DB.prepare(
-      `SELECT w.data FROM worlds w JOIN library l ON l.world_id=w.id
-       WHERE l.user_id IN (SELECT user_id FROM seats WHERE code=?) AND json_extract(w.data,'$.design.commission')=2
-       GROUP BY w.id ORDER BY MAX(l.created) DESC LIMIT 2`,
-    )
-      .bind(code)
-      .all<{ data: string }>()
-    const prior = recent.results.map((row) => JSON.parse(row.data) as World)
+    const prior = await comparisonWorlds(env.DB, code, work)
     if (neon && !work.designer) {
       const funds = await allowance(neon)
       if (funds.status !== 'ready' || funds.left < designMinimum) {
@@ -281,7 +296,9 @@ export async function advanceWork(
       return work.proof
     }
     if (work.step === 6 && work.designer && work.proof.cards[0].script && !work.retakes) {
-      work.retakes = await artReview(env, work.proof, work.designer, trace)
+      const review = await artReview(env, work.proof, work.designer, trace)
+      work.retakes = review.slots
+      work.retakeDirections = review.directions
       await trace?.step(
         'Illustration handoff',
         work.retakes.length + ' replacement slots requested.',
@@ -292,7 +309,16 @@ export async function advanceWork(
       delete work.lease
       return
     }
-    await illustrate(env, code, work.proof, work.step - 1, (work.samples ??= []), trace, work.retakes)
+    await illustrate(
+      env,
+      code,
+      work.proof,
+      work.step - 1,
+      (work.samples ??= []),
+      trace,
+      work.retakes,
+      work.retakeDirections,
+    )
     if (work.step >= SHEET_COUNT) return work.proof
   } else return work.proof
   work.step++

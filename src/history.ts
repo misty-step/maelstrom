@@ -1,3 +1,4 @@
+import { colorName } from './colors'
 import type { BattleView } from './duel'
 
 /** A readable alternative to the timed presentation. */
@@ -22,10 +23,9 @@ export function battleHistory(b: BattleView) {
         return 'Turn ' + e.after + ' · ' + actor
       case 'mana': {
         const lands = e.indices
-          ?.map((i) => side.lands[i]?.school)
-          .filter(Boolean)
+          ?.flatMap((i) => (side.lands[i] ? [colorName(side.lands[i].school)] : []))
           .join(', ')
-        return actor + ' · Flux ' + change + (lands ? ' · ' + lands : '')
+        return actor + ' · Mana ' + change + (lands ? ' · ' + lands : '')
       }
       case 'draw':
         return actor + ' · Draw · Hand ' + change

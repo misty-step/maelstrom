@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 // A short gap between two cards should not close the preview, and crossing a
@@ -40,20 +40,31 @@ export function previewIntent<T>(display: (slot: T | null) => void) {
 }
 
 type Bounds = Pick<DOMRect, 'top' | 'bottom' | 'left' | 'right'>
-export function previewPosition(r: Bounds, width: number, height: number) {
-  const w = Math.min(304, width - 24)
-  const h = Math.min(344, height - 24)
-  const right = r.right + 12,
-    left = r.left - 12 - w
-  const adjacent = right + w <= width - 12 ? right : left >= 12 ? left : null
-  const x = adjacent ?? Math.max(12, Math.min(width - w - 12, r.left))
-  const y =
-    adjacent !== null
-      ? (r.top + r.bottom - 208) / 2
-      : r.top > height - r.bottom
-        ? r.top - h - 10
-        : r.bottom + 10
-  return { left: Math.round(x), top: Math.round(Math.max(12, Math.min(height - h - 12, y))) }
+// Fit the print and its marginal notes into the larger free side. On
+// compact displays stack them; measure after the actual words have wrapped.
+export function readingWidth(r: Bounds, width: number) {
+  const room = Math.max(r.left, width - r.right) - 26
+  return Math.floor(
+    Math.min(width - 24, room >= 475 ? Math.min(room, 640) : Math.min(360, Math.max(302, room))),
+  )
+}
+export function previewPosition(
+  r: Bounds,
+  width: number,
+  height: number,
+  w = Math.min(304, width - 24),
+  h = Math.min(344, height - 24),
+) {
+  const right = width - r.right >= r.left
+  const adjacent = Math.max(r.left, width - r.right) >= w + 24
+  const x = right ? r.right + 13 : r.left - w - 13
+  const y = adjacent
+    ? (r.top + r.bottom - h) / 2
+    : r.top > height - r.bottom
+      ? r.top - h - 10
+      : r.bottom + 10
+  const clamp = (n: number, max: number) => Math.max(12, Math.min(max - 12, Math.round(n)))
+  return { left: clamp(x, width - w), top: clamp(y, height - h) }
 }
 
 type Content = () => ReactNode
@@ -76,9 +87,42 @@ export function previewFor(content: Content) {
 }
 type Preview = {
   host: HTMLElement
-  position: ReturnType<typeof previewPosition>
+  anchor: Bounds
   content: Content
   hint?: string
+}
+
+function FloatingCard({ peek }: { peek: Preview }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const width = readingWidth(peek.anchor, window.innerWidth)
+  useLayoutEffect(() => {
+    const el = ref.current!
+    function layout() {
+      const vw = window.innerWidth,
+        vh = window.innerHeight
+      const scale = Math.min(1, (vh - 25) / el.offsetHeight)
+      const { left, top } = previewPosition(
+        peek.anchor,
+        vw,
+        vh,
+        Math.ceil(width * scale),
+        Math.ceil(el.offsetHeight * scale),
+      )
+      el.style.left = left + 'px'
+      el.style.top = top + 'px'
+      el.style.transform = 'scale(' + scale + ')'
+    }
+    layout()
+    const resize = new ResizeObserver(layout)
+    resize.observe(el)
+    return () => resize.disconnect()
+  }, [peek, width])
+  return (
+    <div ref={ref} id={tooltipId} role="tooltip" className="card-peek" style={{ width }}>
+      {peek.hint && <span className="preview-hint">{peek.hint}</span>}
+      {peek.content()}
+    </div>
+  )
 }
 
 export function CardPreview() {
@@ -100,14 +144,10 @@ export function CardPreview() {
         if (!content || !slot.isConnected || slot.disabled) return intent.dismiss()
         const dialog = slot.closest('dialog')
         if (dialog ? !dialog.open : document.querySelector('dialog[open]')) return intent.dismiss()
-        const position = previewPosition(
-          slot.getBoundingClientRect(),
-          window.innerWidth,
-          window.innerHeight,
-        )
+        const anchor = slot.getBoundingClientRect()
         active = slot
         if (!slot.hasAttribute('aria-describedby')) slot.setAttribute('aria-describedby', tooltipId)
-        show({ position, host: dialog ?? document.body, content, hint: slot.dataset.hint })
+        show({ anchor, host: dialog ?? document.body, content, hint: slot.dataset.hint })
       })
     })
     forget = intent.remove
@@ -141,14 +181,5 @@ export function CardPreview() {
       intent.dismiss()
     }
   }, [])
-  return (
-    peek &&
-    createPortal(
-      <div id={tooltipId} role="tooltip" className="card-peek" style={peek.position}>
-        {peek.hint && <span className="preview-hint">{peek.hint}</span>}
-        {peek.content()}
-      </div>,
-      peek.host,
-    )
-  )
+  return peek && createPortal(<FloatingCard peek={peek} />, peek.host)
 }

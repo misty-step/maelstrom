@@ -108,7 +108,14 @@ function draft(world: World, seed: number) {
 // Observe actual committed events even during automatic phase advancement.
 // Game, decision and settle are the same resolver and choices used by stepBellBot.
 class Match extends Game {
-  casts = new Map<number, number>()
+  casts = new Map<string, number[]>()
+  menus: {
+    seat: string
+    rewards: Set<string>
+    slots: Set<number>
+    chosen: string
+    chosenSlot?: number
+  }[] = []
   reached = new Set<string>()
   early = new Set<string>()
   events = 0
@@ -118,14 +125,15 @@ class Match extends Game {
   scriptTriggers = 0
   scriptActivations = 0
   scriptResolutions = 0
-  triggers = 0
   choices = 0
   alternatives = 0
   override record(beat: Beat) {
     if (++this.events > 6000) throw Error('Event limit exceeded')
     if (beat.kind === 'ability' && this.card(beat.n).script) this.scriptActivations++
     if (beat.kind === 'cast' && beat.payment) {
-      this.casts.set(beat.n, (this.casts.get(beat.n) ?? 0) + 1)
+      const slots = this.casts.get(beat.seat) ?? []
+      slots.push(beat.n)
+      this.casts.set(beat.seat, slots)
       if (this.d.turn <= 6) this.early.add(beat.seat)
       if (this.d.stack.length) this.responses++
     }
@@ -143,7 +151,22 @@ class Match extends Game {
   override queue(group: Group, opt: Option) {
     if (opt.mode === 'script') this.scriptTriggers++
     if (opt.mode === 'world-law') {
-      this.triggers++
+      // A trigger can be forced. Count each reward type and printed slot at
+      // most once per menu, even when several copies of a creature are in play.
+      const reward = (o: Option) => o.data?.[0] ?? this.world.bellLaw!.reward
+      const issuer = (o: Option) => (o.data?.[1] ? this.unit(o.data[1])?.n : undefined)
+      const slots = new Set<number>()
+      for (const o of group.opts) {
+        const slot = issuer(o)
+        if (slot) slots.add(slot)
+      }
+      this.menus.push({
+        seat: group.controller,
+        rewards: new Set(group.opts.map(reward)),
+        slots,
+        chosen: reward(opt),
+        chosenSlot: issuer(opt),
+      })
       if (group.opts.length > 1) this.choices++
       if (opt.data?.[1]) this.alternatives++
     }
@@ -191,11 +214,49 @@ export function simulate(world: World, games: number, seed: number) {
       { slot: c.bell!, picked: 0, decks: 0, casts: 0, games: 0, wins: 0 },
     ]),
   )
-  const pairs = new Map(lanes.map((lane) => [lane, { decks: 0, record: new Results() }]))
+  const pairs = new Map(
+    lanes.map((lane) => {
+      const commons = world.cards.filter(
+        (c) =>
+          c.rarity === 'common' &&
+          lane.includes(letter(c.school)) &&
+          c.symbols?.every((s) => lane.includes(letter(s))),
+      )
+      const support = new Set(commons.filter((c) => c.lanes?.includes(lane)).map((c) => c.bell!))
+      return [
+        lane,
+        {
+          decks: 0,
+          record: new Results(),
+          early: commons.filter((c) => c.cost <= 2 && c.kind === 'creature').length,
+          support,
+          seen: new Set<number>(),
+          taggedCasts: 0,
+          taggedGames: 0,
+          lawGames: 0,
+          choiceGames: 0,
+        },
+      ]
+    }),
+  )
   const first = new Results()
   const random = stream(seed)
   const nextSeed = () => Math.floor(random() * 2 ** 32)
-  const law = { triggers: 0, games: 0, choices: 0, alternatives: 0 }
+  const law = {
+    triggers: 0,
+    games: 0,
+    choices: 0,
+    alternatives: 0,
+    choiceGames: 0,
+    variedGames: 0,
+    commonChoiceGames: 0,
+    bothPlayersGames: 0,
+  }
+  const rewards = new Map<string, { reward: string; offered: number; chosen: number }>()
+  const issuers = new Map<number, { slot: number; reward: string; offered: number; chosen: number }>()
+  for (const card of world.cards)
+    if (card.invocation)
+      issuers.set(card.bell!, { slot: card.bell!, reward: card.invocation, offered: 0, chosen: 0 })
   const reached = new Set<string>()
   const abilities = { triggersQueued: 0, activations: 0, resolutionAttempts: 0 }
   const decks = { total: 0, splash: 0, lowSources: 0, fewerThanSixEarlyCreatures: 0 }
@@ -267,16 +328,58 @@ export function simulate(world: World, games: number, seed: number) {
         abilities.triggersQueued += g.scriptTriggers
         abilities.activations += g.scriptActivations
         abilities.resolutionAttempts += g.scriptResolutions
-        law.triggers += g.triggers
+        law.triggers += g.menus.length
         law.choices += g.choices
         law.alternatives += g.alternatives
-        law.games += Number(g.triggers > 0)
-        for (const [n, count] of g.casts) {
-          const sample = cards.get(n)
-          if (sample) sample.casts += count
+        law.games += Number(g.menus.length > 0)
+        law.choiceGames += Number(g.choices > 0)
+        law.variedGames += Number(g.menus.some((m) => m.rewards.size > 1))
+        let commonChoice = false
+        const triggered = new Set<string>(),
+          choosing = new Set<string>()
+        for (const menu of g.menus) {
+          triggered.add(menu.seat)
+          if (menu.rewards.size > 1) choosing.add(menu.seat)
+          for (const reward of menu.rewards) {
+            const tally = rewards.get(reward) ?? { reward, offered: 0, chosen: 0 }
+            tally.offered++
+            tally.chosen += Number(menu.chosen === reward)
+            rewards.set(reward, tally)
+          }
+          for (const slot of menu.slots) {
+            const issuer = issuers.get(slot)
+            if (!issuer) continue
+            if (
+              menu.rewards.size > 1 &&
+              issuer.reward !== world.bellLaw?.reward &&
+              g.card(slot).rarity === 'common'
+            )
+              commonChoice = true
+            issuer.offered++
+            issuer.chosen += Number(slot === menu.chosenSlot)
+          }
         }
+        law.commonChoiceGames += Number(commonChoice)
+        law.bothPlayersGames += Number(triggered.size === 2)
         for (const seat of [a, b]) {
-          pairs.get(seat.lane)?.record.add(start, seat.id === winner)
+          const pair = pairs.get(seat.lane)
+          const casts = g.casts.get(seat.id) ?? []
+          let tagged = false
+          for (const n of casts) {
+            const sample = cards.get(n)
+            if (sample) sample.casts++
+            if (pair?.support.has(n)) {
+              tagged = true
+              pair.seen.add(n)
+              pair.taggedCasts++
+            }
+          }
+          if (pair) {
+            pair.record.add(start, seat.id === winner)
+            pair.taggedGames += Number(tagged)
+            pair.lawGames += Number(triggered.has(seat.id))
+            pair.choiceGames += Number(choosing.has(seat.id))
+          }
           for (const n of seat.slots) {
             const sample = cards.get(n)!
             sample.games++
@@ -305,17 +408,31 @@ export function simulate(world: World, games: number, seed: number) {
       ) ?? [],
   )
 
-  const stats = Array.from(pairs, ([lane, p]) => {
-    const commons = world.cards.filter(
-      (c) =>
-        c.rarity === 'common' &&
-        lane.includes(letter(c.school)) &&
-        c.symbols?.every((s) => lane.includes(letter(s))),
-    )
-    const early = commons.filter((c) => c.cost <= 2 && c.kind === 'creature').length
-    const tagged = commons.filter((c) => c.lanes?.includes(lane)).length
-    return { lane, decks: p.decks, early, tagged, ...p.record.report() }
-  })
+  // Only credit a tagged common when a drafter actually plays it in the
+  // named pair. Casting a splash in a different deck cannot validate a lane.
+  const stats = Array.from(pairs, ([lane, p]) => ({
+    lane,
+    decks: p.decks,
+    early: p.early,
+    tagged: p.support.size,
+    taggedSlots: p.seen.size,
+    taggedCasts: p.taggedCasts,
+    taggedGames: p.taggedGames,
+    lawGames: p.lawGames,
+    choiceGames: p.choiceGames,
+    exampleSlots: Array.from(p.support)
+      .filter((n) => !p.seen.has(n))
+      .slice(0, 3),
+    ...p.record.report(),
+  }))
+  const issuerTallies = Array.from(issuers.values()).map((c) => ({
+    ...c,
+    casts: cards.get(c.slot)!.casts,
+  }))
+  const overlooked = issuerTallies
+    .filter((c) => c.casts && !c.chosen)
+    .sort((a, b) => b.casts - a.casts)
+    .slice(0, 5)
   const rates = stats.flatMap((p) => (p.rate === null || p.draftSE === null ? [] : [p.rate]))
   const warnings: string[] = []
   if (completed < games) warnings.push('Inspect failures before publication.')
@@ -325,10 +442,30 @@ export function simulate(world: World, games: number, seed: number) {
       'Over a quarter of decks miss the builder’s source minimum. Review double costs and splashes.',
     )
   if (world.bellLaw && !law.games) warnings.push('The set rule never triggered. Check common enablers.')
+  if (issuers.size && law.games && !law.variedGames)
+    warnings.push(
+      'The rule triggered but never offered distinct rewards. Check which creatures can be in play by the trigger.',
+    )
+  if (issuers.size && !law.commonChoiceGames)
+    warnings.push(
+      'No common offered a distinct reward. Check its cost and whether it survives until the rule triggers.',
+    )
+  if (law.variedGames && !law.alternatives)
+    warnings.push(
+      'Bots always kept the default reward. Check tied bot scores before changing incentives.',
+    )
   if (slow > completed * 0.4)
     warnings.push('Over 20% of seats cast nothing through turn six. Check costs and sources.')
   for (const row of stats) {
     if (row.early < 3) warnings.push(row.lane + ' has fewer than three cheap common creatures.')
+    if (issuers.size && !row.tagged) warnings.push(row.lane + ' has no common tagged for its strategy.')
+    else if (row.tagged && row.drafts >= 3 && !row.taggedGames)
+      warnings.push(
+        row.lane +
+          ' decks cast none of their tagged commons. Inspect slots ' +
+          row.exampleSlots.join(', ') +
+          '.',
+      )
     if (drafts >= 8 && !row.decks) warnings.push(row.lane + ' went undrafted by the bots.')
     if (
       row.rate !== null &&
@@ -365,7 +502,7 @@ export function simulate(world: World, games: number, seed: number) {
       spellsInResponse: responses,
       noCastByTurnSix: ratio(slow, 2 * completed),
     },
-    law,
+    law: { ...law, rewards: Array.from(rewards.values()), issuers: issuerTallies, overlooked },
     abilities,
     decks,
     monoDecks: mono,

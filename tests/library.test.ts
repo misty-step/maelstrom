@@ -35,7 +35,7 @@ test('The full set opens with an illustrated twelve-card page and keeps the rest
   assert.doesNotMatch(html, /card-row/)
   assert.match(html, /Filter by rarity/)
   assert.match(html, /Filter by card type/)
-  assert.match(html, /Filter by school/)
+  assert.match(html, /Filter by color/)
   assert.match(html, /Search this set/)
   assert.match(html, /[0-9] power, [0-9] health/)
   assert.match(html, /Previous page" disabled/)
@@ -84,13 +84,13 @@ test('Names, keyword aliases, colors, types and rarity can be combined when sear
   assert.match(legacy, /Spell/)
 })
 
-test('All five schools are explained visually and basic lands are introduced before play', () => {
+test('All five colors are explained visually and basic lands are introduced before play', () => {
   const html = render(h(SchoolGuide))
   assert.equal(html.match(/<svg /g)?.length, 5)
-  for (const school of SCHOOLS) assert.ok(html.includes(school))
-  for (const color of ['red', 'blue', 'green', 'black', 'white'])
-    assert.ok(html.includes('<small>' + color + '</small>'))
-  assert.match(html, /Flux color/)
+  for (const school of SCHOOLS) assert.ok(!html.includes(school))
+  for (const color of ['Red', 'Blue', 'Green', 'Black', 'White'])
+    assert.ok(html.includes('<b>' + color + '</b>'))
+  assert.match(html, /any mana, including colorless/)
   assert.match(html, /17 basic lands/)
   assert.match(html, /23 picks/)
   assert.match(html, /one land per turn/)
@@ -102,7 +102,7 @@ test('Undertow is discoverable in the gallery and is never promised at an older 
   const card = results.cards[0].card
   assert.equal(card.name, 'Starglass Lance')
   assert.match(results.cards[0].label, /counter the opposing spell/)
-  assert.match(results.cards[0].label, /number of Tide lands you control/)
+  assert.match(results.cards[0].label, /number of blue lands you control/)
   const old = indexSet(world.cards, true, false)
   assert.equal(browse(old, 'undertow', all, 0).count, 0)
   assert.match(old.find((entry) => entry.card === card)!.label, /Freeze target opposing creature/)

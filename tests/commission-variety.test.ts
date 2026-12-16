@@ -176,8 +176,9 @@ test('An attack offers the usual reward or a creature ability once, across a ser
     u = add(127)
   g.emit({ kind: 'attack', p, units: [u] })
   assert.ok(!p.law)
-  g.emit({ kind: 'attack', p, units: [grow, u] })
-  g.emit({ kind: 'attack', p, units: [grow, u] })
+  const attackers = [u, add(128)]
+  g.emit({ kind: 'attack', p, units: attackers })
+  g.emit({ kind: 'attack', p, units: attackers })
   settle(g)
   const saved = JSON.parse(JSON.stringify(d))
   const mine = bellView(saved, p.id, w)
@@ -185,6 +186,8 @@ test('An attack offers the usual reward or a creature ability once, across a ser
   assert.equal(mine.legal.filter((m) => m.label.includes('Full Steam')).length, 2)
   assert.deepEqual(bellView(saved, q.id, w).legal, [])
   const choice = mine.legal.find((m) => m.label.includes('+1/+1 counter'))!
+  assert.equal(choice.card?.id, c.id)
+  assert.equal(choice.source, u.id)
   fightBell(saved, p.id, { type: 'bell', index: choice.index }, w)
   assert.equal(new Game(saved, w).unit(grow.id)!.counters, 1)
   assert.equal(saved.sides[0].nextReduction, 0)
@@ -239,7 +242,7 @@ test('Blocking, a big arrival and a noncreature cast award only the correct side
       90,
     )
     const { p, q, d, g, add } = game(w)
-    assert.match(lawExample(w), /generic Flux/)
+    assert.match(lawExample(w), /colorless mana/)
     const u = add(127)
     const spell = {
       kind: 'spell' as const,
@@ -271,10 +274,14 @@ test('Blocking, a big arrival and a noncreature cast award only the correct side
 test('Every preview names a playable alternative and leaves complete sentences for the two third-person effects', async () => {
   const w = await commissionWorld(train, author, 931)
   const c = w.cards.find((c) => c.id === w.design!.preview![0])!
+  w.bellLaw!.reward = 'heal'
   c.invocation = 'discount'
-  assert.match(lawExample(w), /can instead reduce the generic cost/)
+  assert.match(
+    lawExample(w),
+    /may pay 1 less mana for your next spell this turn .*instead of gaining life/,
+  )
   c.invocation = 'drain'
-  assert.match(lawExample(w), /can instead make your opponent lose 1 life/)
+  assert.match(lawExample(w), /may make your opponent lose 1 life instead of gaining life/)
 })
 
 test('Setting a custom rule never replaces the default option, even with multiple eligible creatures', async () => {

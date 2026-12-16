@@ -1,6 +1,7 @@
+import { color } from './colors'
 import { bankHelp } from './bell/words'
 import type { World } from './world'
-import type { CSSProperties } from 'react'
+import { memo, type CSSProperties } from 'react'
 import {
   Bolt,
   Check,
@@ -40,7 +41,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react'
-import { Art, hues, SchoolIcon } from './ui'
+import { Art, hues, SchoolIcon, useCardPreview } from './ui'
 import { cardType } from './edition'
 import type { BellView, Face, Board, Phase, Spend } from './bell/model'
 import type { Card, School } from './world'
@@ -66,29 +67,30 @@ const traits: Record<string, LucideIcon> = {
   'First strike': Wind,
 }
 
-export function Marks({ f }: { f: Face }) {
+export const Marks = memo(function Marks({ f, status }: { f: Face; status: string }) {
+  const preview = useCardPreview(f.card, { status, keywords: f.traits })
   const badges: [LucideIcon, string, string?][] = []
   if (f.tapped) badges.push([RotateCw, 'Exhausted', 'spent'])
   if (f.freeze) badges.push([Snowflake, 'Skips its next refresh', 'cold'])
   if (f.sick && f.card.kind === 'creature') badges.push([Timer, 'Summoning sickness', 'cold'])
   if (f.noBlock) badges.push([ShieldOff, 'Cannot block', 'hot'])
-  if (f.holding) badges.push([Link, 'Holding an banished card'])
+  if (f.holding) badges.push([Link, 'Holding a banished card'])
   if (f.used.includes('activate')) badges.push([Check, 'Activated this turn'])
   if (f.card.bell === 126) badges.push([Hourglass, 'Bottled until your next first main phase'])
-  if (prism(f)) badges.push([Gem, 'One Flux of any school'])
+  if (prism(f)) badges.push([Gem, 'One mana of any color'])
   if (f.shield > 0) badges.push([ShieldCheck, 'Prevent the next ' + f.shield + ' damage', 'cold'])
   for (const t of f.traits) badges.push([traits[t] ?? Sparkles, t, f.temporary.includes(t) ? 'boon' : ''])
   return (
-    <span className="piece-marks">
+    <span ref={preview} className="piece-marks">
       {badges.map(([Icon, title, tone]) => (
-        <span key={title} className={tone} title={title} aria-label={title}>
+        <span key={title} className={tone} aria-label={title}>
           <Icon size={13} />
           {Icon === ShieldCheck && title !== 'Shield' && f.shield}
         </span>
       ))}
     </span>
   )
-}
+})
 
 export function Forecast({ d, id }: { d: BellView; id: string }) {
   const n = d.incoming?.[id]
@@ -135,33 +137,32 @@ export function shortfall(f: Face, b: Board) {
   return { missing, generic: Math.max(0, f.cost - (f.card.symbols?.length ?? 0) - b.mana - pool.length) }
 }
 
-export function HandState({ f, b, ready }: { f: Face; b: Board; ready: boolean }) {
-  if (ready)
-    return (
-      <span className="can-play" title="Playable now">
-        {land(f) ? <Mountain /> : <WandSparkles />}
-      </span>
-    )
+export function handStatus(f: Face, b: Board, ready: boolean) {
+  if (ready) return { hint: 'Playable now', mark: land(f) ? <Mountain /> : <WandSparkles /> }
   if (land(f))
-    return (
-      <span className="short" title={b.land ? 'Already played a land' : 'Wait for your main phase'}>
-        {b.land ? <Lock /> : <Timer />}
-      </span>
-    )
+    return {
+      hint: b.land ? 'Already played a land' : 'Wait for your main phase',
+      mark: b.land ? <Lock /> : <Timer />,
+    }
   const { missing, generic } = shortfall(f, b)
-  return missing.length || generic ? (
-    <span className="short" title={['Need', generic || '', ...missing, 'Flux'].filter(Boolean).join(' ')}>
-      <Plus size={12} />
-      {generic || ''}
-      {missing.map((s, i) => (
-        <SchoolIcon key={i} school={s} size={13} />
-      ))}
-    </span>
-  ) : (
-    <span className="short" title="Enough Flux · waiting for timing, a target or another cost">
-      <Timer />
-    </span>
+  if (!missing.length && !generic)
+    return { hint: 'Enough mana · waiting for timing, a target or another cost', mark: <Timer /> }
+  const needs = [...new Set(missing)].map(
+    (s) => missing.filter((k) => k === s).length + ' ' + color(s) + ' mana',
   )
+  if (generic) needs.push(generic + ' more mana of any kind')
+  return {
+    hint: 'Need ' + needs.join(' and '),
+    mark: (
+      <>
+        <Plus size={12} />
+        {generic || ''}
+        {missing.map((s, i) => (
+          <SchoolIcon key={i} school={s} size={13} />
+        ))}
+      </>
+    ),
+  }
 }
 
 function Counter({
@@ -182,6 +183,26 @@ function Counter({
     </span>
   )
 }
+
+function sourceStatus(f: Face) {
+  return (
+    (f.tapped ? 'Exhausted' : 'Ready') +
+    (prism(f) ? ' · 1 mana of any color' : ' · 1 ' + color(f.card.school) + ' mana')
+  )
+}
+
+const SourceArt = memo(function SourceArt({ f }: { f: Face }) {
+  const preview = useCardPreview(f.card, { status: sourceStatus(f) })
+  return prism(f) ? (
+    <span ref={preview}>
+      <Gem size={20} />
+    </span>
+  ) : (
+    <span ref={preview} className="terrain-art">
+      <Art card={f.card} />
+    </span>
+  )
+})
 
 export function Seat({
   d,
@@ -209,10 +230,10 @@ export function Seat({
   const canLand = d.active === b.id && !b.land
   const title =
     mana +
-    ' available Flux · ' +
+    ' mana available · ' +
     ready.length +
-    ' ready sources' +
-    (b.mana ? ' + ' + b.mana + ' temporary generic' : '')
+    (ready.length === 1 ? ' ready source' : ' ready sources') +
+    (b.mana ? ' + ' + b.mana + ' temporary colorless mana' : '')
   return (
     <section
       className={
@@ -237,18 +258,18 @@ export function Seat({
       </div>
       <div className={'bank ' + (paying?.hours ? 'using ' : '')}>
         <button
-          title={title + ' · How Flux works'}
+          title={title + ' · How mana works'}
           className="bank-amount"
           data-piece={'bank-' + b.id}
           onClick={guide}
-          aria-label={title + ' · How Flux works'}
+          aria-label={title + ' · How mana works'}
         >
           <span>
             <Gem size={17} />
             {mana}
             <i>/{sources.length + b.mana}</i>
           </span>
-          <small>Flux</small>
+          <small>Mana</small>
         </button>
         <div className="land-row" aria-label={lands.filter((f) => !f.tapped).length + ' available lands'}>
           {lands.map((f) => (
@@ -264,13 +285,9 @@ export function Seat({
               }
               style={schoolStyle(f.card)}
               onClick={() => details(f)}
-              title={
-                f.card.name + ' · ' + (f.tapped ? 'exhausted' : 'ready') + ' · 1 ' + f.card.school + ' Flux'
-              }
+              aria-label={f.card.name + ' · ' + sourceStatus(f)}
             >
-              <span className="terrain-art">
-                <Art card={f.card} />
-              </span>
+              <SourceArt f={f} />
               <i>
                 <SchoolIcon school={f.card.school} size={17} />
               </i>
@@ -285,24 +302,31 @@ export function Seat({
                 className={
                   'prism ' + (f.tapped ? 'spent ' : '') + (paying?.taps.includes(f.id) ? 'using' : '')
                 }
-                title={f.card.name + ' · any school'}
+                aria-label={f.card.name + ' · ' + sourceStatus(f)}
                 onClick={() => details(f)}
               >
-                <Gem size={20} />
+                <SourceArt f={f} />
               </button>
             ))}
           {b.mana > 0 && (
             <span
               data-piece={'hours-' + b.id}
               className="time-mana"
-              title={b.mana + ' temporary generic Flux · expires at the end of this phase'}
+              title={b.mana + ' colorless mana · expires at the end of this phase'}
             >
               <Hourglass size={17} />
               {b.mana}
             </span>
           )}
           {b.reduction > 0 && (
-            <span className="time-mana" title="Discount on next spell">
+            <span
+              className="time-mana"
+              title={
+                'The next spell this turn costs ' +
+                b.reduction +
+                ' less mana. Only the numbered part can be reduced.'
+              }
+            >
               <Bolt size={15} />−{b.reduction}
             </span>
           )}
@@ -383,12 +407,13 @@ export function ManaGuide({ me, world }: { me: Board; world?: World }) {
         pay for a spell immediately.
       </p>
       <p>
-        <Gem /> The meter shows ready Flux over total sources. Each upright land pays one. A turned land
-        is spent until your next turn.
+        <Gem /> The meter shows available mana over total sources. Each upright land gives one mana. A
+        spent land normally readies on your next turn.
       </p>
       <p>
-        <SchoolIcon school={s} /> A cost of <b>2 + {s}</b> needs one {s} Flux plus two of any kind. Select
-        a spell to see the sources light up. If there’s a choice, pick the combination you want to spend.
+        <SchoolIcon school={s} /> A {color(s)} symbol needs <b>one {color(s)} mana</b>. With a 2 beside
+        it, pay three mana in all. The extra two can be any color or colorless. A discount reduces only
+        the number.
       </p>
       <p>
         <Hourglass /> {bankHelp(world)}
@@ -401,7 +426,7 @@ export function ManaGuide({ me, world }: { me: Board; world?: World }) {
           [ShieldOff, 'Cannot block'],
           [ShieldCheck, 'Protected'],
           [Link, 'Holds a card'],
-          [Plus, 'Missing Flux'],
+          [Plus, 'Missing mana'],
           [Flame, 'Incoming damage'],
         ].map(([icon, label]) => {
           const Icon = icon as LucideIcon

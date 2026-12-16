@@ -1,4 +1,4 @@
-import { useState, useLayoutEffect, useRef } from 'react'
+import { memo, useState, useLayoutEffect, useRef } from 'react'
 import {
   BookOpen,
   Hourglass,
@@ -12,7 +12,8 @@ import {
   ChevronsUp,
   FastForward,
 } from 'lucide-react'
-import { Art, CardFace, Detail, Modal, Sigil, Rule } from './ui'
+import { Art, CardFace, Detail, Modal, Sigil, Rule, useCardPreview, cardRules } from './ui'
+import type { Card } from './world'
 import type { Face, Board, Play } from './bell/index'
 import {
   Seat,
@@ -20,7 +21,7 @@ import {
   Marks,
   ManaGuide,
   Paid,
-  HandState,
+  handStatus,
   Forecast,
   schoolStyle,
   land,
@@ -31,6 +32,15 @@ import type { TableProps } from './Table'
 import { Routes, TokenGuide } from './Studio'
 const emptyTargets: string[] = []
 type Panel = 'record' | 'concede' | 'me' | 'foe' | 'rules' | 'mana'
+
+const ChoiceArt = memo(function ChoiceArt({ card }: { card: Card }) {
+  const preview = useCardPreview(card)
+  return (
+    <span ref={preview}>
+      <Art card={card} />
+    </span>
+  )
+})
 
 export function BellTable({
   v,
@@ -53,6 +63,38 @@ export function BellTable({
   const opening = d.phase === 'Opening'
   const all = [...hand, ...me.field, ...foe.field, ...me.grave, ...me.exile, ...foe.grave, ...foe.exile]
   const lookup = (id: string) => all.find((f) => f.id === id)
+  function statusText(f: Face) {
+    return [
+      f.tapped ? 'Exhausted' : 'Ready',
+      f.sick && f.card.kind === 'creature' ? 'Summoning sickness' : '',
+      f.attack ? (f.blocked ? 'Blocked' : 'Attacking') : '',
+      ...f.blocks.map((id) => 'Blocking ' + (lookup(id)?.card.name ?? 'an attacker')),
+      f.freeze ? 'Skips next refresh' : '',
+      f.noBlock ? 'Cannot block' : '',
+      f.holding ? 'Holding a banished card' : '',
+      f.shield ? 'Prevent the next ' + f.shield + ' damage' : '',
+      f.used.includes('shield') ? 'Shield broken' : '',
+      d.incoming?.[f.id] ? d.incoming[f.id] + ' incoming damage before responses' : '',
+      f.card.kind === 'creature'
+        ? f.power + ' power · ' + f.health + ' health · ' + f.damage + ' damage'
+        : '',
+      ...f.traits.map(
+        (t) => (t === 'Guard' ? 'Reach' : t) + (f.temporary.includes(t) ? ' this turn' : ''),
+      ),
+      f.counters ? f.counters + (f.counters === 1 ? ' counter' : ' counters') : '',
+      f.used.includes('activate') ? 'Activated this turn' : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  }
+  function detailInfo(f: Face) {
+    if (me.field.includes(f) || foe.field.includes(f))
+      return { status: statusText(f), keywords: f.traits }
+    if (hand.includes(f)) {
+      const ready = legal.some((move) => move.source === f.id)
+      return { cost: f.cost, status: opening ? undefined : handStatus(f, me, ready).hint }
+    }
+  }
   const detail = lookup(reading)
   const active = focus ? lookup(focus) : null
   const pass = legal.find((l) => l.kind === 'pass')
@@ -121,15 +163,7 @@ export function BellTable({
           const c = f.card
           const ready = legal.some((m) => m.source === f.id)
           const fighting = f.attack || f.blocks.length > 0
-          const flags = [
-            f.tapped ? 'Exhausted' : '',
-            f.sick && c.kind === 'creature' ? 'New' : '',
-            f.attack ? (f.blocked ? 'Blocked' : 'Attacking') : '',
-            ...f.blocks.map((id) => 'Stops ' + (lookup(id)?.card.name ?? 'attacker')),
-            f.noBlock ? 'Cannot block' : '',
-            f.freeze ? 'Frozen' : '',
-            ...f.traits,
-          ].filter(Boolean)
+          const state = statusText(f)
           const mod = f.power - c.power - f.counters || f.health - c.health - f.counters
           return (
             <button
@@ -139,14 +173,7 @@ export function BellTable({
               onClick={() => point(f)}
               onMouseEnter={() => preview(f.id)}
               onMouseLeave={() => preview('')}
-              title={[c.name, ...flags, c.text].filter(Boolean).join(' · ')}
-              aria-label={[
-                c.name,
-                ...flags,
-                c.kind === 'creature' ? f.power + ' / ' + (f.health - f.damage) : '',
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+              aria-label={c.name + ' · ' + state}
               className={[
                 'bell-unit',
                 f.attack ? 'charging' : '',
@@ -164,7 +191,7 @@ export function BellTable({
               style={schoolStyle(c)}
             >
               <Art card={c} />
-              <Marks f={f} />
+              <Marks f={f} status={state} />
               {fighting && (
                 <span className="battle-crest" aria-hidden="true">
                   {f.attack ? <ChevronsUp /> : <Shield />}
@@ -203,11 +230,7 @@ export function BellTable({
         disabled={busy}
         onClick={() => commit(move)}
       >
-        {c && (
-          <span>
-            <Art card={c} />
-          </span>
-        )}
+        {c && <ChoiceArt card={c} />}
         <b>
           {move.label
             .split(' · ')
@@ -242,7 +265,7 @@ export function BellTable({
               one card on the bottom for each redraw.
             </p>
             <button className="learn-mana" onClick={() => show('mana')}>
-              <Gem size={16} /> Each land pays one Flux · Lands & Flux
+              <Gem size={16} /> Each land gives 1 mana · Lands & mana
             </button>
           </div>
         ) : (
@@ -255,24 +278,32 @@ export function BellTable({
         {status(me)}
         <section data-piece="hand" className="bell-hand" aria-label="Your hand">
           {!hand.length && <span>Your hand is empty</span>}
-          {hand.map((f) => (
-            <button
-              className={
-                (legal.some((l) => l.source === f.id) ? 'ready ' : '') + (focus === f.id ? 'chosen' : '')
-              }
-              key={f.id}
-              data-piece={f.id}
-              onMouseEnter={() => preview(f.id)}
-              onMouseLeave={() => preview('')}
-              onFocus={() => preview(f.id)}
-              onBlur={() => preview('')}
-              aria-label={f.card.name}
-              onClick={() => point(f)}
-            >
-              <CardFace card={f.card} cost={f.cost} />
-              {!opening && <HandState f={f} b={me} ready={legal.some((l) => l.source === f.id)} />}
-            </button>
-          ))}
+          {hand.map((f) => {
+            const ready = legal.some((l) => l.source === f.id)
+            const state = opening ? null : handStatus(f, me, ready)
+            return (
+              <button
+                className={(ready ? 'ready ' : '') + (focus === f.id ? 'chosen' : '')}
+                key={f.id}
+                data-piece={f.id}
+                data-hint={state?.hint}
+                onMouseEnter={() => preview(f.id)}
+                onMouseLeave={() => preview('')}
+                onFocus={() => preview(f.id)}
+                onBlur={() => preview('')}
+                aria-label={f.card.name}
+                aria-description={state?.hint}
+                onClick={() => point(f)}
+              >
+                <CardFace card={f.card} cost={f.cost} />
+                {state && (
+                  <span className={ready ? 'can-play' : 'short'} aria-hidden="true">
+                    {state.mark}
+                  </span>
+                )}
+              </button>
+            )
+          })}
         </section>
       </div>
       <aside className="bell-desk">
@@ -283,7 +314,7 @@ export function BellTable({
           <button title="Set notes" onClick={() => show('rules')}>
             <Hourglass />
           </button>
-          <button title="How Flux works" aria-label="How Flux works" onClick={() => show('mana')}>
+          <button title="How mana works" aria-label="How mana works" onClick={() => show('mana')}>
             <Gem />
           </button>
           <button
@@ -328,7 +359,7 @@ export function BellTable({
           {mine && !opening && (
             <div className="decision-help">
               {attack
-                ? 'Exhaust creatures to send or withdraw them.'
+                ? 'Select attackers. Select again to withdraw.'
                 : block
                   ? 'Select a blocker, then its attacker.'
                   : legal.some((m) => m.kind === 'play')
@@ -344,9 +375,7 @@ export function BellTable({
             <small>STACK · NEXT FIRST</small>
             {[...d.stack].reverse().map((s) => (
               <button key={s.id} data-piece={s.id} onClick={() => inspect(s.card)}>
-                <span>
-                  <Art card={s.card} />
-                </span>
+                <ChoiceArt card={s.card} />
                 {s.controller === me.id ? 'You' : foe.name} · {s.label}
               </button>
             ))}
@@ -360,7 +389,7 @@ export function BellTable({
             <button aria-label="All choices" onClick={() => select('')}>
               <X size={17} />
             </button>
-            <p>{active.card.text}</p>
+            <p>{cardRules(active.card)}</p>
           </div>
         )}
         {d.projection.length > 0 && (
@@ -390,32 +419,7 @@ export function BellTable({
           {d.log.at(-1)}
         </button>
       </aside>
-      {detail && (
-        <Detail card={detail.card} close={() => read('')}>
-          {(me.field.includes(detail) || foe.field.includes(detail)) && (
-            <p className="field-status">
-              {[
-                detail.tapped ? 'Exhausted' : 'Ready',
-                detail.sick && detail.card.kind === 'creature' ? 'Summoning sickness' : '',
-                detail.attack ? (detail.blocked ? 'Blocked' : 'Attacking') : '',
-                ...detail.blocks.map((id) => 'Blocking ' + (lookup(id)?.card.name ?? 'an attacker')),
-                detail.freeze ? 'Skips next refresh' : '',
-                detail.noBlock ? 'Cannot block' : '',
-                detail.holding ? 'Holding an banished card' : '',
-                detail.shield ? 'Prevent ' + detail.shield + ' damage' : '',
-                detail.card.kind === 'creature'
-                  ? detail.power + ' power · ' + detail.health + ' health · ' + detail.damage + ' damage'
-                  : '',
-                ...detail.traits,
-                detail.counters ? detail.counters + ' counters' : '',
-                detail.used.includes('activate') ? 'Activated this turn' : '',
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-          )}
-        </Detail>
-      )}
+      {detail && <Detail card={detail.card} live={detailInfo(detail)} close={() => read('')} />}
       {panel === 'record' && (
         <Modal title="Duel record" close={() => show(null)}>
           {[...d.log].reverse().map((s, i) => (
@@ -424,15 +428,15 @@ export function BellTable({
         </Modal>
       )}
       {panel === 'mana' && (
-        <Modal title="Lands & Flux" close={() => show(null)}>
+        <Modal title="Lands & mana" close={() => show(null)}>
           <ManaGuide me={me} world={v.world!} />
           <a
-            href={'/how-to-play?table=' + v.code + '#flux'}
+            href={'/how-to-play?table=' + v.code + '#mana'}
             target="_blank"
             rel="noopener"
             className="link"
           >
-            Read the Flux guide
+            Read the mana guide
           </a>
         </Modal>
       )}
@@ -478,9 +482,7 @@ export function BellTable({
               </h3>
               {zone[z].map((f) => (
                 <button key={f.id} className="bell-option" onClick={() => inspect(f.card)}>
-                  <span>
-                    <Art card={f.card} />
-                  </span>
+                  <ChoiceArt card={f.card} />
                   {f.card.name}
                 </button>
               ))}

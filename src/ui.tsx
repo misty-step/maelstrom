@@ -1,4 +1,6 @@
-import { bankHelp, lawExample } from './bell/words'
+import { colorName } from './colors'
+import { reminders } from './reminders'
+import { lawExampleCard, lawExample } from './bell/words'
 import { previewFor } from './preview'
 import { printed, cardRules, costLabel } from './rules'
 export { keywordName, keywordText, costLabel, cardRules } from './rules'
@@ -37,15 +39,23 @@ import { draftHint } from './mechanic'
 import { chime } from './audio'
 export const sigils = { Ember: Triangle, Tide: Orbit, Bloom: Hexagon, Dusk: Diamond, Dawn: Asterisk }
 export const hues = {
-  Ember: '#ff9573',
+  Ember: '#ff857d',
   Tide: '#7ecdfb',
   Bloom: '#8bd996',
-  Dusk: '#d1a2ff',
-  Dawn: '#f7d27a',
+  Dusk: '#c8bfdd',
+  Dawn: '#fff8e5',
 }
 export function SchoolIcon({ school, size = 18 }: { school: School; size?: number }) {
   const Icon = sigils[school]
-  return <Icon size={size} color={hues[school]} strokeWidth={1.8} aria-label={school} />
+  return (
+    <Icon
+      size={size}
+      color={hues[school]}
+      fill={school === 'Dusk' ? '#12101e' : 'none'}
+      strokeWidth={1.8}
+      aria-label={colorName(school)}
+    />
+  )
 }
 export function Sigil({ size = 40 }: { size?: number }) {
   return (
@@ -138,39 +148,52 @@ function typeLabel(c: Card, modern: boolean) {
     return c.subtype.startsWith('Legendary') ? c.subtype : 'Creature · ' + c.subtype
   return modern ? (legendary(c) ? 'Legendary ' : '') + cardType(c) : c.kind
 }
-function CardNotes({ card, modern, world }: { card: Card; modern: boolean; world?: World | null }) {
-  const { responses = true } = useContext(CardContext)
-  const rules = cardRules(card, modern, responses)
+type LiveInfo = { status?: string; keywords?: string[]; cost?: number }
+function CardNotes({
+  card,
+  live = {},
+  compact = false,
+}: {
+  card: Card
+  live?: LiveInfo
+  compact?: boolean
+}) {
+  const { modern, world, responses = true } = useContext(CardContext)
   const type = modern ? cardType(card) : null
+  const rules = cardRules(card, modern, responses)
+  const terms = reminders(card, world, live.keywords)
+  const cost = live.cost ?? card.cost
   return (
     <span className="card-notes">
       <span className="codex-type" style={{ color: hues[card.school] }}>
-        {typeLabel(card, modern)} · {modern ? costLabel(card) : card.cost + ' Flux'}
+        {modern ? costLabel(card, cost) : cost + ' mana'}
       </span>
-      {rules && <span className="codex-text">{rules}</span>}
-      {card.invocation && world && (
-        <span className="timing law-reminder">
-          <b>{world.ruleName}</b> · {world.ruleText} While this is in play, you can choose its effect in
-          place of the usual reward.
+      {live.status && <span className="field-status">{live.status}</span>}
+      {!card.bell && rules && rules !== printed(card, modern, responses) && (
+        <span className="codex-text">{rules}</span>
+      )}
+      {(card.invocation || card.signature) && world && (
+        <span className="law-reminder">
+          <b>{world.ruleName}</b>
+          {world.ruleText}
+          {card.invocation && (
+            <span>
+              While you control this creature, choose one reward when {world.ruleName} triggers.
+              {world.bellLaw?.event === 'raid' || world.bellLaw?.event === 'solo'
+                ? ' It doesn’t have to attack.'
+                : ''}
+            </span>
+          )}
         </span>
       )}
-      {card.bell &&
-        (/bottle|crack|hour/i.test(card.text) ||
-          world?.extras?.some((t) => t.bell === 126 && card.text.includes(t.name))) && (
-          <span className="timing">{bankHelp(world)}</span>
-        )}
-      {card.bell && /bequeath/i.test(card.text) && (
-        <span className="timing">
-          When this dies, put that many +1/+1 counters on another target creature you control.
+      {terms.map(({ name, body }) => (
+        <span key={name} className="timing">
+          <b>{name}</b> {body}
         </span>
-      )}
-      {card.signature && world?.mechanic && (
-        <span className="timing">
-          <b>{world.ruleName}.</b> {world.ruleText}
-        </span>
-      )}
+      ))}
       {type === 'Reaction' && (
         <span className="timing">
+          <b>Reaction</b>{' '}
           {card.bell
             ? 'Cast whenever you have priority, including on your opponent’s turn.'
             : responses
@@ -178,7 +201,11 @@ function CardNotes({ card, modern, world }: { card: Card; modern: boolean; world
               : 'Cast during your main phase or before you block.'}
         </span>
       )}
-      {type === 'Ritual' && <span className="timing">Cast during your main phase.</span>}
+      {type === 'Ritual' && (
+        <span className="timing">
+          <b>Ritual</b> Cast during your main phase.
+        </span>
+      )}
       {type === 'Land' && (
         <span className="timing">Play one land per turn. Lands ready at the start of your turn.</span>
       )}
@@ -188,9 +215,43 @@ function CardNotes({ card, modern, world }: { card: Card; modern: boolean; world
       {card.effect === 'frost' && type !== 'Artifact' && type !== 'Enchantment' && (
         <span className="timing">Frozen creatures cannot attack or block.</span>
       )}
-      <em>{flavor(card, world)}</em>
+      {rules && (!compact || terms.length < 3) && flavor(card, world) && <em>{flavor(card, world)}</em>}
     </span>
   )
+}
+
+export function CardInspection({
+  card,
+  live,
+  compact = false,
+}: {
+  card: Card
+  live?: LiveInfo
+  compact?: boolean
+}) {
+  const { world } = useContext(CardContext)
+  return (
+    <span className="reading" style={{ '--accent': hues[card.school] } as CSSProperties}>
+      <span className="reading-print">
+        <CardFace card={card} full cost={live?.cost} />
+      </span>
+      <span className="reading-notes">
+        {world && <PrintMark card={card} world={world} />}
+        <CardNotes card={card} live={live} compact={compact} />
+      </span>
+    </span>
+  )
+}
+
+// The single floating preview is mounted outside the button’s React subtree.
+// Carry the correct edition and world through that portal, including in admin.
+export function useCardPreview(card: Card, live?: LiveInfo) {
+  const context = useContext(CardContext)
+  return previewFor(() => (
+    <CardContext.Provider value={context}>
+      <CardInspection compact card={card} live={live} />
+    </CardContext.Provider>
+  ))
 }
 export function fieldStatus(unit: Unit) {
   const state = unit.frozen
@@ -208,26 +269,8 @@ export function fieldStatus(unit: Unit) {
   return unit.attack + ' power · ' + unit.health + ' health. ' + state + protection
 }
 export const FieldArt = memo(function FieldArt({ unit }: { unit: Unit }) {
-  const { modern, world } = useContext(CardContext)
   const c = unit.card
-  const preview = previewFor(() => {
-    const rules = cardRules(c, modern)
-    return (
-      <>
-        <strong>{c.name}</strong>
-        <span className="card-notes">
-          <span className="field-status">{fieldStatus(unit)}</span>
-          {rules && (
-            <span>
-              {c.keyword === 'Shield' ? 'Printed ability · ' : ''}
-              {rules}
-            </span>
-          )}
-          {c.signature && world?.mechanic && <span className="timing">{world.ruleText}</span>}
-        </span>
-      </>
-    )
-  })
+  const preview = useCardPreview(c, { status: fieldStatus(unit) })
   return (
     <span className="wm-art" ref={preview}>
       <Art card={c} />
@@ -245,22 +288,15 @@ export const CardFace = memo(function CardFace({
   full?: boolean
 }) {
   const { modern, world, responses } = useContext(CardContext)
-  const preview = full
-    ? undefined
-    : previewFor(() => (
-        <>
-          <strong>{c.name}</strong>
-          <CardNotes card={c} modern={modern} world={world} />
-        </>
-      ))
+  const preview = useCardPreview(c, { cost })
   const isLegend = modern && legendary(c)
   const generic = (cost ?? c.cost) - (modern ? pips(c) : 0)
   const text = printed(c, modern, responses)
   const type = typeLabel(c, modern)
-  const isLand = modern && c.art === 23
+  const isLand = modern && cardType(c) === 'Land'
   return (
     <span
-      ref={preview}
+      ref={full ? undefined : preview}
       className={'card-face ' + (c.bell ? 'authored ' : '') + c.rarity + (isLegend ? ' gilded' : '')}
       style={{ '--school': hues[c.school] } as CSSProperties}
     >
@@ -269,12 +305,12 @@ export const CardFace = memo(function CardFace({
       </span>
       <span
         className={'payment-seal ' + (cost != null && cost !== c.cost ? 'discount' : '')}
-        aria-label={modern ? costLabel(c) : generic + ' Flux'}
+        aria-label={modern ? costLabel(c, cost) : generic + ' mana'}
       >
         {generic > 0 && <b>{generic}</b>}
         {modern &&
           Array.from({ length: isLand ? 1 : pips(c) }, (_, i) => (
-            <i key={i}>
+            <i key={i} style={{ '--school': hues[c.symbols?.[i] ?? c.school] } as CSSProperties}>
               <SchoolIcon school={c.symbols?.[i] ?? c.school} />
             </i>
           ))}
@@ -309,7 +345,7 @@ export const CardFace = memo(function CardFace({
               'card-text ' + (text.length > 42 ? 'dense' : c.kind === 'creature' ? 'ability' : 'effect')
             }
           >
-            {c.invocation && world ? (
+            {c.invocation && world && text.startsWith(world.ruleName) ? (
               <>
                 <b className="law-name">{world.ruleName}</b>
                 {text.slice(world.ruleName.length)}
@@ -386,13 +422,13 @@ export function PrintMark({ card, world }: { card: Card; world: World }) {
   const number = world.cards.findIndex((c) => c.id === card.id) + 1
   if (!number) return null
   return (
-    <div className="print-mark">
+    <span className="print-mark">
       <Sigil size={17} />
       <span>{world.name}</span>
       <b>
         #{String(number).padStart(3, '0')} / {world.cards.length}
       </b>
-    </div>
+    </span>
   )
 }
 
@@ -401,26 +437,60 @@ export function Detail({
   close,
   children,
   unit,
+  live,
 }: {
   card: Card
+  live?: LiveInfo
   unit?: Unit
   close: () => void
   children?: ReactNode
 }) {
-  const { modern, world } = useContext(CardContext)
   return (
-    <Modal title={card.name} close={close}>
+    <Modal title={card.name} close={close} wide>
       <div className="inspect">
-        <CardFace card={card} full />
+        <CardInspection card={card} live={unit ? { status: fieldStatus(unit) } : live} />
       </div>
-      {world && <PrintMark card={card} world={world} />}
-      {unit && <p className="field-status">{fieldStatus(unit)}</p>}
-      <CardNotes card={card} modern={modern} world={world} />
       {children}
     </Modal>
   )
 }
-export function Rule({ world }: { world: World }) {
+function RuleExample({
+  world,
+  card,
+  inspect,
+}: {
+  world: World
+  card: Card
+  inspect?: (card: Card) => void
+}) {
+  const preview = useCardPreview(card)
+  const example = lawExample(world)
+  const index = example.indexOf(card.name)
+  return (
+    <span className="veil-guide">
+      {inspect && index >= 0 ? (
+        <>
+          {example.slice(0, index)}
+          <button
+            className="rule-illustration"
+            onClick={() => inspect(card)}
+            aria-label={'Inspect ' + card.name}
+          >
+            <span ref={preview} className="rule-thumb">
+              <Art card={card} />
+            </span>
+            {card.name}
+          </button>
+          {example.slice(index + card.name.length)}
+        </>
+      ) : (
+        example
+      )}
+    </span>
+  )
+}
+export function Rule({ world, inspect }: { world: World; inspect?: (card: Card) => void }) {
+  const example = world.design?.commission ? lawExampleCard(world) : undefined
   const { modern } = useContext(CardContext)
   if (world.mechanic)
     return (
@@ -437,7 +507,7 @@ export function Rule({ world }: { world: World }) {
     : modern && world.rule === 'tide'
       ? 'Draw an extra card when you play your third or sixth land.'
       : modern && world.rule === 'echo'
-        ? 'When you play a second nonland card of a school in one turn, draw a card. Once per school.'
+        ? 'When you play a second nonland card of the same color in one turn, draw a card. Once per color.'
         : modern && world.rule === 'embers'
           ? 'When you cast your first noncreature spell each turn, deal 2 damage to your opponent.'
           : modern && world.rule === 'bloom'
@@ -450,7 +520,12 @@ export function Rule({ world }: { world: World }) {
       <Sparkles size={22} />
       <p>
         <b>{world.ruleName}.</b> {rule}
-        {world.design?.commission && <span className="veil-guide">{lawExample(world)}</span>}
+        {world.design?.ruleStory && (
+          <span className="veil-guide">
+            <em>{world.design.ruleStory}</em>
+          </span>
+        )}
+        {example && <RuleExample world={world} card={example} inspect={inspect} />}
         {world.rule === 'mist' && (
           <span className="veil-guide">
             <b>Shield</b> prevents the next hit, then breaks. Two shielded creatures can clash and both
@@ -471,13 +546,13 @@ export function Chart({ cards }: { cards: Card[] }) {
     <div className="chart">
       <div className="schools">
         {SCHOOLS.map((s, i) => (
-          <span key={s} title={s}>
+          <span key={s} title={colorName(s)}>
             <SchoolIcon school={s} />
             {n[i]}
           </span>
         ))}
       </div>
-      <div className="curve" aria-label="Flux curve">
+      <div className="curve" aria-label="Mana curve">
         {curve.map((v, i) => (
           <span key={i} title={v + ' cards at cost ' + (i + 1)}>
             <b>{v || ' '}</b>
@@ -499,9 +574,10 @@ export function CardRow({
   selected?: boolean
 }) {
   const { modern } = useContext(CardContext)
+  const preview = useCardPreview(card)
   return (
     <button className={'card-row ' + (selected ? 'on' : '')} onClick={click}>
-      <span className="mini">
+      <span className="mini" ref={preview}>
         <Art card={card} />
       </span>
       <b title={modern ? costLabel(card) : undefined}>{card.cost || '–'}</b>

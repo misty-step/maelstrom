@@ -1,4 +1,6 @@
-import type { World } from './world.ts'
+import { color } from './colors.ts'
+import { discountText, outcome, castOf, invocationText } from './bell/words.ts'
+import type { School, World } from './world.ts'
 
 // Normalize accents, invisible characters, separated words and punctuation before
 // comparing creative fields. Keep the vocabulary out of provider instructions.
@@ -97,7 +99,7 @@ export function screenEdition(w: World) {
 
 // Archived editions retain engine identifiers and script opcodes. Only prose changes.
 const terms: Record<string, string> = {
-  mana: 'Flux',
+  flux: 'mana',
   tap: 'exhaust',
   taps: 'exhausts',
   tapped: 'exhausted',
@@ -121,15 +123,43 @@ const legacy = new RegExp('\\b(' + Object.keys(terms).join('|') + ')\\b', 'gi')
 export function prose(s: string) {
   return s.replace(/an instant\b/gi, 'a reaction').replace(legacy, (t) => {
     const r = terms[t.toLowerCase()]
-    return t[0] === t[0].toUpperCase() ? r[0].toUpperCase() + r.slice(1) : r
+    return r !== 'mana' && t[0] === t[0].toUpperCase() ? r[0].toUpperCase() + r.slice(1) : r
   })
+}
+// Only migrate known rules phrases. A name like “Ember Cub” and a story about
+// the tide remain intact, as do every printed price and saved script.
+export function normalizeRules(text: string) {
+  return prose(text)
+    .replace(/\b(Ember|Tide|Bloom|Dusk|Dawn) (?=mana\b)/g, (_, s: School) => color(s) + ' ')
+    .replace(/\b(any|same) school\b/g, '$1 color')
+    .replace('Once per school.', 'Once per color.')
+    .replace('lands of at least two schools', 'lands of at least two colors')
+    .replace(/^Each turn, the first time /, 'The first time each turn ')
+    .replace(
+      /(Y|y)our next spell this turn costs (\d+) less generic mana/g,
+      (_, y: string, n: string) => y + discountText(Number(n)).slice(1),
+    )
+    .replace(/\b(bank|pays|gives) (1|one) generic mana\b/g, '$1 $2 colorless mana')
+    .replace(/\bPay (\d+) and exhaust this: /g, 'Pay $1 mana and exhaust this → ')
+    .replace(
+      'Each pays one colorless mana in that phase.',
+      'Each gives 1 colorless mana for that phase only.',
+    )
+    .replace(
+      'Each pays 1 colorless mana in that phase.',
+      'Each gives 1 colorless mana for that phase only.',
+    )
 }
 export function readEdition(data: string): World {
   const w = JSON.parse(data) as World
-  w.ruleText = prose(w.ruleText)
-  if (w.design?.lanes) w.design.lanes = w.design.lanes.map(prose)
+  w.ruleText = normalizeRules(w.ruleText)
+  if (w.design?.lanes) w.design.lanes = w.design.lanes.map(normalizeRules)
   for (const c of [...w.cards, ...(w.extras ?? [])]) {
-    if (c.text) c.text = prose(c.text)
+    if (c.text) c.text = normalizeRules(c.text)
+    if (c.invocation) {
+      const old = w.ruleName + ' — Instead, ' + outcome(c.invocation, castOf(w)) + '.'
+      if (c.text.startsWith(old)) c.text = invocationText(c, w) + c.text.slice(old.length)
+    }
     if (c.name === 'Graveyard Shift') c.name = 'Midnight Shift'
   }
   return w

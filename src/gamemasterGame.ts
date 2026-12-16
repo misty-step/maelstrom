@@ -9,6 +9,9 @@ type Reward = Law['reward']
 // The author can compose events and payouts but cannot change prices, timing,
 // scope, target handling or code. Only executable events belong in this list.
 export const events = {
+  solo: 'attack with exactly one creature',
+  homecoming: 'have a nontoken creature you control returned from play to its owner’s hand',
+  response: 'cast a spell during your opponent’s turn',
   raid: 'attack with at least two creatures',
   sale: 'sacrifice one or more permanents',
   bottle: 'bottle one or more Hours',
@@ -32,6 +35,9 @@ export const rewards = {
 } as const
 
 const motifs: Record<Trigger, [RegExp, string]> = {
+  solo: [/solo|alone|solitary|hermit|lone|champion/i, 'Solitude'],
+  homecoming: [/return|retreat|journey home|rebuild|refuge|rescue/i, 'Reunion'],
+  response: [/ambush|reaction|interrupt|surprise|intercept/i, 'Intervention'],
   guard: [/guard|protect|wall|fort|peace|defen|shield|keeper|ward/i, 'Sanctum'],
   craft: [/book|ink|paint|artis|writ|librar|magic|spell|invent|craft/i, 'Inscription'],
   muster: [/swarm|egg|hatch|spawn|colony|hive|crew|copy|factory|rabbit/i, 'Assembly'],
@@ -54,8 +60,8 @@ export const routes: Record<string, [Route, Route]> = {
     ['Tempo', 'Race with Haste and two cheap spells', 'Haste'],
   ],
   EB: [
-    ['Stampede', 'Bank Flux to push through blockers with Trample', 'Trample'],
-    ['Surprise', 'Spend banked Flux on a threat that attacks at once', 'Haste'],
+    ['Stampede', 'Bank mana to push through blockers with Trample', 'Trample'],
+    ['Surprise', 'Spend banked mana on a threat that attacks at once', 'Haste'],
   ],
   ED: [
     ['Tithe', 'Trade off Venom creatures to feed sacrifices', 'Venom'],
@@ -66,8 +72,8 @@ export const routes: Record<string, [Route, Route]> = {
     ['Charge', 'Rush a third attacker into the fray', 'Haste'],
   ],
   TB: [
-    ['Vault', 'Bank Flux behind a vigilant defender', 'Vigilance'],
-    ['Canopy', 'Fund evasive threats with banked Flux', 'Flying'],
+    ['Vault', 'Bank mana behind a vigilant defender', 'Vigilance'],
+    ['Canopy', 'Fund evasive threats with banked mana', 'Flying'],
   ],
   TD: [
     ['Salvage', 'Trade Venom creatures and recover them', 'Venom'],
@@ -126,7 +132,7 @@ export function composeLaw(
   return {
     law: { event, reward },
     title: motifs[event][1],
-    text: 'Each turn, the first time ' + when + ', ' + verb + '.',
+    text: 'The first time each turn ' + when + ', ' + verb + '.',
   }
 }
 
@@ -211,7 +217,7 @@ export function buildRoutes(world: World, suggestions: unknown, salt: number) {
   return { lanes, preview: [lead.id, legend.id, sign.id] }
 }
 
-function legalReward(event: Trigger, r: Invocation) {
+export function legalReward(event: Trigger, r: Invocation) {
   if (r === 'hour') return event !== 'sale' && event !== 'bottle'
   if (r === 'summon') return event !== 'muster'
   return true

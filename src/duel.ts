@@ -518,7 +518,7 @@ function endTurn(duel: Duel) {
     next.maxMana = Math.min(10, next.maxMana + 1)
     const bonus = duel.turn === 2 || duel.turn === 4 ? 1 : 0
     mana(duel, next, next.maxMana + bonus - next.mana)
-    if (bonus) note(duel, next.name + ' gains 1 bonus Flux for going second.')
+    if (bonus) note(duel, next.name + ' gains 1 bonus mana for going second.')
   }
   draw(duel, next, 1)
   if (duel.edition === 2 && duel.turn === 2) {

@@ -2,12 +2,21 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { BellRing, Check, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
 import { chime } from './audio'
 import type { Glimpse, Making } from './procession'
+import { colorText } from './colors'
 import { SCHOOLS } from './world'
-import { Art, Detail, Sigil, SchoolIcon, hues } from './ui'
+import { Art, Detail, Sigil, SchoolIcon, hues, keywordName, useCardPreview } from './ui'
 import type { Card, World, School } from './world'
 import type { Game } from './snapshot'
 
 const schools: Record<string, School> = { E: 'Ember', T: 'Tide', B: 'Bloom', D: 'Dusk', A: 'Dawn' }
+function TokenPortrait({ card }: { card: Card }) {
+  const preview = useCardPreview(card)
+  return (
+    <span ref={preview} className="token-portrait">
+      <Art card={card} />
+    </span>
+  )
+}
 export function TokenGuide({ world }: { world: World }) {
   const [detail, show] = useState<Card>()
   if (!world.design?.commission) return null
@@ -17,14 +26,12 @@ export function TokenGuide({ world }: { world: World }) {
         .extras!.filter((c) => c.bell! > 125)
         .map((c) => (
           <button key={c.id} onClick={() => show(c)} aria-label={'Inspect token ' + c.name}>
-            <span className="token-portrait">
-              <Art card={c} />
-            </span>
+            <TokenPortrait card={c} />
             <strong>{c.name}</strong>
             <small>
               {c.kind === 'creature'
-                ? c.power + '/' + c.health + (c.keyword ? ' · ' + c.keyword : '')
-                : 'Stored Flux'}
+                ? c.power + '/' + c.health + (c.keyword ? ' · ' + keywordName(c.keyword) : '')
+                : 'Stored mana'}
             </small>
           </button>
         ))}
@@ -32,27 +39,45 @@ export function TokenGuide({ world }: { world: World }) {
     </div>
   )
 }
-export function Routes({ world }: { world: World }) {
+export function Routes({ world, creditReleased }: { world: World; creditReleased?: boolean }) {
+  const cards = [...world.cards, ...(world.extras ?? [])]
+  const fresh = cards.filter((c) => c.sheet).length
   return (
-    <details className="bell-routes">
-      <summary>Ten draft plans · Set notes</summary>
-      {world.ideas.map((idea, i) => (
-        <p key={i}>“{idea}”</p>
-      ))}
-      <ul>
-        {world.design?.lanes?.map((lane, i) => (
-          <li key={i}>
-            <span>
-              {Array.from(lane.slice(0, 2), (l, j) =>
-                schools[l] ? <SchoolIcon school={schools[l]} key={j} size={17} /> : null,
-              )}
-            </span>
-            {lane.replace(/^[ETBDA]{2}\s*[·:+-]?\s*/, '')}
-          </li>
+    <>
+      {creditReleased && (
+        <p role="status">
+          The Game Master couldn’t finish your custom set. We returned your set credit to your account.
+          You can draft this locally designed set for free.
+        </p>
+      )}
+      <details className="bell-routes">
+        <summary>
+          Ten draft plans · Set notes
+          {world.design?.commission && (
+            <>
+              <br />
+              <small>Illustrations · {fresh} new · {cards.length - fresh} from the archive</small>
+            </>
+          )}
+        </summary>
+        {world.ideas.map((idea, i) => (
+          <p key={i}>“{idea}”</p>
         ))}
-      </ul>
-      {world.design?.style && <p className="muted">{world.design.style}</p>}
-    </details>
+        <ul>
+          {world.design?.lanes?.map((lane, i) => (
+            <li key={i}>
+              <span>
+                {Array.from(lane.slice(0, 2), (l, j) =>
+                  schools[l] ? <SchoolIcon school={schools[l]} key={j} size={17} /> : null,
+                )}
+              </span>
+              {colorText(lane).replace(/^[ETBDA]{2}\s*[·:+-]?\s*/, '')}
+            </li>
+          ))}
+        </ul>
+        {world.design?.style && <p className="muted">{world.design.style}</p>}
+      </details>
+    </>
   )
 }
 
@@ -64,8 +89,55 @@ const stages = [
   ['finishing', 'Finishing'],
 ] as const
 
-function Milestones({ phase, progress }: Making) {
+// These describe ongoing work in the current phase. Only the saved server
+// checkpoint may advance a stage, increment a counter or announce a result.
+const activities = {
+  world: [
+    'Looking for a story in your ideas',
+    'Imagining rival versions of this world',
+    'Finding a rule that fits the story',
+    'Choosing the colors and light of the world',
+  ],
+  cards: [
+    'Writing creatures and spells',
+    'Giving each color a way to win',
+    'Weaving the world rule into card abilities',
+    'Pairing colors that play well together',
+  ],
+  testing: [
+    'Checking how the cards play together',
+    'Reviewing the strength of each color pair',
+    'Looking for ways to counter the strongest decks',
+    'Checking the world rule in play',
+  ],
+  painting: [
+    'Choosing a point of view for each scene',
+    'Keeping the palette consistent across scenes',
+    'Giving each card a distinct setting',
+    'Looking for repeated illustrations',
+  ],
+  finishing: [
+    'Checking the art across all five colors',
+    'Preparing the last illustrations',
+    'Putting the finishing touches on the set',
+  ],
+}
+
+function Milestones({
+  phase,
+  progress,
+  playing,
+}: Pick<Making, 'phase' | 'progress'> & { playing: boolean }) {
   const at = stages.findIndex(([key]) => key === phase)
+  const messages = activities[phase]
+  const [tick, cycle] = useState(0)
+  useEffect(() => {
+    if (!playing || !messages) return
+    const timer = setInterval(() => {
+      if (!document.hidden) cycle((i) => (i + 1) % messages.length)
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [playing, messages])
   return (
     <div className="work-milestones">
       <ol aria-label="Set creation">
@@ -77,12 +149,41 @@ function Milestones({ phase, progress }: Making) {
         ))}
       </ol>
       <p role="status">{progress}</p>
+      {messages && (
+        <div className="work-activity" aria-live="off">
+          <span key={tick}>{messages[tick]}</span>
+          <span className="work-dots" aria-hidden>
+            <i />
+            <i />
+            <i />
+          </span>
+        </div>
+      )}
     </div>
   )
 }
 
+type Scene = Glimpse & { painting: NonNullable<Glimpse['painting']> }
+
+function Painting({ scene, small = false }: { scene: Scene; small?: boolean }) {
+  const { id, tile } = scene.painting
+  const [loaded, setLoaded] = useState<string>()
+  return (
+    <span className="work-paint" data-ready={loaded === id}>
+      <img
+        src={'/api/paintings/' + id}
+        alt={small ? '' : scene.title}
+        draggable={false}
+        style={{ left: -(tile % 6) * 100 + '%', top: -Math.floor(tile / 6) * 100 + '%' }}
+        onLoad={() => setLoaded(id)}
+        onError={() => setLoaded('failed')}
+      />
+      {loaded === 'failed' && !small && <span>Art unavailable</span>}
+    </span>
+  )
+}
+
 function Sky({ page }: { page: Glimpse }) {
-  const sheet = page.painting
   return (
     <div
       className="work-sky"
@@ -123,17 +224,6 @@ function Sky({ page }: { page: Glimpse }) {
       <div className="work-portal">
         <div className="work-vortex" />
         <Sigil size={104} />
-        {sheet && (
-          <div
-            className="work-paint"
-            key={sheet.id + sheet.tile}
-            style={{
-              backgroundImage: 'url(/api/paintings/' + sheet.id + ')',
-              backgroundPosition:
-                (sheet.tile % 6) * 20 + '% ' + (Math.floor(sheet.tile / 6) * 100) / 3 + '%',
-            }}
-          />
-        )}
       </div>
       {SCHOOLS.map((school, i) => (
         <span
@@ -215,8 +305,9 @@ function reduced() {
 export function Workshop({ game }: { game: Game }) {
   const making = game.making!
   const { name, phase, step } = making
-  const pages: Glimpse[] = [
-    ...(making.pages ?? []),
+  const scenes = (making.pages ?? []).filter((p): p is Scene => !!p.painting)
+  const notes: Glimpse[] = [
+    ...(making.pages ?? []).filter((p) => !p.painting),
     ...game.view.players
       .filter((p) => p.idea)
       .map((p, i) => ({
@@ -226,19 +317,22 @@ export function Workshop({ game }: { game: Game }) {
         text: '“' + p.idea + '”',
       })),
   ]
-  if (!pages.length)
-    pages.push({
+  if (!notes.length)
+    notes.push({
       id: 'opening',
       label: 'The Game Master',
       title: 'A world takes shape',
       text: 'The first glimpses of your set will appear here.',
     })
 
+  const [reading, read] = useState(false)
+  const gallery = !!scenes.length && !reading
+  const pages = gallery ? scenes : notes
   const [pinned, pin] = useState<string>()
   const [playing, play] = useState(() => !reduced())
   const [reduce, setReduce] = useState(reduced)
   const [hovered, hover] = useState(false)
-  const milestone = [game.code, phase, step, making.progress, pages[0].id].join('/')
+  const milestone = [game.code, phase, step, making.progress, making.pages?.[0]?.id].join('/')
   const previous = useRef(milestone)
   const current = Math.max(
     0,
@@ -246,7 +340,9 @@ export function Workshop({ game }: { game: Game }) {
   )
   const page = pages[current]
   const next = pages[(current + 1) % pages.length].id
-  const auto = playing && !reduce && !hovered && pages.length > 1
+  const windowStart = Math.min(Math.floor(current / 5) * 5, Math.max(0, scenes.length - 5))
+  const cycling = playing && !reduce
+  const auto = cycling && !hovered && pages.length > 1
   useEffect(() => {
     const pref = window.matchMedia?.('(prefers-reduced-motion: reduce)')
     const update = () => setReduce(reduced())
@@ -256,43 +352,58 @@ export function Workshop({ game }: { game: Game }) {
   useEffect(() => {
     if (previous.current === milestone) return
     previous.current = milestone
-    if (playing) pin(undefined)
+    if (cycling && !reading) pin(undefined)
     if (document.hidden) return
     // Use the table's instruments so a mute cancels the whole phrase immediately.
     chime('land', -0.25)
     chime(phase === 'painting' ? 'pick' : 'cast', 0.2, 0.28)
     chime('hour', 0.08, 0.84)
-  }, [milestone, phase, playing])
+  }, [milestone, phase, cycling, reading])
   useEffect(() => {
     if (!auto) return
     const timer = setInterval(
       () => {
         if (!document.hidden) pin(next)
       },
-      Math.max(9200, page.text.length * 60),
+      Math.max(gallery ? 5600 : 9200, page.text.length * 60),
     )
     return () => clearInterval(timer)
-  }, [auto, next, page.text])
+  }, [auto, next, page.text, gallery])
+  function select(id: string) {
+    play(false)
+    pin(id)
+    chime('draw')
+  }
   function turn(direction: number) {
+    read(!gallery)
     play(false)
     pin(pages[(current + direction + pages.length) % pages.length].id)
     chime('draw', direction * 0.2)
   }
   return (
-    <main className="workshop" data-phase={phase}>
+    <main className="workshop" data-phase={phase} data-playing={cycling}>
       <div className="work-inner">
         <header className="work-head">
           <div className="work-caption">Table {game.code}</div>
           <h1>{name || 'A world takes shape'}</h1>
-          <Milestones {...making} />
+          <Milestones key={phase} phase={phase} progress={making.progress} playing={cycling} />
         </header>
-        <div className="work-leaf">
-          <Sky page={page} />
+        <div className="work-leaf" data-gallery={gallery}>
+          {gallery ? (
+            <div
+              className="work-frame"
+              style={{ '--aura': page.school ? hues[page.school] : '#74e7ef' } as CSSProperties}
+            >
+              <div className="work-mist" />
+              <Sigil size={66} />
+              <Painting key={page.id} scene={scenes[current]} />
+            </div>
+          ) : (
+            <Sky page={page} />
+          )}
           <section
             className="work-folio"
             aria-label="Glimpses of your set"
-            onMouseEnter={() => hover(true)}
-            onMouseLeave={() => hover(false)}
             onKeyDown={(e) => {
               if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
                 e.preventDefault()
@@ -300,6 +411,28 @@ export function Workshop({ game }: { game: Game }) {
               }
             }}
           >
+            {scenes.length > 0 && (
+              <div className="work-switch" role="group" aria-label="Preview">
+                <button
+                  aria-pressed={gallery}
+                  onClick={() => {
+                    read(false)
+                    pin(undefined)
+                  }}
+                >
+                  Art gallery
+                </button>
+                <button
+                  aria-pressed={!gallery}
+                  onClick={() => {
+                    read(true)
+                    pin(undefined)
+                  }}
+                >
+                  Set notes
+                </button>
+              </div>
+            )}
             <div
               className="work-copy"
               key={page.id + '-' + page.title}
@@ -312,22 +445,49 @@ export function Workshop({ game }: { game: Game }) {
               {page.title !== (name || 'A world takes shape') && <h2>{page.title}</h2>}
               <p>{page.text}</p>
             </div>
-            {pages.length > 1 && (
+            {gallery && scenes.length > 1 && (
+              <div
+                className="work-strip"
+                role="group"
+                aria-label="Saved illustrations"
+                onMouseEnter={() => hover(true)}
+                onMouseLeave={() => hover(false)}
+              >
+                {scenes.slice(windowStart, windowStart + 5).map((scene) => (
+                  <button
+                    key={scene.id}
+                    aria-label={'View ' + scene.title}
+                    aria-pressed={scene.id === page.id}
+                    onClick={() => select(scene.id)}
+                  >
+                    <Painting scene={scene} small />
+                  </button>
+                ))}
+              </div>
+            )}
+            {(pages.length > 1 || !reduce) && (
               <div className="work-pages">
-                <button className="icon" aria-label="Previous glimpse" onClick={() => turn(-1)}>
-                  <ChevronLeft />
-                </button>
-                <span>
-                  {current + 1} / {pages.length}
-                </span>
-                <button className="icon" aria-label="Next glimpse" onClick={() => turn(1)}>
-                  <ChevronRight />
-                </button>
+                {pages.length > 1 && (
+                  <>
+                    <button className="icon" aria-label="Previous glimpse" onClick={() => turn(-1)}>
+                      <ChevronLeft />
+                    </button>
+                    <span>
+                      {current + 1} / {pages.length}
+                    </span>
+                    <button className="icon" aria-label="Next glimpse" onClick={() => turn(1)}>
+                      <ChevronRight />
+                    </button>
+                  </>
+                )}
                 {!reduce && (
                   <button
                     className="link"
                     onClick={() => {
-                      if (playing) pin(page.id)
+                      if (playing) {
+                        read(!gallery)
+                        pin(page.id)
+                      } else if (!scenes.length) read(false)
                       play(!playing)
                       hover(false)
                     }}

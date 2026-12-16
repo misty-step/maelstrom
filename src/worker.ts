@@ -1,6 +1,6 @@
 import { validateIdea } from './ideas'
 import { signInWithKey, manageKeys } from './passkeys'
-import { readEdition } from './originality'
+import { normalizeRules, readEdition } from './originality'
 import { noonfall } from './catalog'
 import { approve, cappedKeys, funding, hostKeys, settle, type Sponsor } from './funding'
 import { Trace } from './trace'
@@ -25,6 +25,7 @@ interface Env extends StudioEnv {
 }
 interface Setup {
   sponsor?: Sponsor
+  creditReleased?: boolean
   runId?: string
   started?: number
   studio?: boolean
@@ -101,7 +102,7 @@ async function readBody(req: Request, limit = 8192): Promise<Body> {
 
 async function home(db: D1Database, user: User | null, cookie?: string) {
   if (!user) return json({ user, rooms: [], worlds: [] }, 200, cookie)
-  const [rooms, worlds] = await db.batch([
+  const [rooms, worlds] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
         `SELECT r.code,r.phase,r.title,r.updated,r.players
@@ -118,7 +119,15 @@ async function home(db: D1Database, user: User | null, cookie?: string) {
       )
       .bind(user.id),
   ])
-  return json({ user, rooms: rooms.results, worlds: worlds.results }, 200, cookie)
+  return json(
+    {
+      user,
+      rooms: rooms.results,
+      worlds: worlds.results.map((w) => ({ ...w, ruleText: normalizeRules(String(w.ruleText)) })),
+    },
+    200,
+    cookie,
+  )
 }
 
 // Preserve the first published card list even if the procedural generator later changes.
@@ -246,6 +255,7 @@ function tableResponse(
     sourceTitle: setup.sourceTitle,
     redraft: !!setup.worldId,
     ...(setup.studio && { studio: true }),
+    ...(setup.creditReleased && setup.sponsor?.owner === user.id && { creditReleased: true }),
     ...(setup.job && { making: projectMaking(setup.job) }),
     ...(online && room.stage === 'lobby' && { online }),
     view: view(room, user.id),
@@ -781,6 +791,7 @@ async function progress(env: Env, table: Table) {
     act(room, room.host, { type: 'start' }, world)
     if (sponsor?.purchase && !world.cards.every((c) => c.script)) {
       delete sponsor.purchase
+      table.setup.creditReleased = true
       await new Trace(env.DB, table.setup.runId!).step(
         'Order',
         'Design failed. Credit released.',

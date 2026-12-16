@@ -1,8 +1,9 @@
-import { one, tokenText, type Cast } from './bell/words'
+import { castRule, type Cast } from './bell/words'
+import { colorName, colorText } from './colors'
 import type { Work } from './commission'
 import { pairs } from './director'
 import { composeLaw } from './gamemasterGame'
-import { original, prose } from './originality'
+import { original, normalizeRules } from './originality'
 import { SCHOOLS, type Card, type School } from './world'
 
 export type Glimpse = {
@@ -23,7 +24,7 @@ export type Making = {
 
 // Only player-facing writing is eligible, including before the final card check.
 // Never send the job, tool inputs, editor log, raw rows or model responses to a seat.
-function copy(s: string | undefined, limit: number) {
+function copy(s: string | undefined, limit: number, rules = false) {
   if (
     typeof s !== 'string' ||
     s.length > 1000 ||
@@ -31,7 +32,8 @@ function copy(s: string | undefined, limit: number) {
     /[<>\u0000-\u0008\u202a-\u202e\u2066-\u2069]|https?:\/\/|\S+@\S+|[a-zA-Z0-9_-]{48,}/.test(s)
   )
     return ''
-  const text = prose(s.trim().replace(/\s+/g, ' '))
+  const line = s.trim().replace(/\s+/g, ' ')
+  const text = rules ? normalizeRules(line) : line
   if (text.length <= limit) return text
   const sentence = text.slice(0, limit).match(/^(.+[.!?])\s/)
   return sentence?.[1] ?? text.slice(0, limit).replace(/\s+\S*$/, '') + '…'
@@ -60,7 +62,7 @@ function status({ proof, designer, step, retakes }: Work): Pick<Making, 'phase' 
   if (written < 120)
     return {
       phase: 'cards',
-      progress: written ? written + ' of 120 cards written' : 'Designing 120 cards across five schools',
+      progress: written ? written + ' of 120 cards written' : 'Designing 120 cards across five colors',
     }
   if (designer.tests) {
     const { round, duels, drafts } = designer.tests
@@ -91,12 +93,13 @@ function portrait(card: Card) {
   const sheet = card.sheet
   if (
     sheet &&
+    typeof sheet.id === 'string' &&
     /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(sheet.id) &&
     Number.isInteger(sheet.tile) &&
     sheet.tile >= 0 &&
     sheet.tile < 24
   )
-    return { id: sheet.id, tile: sheet.tile }
+    return { id: sheet.id.toLowerCase(), tile: sheet.tile }
 }
 
 // The published file is the authority once it exists. Before that, a draft
@@ -110,32 +113,43 @@ export function projectMaking(work: Work): Making {
     if (page.title && page.text) pages.push(page)
   }
 
-  for (const [i, school] of SCHOOLS.entries()) {
-    if (proof) {
-      const group = proof.cards.filter((c) => c.school === school)
-      const legend = (c: Card) => c.subtype?.startsWith('Legendary')
-      const card =
-        group.find((c) => legend(c) && portrait(c)) ??
-        group.find((c) => portrait(c)) ??
-        group.find(legend)
-      if (card) {
-        const painting = portrait(card)
-        const title = copy(card.name, 64)
-        const text = copy(card.text, 300) || copy(card.flavor, 210)
-        if (title && text) {
-          const page = {
-            id: 'card-' + i,
-            label: legend(card) ? 'Legendary creature' : 'Card preview',
-            school,
-            title,
-            text,
-            painting,
-          }
-          if (painting) pages.unshift(page)
-          else add(page)
-        }
+  // Create a separate entry for every retained scene. Count only the cards with
+  // final sheet coordinates. The image itself stays in the immutable painting
+  // endpoint and is fetched by the browser when that scene comes into view.
+  if (proof) {
+    const bySheet = new Map<string, Glimpse[]>()
+    const legends = new Set<School>()
+    for (const [i, card] of proof.cards.slice(0, 120).entries()) {
+      const painting = portrait(card)
+      const legend = card.subtype?.startsWith('Legendary')
+      if (!painting && (!legend || legends.has(card.school))) continue
+      const title = copy(card.name, 64)
+      if (!title) continue
+      const rules = copy(card.text, 300, true)
+      const flavor = copy(card.flavor, 210)
+      const page: Glimpse = {
+        id: 'card-' + i,
+        label: legend ? 'Legendary creature' : 'Card illustration',
+        school: card.school,
+        title,
+        text: painting ? flavor || rules : rules || flavor,
+        painting,
       }
-    } else if (plan && designer) {
+      if (!painting) {
+        legends.add(card.school)
+        add(page)
+        continue
+      }
+      const batch = bySheet.get(painting.id) ?? []
+      if (legend) batch.unshift(page)
+      else batch.push(page)
+      bySheet.set(painting.id, batch)
+    }
+    // Sheets are commissioned in card-number order. Lead with each new
+    // delivery, keeping earlier illustrations accessible without a refetch.
+    for (const batch of bySheet.values()) pages.unshift(...batch)
+  } else if (plan && designer) {
+    for (const [i, school] of SCHOOLS.entries()) {
       for (const row of designer.rows.slice(i * 24, i * 24 + 24)) {
         if (typeof row !== 'string' || row.length > 860) continue
         const fields = row.split('|').map((s) => s.trim())
@@ -163,18 +177,23 @@ export function projectMaking(work: Work): Making {
   let rule = proof?.ruleText
   if (!proof && designer && plan?.tokens?.length === 3) {
     const law = composeLaw('', designer.seed, plan)
-    rule = tokenText(law.text, plan.tokens as Cast).replace(
-      'your small creature token',
-      one(plan.tokens[1]),
-    )
+    rule = castRule(law.text, plan.tokens as Cast, plan.ruleOptions ? plan.scout : undefined)
   }
   add({
     id: 'rule',
     label: 'World rule',
     title: copy(proof?.ruleName ?? plan?.law, 50),
-    text: copy(rule, 280),
+    text: copy(rule, 280, true),
   })
   if (plan && (!proof || proof.name === plan.name)) {
+    const story = proof?.design?.ruleStory ?? plan.ruleOptions?.find((o) => o.event === plan.event)?.story
+    if (story)
+      add({
+        id: 'rule-story',
+        label: 'Behind the rule',
+        title: copy(plan.law, 50),
+        text: copy(story, 180),
+      })
     for (const [i, pitch] of plan.concepts.slice(0, 5).entries())
       add({
         id: 'pitch-' + i,
@@ -194,8 +213,8 @@ export function projectMaking(work: Work): Making {
         id: 'lane-' + pair,
         label: 'Draft plan',
         school: first,
-        title: first + ' & ' + second,
-        text: copy(plan.lanes[i], 240).replace(/^[ETBDA]{2}\s*[:·–-]?\s*/, ''),
+        title: colorName(first) + ' & ' + colorName(second),
+        text: colorText(copy(plan.lanes[i], 240, true)).replace(/^[ETBDA]{2}\s*[:·–-]?\s*/, ''),
       })
     }
   }

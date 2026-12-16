@@ -21,12 +21,26 @@ export function tokenText(text: string, cast: Cast) {
     return article ? one(name) : many ? plural(name) : name
   })
 }
+// Use the same wording in the live design preview and the finished rule.
+export function castRule(text: string, cast: Cast, scout?: string) {
+  let rule = tokenText(text, cast).replace('your small creature token', () => one(cast[1]))
+  if (scout) {
+    rule = rule.replace(/you bottle 1\.$/, () => 'you bottle 1 (' + one(cast[0]) + ').')
+    if (text.endsWith('create your small creature token.'))
+      rule = rule.slice(0, -1) + ', a 1/1 token with ' + scout + '.'
+  }
+  return rule
+}
+
 export function bankHelp(world?: World | null) {
   return tokenText(
-    'Bottle creates an Hour. Your Hours break together at your next first main phase for one generic Flux each until that phase ends.' +
+    'Bottle 1 creates an Hour. At the start of your next first main phase, all your Hours break. Each gives 1 colorless mana for that phase only.' +
       (world?.cards[0]?.script ? '' : ' Crack spends an Hour early, once per ability each turn.'),
     castOf(world),
   )
+}
+export function discountText(n: number) {
+  return 'your next spell this turn costs ' + n + ' less mana (colored costs stay the same)'
 }
 export const outcomes: Record<Invocation, string> = {
   heal: 'gain 2 life',
@@ -35,38 +49,77 @@ export const outcomes: Record<Invocation, string> = {
   mill: 'put the top two cards of your deck into your discard pile',
   summon: 'create a Moth',
   study: 'draw a card, then put a card from your hand on the bottom of your deck',
-  discount: 'your next spell this turn costs 1 less generic Flux',
+  discount: discountText(1),
   grow: 'put a +1/+1 counter on this creature',
   ready: 'ready this creature. It gets +1/+1 until end of turn',
 }
 export function outcome(id: Invocation, cast: Cast) {
   return tokenText(outcomes[id], cast)
 }
+// The rule triggers once. A creature in play offers a choice of reward,
+// independently of which card caused the trigger.
+export function alternateReward(card: Card, world: World) {
+  if (!card.invocation) return ''
+  switch (card.invocation) {
+    case 'discount':
+      return 'pay 1 less mana for your next spell this turn (colored costs stay the same)'
+    case 'drain':
+      return 'make your opponent lose 1 life'
+    case 'ready':
+      return 'ready this creature and give it +1/+1 until end of turn'
+    default:
+      return outcome(card.invocation, castOf(world))
+  }
+}
+function defaultReward(world: World) {
+  switch (world.bellLaw?.reward) {
+    case 'discount':
+      return 'the discount'
+    case 'hour':
+      return 'bottling'
+    case 'heal':
+      return 'gaining life'
+    case 'summon':
+      return 'creating ' + one(castOf(world)[1])
+    case 'drain':
+      return 'making your opponent lose life'
+    case 'study':
+      return 'drawing and putting a card back'
+    case 'mill':
+      return 'milling two cards'
+    default:
+      return 'the usual reward'
+  }
+}
 export function invocationText(card: Card, world: World) {
   if (!card.invocation) return ''
-  return world.ruleName + ' — Instead, ' + outcome(card.invocation, castOf(world)) + '.'
+  return (
+    world.ruleName +
+    ' — You may ' +
+    alternateReward(card, world) +
+    ' instead of ' +
+    defaultReward(world) +
+    '.'
+  )
 }
-export function lawExample(world: World) {
-  const c =
+export function lawExampleCard(world: World) {
+  return (
     world.design?.preview?.map((id) => world.cards.find((c) => c.id === id)).find((c) => c?.invocation) ??
     world.cards.find((c) => c.invocation)
+  )
+}
+export function lawExample(world: World) {
+  const c = lawExampleCard(world)
   if (!c?.invocation) return ''
-  const alternative =
-    c.invocation === 'discount'
-      ? 'reduce the generic cost of your next spell this turn by 1'
-      : c.invocation === 'drain'
-        ? 'make your opponent lose 1 life'
-        : outcome(c.invocation, castOf(world)).replace(/this creature/g, c.name)
-  const example = 'With ' + c.name + ' in play, you can instead ' + alternative + '.'
+  const example =
+    'If you control ' +
+    c.name +
+    ', you may ' +
+    alternateReward(c, world).replace('this creature', 'it') +
+    ' instead of ' +
+    defaultReward(world) +
+    '.'
   const usesBank =
     world.bellLaw?.event === 'bottle' || world.bellLaw?.reward === 'hour' || c.invocation === 'hour'
-  return (
-    example +
-    (usesBank
-      ? ' Bottle 1 creates ' +
-        one(castOf(world)[0]) +
-        ' for 1 generic Flux next turn' +
-        (world.cards[0]?.script ? '.' : ' or a Crack ability now.')
-      : '')
-  )
+  return example + (usesBank ? ' ' + bankHelp(world) : '')
 }

@@ -1,4 +1,4 @@
-import {assertOriginal} from './originality'
+import { assertOriginal } from './originality'
 import { composition } from './gamemasterScenes'
 import type { World } from './world'
 
@@ -18,40 +18,43 @@ export function sheetCards(world: World, sheet: number) {
   return sheet === 5 ? cards : cards.slice(sheet * 24, sheet * 24 + 24)
 }
 
-const details = [
-  'aerial cutaway',
-  'at the edge of a waterfall',
-  'seen at night',
-  'after the rain',
-  'at sunset',
-  'inside a glass dome',
-  'hatching from a pearl',
-  'a giant silhouette',
-  'winter landscape',
-  'far below the waves',
-  'after an eclipse',
-  'framed by clouds',
-  'at dawn',
-  'lit from within',
-  'unfolding luminous wings',
-  'first day of spring',
-]
-
-export function sheetPrompt(world: World, sheet: number, retakes: number[] = []) {
+export function sheetPrompt(
+  world: World,
+  sheet: number,
+  retakes: number[] = [],
+  directions: Record<number, string> = {},
+) {
   const cards = sheetCards(world, sheet)
-  if (sheet === 5)
+  const originals = cards.length
+  if (sheet === 5) {
     for (const n of retakes.slice(0, 16)) {
       const card = world.cards.find((c) => c.bell === n)
       if (card && !cards.includes(card)) cards.push(card)
     }
-  const cells = Array.from({ length: 24 }, (_, i) => {
-    const c = cards[i % cards.length]
-    const detail = i >= cards.length ? ', ' + details[i - cards.length] : ''
-    if (detail) return 'Alternate study of ' + c.name + detail
-    return composition(c.bell!, world.seed) + ': ' + c.name + ' — ' + c.subject
+    // Fill unused panels with other scenes from this edition. Fixed props or
+    // returning to the same subject can leak into the eight assigned panels.
+    const pool = world.cards.filter((c) => !cards.includes(c))
+    const free = 24 - cards.length
+    for (let i = 0; i < free; i++) cards.push(pool[Math.floor((i * pool.length) / free)])
+  }
+  // Each new take uses a fresh angle even if visual review was unavailable.
+  const shots = new Set<string>()
+  const cells = cards.map((c, i) => {
+    const n = c.bell!
+    let shot = composition(n, world.seed)
+    if (i >= originals) {
+      const original = shot
+      for (let j = 1; j <= 24; j++) {
+        shot = composition(j, world.seed)
+        if (shot !== original && !shots.has(shot)) break
+      }
+    }
+    shots.add(shot)
+    const change = i >= originals && retakes.includes(n) ? directions[n] : undefined
+    return shot + ': ' + c.name + ' — ' + c.subject + (change ? '. Restage this action: ' + change : '')
   })
   // No account data, history, original player messages or private deck info.
-  const prompt= [
+  const prompt = [
     'Create one 3:2 landscape atlas. EXACTLY SIX COLUMNS BY FOUR ROWS, 24 different square paintings. Fill a mathematically even grid edge to edge with zero gutters, no labels, no letters, no frames, no logos and no numbers.',
     'One original fantasy collection. Shared medium and palette: ' + world.design?.style,
     'Vary scale, placement, light and silhouette. Give each panel a different location and action. Reserve every distinctive landmark for ONE painting. Avoid posed characters in front of scenery. Follow each camera direction. No existing characters. The following are visual descriptions only. Never draw the titles.',
@@ -78,9 +81,10 @@ export async function paintSheet(
   key: string,
   receipt?: Receipt,
   retakes: number[] = [],
+  directions?: Record<number, string>,
 ) {
   if (!key.trim()) throw Error('The studio is closed')
-  const prompt = sheetPrompt(world, sheet, retakes)
+  const prompt = sheetPrompt(world, sheet, retakes, directions)
   const res = await fetch(endpoint, {
     method: 'POST',
     // Workers reject redirect:error on the pinned compatibility date. Returning

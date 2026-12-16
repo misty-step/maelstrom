@@ -1,3 +1,4 @@
+import { color, colorName } from './colors'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   BookOpen,
@@ -93,7 +94,7 @@ function undertowLimit(b: BattleView, card: Card) {
     return (
       'Undertow needs ' +
       top.card.cost +
-      ' Tide lands to counter ' +
+      (top.card.cost === 1 ? ' blue land to counter ' : ' blue lands to counter ') +
       top.card.name +
       '. You control ' +
       lands +
@@ -116,10 +117,10 @@ function unavailable(b: BattleView, i: number) {
       return 'Only reactions can be cast while defending.'
     if (cardType(c) === 'Land' && b.you.landPlayed) return 'You already played a land this turn.'
     if (payment(b, i) === null)
-      return 'You need ' + c.cost + ' Flux, including ' + pips(c) + ' ' + c.school + '.'
+      return 'You need ' + c.cost + ' mana, including ' + pips(c) + ' ' + color(c.school) + '.'
   }
   if (b.phase === 'block' && c.kind === 'creature') return 'Only spells can be played while defending.'
-  if (castCost(b, i) > b.you.mana) return 'You need ' + castCost(b, i) + ' Flux.'
+  if (castCost(b, i) > b.you.mana) return 'You need ' + castCost(b, i) + ' mana.'
   if (c.kind === 'creature') return 'Your board already has ' + UNIT_LIMIT + ' creatures.'
   return undertowLimit(b, c) ?? 'No eligible targets in play.'
 }
@@ -240,7 +241,7 @@ export function playback(previous: BattleView, current: BattleView): Frame[] {
         side.lands.push(e.card!)
         side.landPlayed = true
         side.maxMana = side.lands.length
-        line = actor + (own ? ' play ' : ' plays ') + e.card!.school + ' land'
+        line = actor + (own ? ' play a ' : ' plays a ') + color(e.card!.school) + ' land'
         break
       case 'queue':
         board.stack?.push({
@@ -325,7 +326,7 @@ export function playback(previous: BattleView, current: BattleView): Frame[] {
         side.mana = e.after!
         if (amount < 0 && e.indices) side.spent.push(...e.indices)
 
-        line = 'Flux ' + change
+        line = 'Mana ' + change
         duration = 310
         break
       case 'draw':
@@ -584,7 +585,7 @@ export function planPlayback(previous: BattleView | null, live: BattleView, pace
           ? (land ? land.line + ' · ' : actor + ' ') +
             (last.event.side === live.you.id ? 'spend ' : 'spends ') +
             spent +
-            ' Flux'
+            ' mana'
           : last.line,
       })
     } else if (frame.event.type === 'win') {
@@ -692,14 +693,16 @@ function Crest({
     .flatMap((e) => e.indices ?? [])
   const drew = effects.some((e) => e.side === side.id && e.type === 'draw')
   const ready = lands.length - spent.length
-  const names = lands.map((land, i) => land.school + (spent.includes(i) ? ' exhausted' : ' ready'))
+  const names = lands.map(
+    (land, i) => colorName(land.school) + (spent.includes(i) ? ' exhausted' : ' ready'),
+  )
   const label =
     side.name +
     ', ' +
     life +
     ' life, ' +
     mana +
-    ' Flux, ' +
+    ' mana, ' +
     deckSize +
     ' in deck, ' +
     handSize +
@@ -741,7 +744,7 @@ function Crest({
         <span className="wm-pool">
           <span className="wm-stock">
             <b key={mana} className={changes.length ? 'flash' : ''}>
-              Flux {mana}
+              Mana {mana}
               <small>/{maxMana}</small>
             </b>
             {modern && (
@@ -1342,7 +1345,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
             : attacking && swing.length
               ? swing.length + ' attacking · ' + power + ' power'
               : modern && !you.landPlayed && hand.some((c) => cardType(c) === 'Land')
-                ? 'Play a land for Flux'
+                ? 'Play a land for mana'
                 : ready.length
                   ? 'Select attackers'
                   : playable
@@ -1556,9 +1559,9 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
                   ' · ' +
                   (modern
                     ? cardType(card) === 'Land'
-                      ? card.school + ' land'
+                      ? colorName(card.school) + ' land'
                       : cardType(card) + ' · ' + costLabel(card)
-                    : castCost(b, i) + ' Flux') +
+                    : castCost(b, i) + ' mana') +
                   (live ? ' · playable' : '') +
                   (hint ? ' · ' + hint : '')
                 }
@@ -1611,7 +1614,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
       {creature && <Detail unit={creature} card={creature.card} close={() => look(null)} />}
       {focused && detail !== null && (
         <Detail card={focused} close={end}>
-          {!modern && focused.cost !== castCost(b, detail) && <p>Concord reduces the cost by 1 Flux.</p>}
+          {!modern && focused.cost !== castCost(b, detail) && <p>Concord reduces the cost by 1 mana.</p>}
           {previews[detail] && <p className="gold">{previews[detail].hint}</p>}
           {canCast(b, detail) ? (
             <>
@@ -1636,7 +1639,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
             return (
               <>
                 <p>
-                  {s.life} life · {s.deckSize} in deck · {s.handSize} in hand · {s.mana} Flux
+                  {s.life} life · {s.deckSize} in deck · {s.handSize} in hand · {s.mana} mana
                 </p>
                 {!!s.fatigue && <p>Next draw costs {s.fatigue + 1} life.</p>}
                 <h3>Creatures</h3>

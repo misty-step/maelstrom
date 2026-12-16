@@ -191,7 +191,7 @@ test('A bot opening is staged from the deal, with payment, a revealed creature a
   assert.deepEqual(frames.at(-1)!.board.foe, current.foe)
   assert.doesNotMatch(JSON.stringify(frames), /Hidden/)
   const history = battleHistory(current).join(' ')
-  assert.match(history, /Flux 1 → 0 · Tide/)
+  assert.match(history, /Mana 1 → 0 · Blue/)
   assert.match(history, /Draw · Hand 8 → 9/)
   assert.doesNotMatch(history, /Hidden/)
   assert.deepEqual(current, before)
@@ -200,11 +200,11 @@ test('A bot opening is staged from the deal, with payment, a revealed creature a
   const html = render(duel, ash.id)
   for (const label of [
     'Life',
-    'Flux',
+    'Mana',
     'Hand',
     'Deck',
     'Discard pile',
-    'Tide exhausted',
+    'Blue exhausted',
     'Play land',
     'Guide',
     'Bracket',
@@ -212,7 +212,7 @@ test('A bot opening is staged from the deal, with payment, a revealed creature a
   ])
     assert.ok(html.includes(label), label)
   assert.doesNotMatch(html, /Hidden/)
-  assert.match(html, /Inspect Sunken Spire · Tide land.*Inspect Ivory Moth · Creature/)
+  assert.match(html, /Inspect Sunken Spire · Blue land.*Inspect Ivory Moth · Creature/)
 })
 
 test('Fresh bot entry animates while reconnect and a missing event history jump directly to play', () => {
@@ -225,7 +225,7 @@ test('Fresh bot entry animates while reconnect and a missing event history jump 
       createElement(Battle, { v, fresh, busy: false, act() {}, inspect() {}, showBracket() {} }),
     )
   assert.match(html(true), /Skip/)
-  assert.match(html(true), /plays Tide land/)
+  assert.match(html(true), /plays a blue land/)
   assert.doesNotMatch(html(false), /Skip/)
   v.battle.events = []
   assert.doesNotMatch(html(true), /Skip/)
@@ -327,7 +327,7 @@ test('Quick play keeps grouped casts, shields and simultaneous damage on a singl
   const quick = planPlayback(null, b, 'quick')
   assert.equal(quick.filter((f) => f.duration).length, 1)
   assert.equal(quick[0].title, 'Ivory Moth')
-  assert.match(quick[0].line, /plays Tide land .* spends 1 Flux/)
+  assert.match(quick[0].line, /plays a blue land .* spends 1 mana/)
   assert.deepEqual(quick.at(-1)!.board, b)
   assert.deepEqual(
     quick.flatMap((f) => f.effects),
@@ -424,7 +424,7 @@ test('Combat reopens the same turn for casting without offering an attack to a v
   const main = structuredClone(duelView(duel, ember.id))
   const html = render(duel, ember.id)
   assert.match(html, /Second main phase/)
-  assert.match(html, /Play a land for Flux/)
+  assert.match(html, /Play a land for mana/)
   assert.match(html, /End turn/)
   assert.doesNotMatch(html, /Attack with|Select attackers|Select all attackers|without attacking/)
   const quick = planPlayback(first, main, 'quick')
@@ -504,7 +504,7 @@ test('Pending spells show the current caster and target, with Pass only for the 
   assert.match(defender, /Only reactions can be cast in response/)
   assert.match(defender, /View all 3 cards in your hand, 1 playable/)
   assert.match(defender, />Pass<\/button>/)
-  assert.doesNotMatch(defender, /End turn|Attack with|Play a land for Flux/)
+  assert.doesNotMatch(defender, /End turn|Attack with|Play a land for mana/)
   const waiting = render(d, ember.id)
   assert.match(waiting, /Waiting for Ash/)
   assert.doesNotMatch(waiting, />Pass<\/button>|Select all attackers|End turn/)
@@ -589,7 +589,7 @@ test('Undertow points to the spell under it. A canceled artifact never appears i
   fight(d, ember.id, { type: 'cast', index: 0 })
   const [caster, responder] = d.sides
   responder.lands[2] = responder.lands[1] = landCard('Bloom', 55)
-  assert.match(render(d, ash.id), /Undertow needs 2 Tide lands to counter Sunken Dial. You control 1./)
+  assert.match(render(d, ash.id), /Undertow needs 2 blue lands to counter Sunken Dial. You control 1./)
   responder.lands[1] = landCard('Tide', 55)
   assert.match(render(d, ash.id), /Undertow can counter Sunken Dial/)
   assert.match(render(d, ash.id), /wm-land-hint">Counter</)

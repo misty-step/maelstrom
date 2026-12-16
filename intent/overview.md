@@ -76,6 +76,10 @@ Account for each inference and art call including failures. Keep provider-report
 
 Let the players' ideas drive an autonomous designer. Give Gemini 4 Neon room to compare worlds, build a playable file, inspect simulations, change cards, art direct and publish. Carry forward a memory of recent designs without disclosing other players' suggestions. The engine enforces legal actions and produces rules text from the same executable primitives. A new ability must change what happens in a game. Preserve saved games and keep generation costs bounded. Make the provenance of work, revisions, test results and any fallback explicit. Measure both the resulting play environment and the maker, including failures and repeats across editions. Optimize for draft nights people want to play again.
 
+One Game Master owns the entire commission. Each tool call continues from one saved design, including the players’ brief, previous chapters, test evidence, revisions and art direction. The model can direct work but only the game can validate it and release it.
+
+New commissions compare different playable rules rooted in the table’s ideas. The chosen action and consequence must travel together from the pitch into the published set. The Game Master decides which specific creatures offer alternate rewards and how those choices fit their draft plans. Before publication, check that ordinary cards support those decisions in play. Repairs must go back through the same tests. Preserve drafts already in progress.
+
 ## Host-funded drafts
 
 Everyone can host, join and replay the curated editions or replay an existing saved set for free. Guests can contribute to a custom table. Every new generation requires a signed-in host redeeming one $15 Stripe purchase. Preserve work already funded before cutover. No user-supplied keys, subscriptions or automatic purchases. Keep costs and provider secrets private. Fail closed on unverified allowances. Keep old tables playable.
@@ -97,3 +101,8 @@ Teach the game at a permanent, linkable address. Lead with the current draft and
 Give solo and multiplayer hosts one clear creation path. Sign in, supply a required idea or choose a suggestion, review it and pay $15 for one set through Stripe. Allow a returning customer to reuse a saved card with explicit approval. Preserve ideas across accidental dismissal, reloads and checkout. Players can return to any completed set and draft it again with friends for free. Give the whole table a live, resumable look at the ideas, decisions and cards the Game Master has actually finished. Show only player-safe details.
 
 Show paid revenue, outstanding purchases, generation costs and the difference in the private ledger. Keep incomplete costs explicit. Scale inference capacity with paid demand, bounded by the work each purchased generation can do. Never let a player's privilege, a return URL or a repeated request create another paid set.
+
+
+## Reading and watching a set
+
+I can understand the cost, every keyword and the world rule from a card, including a card that replaces a reward. Use mana and plain colors throughout, keeping old sets and rules playable. Tie new worlds’ rules to their stories. I can see full paintings while exploring a set or while its illustrations arrive. The table follows actual work, with rotating updates and a reduced-motion option.

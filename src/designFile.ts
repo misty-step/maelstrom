@@ -1,10 +1,12 @@
+import { designKey } from './quality'
+import { color } from './colors'
 import { original, screenEdition } from './originality'
 import { applyScript } from './bell/script'
-import { one, tokenText, type Cast } from './bell/words'
+import { castRule, invocationText, outcomes, type Cast } from './bell/words'
 import { castLibrary } from './gamemasterCast'
-import { buildInvocations, composeLaw, events, rewards } from './gamemasterGame'
+import { buildInvocations, composeLaw, events, rewards, legalReward } from './gamemasterGame'
 import { pairs, type Plan } from './director'
-import { SCHOOLS, type Card, type World } from './world'
+import { SCHOOLS, type Card, type Invocation, type World } from './world'
 
 export const slot = (index: number) => Math.floor(index / 24) * 25 + (index % 24) + 1
 const letters = 'ETBDA'
@@ -16,7 +18,23 @@ const check = (v: unknown, n = 100) =>
   !/[\u0000-\u001f]/.test(v)
 const group = (a: unknown, n: number, length: number) =>
   Array.isArray(a) && a.length === n && a.every((s) => check(s, length))
-export function validatePlan(input: unknown): Plan {
+function validRule(event: string, reward: string) {
+  return (
+    check(event) &&
+    check(reward) &&
+    Object.hasOwn(events, event) &&
+    Object.hasOwn(rewards, reward) &&
+    event !== 'sale' &&
+    legalReward(event as keyof typeof events, reward as Invocation)
+  )
+}
+function distinct(values: string[], what: string) {
+  const keys = values.map(designKey)
+  if (keys.some((s) => !s) || new Set(keys).size !== keys.length)
+    throw Error('Invalid world. Give each ' + what + ' a distinct value.')
+}
+const laneText = (s: string) => s.replace(/^[ETBDA]{2}\s*[:·–-]?\s*/, '')
+export function validatePlan(input: unknown, requireOptions = false): Plan {
   const p = input as Plan
   if (
     !p ||
@@ -40,15 +58,27 @@ export function validatePlan(input: unknown): Plan {
     !p.motifs.length ||
     p.motifs.length > 16 ||
     !p.motifs.every((s) => check(s, 50)) ||
-    !check(p.event) ||
-    !check(p.reward) ||
-    !Object.hasOwn(events, p.event) ||
-    !Object.hasOwn(rewards, p.reward) ||
-    p.event === 'sale' ||
-    (p.reward === 'hour' && p.event === 'bottle') ||
-    (p.reward === 'summon' && p.event === 'muster')
+    !validRule(p.event, p.reward)
   )
     throw Error('Invalid world contract')
+  if (requireOptions || p.ruleOptions !== undefined) {
+    distinct([...p.tokens, ...p.regions], 'token and land name')
+    distinct(p.tokenScenes, 'token scene')
+    distinct(p.lanes.map(laneText), 'draft strategy')
+    const options = p.ruleOptions
+    if (
+      !Array.isArray(options) ||
+      options.length !== p.concepts.length ||
+      options.some((o) => !o || !check(o.story, 180) || !validRule(o.event, o.reward))
+    )
+      throw Error(
+        'Invalid ruleOptions. Give each pitch a legal event, reward and story up to 180 characters.',
+      )
+    if (new Set(options.map((o) => o.event)).size !== options.length)
+      throw Error('Invalid pitches. Each world needs a different trigger.')
+    if (!options.some((o) => o.event === p.event && o.reward === p.reward))
+      throw Error('Invalid rule. Select the event and reward of the same pitch.')
+  }
   return p
 }
 export function signposts(i: number) {
@@ -84,9 +114,9 @@ export function compileFile(file: FileState, recent: World[] = []) {
     health: Math.max(0, i - 5),
     text:
       i < 5
-        ? 'Exhaust → Add one ' + SCHOOLS[i] + ' Flux.'
+        ? 'Exhaust → Add one ' + color(SCHOOLS[i]) + ' mana.'
         : i === 5
-          ? 'At the start of your first main phase, break these together. Each pays one generic Flux in that phase.'
+          ? 'At the start of your first main phase, break all of these tokens. Each gives 1 colorless mana for that phase only.'
           : i === 6
             ? p.scout + '.'
             : 'A 2/2 creature token.',
@@ -110,11 +140,12 @@ export function compileFile(file: FileState, recent: World[] = []) {
     extras,
     design: {
       commission: 2,
+      ruleStory: p.ruleOptions?.find((o) => o.event === p.event)?.story,
       source: 'model',
       motifs: p.motifs,
       factions: p.factions,
       style: p.style,
-      lanes: p.lanes.map((s, i) => pairs[i] + ' · ' + s.replace(/^[ETBDA]{2}\s*[:·–-]?\s*/, '')),
+      lanes: p.lanes.map((s, i) => pairs[i] + ' · ' + laneText(s)),
     },
   }
   for (const [i, c] of extras.entries()) {
@@ -131,15 +162,12 @@ export function compileFile(file: FileState, recent: World[] = []) {
         ' skies'
     }
   }
-  world.ruleText = tokenText(world.ruleText, p.tokens as Cast).replace(
-    'your small creature token',
-    one(p.tokens[1]),
-  )
+  world.ruleText = castRule(world.ruleText, p.tokens as Cast, p.ruleOptions ? p.scout : undefined)
   extras.slice(-3).forEach((c, i) => {
     c.subject = p.tokenScenes[i]
     c.flavor = undefined
   })
-  const used = new Set(extras.map((c) => c.name.toLowerCase()))
+  const used = new Set(extras.map((c) => designKey(c.name)))
   const issues: Issue[] = []
   for (let j = 0; j < 120; j++) {
     const i = Math.floor(j / 24),
@@ -147,6 +175,8 @@ export function compileFile(file: FileState, recent: World[] = []) {
       bell = slot(j)
     try {
       const row = rows[j]
+      if (typeof row === 'string' && !original(row))
+        throw Error('Rewrite this row with original names and no artist or attribution phrasing')
       if (!check(row, 860)) throw Error('Missing or oversized row')
       const fields = row.split('|').map((s) => s.trim())
       const [name, mana, kind, stats, script, subject, flavor, pair] = fields
@@ -159,7 +189,7 @@ export function compileFile(file: FileState, recent: World[] = []) {
         !check(flavor, 280)
       )
         throw Error('Require eight fields and concise original prose')
-      if (used.has(name.toLowerCase())) throw Error('Duplicate card name')
+      if (used.has(designKey(name))) throw Error('Duplicate card name')
       const cost = Number(mana)
       if (!Number.isInteger(cost) || cost < (k >= 22 ? 2 : 1) || cost > 8) throw Error('Invalid cost')
       const permanent = !['Sorcery', 'Instant', 'Enchantment', 'Artifact'].includes(subtype)
@@ -204,8 +234,18 @@ export function compileFile(file: FileState, recent: World[] = []) {
                 ? 22
                 : 21,
       }
-      applyScript(card, script, world)
-      used.add(name.toLowerCase())
+      const offer = p.ruleOptions ? /(?:^|;)\s*offer\s*:\s*(\w+)\s*$/i.exec(script) : null
+      applyScript(card, offer ? script.slice(0, offer.index) : script, world)
+      if (offer) {
+        const key = offer[1].toLowerCase() as Invocation
+        if (!permanent || subtype.startsWith('Legendary'))
+          throw Error('Only nonlegendary creatures can offer a replacement')
+        if (!Object.hasOwn(outcomes, key) || key === p.reward || !legalReward(law.law.event, key))
+          throw Error('Choose a legal offer different from the normal reward')
+        card.invocation = key
+        card.text = invocationText(card, world) + ' ' + card.text
+      }
+      used.add(designKey(name))
       world.cards.push(card)
     } catch (e) {
       issues.push({ slot: bell, problem: e instanceof Error ? e.message : 'Invalid card' })
@@ -214,6 +254,22 @@ export function compileFile(file: FileState, recent: World[] = []) {
   if (issues.length) return { issues }
   for (const [i, s] of SCHOOLS.entries()) {
     const creatures = world.cards.filter((c) => c.school === s && c.kind === 'creature')
+    if (p.ruleOptions) {
+      const chosen = creatures.filter((c) => c.invocation)
+      if (
+        chosen.length !== 3 ||
+        !chosen.some((c) => c.rarity === 'common') ||
+        new Set(chosen.map((c) => c.invocation)).size !== 3
+      ) {
+        issues.push({
+          slot: i * 25 + 1,
+          problem:
+            color(s) +
+            ' needs three different offers including one common. Current slots ' +
+            (chosen.map((c) => c.bell + ' ' + c.invocation).join(', ') || 'none'),
+        })
+      }
+    }
     if (
       creatures.length < 9 ||
       creatures.filter((c) => !c.subtype?.startsWith('Legendary')).length < 3 ||
@@ -223,7 +279,13 @@ export function compileFile(file: FileState, recent: World[] = []) {
   }
   if (issues.length) return { issues }
   world.design!.preview = [21, 46, 70].map((i) => world.cards[i].id)
-  buildInvocations(world, undefined)
+  if (p.ruleOptions) {
+    // Teach the choice on a cheap printed common, with room for its own text.
+    const lead = world.cards
+      .filter((c) => c.invocation && c.rarity === 'common')
+      .sort((a, b) => a.cost - b.cost || a.text.length - b.text.length)[0]
+    world.design!.preview = [lead.id, ...world.design!.preview!.filter((id) => id !== lead.id).slice(-2)]
+  } else buildInvocations(world, undefined)
   const all = [...world.cards, ...extras]
   const saved = all.map((c) => ({ subtype: c.subtype, subject: c.subject }))
   castLibrary(world, p.motifs, recent)

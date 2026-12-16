@@ -55,7 +55,7 @@ function advance(g: Game) {
       if (hours.length) {
         p.mana += hours.length
         g.record({ kind: 'bank', seat: p.id, amount: hours.length })
-        g.log(p.name + ' banks ' + hours.length + ' generic Flux for the first main phase.')
+        g.log(p.name + ' gains ' + hours.length + ' colorless mana for the first main phase.')
         g.remove(hours, 'sacrifice')
       }
       break
@@ -348,14 +348,19 @@ function pendingMoves(g: Game) {
   const d = g.d
   const groups = d.pending.filter((group) => group.controller === d.priority)
   return groups.flatMap((group) =>
-    group.opts.map((opt): Move => ({
-      kind: 'choice',
-      label: opt.mode === 'world-law' ? opt.label : g.card(group.source).name + ' · ' + opt.label,
-      source: group.source.id,
-      targets: opt.targets,
-      score: opt.score ?? 1,
-      go: () => g.queue(group, opt),
-    })),
+    group.opts.map((opt): Move => {
+      // The event source and the creature offering the alternative can differ.
+      const issuer = opt.mode === 'world-law' && opt.data?.[1] ? g.unit(opt.data[1]) : undefined
+      return {
+        ...(issuer ? { card: g.card(issuer) } : {}),
+        kind: 'choice',
+        label: opt.mode === 'world-law' ? opt.label : g.card(group.source).name + ' · ' + opt.label,
+        source: group.source.id,
+        targets: opt.targets,
+        score: opt.score ?? 1,
+        go: () => g.queue(group, opt),
+      }
+    }),
   )
 }
 
@@ -535,7 +540,7 @@ export function prompt(g: Game, viewer: string) {
   if (d.priority !== viewer) return g.side(d.priority).name + ' to act'
   if (d.phase === 'Opening')
     return g.side(viewer).kept ? 'Choose cards to put on the bottom' : 'Keep seven or redraw?'
-  if (d.payment) return 'Choose Flux sources'
+  if (d.payment) return 'Choose mana sources'
   if (d.choice)
     return d.choice.item.mode === 'world-law'
       ? g.world.ruleName + ' · Bottom one card'

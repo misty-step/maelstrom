@@ -1,3 +1,4 @@
+import { color } from '../colors'
 import { checkLaw, resolveLaw } from './law'
 import type { Card, School, World } from '../world'
 import type { Beat, BellDuel, Event, Group, Item, Option, Ref, Side, Unit } from './model'
@@ -427,15 +428,15 @@ export class Game {
     const ways: Payment[] = []
     const take = (taps: string[], index: number, left: number) => {
       if (!left) {
-        const paid = new Map<string, number>()
+        const paid = new Map<School | 'Prism', number>()
         for (const id of taps) {
           const u = this.unit(id)!
           const key = this.prism(u) ? 'Prism' : this.card(u).school
           paid.set(key, (paid.get(key) ?? 0) + 1)
         }
         const label = [
-          ...(hours ? [hours + ' ' + this.card(126).name] : []),
-          ...[...paid].map(([s, n]) => n + ' ' + s),
+          ...(hours ? [hours + ' colorless'] : []),
+          ...[...paid].map(([s, n]) => n + ' ' + (s === 'Prism' ? 'mana of any color' : color(s))),
         ].join(' + ')
         const score =
           8 -

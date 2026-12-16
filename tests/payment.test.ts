@@ -45,11 +45,11 @@ function render(schools: School[], card = wave, spent: number[] = [], responses 
   )
 }
 
-test('Quick payment previews colored sources and offers a choice when a different school can be held back', () => {
+test('Quick payment previews colored sources and offers a choice when a different color can be held back', () => {
   const html = render(['Tide', 'Dusk', 'Bloom'])
   assert.match(html, /Choose lands/)
-  assert.match(html, /Choose target · 2 Flux/)
-  assert.match(html, /Uses Tide, Dusk/)
+  assert.match(html, /Choose target · 2 mana/)
+  assert.match(html, /Uses blue, black/)
   assert.match(html, /aria-expanded="false"/)
   assert.match(render(['Tide', 'Tide', 'Dawn']), /Choose lands/)
   assert.match(
@@ -64,19 +64,19 @@ test('Identical, compulsory, fully committed and spent lands do not add a spurio
   assert.doesNotMatch(render(['Tide', 'Dusk', 'Dawn'], { ...wave, cost: 3 }), /Choose lands/)
   const paid = render(['Tide', 'Dusk', 'Dawn'], wave, [1])
   assert.doesNotMatch(paid, /Choose lands/)
-  assert.match(paid, /Uses Tide, Dawn/)
+  assert.match(paid, /Uses blue, white/)
 })
 
 test('Land plays and games with the previous rules keep their original single action', () => {
   const land = render(['Tide', 'Dusk', 'Dawn'], landCard('Dawn', 9))
-  assert.match(land, /Play land · Dawn/)
+  assert.match(land, /Play land · White/)
   assert.doesNotMatch(land, /Choose lands|Uses /)
   const old = render(['Tide', 'Dusk', 'Dawn'], wave, [], false)
   assert.doesNotMatch(old, /Choose lands/)
-  assert.match(old, /Uses Tide, Dusk/)
+  assert.match(old, /Uses blue, black/)
   const first = render(['Tide', 'Dusk', 'Dawn'], wave, [], false, 1)
   assert.doesNotMatch(first, /Choose lands|Uses /)
-  assert.match(first, /Choose target · 2 Flux/)
+  assert.match(first, /Choose target · 2 mana/)
 })
 
 function frostReply(withCreature: boolean, cost = 2) {
@@ -115,13 +115,13 @@ function frostReply(withCreature: boolean, cost = 2) {
 
 test('Undertow names the pending spell and only offers creature selection when a second target exists', () => {
   const only = frostReply(false)
-  assert.match(only, /Counter Boiling Wave · 2 Flux/)
+  assert.match(only, /Counter Boiling Wave · 2 mana/)
   assert.match(only, /Choose lands/)
   assert.doesNotMatch(only, /Freeze creature|Choose target/)
   const both = frostReply(true)
-  assert.match(both, /Counter Boiling Wave · 2 Flux/)
-  assert.match(both, /Freeze creature · 2 Flux/)
+  assert.match(both, /Counter Boiling Wave · 2 mana/)
+  assert.match(both, /Freeze creature · 2 mana/)
   const creatureOnly = frostReply(true, 3)
   assert.doesNotMatch(creatureOnly, /Counter/)
-  assert.match(creatureOnly, /Choose target · 2 Flux/)
+  assert.match(creatureOnly, /Choose target · 2 mana/)
 })

@@ -1,11 +1,11 @@
 import type { Card, World } from '../world'
 import type { Event, Item, Option, Ref, Side, Unit } from './model'
 import type { Game } from './runtime'
-import { castOf, one, type Cast } from './words'
+import { castOf, discountText, one, type Cast } from './words'
 
 export const SCRIPT_GUIDE = `Case-insensitive. A creature may have up to two keywords and two abilities separated by ; eg Flying;hit:draw or Haste;attack:burn2;die:summon. A keyword alone is fine. Artifact and Enchantment use one or two abilities eg second:grow;exhaust2:draw. Reaction and Ritual use just a body, eg burn3+heal2 or bounce/draw.
 Keywords Flying Haste Reach Trample Venom Lifesteal Vigilance Shield Ambush Menace.
-Ability = timing:body. Timings enter upkeep end second (your second spell) ally (another creature enters, once/turn) loss (another dies, once/turn) bottle (when you bottle, once/turn) exhaust1 through exhaust4 (activated, exhaust and pay that much generic). Creatures also have attack block hit (combat damage to player) die.
+Ability = timing:body. Timings enter upkeep end second (your second spell) ally (another creature enters, once/turn) loss (another dies, once/turn) bottle (when you bottle, once/turn) exhaust1 through exhaust4 (activated, exhaust and pay that much mana of any color or colorless). Creatures also have attack block hit (combat damage to player) die.
 Body = up to two effects joined by +. Use / to choose between two bodies. One target per body. Amounts 1 through 4, default 1. Untargeted draw heal drain mill (opponent) dredge (self mill) bottle summon (small token) beast (large token) rally (team +N/+0 this turn) discount (next spell this turn). Targeted burn (opponent or their creature), wound (enemy creature), grow (+1/+1 counters to friendly creature), boost (+N/+N friendly this turn). Targeted without amount freeze bounce kill (enemy creature), rescue (friendly creature), recover (return creature card in own discard pile to hand), cancel (counter opposing spell, Reaction only).`
 
 const keywords = [
@@ -84,7 +84,7 @@ const actions = {
     },
   },
   discount: {
-    text: (n) => 'your next spell this turn costs ' + n + ' less generic Flux',
+    text: discountText,
     run(g, p, n) {
       p.nextReduction += n
     },
@@ -191,7 +191,11 @@ export function applyScript(card: Card, specString: string, world: World) {
   const script: Script = { keywords: [], rules: [] }
   const cast = castOf(world)
   const text: string[] = []
-  const parts = specString.replace(/\s/g, '').toLowerCase().replace(/exhaust([1-4]):/g, 'tap$1:').split(';')
+  const parts = specString
+    .replace(/\s/g, '')
+    .toLowerCase()
+    .replace(/exhaust([1-4]):/g, 'tap$1:')
+    .split(';')
   if (instant && parts.length !== 1) throw Error('Spell needs exactly one body')
   for (const part of parts) {
     const keyword = keywords.find((k) => k.toLowerCase() === part)
@@ -225,7 +229,7 @@ export function applyScript(card: Card, specString: string, world: World) {
       (instant
         ? cap(ability)
         : tap
-          ? 'Pay ' + when[3] + ' and exhaust this: ' + cap(ability)
+          ? 'Pay ' + when[3] + ' mana and exhaust this → ' + cap(ability)
           : timings[when] + ', ' + ability) + '.',
     )
   }
