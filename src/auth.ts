@@ -49,7 +49,7 @@ function cookieName(req: Request) {
   return url.hostname === 'wildmagic.mistystep.io' ? '__Host-wildmagic' : '__Host-maelstrom'
 }
 
-function sessionCookie(req: Request, value: string, lifetime = 30 * day) {
+export function sessionCookie(req: Request, value: string, lifetime = 30 * day) {
   const secure = new URL(req.url).protocol === 'https:'
   const name = cookieName(req)
   return (
@@ -116,7 +116,7 @@ function validate(body: Body) {
   return { name, password: body.password }
 }
 
-async function verifyPassword(db: D1Database, body: Body, reauth = false) {
+export async function verifyPassword(db: D1Database, body: Body, reauth = false) {
   let unknownAlias = false
   if (!reauth && typeof body.name === 'string' && body.name.includes('@')) {
     const alias = await digest(body.name.trim().toLowerCase())
@@ -207,6 +207,14 @@ async function recover(db: D1Database, req: Request, body: Body, old: string | n
       .prepare(
         `UPDATE studio_hosts SET connection=NULL WHERE user_id IN
       (SELECT id FROM accounts WHERE name=? AND password=?)`,
+      )
+      .bind(name, stored),
+    db
+      .prepare('DELETE FROM passkeys WHERE user_id=(SELECT id FROM accounts WHERE name=? AND password=?)')
+      .bind(name, stored),
+    db
+      .prepare(
+        'DELETE FROM passkey_challenges WHERE owner=(SELECT id FROM accounts WHERE name=? AND password=?)',
       )
       .bind(name, stored),
   ])

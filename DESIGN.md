@@ -52,3 +52,7 @@ Lead with the free curated editions. Let a signed-in host buy a $15 custom set o
 ## Maelstrom identity
 
 Use a single gold Maelstrom wordmark. Lead with full-bleed painting, an inset vertical price rail, a crest for combat stats at the upper edge and centered titling over the ink wash. Use five distinct geometric glyphs for Ember, Tide, Bloom, Dusk and Dawn. Use Flux, Exhaust, Ready, Reaction, Ritual, Discard, Void and Deck in play, teaching and generated prose. Separate the host’s one-time price, any available purchase and the free draft choice. Show the outcome of returning from checkout.
+
+## Finding your way
+
+Label sign-in and account creation explicitly. Support password managers and device sign-in, with a clear recovery path and an easy return to free play. Make How to play a native, illustrated field guide with searchable chapters, stable links, examples, readable line lengths and navigation that works with a keyboard or a phone. Keep active play visible in its own tab when consulting the book.

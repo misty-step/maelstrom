@@ -73,7 +73,7 @@ interface Props {
   fresh?: boolean
 }
 
-type Panel = 'journal' | 'concede' | 'guide' | 'own' | 'other' | 'hand'
+type Panel = 'journal' | 'concede' | 'own' | 'other' | 'hand'
 
 const abilityIcon = {
   Flying: Feather,
@@ -1383,10 +1383,15 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
           <GalleryHorizontalEnd size={18} />
           Hand {playable > 0 && !frame && <b>{playable} ready</b>}
         </button>
-        <button onClick={() => setPanel('guide')} aria-label="Duel guide">
+        <a
+          href={'/how-to-play?table=' + v.code + '#observatory'}
+          target="_blank"
+          rel="noopener"
+          aria-label="Duel guide"
+        >
           <BookOpen size={18} />
           Guide
-        </button>
+        </a>
         <button onClick={() => setPanel('journal')} aria-label="Battle log and concede">
           <ScrollText size={18} />
           Log
@@ -1624,104 +1629,6 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
           )}
         </Detail>
       )}
-      {panel === 'guide' && (
-        <Modal title="Duel guide" close={end}>
-          <Rule world={v.world!} />
-          {b.mechanic && (
-            <p>
-              <b>{b.mechanic.name} this turn</b>
-              <br />
-              You {you.mechanicUsed ? 'triggered it' : 'haven’t triggered it'} · {foe.name}{' '}
-              {foe.mechanicUsed ? 'triggered it' : 'hasn’t triggered it'}. Each creature with this ability
-              adds its own bonus while on the battlefield.
-            </p>
-          )}
-          <p>
-            <b>Replay speed.</b> Quick groups combat and plays your cards immediately. Detailed shows each
-            action. Direct goes straight to the new board.{' '}
-            {reduced
-              ? 'Reduced motion disables replay motion.'
-              : 'Press P to switch, or use the speed menu on the board.'}
-          </p>
-          {modern ? (
-            <p>
-              <b>Opening.</b> Each player starts with 20 life and seven cards. The second player draws two
-              cards on their first turn. After that, draw one each turn.
-            </p>
-          ) : null}
-          {modern ? (
-            <p>
-              <b>Lands.</b> Play one land from your hand each turn. A land gives one Flux of its school
-              and readies at the start of your turn. A slash marks an exhausted land. Colored costs need that
-              school. The cast button shows which lands will pay.
-              {b.stack && ' Use Choose lands to keep a particular color available for a reaction.'}
-            </p>
-          ) : (
-            <p>
-              <b>Flux.</b> Refill and gain one capacity each turn, up to 10. The second player gets 1
-              bonus Flux on their first two turns. Control two creatures of a school to reduce its costs
-              by 1, down to 1.
-            </p>
-          )}
-          <p>
-            <b>Attack.</b> Select ready creatures to bring them forward, then confirm your attack. Each
-            creature shows its power and remaining health.
-          </p>
-          {b.stack && (
-            <>
-              <p>
-                <b>Respond.</b> When your opponent casts a spell, you can cast a reaction in response. Select
-                the pending spell to see the order. The newest spell resolves first. If its target is
-                gone, the spell goes to the discard pile without effect. Flux stays spent.
-              </p>
-              <p>
-                <b>Undertow.</b> A common Tide freeze reaction can instead counter the top opposing spell.
-                You need at least one Tide land per Flux in that spell’s cost. Exhausted Tide lands count.
-                Both spells stay paid.
-              </p>
-              <p>
-                <b>Pass.</b> Casting hands the choice to your opponent. When both players pass, the next
-                spell resolves. You pass automatically if you have no legal reaction.
-              </p>
-              <p>
-                <b>Before damage.</b> Once blocks are locked, both players can cast reactions again. Even
-                if a blocker falls or freezes, the attacker stays blocked. Trample can still hit the
-                defending player.
-              </p>
-            </>
-          )}
-          {b.postcombat && (
-            <p>
-              <b>Second main phase.</b> After combat, spend remaining Flux or play a land if you haven’t
-              played one this turn. You can attack only once per turn. If you have no legal plays, the
-              turn ends automatically after combat.
-            </p>
-          )}
-          <p>
-            <b>Defend.</b> Cast {modern ? 'instants' : 'spells'} with leftover Flux. Select an attacker
-            and a blocker in either order to pair them. Select either again to undo. Matching numbers
-            fight, and unblocked power hits your life. Surviving creatures heal at the end of the turn.
-          </p>
-          <p>
-            <b>Shield.</b> Prevents the next hit, then breaks. Trample can still send excess damage
-            through.
-          </p>
-          <p>
-            <b>New.</b> Summoning sickness prevents attacking. A new creature can still block.
-            <b> Exhausted.</b> Cannot block until it readies. <b>Frozen.</b> Cannot attack or block while
-            frozen.
-          </p>
-          <p>
-            <b>Win.</b> Bring your opponent to zero life. Each draw from an empty deck deals escalating
-            damage.
-          </p>
-          <p>
-            Select a life portrait for the field and discard pile. The green hand number counts playable cards.
-            Hover a creature for its current abilities, or inspect it from its field.
-          </p>
-          <p className="muted">1–9 inspect · H hand · A select all · L log · Esc cancel</p>
-        </Modal>
-      )}
       {(panel === 'own' || panel === 'other') && (
         <Modal title={panel === 'own' ? 'Your field' : foe.name + '’s field'} close={end}>
           {(() => {
@@ -1777,6 +1684,16 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
       )}
       {panel === 'journal' && (
         <Modal title="Battle log" close={end}>
+          <Rule world={v.world!} />
+          {b.mechanic && (
+            <p>
+              <b>{b.mechanic.name} this turn</b>
+              <br />
+              You {you.mechanicUsed ? 'triggered it' : 'haven’t triggered it'} · {foe.name}{' '}
+              {foe.mechanicUsed ? 'triggered it' : 'hasn’t triggered it'}. Each creature with this ability
+              adds its own bonus while on the battlefield.
+            </p>
+          )}
           <div className="wm-journal">
             {battleHistory(v.battle!)
               .slice()

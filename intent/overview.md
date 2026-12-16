@@ -85,3 +85,9 @@ Everyone can host, join and replay the curated editions or replay an existing sa
 The game and its public home use Maelstrom throughout. Existing saved sets, table codes and player accounts survive the rename. A new set starts with the group's ideas. Preserve competitive pod drafting, deck construction, responses, combat, tournament play and replay. Use original rules copy and themes throughout. Enforce the supplied identity exclusions at creative boundaries, including player input, generated prose, card types and art direction. Use visual descriptions of medium, lighting and mood, with no branded references or artist attribution in illustration requests.
 
 Offer a signed-in host a one-time Stripe Checkout purchase for one original set when payment and provider capacity are configured. Retain free play for published sets. A confirmed purchase belongs to one account, survives retries, can fund only one generation at a time and remains usable if the studio cannot deliver a generated set. Never charge from a return URL, transfer the purchase with a room, or let guests commission a paid set.
+
+## Returning to play
+
+Players can sign in with their player name or a linked email, save a guest account in place, and use a device passkey for repeat visits. Keep existing credentials, tables and purchases. Require verification before a new device key can be registered or removed. Account recovery revokes old credentials. Make the path from a fresh browser to an existing account explicit.
+
+Teach the game at a permanent, linkable address. Lead with the current draft and duel, explain older tables separately and let people consult the rules during a match without disturbing their seat.

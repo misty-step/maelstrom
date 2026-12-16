@@ -1,3 +1,4 @@
+import { AccountForm, Passkeys, authenticateKey } from './Identity'
 import { noonfall } from './catalog'
 import { priceLabel } from './price'
 import { useEffect, useState, useRef, useMemo, memo } from 'react'
@@ -14,12 +15,10 @@ import {
   LibraryBig,
   Sparkles,
   Users,
-  Shuffle,
+  Fingerprint,
   Dices,
-  Check,
   HelpCircle,
   LogOut,
-  Plus,
   Play,
   KeyRound,
   Copy,
@@ -54,18 +53,16 @@ import {
   thumbnail,
   coverArt,
   CardContext,
-  keywordName,
-  keywordText,
 } from './ui'
 import { Bracket, Draft, Builder, Result } from './Table'
-import { Workshop, Routes, BellHelp, TokenGuide } from './Studio'
+import { Workshop, Routes, TokenGuide } from './Studio'
 import { BellTable } from './BellTable'
 import './bellSurface.css'
 import { Battle } from './Battle'
 import { listenForAudio, chime, soundOn, toggleAudio } from './audio'
 import type { Action } from './engine'
 import { featuredName, FEATURED_ID, featuredSeed } from './featured'
-import { KEYWORDS, SCHOOLS, type Keyword, type World, type Card } from './world'
+import { SCHOOLS, type World, type Card } from './world'
 import { Commission } from './SetOrder'
 import type { Funding } from './funding'
 import type { User } from './auth'
@@ -92,7 +89,7 @@ type Page =
   | 'commission'
   | 'play'
   | 'join'
-  | 'help'
+  | 'passkeys'
   | 'games'
   | 'worlds'
   | 'world'
@@ -173,198 +170,6 @@ const Lights = memo(function Lights() {
     </div>
   )
 })
-function How({ modern = true, responses = true }: { modern?: boolean; responses?: boolean }) {
-  return (
-    <div className="instructions">
-      <h3>Draft a world</h3>
-      <p>
-        Play solo against a bot or gather up to eight players. Each player can suggest an idea. Your world
-        has a special rule that shapes every duel.
-      </p>
-      <p>
-        Invite friends by link, code or QR. Each player needs their own browser profile. Reopen your table
-        to resume. Before play, an away seat can be freed after 40 seconds. Once drafting starts, only you
-        can hand your seat to a bot from the game menu.
-      </p>
-      {modern ? (
-        <>
-          <p>
-            Draft three packs of 15. Each pack begins with a rare or mythic, then three uncommons and
-            eleven commons. Choose one and pass the pack. Open Picks to plan your deck as you go.
-          </p>
-          <p>
-            Bring 23 picks and 17 lands. Choose two main schools, aim for about 15 creatures and keep some
-            low-cost plays. You can adjust your lands in the deck builder.
-          </p>
-          <h3>Read the cost</h3>
-          <SchoolGuide />
-          <p>
-            Play one land from your hand each turn for free. It supplies one Flux immediately and
-            refreshes at the start of your next turn. Every colored symbol needs a matching land. The
-            number is extra Flux of any school.
-          </p>
-          <p>
-            For example, a 2 and two Ember symbols cost four Flux total. At least two lands must be Ember.{' '}
-            {responses
-              ? 'Use the suggested lands or choose which to exhaust to keep a color ready.'
-              : 'Payment is automatic.'}
-          </p>
-          <h3>Cast and attack</h3>
-          <p>
-            Both players start at 20 life with seven cards, including three lands. The first player skips
-            their first draw. The second player draws twice on their first turn. Later turns begin with
-            one draw. An empty deck deals increasing damage on missed draws.
-          </p>
-          <p>
-            During your main phase, play a land and cast spells in any order. You can also cast reactions
-            while defending, before you confirm blocks. Artifacts and enchantments stay on the
-            battlefield.
-          </p>
-          {responses && (
-            <>
-              <h3>Answer a spell</h3>
-              <p>
-                Flux is spent as you cast. Your opponent can answer with a reaction. The newest spell
-                resolves first. Pass to let it resolve, or cast your own reaction. If you have no legal
-                response, you pass automatically.
-              </p>
-              <p>
-                For example, your opponent aims 2 damage at your 2/2. Respond with +1/+1. Your creature
-                becomes a 3/3 before the damage hits, so it survives. If a target disappears, the spell
-                goes to the discard pile without hitting anything else.
-              </p>
-              <p>
-                <b>Undertow.</b> With three Tide lands, a common Tide freeze spell can instead counter an
-                opposing spell that costs up to three Flux. Count exhausted lands too.
-              </p>
-              <h3>After blocks</h3>
-              <p>
-                Both players can cast reactions after blocks are locked, before damage. Removing a blocker
-                leaves the attacker blocked. Only Trample can carry damage through.
-              </p>
-            </>
-          )}
-          <p>
-            In new games, if you still have a legal play after attacking, you get a second main phase. You
-            keep your remaining Flux. You can still play a land if you haven’t played one this turn. You
-            can’t attack twice.
-          </p>
-          <p>
-            “The first creature you cast” means the first creature you play from your hand that turn. For
-            example, cast a relic, then a 2/2 creature. It becomes a 3/3. If you cast the creature first,
-            the relic waits until your next turn.
-          </p>
-        </>
-      ) : (
-        <>
-          <p>
-            This is a first-edition table. Draft three packs of ten. Pick 20 of your 30 cards for the
-            duel. New tables use 15-card packs and colored lands.
-          </p>
-          <h3>Cast and attack</h3>
-          <p>
-            Bring your rival from 18 life to zero. Flux grows automatically up to ten. The second player
-            receives 1 bonus Flux on each of their first two turns. Two creatures of the same school
-            discount its cards by one, down to one.
-          </p>
-        </>
-      )}
-      <h3>Defend</h3>
-      <p>
-        Attacking exhausts a creature unless it has Vigilance. Pair a ready defender with an attacker to
-        intercept it. Creatures deal their power to each other at the same time. A creature that takes
-        damage equal to or greater than its health dies. Survivors heal at the end of the turn.
-      </p>
-      <p>
-        Shield cancels the entire first hit and breaks. Two creatures with Shield can block and both
-        survive. Frozen creatures can neither attack nor block.
-      </p>
-      <h3>Abilities</h3>
-      {(Object.keys(KEYWORDS) as Keyword[]).map((k) => (
-        <p key={k}>
-          <b>{keywordName(k)}.</b> {keywordText(k)}
-        </p>
-      ))}
-      <h3>Keyboard</h3>
-      <p>
-        During the draft, use the arrows to choose, Enter to lock, I to inspect and P for picks. In a
-        duel, H opens your hand, A selects attackers, L opens the log and P changes replay speed.
-      </p>
-      <p>
-        In groups, the last duelist standing wins the tournament. Each round starts once all the other
-        duels are over.
-      </p>
-    </div>
-  )
-}
-function AccountForm({
-  mode,
-  switchTo,
-  submit,
-  busy,
-  guest,
-}: {
-  mode: 'signup' | 'login'
-  switchTo: (page: Page) => void
-  submit: (name: string, password: string) => void
-  busy: boolean
-  guest: boolean
-}) {
-  const signup = mode === 'signup'
-  return (
-    <form
-      className="auth"
-      onSubmit={(e) => {
-        e.preventDefault()
-        const data = new FormData(e.currentTarget)
-        submit(String(data.get('name')), String(data.get('password')))
-      }}
-    >
-      {guest && (
-        <p className="muted">
-          {signup
-            ? 'Keep your guest drafts and saved worlds on any device.'
-            : 'Signing in replaces this guest session. Create a new account to keep guest progress.'}
-        </p>
-      )}
-      <label>
-        {signup ? 'Player name' : 'Player name or linked email'}
-        <input
-          name="name"
-          autoComplete="username"
-          autoCapitalize="none"
-          minLength={3}
-          maxLength={signup ? 24 : 254}
-          required
-          placeholder={signup ? 'Your name at the table' : 'Player name or linked email'}
-        />
-      </label>
-      <label>
-        Password
-        <input
-          type="password"
-          name="password"
-          autoComplete={signup ? 'new-password' : 'current-password'}
-          minLength={8}
-          maxLength={128}
-          required
-          placeholder="At least 8 characters"
-        />
-      </label>
-      <button disabled={busy} className="btn primary full">
-        {busy ? 'One moment…' : signup ? 'Create account' : 'Sign in'}
-      </button>
-      {!signup && (
-        <button type="button" className="link full" onClick={() => switchTo('recover')}>
-          Use a recovery code
-        </button>
-      )}
-      <button type="button" className="link full" onClick={() => switchTo(signup ? 'login' : 'signup')}>
-        {signup ? 'Already playing? Sign in' : 'New here? Create account'}
-      </button>
-    </form>
-  )
-}
 function Recovery({
   account,
   issue,
@@ -465,7 +270,9 @@ function Inspirations({ world }: { world: World }) {
     </details>
   )
 }
+const isSignIn = () => /^\/sign-in\/?$/.test(location.pathname)
 function App() {
+  const afterSignIn = useRef<'join' | 'custom' | 'worlds' | null>(query('join') ? 'join' : null)
   const [me, setMe] = useState<Account>(empty),
     [game, setGame] = useState<Game | null>(null),
     [page, setPage] = useState<Page>(query('join') ? 'join' : null)
@@ -555,12 +362,17 @@ function App() {
   const [err, setErr] = useState('')
   function open(p: Page) {
     setErr('')
+    if (isSignIn() && p !== 'login' && p !== 'signup' && p !== 'recover') {
+      const here = new URL(location.href)
+      here.pathname = '/'
+      history.replaceState(null, '', here)
+    }
     setPage(p)
   }
   function close() {
     if (!busy) open(null)
   }
-  const [nowhere, notFound] = useState(location.pathname !== '/')
+  const [nowhere, notFound] = useState(location.pathname !== '/' && !isSignIn())
   useEffect(() => {
     if (notice) {
       const t = setTimeout(() => msg(''), 5000)
@@ -579,6 +391,10 @@ function App() {
         const a = await api<Account>('me')
         if (!live) return
         setMe(a)
+        if (isSignIn()) {
+          open(a.user && !a.user.guest ? 'account' : 'login')
+          return
+        }
         if (query('purchase') && a.user && !a.user.guest) {
           let draft = ''
           try {
@@ -875,8 +691,26 @@ function App() {
     void task(async () => setMe(await api<Account>('me')))
   }
   function sign() {
-    open(!account ? 'login' : guest ? 'signup' : 'account')
+    afterSignIn.current =
+      page === 'join' ? 'join' : page === 'play' ? 'custom' : page === 'worlds' ? 'worlds' : null
+    open(account && !guest ? 'account' : guest && (game || page === 'worlds') ? 'signup' : 'login')
   }
+  function signedIn(a: Account, message = 'Signed in as ' + a.user!.name + '.') {
+    setMe(a)
+    if (game && a.user?.id !== v?.me) {
+      setGame(null)
+      history.replaceState(null, '', '/')
+    }
+    const next = afterSignIn.current
+    afterSignIn.current = null
+    if (next === 'custom') start({ ...plan, studio: true })
+    else open(next)
+    msg(message)
+    chime('pick')
+  }
+  const guide = game
+    ? { href: '/how-to-play?table=' + game.code, target: '_blank', rel: 'noopener' }
+    : { href: '/how-to-play' }
   const tools = (
     <>
       <button
@@ -889,12 +723,13 @@ function App() {
       </button>
       <button
         className={'account ' + (v ? 'icon' : 'btn')}
-        title={account?.name || 'Sign in'}
-        aria-label={guest ? 'Save guest account' : account ? 'Account' : 'Sign in'}
+        title={guest ? 'Sign in or save progress' : account?.name || 'Sign in'}
+        aria-label={guest && v ? 'Save guest account' : account && !guest ? 'Account' : 'Sign in'}
         onClick={sign}
+        disabled={busy || !loaded}
       >
         <UserRound />
-        {!v && <span>{guest ? 'Save progress' : account?.name || 'Sign in'}</span>}
+        {!v && <span>{guest ? 'Sign in' : account?.name || 'Sign in'}</span>}
       </button>
     </>
   )
@@ -938,22 +773,28 @@ function App() {
               <button className="icon" onClick={() => open('menu')} aria-label="Game menu">
                 <ArrowLeft />
               </button>
-              <button className="world-name" onClick={() => open(world ? 'gallery' : 'help')}>
-                {world?.name || 'Maelstrom'}
-                <BookOpen size={18} />
-              </button>
-              <div className="row tools">
-                <button className="icon help" aria-label="How to play" onClick={() => open('help')}>
-                  <HelpCircle />
+              {world ? (
+                <button className="world-name" onClick={() => open('gallery')}>
+                  {world.name}
+                  <BookOpen size={18} />
                 </button>
+              ) : (
+                <a className="world-name" {...guide}>
+                  Maelstrom <BookOpen size={18} />
+                </a>
+              )}
+              <div className="row tools">
+                <a className="icon help" aria-label="How to play" {...guide}>
+                  <HelpCircle />
+                </a>
                 {tools}
               </div>
             </>
           ) : (
             <>
-              <button className="link manual" onClick={() => open('help')}>
+              <a className="link manual" {...guide}>
                 <BookOpen /> How to play
-              </button>
+              </a>
               <div className="row tools">{tools}</div>
             </>
           )}
@@ -1153,9 +994,9 @@ function App() {
             <button className="btn full primary" onClick={close}>
               Continue playing
             </button>
-            <button className="btn full" onClick={() => open('help')}>
+            <a className="btn full" {...guide}>
               How to play
-            </button>
+            </a>
             {world && (
               <button className="btn full" onClick={() => open('rule')}>
                 World rule
@@ -1225,41 +1066,56 @@ function App() {
               ) : (
                 <p>First edition · Two creatures from one school discount that school’s cards by one.</p>
               )}
-              <button className="link" onClick={() => open('help')}>
+              <a className="link" {...guide}>
                 How to play
-              </button>
+              </a>
             </details>
             <SetLibrary world={world} inspect={see} />
           </Modal>
         )}
-        {page === 'help' && (
-          <Modal title="How to play" close={close}>
-            {world?.bell ? <BellHelp world={world} /> : <How modern={modern} responses={responses} />}
-          </Modal>
-        )}
         {(page === 'login' || page === 'signup') && (
-          <Modal title={page === 'signup' ? 'Create account' : 'Welcome back'} close={close}>
+          <Modal
+            title={
+              page === 'signup'
+                ? guest
+                  ? 'Keep your games'
+                  : 'Create an account'
+                : 'Sign in to Maelstrom'
+            }
+            close={close}
+          >
             {error}
             <AccountForm
               mode={page}
               switchTo={open}
               guest={guest}
               busy={busy}
+              skip={() => {
+                const next = afterSignIn.current
+                afterSignIn.current = null
+                if (next === 'join') open('join')
+                else if (game || guest) close()
+                else start({ solo: next === 'custom' ? plan.solo : true })
+              }}
               submit={(name, password) =>
                 void task(async () => {
                   const a = await api<Account>(page, { name, password })
-                  setMe(a)
-                  open(null)
-                  if (game && a.user?.id !== v?.me) {
-                    setGame(null)
-                    history.replaceState(null, '', '/')
-                  }
-                  msg('Welcome, ' + a.user!.name + '.')
-                  chime('pick')
-                  if (query('join') && !game) open('join')
+                  signedIn(
+                    a,
+                    page === 'signup'
+                      ? 'Account saved. Open your player name to add a passkey.'
+                      : undefined,
+                  )
                 })
               }
+              passkey={() => void task(async () => signedIn(await authenticateKey<Account>(api)))}
             />
+          </Modal>
+        )}
+        {page === 'passkeys' && account && !guest && (
+          <Modal title="Passkeys" close={close}>
+            {error}
+            <Passkeys user={account} api={api} task={task} busy={busy} back={() => open('account')} />
           </Modal>
         )}
         {page === 'recovery-code' && account && (
@@ -1289,15 +1145,18 @@ function App() {
                 const fields = new FormData(e.currentTarget)
                 void task(async () => {
                   const recovered = await api<Account>('recover', Object.fromEntries(fields))
-                  setMe(recovered)
-                  setGame(null)
-                  open(null)
-                  history.replaceState(null, '', '/')
-                  msg('Password changed. Save a new recovery code from your account.')
+                  signedIn(recovered, 'Password changed. Save a new recovery code from your account.')
                 })
               }}
             >
-              <p>Your saved code works once. Resetting your password signs out your other devices.</p>
+              <p>
+                Use the one-time code you saved in Account. Resetting your password signs out other
+                devices and removes your passkeys.
+              </p>
+              <p className="muted">
+                No code? Try your passkey or check your password manager for Maelstrom. There’s no reset
+                by email.
+              </p>
               <label>
                 Player name
                 <input
@@ -1366,7 +1225,9 @@ function App() {
         )}
         {page === 'account' && account && (
           <Modal title={account.name} close={close}>
-            <p>Your games and worlds are saved to this account.</p>
+            <p>
+              Signed in as <b>{account.name}</b>. Your games and worlds are saved here.
+            </p>
             {error}
             <button className="btn full" onClick={archive}>
               <LibraryBig />
@@ -1375,6 +1236,9 @@ function App() {
             <button className="btn full" onClick={() => open('funding')}>
               <Sparkles />
               Custom sets
+            </button>
+            <button className="btn full" onClick={() => open('passkeys')}>
+              <Fingerprint /> Passkeys
             </button>
             <button className="btn full" onClick={() => open('recovery-code')}>
               <KeyRound />
@@ -1708,6 +1572,9 @@ const root = createRoot(document.getElementById('root')!)
 if (/^\/admin\/?$/.test(location.pathname)) {
   document.title = 'Generation ledger · Maelstrom'
   void import('./AdminDesk').then(({ AdminDesk }) => root.render(<AdminDesk />))
+} else if (/^\/how-to-play\/?$/.test(location.pathname)) {
+  document.title = 'How to play · Maelstrom'
+  void import('./Guide').then(({ Guide }) => root.render(<Guide />))
 } else {
   preload(query('table') ? '/art/arena.webp' : '/art/portal.webp', { as: 'image' })
   root.render(<App />)

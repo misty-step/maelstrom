@@ -1,3 +1,4 @@
+import { signInWithKey, manageKeys } from './passkeys'
 import { readEdition } from './originality'
 import { noonfall } from './catalog'
 import { approve, cappedKeys, funding, hostKeys, settle, type Sponsor } from './funding'
@@ -60,7 +61,7 @@ function json(data: unknown, status = 200, cookie?: string) {
   return Response.json(data, { status, headers })
 }
 
-async function readBody(req: Request): Promise<Body> {
+async function readBody(req: Request, limit = 8192): Promise<Body> {
   const origin = req.headers.get('origin')
   const site = req.headers.get('sec-fetch-site')
   if (
@@ -75,7 +76,7 @@ async function readBody(req: Request): Promise<Body> {
 
   const reader = req.body?.getReader()
   if (!reader) throw invalid()
-  const bytes = new Uint8Array(8192)
+  const bytes = new Uint8Array(limit)
   let length = 0
   for (;;) {
     const { value, done } = await reader.read()
@@ -824,6 +825,9 @@ async function handle(req: Request, env: Env) {
     headers.set('cache-control', 'private, no-store')
     return new Response(page.body, { status: page.status, headers })
   }
+  if (/^\/(how-to-play|sign-in)\/?$/.test(url.pathname)) {
+    return env.ASSETS.fetch(new Request(new URL('/', url), req))
+  }
   if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req)
   const route = url.pathname.slice(5)
   const db = env.DB
@@ -835,8 +839,12 @@ async function handle(req: Request, env: Env) {
   }
   const art = route.match(/^paintings\/([0-9a-f-]{36})$/)
   if (art && !post) return painting(db, art[1])
-  const body = post ? await readBody(req) : {}
+  const body = post ? await readBody(req, route === 'passkeys/enroll/finish' ? 32768 : 8192) : {}
   if (route === 'admin' || route.startsWith('admin/')) return admin(db, req, route, body, json, env)
+  if (post && (route === 'passkeys/login/start' || route === 'passkeys/login/finish')) {
+    const result = await signInWithKey(db, req, body, route.endsWith('/finish'))
+    return result.options ? json(result.options) : home(db, result.user, result.cookie)
+  }
   if (post && ['login', 'signup', 'guest', 'logout', 'recover'].includes(route)) {
     const result = await authenticate(db, req, route, body)
     return home(db, result.user, result.cookie)
@@ -858,6 +866,8 @@ async function handle(req: Request, env: Env) {
   const user = await currentUser(db, req)
   if (!post && route === 'me') return home(db, user)
   if (!user) throw new RequestError(401, 'Sign in to continue.')
+  if (route === 'passkeys' || route.startsWith('passkeys/'))
+    return json(await manageKeys(db, req, user, route, body))
   if (route === 'funding') {
     if (!post) checkSeat(req, user.id)
     return json(await funding(env, req, user, body))

@@ -1,0 +1,863 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowUp,
+  ArrowRight,
+  ChevronDown,
+  Heart,
+  Link2,
+  Search,
+  Swords,
+  X,
+} from 'lucide-react'
+import { CardFace, SchoolIcon, Sigil, hues } from './ui'
+import { SCHOOLS } from './world'
+import { bellWorld } from './bellSet'
+import { priceLabel } from './price'
+import './guide.css'
+
+const bell = bellWorld()
+const hourEater = bell.cards.find((card) => card.id === 'bell-019')!
+
+function Painting({ number }: { number: number }) {
+  return (
+    <img
+      src={'/art/mini/bell/' + String(number).padStart(3, '0') + '.webp'}
+      width="80"
+      height="80"
+      alt=""
+      loading="lazy"
+    />
+  )
+}
+
+const opening = (
+  <>
+    <div className="guide-cover">
+      <span className="guide-kicker">Player’s guide</span>
+      <h1>How to play</h1>
+      <p>Choose one card. Pass the rest. Build a deck that can beat everyone at the table.</p>
+    </div>
+    <div className="guide-ribbon">
+      <a href="#draft">
+        <Painting number={1} />
+        <span>
+          <b>Draft</b>45 picks
+        </span>
+      </a>
+      <a href="#deck">
+        <Painting number={53} />
+        <span>
+          <b>Build</b>40 cards
+        </span>
+      </a>
+      <a href="#duels">
+        <Painting number={22} />
+        <span>
+          <b>Duel</b>20 life
+        </span>
+      </a>
+    </div>
+    <h2>Your first game</h2>
+    <p>
+      Choose <b>Play solo</b>, then <b>The Thirteenth Bell</b> and <b>Start draft</b>. You’ll face a bot
+      in a night market where you can buy an hour of tomorrow. You can play for free as a guest.
+    </p>
+    <p>
+      Read the world rule, then choose <b>Open first pack</b>. Try taking a cheap creature. You’ll have 44
+      more picks to find it some friends.
+    </p>
+    <p className="guide-note">
+      These rules cover The Thirteenth Bell, Noonfall and new custom sets. Playing{' '}
+      <a href="#observatory">The Drowned Observatory</a>? Check its changes to the opening hand and
+      combat.
+    </p>
+  </>
+)
+
+const tables = (
+  <>
+    <p>
+      Choose <b>Play with friends</b>, pick a set and select <b>Create table</b>. Share the invite link or
+      let friends scan your QR code. They can also choose <b>Join by code</b> and enter the six characters
+      on the invitation. Use a separate device or browser profile for each player. Tabs in one profile
+      share a seat.
+    </p>
+    <p>
+      A table needs two to eight players. Use <b>Add bot</b> to fill empty seats. Once everyone’s in, the
+      host selects <b>Start draft</b>. The roster closes when the draft begins.
+    </p>
+    <h3>Making a custom set</h3>
+    <p>
+      The three featured sets are free. For an original set, a <a href="#accounts">signed-in host</a> pays{' '}
+      {priceLabel} once for the whole table. Guests can join and save an idea in the lobby. Tell the Game
+      Master what you want to discover, such as a maze that grows every time someone tells a lie.
+    </p>
+    <p>
+      Save ideas before the host starts. The table shares them with the AI design service. The Game Master
+      designs cards, strategies and artwork. Watch progress at the table, then explore the completed set
+      together. Open <b>My worlds</b> to draft a saved edition again for free.
+    </p>
+  </>
+)
+
+const draft = (
+  <>
+    <p>
+      Everyone opens a pack of 15 cards. The first card is rare or mythic, followed by three uncommons and
+      eleven commons. Choose one card to read its rules. Choose it again to inspect it up close. Use{' '}
+      <b>Lock pick</b> to keep it. That choice is final.
+    </p>
+    <p>
+      When everyone locks in, the remaining cards pass to a neighbor. Choose one from the pack they send
+      you. Keep going until the packs run out. You’ll open three packs in all, passing left, then right,
+      then left again.
+    </p>
+    <h3>What makes a good pick?</h3>
+    <p>
+      In the first few picks, look for creatures you can play early and spells that deal with a threat.
+      Watch which <a href="#flux">schools</a> keep reaching you. A strong card arriving late can be a clue
+      that your neighbor is collecting something else.
+    </p>
+    <p>
+      Open <b>Ten draft plans</b> in the set notes for ideas. In The Thirteenth Bell, Ember and Tide
+      reward casting two spells in a turn. Ember and Bloom can use stored Flux to bring out a giant early.
+      The same cheap spell might fit both plans.
+    </p>
+    <p>
+      Open <b>Picks</b> to see what you’ve taken and start planning your deck. Changes carry into
+      deckbuilding. Only you can see your pack and picks.
+    </p>
+    <h3>Draft shortcuts</h3>
+    <dl className="guide-keys">
+      <dt>Arrow keys</dt>
+      <dd>Move through the pack</dd>
+      <dt>1–9, 0, Q W E R T</dt>
+      <dd>Select cards 1 through 15 in order</dd>
+      <dt>I / P</dt>
+      <dd>Inspect the selection / open Picks</dd>
+      <dt>Esc / Enter</dt>
+      <dd>Clear the selection / lock a pick</dd>
+    </dl>
+  </>
+)
+
+const deck = (
+  <>
+    <p>
+      From your 45 picks, choose <b>23 cards</b>. Add <b>17 basic lands</b> to make a deck of 40. Lands
+      come from a separate supply. You never need to spend a pick on one.
+    </p>
+    <div className="guide-plan">
+      <div className="guide-curve" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </div>
+      <div>
+        <b>15</b> creatures
+      </div>
+      <div>
+        <b>8</b> other spells
+      </div>
+      <div>
+        <b>17</b> lands
+      </div>
+    </div>
+    <p>
+      Try this split for your first deck. Favor two schools and include several creatures that cost two or
+      three Flux. The cost chart shows your curve. If most cards cost five or more, you’ll struggle to
+      defend yourself early.
+    </p>
+    <p>
+      Choose <b>Auto-build</b> for a starting point. Move cards between your deck and bench, then open
+      your lands and use <b>Auto lands</b>. For two evenly split schools, try nine lands of one and eight
+      of the other. Favor the school you need early or see twice on a single card.
+    </p>
+    <p>
+      Choose <b>Ready to duel</b> once you’re satisfied. The deck stays locked for the whole tournament.
+      You can review it while you wait for the other players.
+    </p>
+  </>
+)
+
+const flux = (
+  <>
+    <p>
+      Flux is what you spend to cast spells. Play one land from your hand for free each turn, during
+      either of your main phases. Each basic land supplies one Flux of its school right away. Spending it
+      exhausts the land. It readies at the start of your next turn.
+    </p>
+    <div className="guide-schools">
+      {SCHOOLS.map((school) => (
+        <span key={school} style={{ color: hues[school] }}>
+          <SchoolIcon school={school} size={22} />
+          {school}
+        </span>
+      ))}
+    </div>
+    <div className="guide-anatomy">
+      <div>
+        <CardFace card={hourEater} />
+      </div>
+      <div>
+        <h3>Reading a card</h3>
+        <p>
+          <b>Cost on the left.</b> Each symbol needs one matching Flux. A number accepts any school. The
+          Hour Eater costs two Ember plus three of any kind. Five lands with just one Ember won’t do.
+        </p>
+        <p>
+          <b>Stats at the top.</b> This 4/4 creature deals 4 damage in combat and dies if it takes 4
+          damage in a turn. The rules below its name explain what happens when it attacks.
+        </p>
+      </div>
+    </div>
+    <p>
+      Check the highlighted sources before you commit. When several payments work, choose the one that
+      leaves the school you’ll need for a <a href="#responses">Reaction</a> ready. Use{' '}
+      <b>Cancel payment</b> to reconsider before you pay.
+    </p>
+    <h3>Storing Flux</h3>
+    <p>
+      <b>Bottle</b> makes a storage token. At the start of your next first main phase, all your stored
+      tokens break together. Each pays one generic Flux toward a number. Unused stored Flux expires when
+      you leave that phase.
+    </p>
+    <div className="guide-example">
+      <Painting number={126} />
+      <p>
+        In The Thirteenth Bell, that token is an <b>Hour</b>. Four lands including two Ember, plus one
+        Hour, can cast The Hour Eater. Or use a <b>Crack</b> ability to spend the Hour early for the
+        printed effect, once per ability per turn.
+      </p>
+    </div>
+  </>
+)
+
+const duels = (
+  <>
+    <p>
+      Each player starts at <b>20 life</b>. Reduce your rival to zero to win. Trying to draw from an empty
+      deck also loses the duel. If both players lose at once, the pair plays again.
+    </p>
+    <h3>Keep or redraw</h3>
+    <p>
+      Draw seven cards. Look for two to four lands, the schools you need and an early play.
+      <b> Redraw</b> shuffles your hand back and deals seven new cards. When you keep, put one card on the
+      bottom of your deck for each redraw. Redraw twice and you’ll start with five cards.
+    </p>
+    <h3>One turn, in order</h3>
+    <ol className="guide-turn">
+      <li>
+        <b>Ready and draw.</b> Your exhausted cards normally ready. Resolve upkeep effects, then draw one
+        card. The starting player skips their very first draw.
+      </li>
+      <li>
+        <b>First main.</b> Play a land, cast spells and use abilities in any order. Select a card to see
+        its legal actions. Choose an action and its targets to play it. Select the card again to inspect
+        it, or choose <b>All choices</b> to clear the selection.
+      </li>
+      <li>
+        <b>Combat.</b> Choose attackers, let your opponent block and deal damage. You can{' '}
+        <a href="#combat">skip attacks</a> to keep defenders ready.
+      </li>
+      <li>
+        <b>Second main.</b> Cast more spells with the sources you saved. You can still play a land if you
+        haven’t played one yet. You get one combat per turn.
+      </li>
+      <li>
+        <b>End and cleanup.</b> Resolve end effects and discard down to seven cards. Surviving creatures
+        lose their damage. Temporary bonuses expire. Counters stay.
+      </li>
+    </ol>
+    <h3>Finding your next move</h3>
+    <p>
+      Follow <b>Your decision</b>. The table skips steps with no choices. The hourglass opens set notes,
+      the gem explains your available Flux and the book opens the duel record. Use the double arrows to
+      change playback speed.
+    </p>
+    <p>
+      In a world with a choice of rewards, watch for <b>Ready</b> or <b>Used</b> beside the rule. When it
+      triggers, take the normal reward or one replacement offered by a card you control. Each player
+      tracks their own use.
+    </p>
+  </>
+)
+
+const responses = (
+  <>
+    <p>
+      <b>Priority</b> means it’s your chance to act. During your main phases, when no effect is pending,
+      you can cast creatures, artifacts, enchantments and Rituals. A creature stays to fight. Artifacts
+      and enchantments stay to provide their effects. A Ritual does its work and goes to your discard
+      pile.
+    </p>
+    <p>
+      <b>Reactions</b>, creatures with <b>Ambush</b> and many activated abilities can also be played in
+      response, even on the other player’s turn. Choose targets and pay first. The spell or ability waits
+      on the stack along with any other pending effects.
+    </p>
+    <h3>Last in, first out</h3>
+    <p>
+      Look at the top of the stack to see what will happen next. Choose <b>Pass priority</b> to let your
+      rival act. Two passes in a row resolve just the top effect. Both players get another chance to act.
+      Two passes on an empty stack advance the turn. If all you can do is pass, the game does it for you.
+    </p>
+    <div className="guide-stack">
+      <div>
+        <Painting number={59} />
+        <p>
+          <b>Resolves first · Grow a Spine</b>
+          You answer with +2/+2. Your 2/2 becomes a 4/4 for the turn.
+        </p>
+      </div>
+      <div>
+        <Painting number={9} />
+        <p>
+          <b>Cast first · Throw a Spark</b>
+          Your opponent’s first spell of the turn now deals 2 damage. Your creature survives.
+        </p>
+      </div>
+    </div>
+    <p>
+      If the target leaves before a spell resolves, that spell can’t hit it or switch to another target. A
+      countered spell also leaves the stack. In both cases, the spent Flux stays spent.
+    </p>
+  </>
+)
+
+function TryBlocking() {
+  const [count, setCount] = useState(1)
+  const damage = Math.max(0, 5 - count * 2)
+  return (
+    <div className="guide-practice">
+      <span className="guide-kicker">Practice combat</span>
+      <h3>How many Porters would you risk?</h3>
+      <p>
+        You’re at 4 life. A 5/5 Redglass Leviathan with Trample is coming your way. You have three ready
+        2/2 Porters. Try a few blocks with the suggested damage split.
+      </p>
+      <div className="guide-exchange" aria-hidden="true">
+        <span>
+          <Painting number={8} />
+          <b>5 / 5</b>
+        </span>
+        <Swords size={24} />
+        {[1, 2, 3].map((n) => (
+          <span key={n} className={count < n ? 'on-bench' : ''}>
+            <Painting number={128} />
+            <b>{count < n ? '—' : '2 / 2'}</b>
+          </span>
+        ))}
+        <ArrowRight size={20} />
+        <span className="guide-life">
+          <Heart size={26} />
+          {4 - damage}
+        </span>
+      </div>
+      <div role="group" aria-label="Number of Porters blocking">
+        {[0, 1, 2, 3].map((n) => (
+          <button key={n} aria-pressed={count === n} onClick={() => setCount(n)}>
+            {n === 0 ? 'None' : n === 1 ? '1 block' : n + ' blocks'}
+          </button>
+        ))}
+      </div>
+      <p role="status">
+        <b>{damage >= 4 ? 'You lose.' : 'You have ' + (4 - damage) + ' life left.'}</b>{' '}
+        {
+          [
+            'All 5 damage gets through. You needed at least one blocker.',
+            'One Porter dies. Trample carries 3 damage through. The Leviathan takes 2 and survives.',
+            'Both blockers die. You take just 1 damage, but the 4 they deal leaves the Leviathan alive.',
+            'Your Porters deal 6 together and kill the Leviathan. Two die and the third takes 1. You take no damage.',
+          ][count]
+        }
+      </p>
+    </div>
+  )
+}
+
+const combat = (
+  <>
+    <h3>Send attackers</h3>
+    <p>
+      Select ready creatures to attack as a group. Select one again to withdraw it before you confirm. A
+      new creature can block right away but needs Haste to attack this turn. Attacking exhausts it unless
+      it has Vigilance. Keep a defender back if you’re worried about the return swing.
+    </p>
+    <h3>Choose blockers</h3>
+    <p>
+      Select a ready defender, then the attacker it should stop. Each defender normally stops one
+      attacker. You can put several defenders in front of the same attacker. Blocking leaves them ready.
+      Choose <b>Lock blocks</b> or <b>Take the attack</b> if you’re letting everything through.
+    </p>
+    <p>
+      Both players can respond after attacks and again after blocks. Once blocked, an attacker stays
+      blocked even if its blocker leaves. An attacker with Trample can still push damage through.
+    </p>
+    <h3>Deal damage</h3>
+    <p>
+      Unblocked attackers hit the defending player for their power. Opposing creatures in a fight deal
+      their power to one another at the same time. Damage adds up throughout the turn. A creature dies
+      once that damage reaches its health.
+    </p>
+    <p>
+      Check <b>Projected damage</b>. A response can change the forecast. When you can split damage, use{' '}
+      <b>Move 1</b> to shift a point, then <b>Confirm damage</b>. With Trample, assign enough to kill
+      every blocker before sending any extra to the player.
+    </p>
+    <TryBlocking />
+  </>
+)
+
+const terms = [
+  [
+    'Ambush',
+    'Cast this creature whenever you could play a Reaction. It can surprise an attacker before blockers are chosen.',
+  ],
+  [
+    'Bequeath',
+    'When this creature dies, choose another surviving creature you control. It receives the printed number of +1/+1 counters.',
+  ],
+  [
+    'Bottle & Crack',
+    'Bottle makes a storage token. Crack spends one early to activate the printed ability.',
+  ],
+  [
+    'Counter',
+    'To counter a spell is to stop it from resolving. A +1/+1 counter on a creature instead adds one power and one health while it stays in play.',
+  ],
+  [
+    'Discard & Void',
+    'Discard moves a card from your hand to your discard pile. The Void is a separate zone. Play a card from there only if an effect allows it.',
+  ],
+  [
+    'Double strike',
+    'Deal damage early, then again in the normal damage step if the creature survives. Killing a blocker early still leaves the attacker blocked.',
+  ],
+  [
+    'Exhaust & Ready',
+    'An exhausted creature can’t attack or block. A frozen card skips its next refresh.',
+  ],
+  [
+    'Flying & Reach',
+    'Only a creature with Flying or Reach can block a flying attacker. Reach alone doesn’t let it fly on attack.',
+  ],
+  ['Haste', 'This creature can attack on the turn it arrives.'],
+  ['Legendary', 'If you control multiple copies of the same legend, choose one to keep. The others die.'],
+  ['Lifesteal', 'You gain life equal to the damage dealt. Damage that was prevented doesn’t count.'],
+  ['Menace', 'Block this attacker with at least two creatures or let it through.'],
+  ['Mill', 'Move the specified number of cards from the top of your deck to your discard pile.'],
+  [
+    'Sacrifice',
+    'Give up a card or token you control on the field to pay a cost or follow an effect. A creature sacrificed this way dies.',
+  ],
+  [
+    'Shield',
+    'Prevent the first batch of damage to this creature, then lose the Shield. A printed prevention amount absorbs only that much.',
+  ],
+  [
+    'Token',
+    'A piece created during play. In The Thirteenth Bell a Moth is a 1/1 with Flying and a Porter is a 2/2. Other sets have their own tokens.',
+  ],
+  [
+    'Trample',
+    'An attacking creature can deal excess damage to the player after assigning lethal damage to all its blockers.',
+  ],
+  [
+    'Venom',
+    'Even one point of damage dealt to a creature is lethal. Preventing all of it saves the creature.',
+  ],
+  ['Vigilance', 'Attacking leaves this creature ready. It can block on the next turn.'],
+]
+
+const glossary = (
+  <dl className="guide-terms">
+    {terms.map(([term, description]) => (
+      <div key={term} id={termId(term)} tabIndex={-1}>
+        <dt>{term}</dt>
+        <dd>{description}</dd>
+      </div>
+    ))}
+  </dl>
+)
+
+const tournament = (
+  <>
+    <p>
+      Everyone drafts together. Once all decks are ready, the table shuffles players into a
+      single-elimination bracket. Some players may get a bye and advance without playing that round. Other
+      duels happen at the same time. Open the crown to check the bracket.
+    </p>
+    <p>
+      Win and wait for the rest of the round to finish. Lose or concede and you’re out. The last player
+      standing takes the crown.
+    </p>
+    <h3>Stepping away</h3>
+    <p>
+      Choose <b>Save and return to menu</b> in the game menu, then <b>Resume game</b> when you’re ready.
+      If you disconnect during play, the table waits for your decisions. In the lobby, the host can free
+      an away seat. Someone else can take over if the host is away.
+    </p>
+    <p>
+      To let your friends finish without you, choose <b>Hand seat to a bot</b> during play. This gives up
+      control for the rest of that game. You can’t take the seat back.
+    </p>
+  </>
+)
+
+const observatory = (
+  <>
+    <div className="guide-observatory">
+      <img loading="lazy" alt="" width="120" height="120" src="/art/observatory.webp" />
+      <p>
+        The Drowned Observatory uses an earlier duel format. You still draft 45 cards, bring 23 picks and
+        17 lands, and play at 20 life. Read its world rule before your first pick.
+      </p>
+    </div>
+    <h3>What changes at this table?</h3>
+    <ul>
+      <li>
+        <b>Opening.</b> Start with three lands and four other cards. The first player skips their first
+        draw. The second player draws twice on their first turn.
+      </li>
+      <li>
+        <b>Fatigue.</b> The first missed draw from an empty deck deals 1 damage, the next 2, and so on.
+      </li>
+      <li>
+        <b>Defense.</b> Pair one defender with each attacker in either order. Select either card again to
+        undo. You can’t combine several blockers. Frozen creatures can’t attack or block.
+      </li>
+      <li>
+        <b>Undertow.</b> A common Tide freeze Reaction can instead counter an opposing spell on top of the
+        stack. Count all your Tide lands, even exhausted ones. With three, you can counter a spell costing
+        up to three Flux. Both spells stay paid.
+      </li>
+      <li>
+        <b>Abilities.</b> Lifelink heals you like Lifesteal. Deathtouch makes damage to creatures lethal
+        like Venom.
+      </li>
+    </ul>
+    <h3>Observatory controls</h3>
+    <p>
+      Choose a life portrait to see the field and discard pile. The green hand number counts playable
+      cards. Use <b>Choose lands</b> to save a school for later.
+    </p>
+    <dl className="guide-keys">
+      <dt>1–9 / H</dt>
+      <dd>Inspect a card / open your hand</dd>
+      <dt>A / Esc</dt>
+      <dd>Select all attackers / cancel</dd>
+      <dt>L / P</dt>
+      <dd>Open the log / change playback speed</dd>
+    </dl>
+    <h3>Older saved games</h3>
+    <p>
+      A table with ten-card packs uses first-edition rules. Draft three packs, bring 20 picks and start at
+      18 life. Flux grows by one a turn up to ten. The second player gets one extra Flux on each of their
+      first two turns. Two creatures of the same school make its cards cost one less, to a minimum of one.
+    </p>
+  </>
+)
+
+const accounts = (
+  <>
+    <h3>Keep a guest seat</h3>
+    <p>
+      Stay in the same browser profile. Choose <b>Sign in</b>, then <b>Save progress</b> to create an
+      account with a player name and password. This keeps your seat and saved sets. A guest nickname alone
+      can’t recover them on a different device.
+    </p>
+    <h3>Return to your account</h3>
+    <p>
+      Open <a href="/sign-in">Sign in</a> with your player name and password. Use an email only if it’s
+      already linked to your account. Once signed in, select your player name to open
+      <b> Account</b>, then <b>Passkeys</b> and <b>Add passkey</b>. Confirm your password and follow the
+      device prompt. Next time you can use your passkey directly.
+    </p>
+    <h3>Forgot your password?</h3>
+    <p>
+      Choose <b>Create recovery code</b> in your account while you still know your password. Keep the code
+      somewhere private. To reset your password, open <a href="/sign-in">Sign in</a>, choose{' '}
+      <b>Forgot password?</b> and enter your player name, recovery code and new password. This signs out
+      other sessions and revokes old passkeys. Create a fresh code after using one.
+    </p>
+  </>
+)
+
+const chapters = [
+  { id: 'start', title: 'Your first game', body: opening },
+  { id: 'tables', title: 'Playing with friends', body: tables },
+  { id: 'draft', title: 'Drafting a pack', body: draft },
+  { id: 'deck', title: 'Building a deck', body: deck },
+  { id: 'flux', title: 'Lands & Flux', body: flux },
+  { id: 'duels', title: 'Playing a turn', body: duels },
+  { id: 'responses', title: 'Reactions & the stack', body: responses },
+  { id: 'combat', title: 'Attacking & blocking', body: combat },
+  { id: 'keywords', title: 'Keywords & effects', body: glossary },
+  { id: 'tournament', title: 'The tournament', body: tournament },
+  { id: 'observatory', title: 'The Drowned Observatory', body: observatory },
+  { id: 'accounts', title: 'Accounts & recovery', body: accounts },
+].map((chapter, i) => ({ ...chapter, number: String(i + 1).padStart(2, '0') }))
+
+function termId(term: string) {
+  return term.toLowerCase().replace(/ & /g, '-').replaceAll(' ', '-')
+}
+
+// Build the search index from the rendered chapters so it follows copy and price changes.
+function searchIndex() {
+  return chapters.flatMap(({ id, title, number }) => {
+    const chapter = document.getElementById(id)!
+    const text = chapter.innerText.replace(/\s+/g, ' ')
+    const entry = { id, title, number, text }
+    if (id !== 'keywords') return [entry]
+    return [
+      { ...entry, text: title },
+      ...terms.map(([name, text]) => ({ id: termId(name), title: name, text, number })),
+    ]
+  })
+}
+
+function GuideNav() {
+  const [active, setActive] = useState('start')
+  const [open, setOpen] = useState(false)
+  const [filter, setFilter] = useState('')
+  const [index, setIndex] = useState<ReturnType<typeof searchIndex>>([])
+  const search = useRef<HTMLInputElement>(null)
+  const sidebar = useRef<HTMLElement>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
+  const nav = useRef<HTMLElement>(null)
+  const query = filter.trim().toLowerCase()
+  const words = query.split(/\s+/)
+  const matches = query
+    ? index
+        .filter(({ id, title, text }) => {
+          const haystack = [id, title, text].join(' ').toLowerCase()
+          return words.every((word) => haystack.includes(word))
+        })
+        .sort((a, b) => score(b.title, b.id) - score(a.title, a.id))
+    : chapters
+
+  function score(title: string, id: string) {
+    if (id === query || title.toLowerCase() === query) return 2
+    return title.toLowerCase().includes(query) ? 1 : 0
+  }
+  function close() {
+    setOpen(false)
+    setFilter('')
+  }
+
+  useLayoutEffect(() => {
+    setIndex(searchIndex())
+    const sections = chapters.map(({ id }) => document.getElementById(id)!)
+    const target = document.getElementById(window.location.hash.slice(1))
+    if (target) target.scrollIntoView()
+    let frame = 0
+    const update = () => {
+      frame = 0
+      const end = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2
+      const current = end
+        ? sections.at(-1)
+        : sections.findLast((s) => s.getBoundingClientRect().top <= 160)
+      setActive(current?.id ?? 'start')
+    }
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+    const shortcut = (event: KeyboardEvent) => {
+      if (
+        event.key !== '/' ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.target === search.current
+      )
+        return
+      event.preventDefault()
+      setOpen(true)
+      search.current?.focus()
+    }
+    update()
+    window.addEventListener('scroll', schedule)
+    window.addEventListener('resize', schedule)
+    window.addEventListener('keydown', shortcut)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+      window.removeEventListener('keydown', shortcut)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!open) return
+    // A touch on a chapter link can blur the search field before the click arrives.
+    const outside = (e: Event) => {
+      if (!sidebar.current?.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+    }
+  }, [open])
+
+  useEffect(() => {
+    const list = nav.current
+    const link = list?.querySelector<HTMLElement>('[aria-current]')
+    if (!list || !link || list.clientHeight === 0) return
+    if (link.offsetTop < list.scrollTop) list.scrollTop = link.offsetTop
+    else if (link.offsetTop + link.offsetHeight > list.scrollTop + list.clientHeight)
+      list.scrollTop = link.offsetTop + link.offsetHeight - list.clientHeight
+  }, [active, open, query])
+
+  return (
+    <aside
+      className="guide-side"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          close()
+          if (toggle.current?.offsetWidth) toggle.current.focus()
+          else search.current?.focus()
+        }
+      }}
+      ref={sidebar}
+    >
+      <div className="guide-tools">
+        <button
+          ref={toggle}
+          aria-controls="guide-contents"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          Chapters <ChevronDown size={17} />
+        </button>
+        <div className="guide-search">
+          <Search size={18} />
+          <input
+            ref={search}
+            type="search"
+            autoComplete="off"
+            placeholder="Search the guide"
+            aria-label="Search the guide"
+            aria-keyshortcuts="/"
+            value={filter}
+            onFocus={() => setOpen(true)}
+            onClick={() => setOpen(true)}
+            onChange={(event) => {
+              setFilter(event.target.value)
+              setOpen(true)
+              if (nav.current) nav.current.scrollTop = 0
+            }}
+            onKeyDown={(event) => {
+              if (!query) return
+              const first = nav.current?.querySelector('a')
+              if (event.key === 'Enter') first?.click()
+              if (event.key === 'ArrowDown') {
+                event.preventDefault()
+                first?.focus()
+              }
+            }}
+          />
+          {filter ? (
+            <button
+              aria-label="Clear search"
+              onClick={() => {
+                setFilter('')
+                search.current?.focus()
+              }}
+            >
+              <X size={18} />
+            </button>
+          ) : (
+            <kbd>/</kbd>
+          )}
+        </div>
+      </div>
+      <nav id="guide-contents" ref={nav} aria-label="Guide chapters" data-open={open}>
+        <div className="guide-kicker" role="status">
+          {query ? matches.length + (matches.length === 1 ? ' result' : ' results') : 'Contents'}
+        </div>
+        {matches.map((chapter) => {
+          const { id, title, number } = chapter
+          const text = 'text' in chapter ? chapter.text : ''
+          const at = text.toLowerCase().indexOf(words[0])
+          const from = Math.max(0, at - 26)
+          return (
+            <a
+              key={id}
+              href={'#' + id}
+              aria-current={active === id && !query ? 'location' : undefined}
+              onClick={close}
+            >
+              <span>{number}</span>
+              <div>
+                {title}
+                {text && (
+                  <small>
+                    {from ? '…' : ''}
+                    {text.slice(from, from + 85)}
+                    {text.length > from + 85 ? '…' : ''}
+                  </small>
+                )}
+              </div>
+            </a>
+          )
+        })}
+        {!matches.length && <p>Try “lands”, “combat” or “passkey”.</p>}
+      </nav>
+    </aside>
+  )
+}
+
+export function Guide() {
+  const table = new URLSearchParams(window.location.search).get('table')?.toUpperCase()
+  const to = table && /^[A-Z2-9]{6}$/.test(table) ? '/?table=' + table : '/'
+  return (
+    <div className="guide">
+      <header className="guide-mast">
+        <div>
+          <a href="/" className="guide-brand">
+            <Sigil size={32} />
+            Maelstrom
+          </a>
+          <a href={to}>
+            <ArrowLeft size={17} />
+            {to === '/' ? 'Back to game' : 'Back to table'}
+          </a>
+        </div>
+      </header>
+      <main className="guide-layout">
+        <GuideNav />
+        <article>
+          {chapters.map(({ id, title, number, body }) => (
+            <section key={id} id={id} tabIndex={-1} aria-label={title}>
+              {id !== 'start' && (
+                <h2>
+                  <a href={'#' + id}>
+                    <span>{number}</span>
+                    {title}
+                    <Link2 size={17} />
+                  </a>
+                </h2>
+              )}
+              {body}
+            </section>
+          ))}
+          <footer>
+            <a href="#start">
+              <ArrowUp size={18} />
+              Back to top
+            </a>
+            <a href={to}>
+              {to === '/' ? 'Play Maelstrom' : 'Return to table'}
+              <ArrowRight size={18} />
+            </a>
+          </footer>
+        </article>
+      </main>
+    </div>
+  )
+}

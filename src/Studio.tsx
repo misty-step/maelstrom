@@ -1,10 +1,8 @@
 import { useState } from 'react'
 import { BellRing, CheckCircle2, Sparkles } from 'lucide-react'
-import { bankHelp } from './bell/words'
-import { Art, Detail, Rule, Sigil, SchoolIcon } from './ui'
+import { Art, Detail, Sigil, SchoolIcon } from './ui'
 import type { Card, World, School } from './world'
 import type { Game } from './snapshot'
-import { SchoolGuide } from './SetLibrary'
 
 const schools: Record<string, School> = { E: 'Ember', T: 'Tide', B: 'Bloom', D: 'Dusk', A: 'Dawn' }
 export function TokenGuide({ world }: { world: World }) {
@@ -73,52 +71,6 @@ export function Routes({ world }: { world: World }) {
     </details>
   )
 }
-export function BellHelp({ world }: { world: World }) {
-  return (
-    <div className="instructions">
-      <Rule world={world} />
-      <Routes world={world} />
-      <h3>Draft a deck</h3>
-      <p>
-        Pick one card and pass the rest. Three packs of fifteen pass left, right, then left. Choose 23
-        spells and 17 basic lands. Save a two-school deck with early creatures, interaction and a few
-        finishers.
-      </p>
-      <SchoolGuide />
-      <h3>Keep or redraw</h3>
-      <p>
-        You start at 20 life. Redraw seven if you wish. When you keep, put one card on the bottom for each
-        redraw. The first player skips their first draw. An empty deck loses on the next attempted
-        draw.
-      </p>
-      <h3>Flux and tokens</h3>
-      <p>
-        Play a land in either main phase, once per turn. Each colored symbol needs a matching land. Any
-        Flux pays a numeral. {bankHelp(world)}
-      </p>
-      <TokenGuide world={world} />
-      <h3>Answer a play</h3>
-      <p>
-        Choose a card to see legal plays. Choose a play to commit its costs and targets. Reactions and
-        abilities can respond. Once both players pass, the top effect resolves first. When a creature with
-        Bequeath dies, choose another surviving creature you control. It gets the printed number of +1/+1
-        counters.
-      </p>
-      <h3>Fight</h3>
-      <p>
-        Select attackers together, then confirm. Creatures need a turn to get ready unless they have
-        Haste. Exhaust to attack unless they have Vigilance. Each ready creature can block one attacker.
-        Multiple blockers can gang up. Flying needs Flying or Reach to block. Trample sends excess
-        through.
-      </p>
-      <p>
-        First strike deals damage early. Double strike hits in both steps. Damage clears at cleanup. Zero
-        life loses, and a simultaneous knockout replays the pairing. Win the last duel to take the crown.
-      </p>
-    </div>
-  )
-}
-
 export function Workshop({ game }: { game: Game }) {
   const { step, name, progress } = game.making!
   const [permission, setPermission] = useState(() =>

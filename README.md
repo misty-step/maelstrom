@@ -21,7 +21,7 @@ The public domain is maelstrom.mistystep.io. The original Cloudflare service, da
 3. Open **Ten draft plans** to see how each pair works. The notes list the ideas, design and illustration source. Take one card at a time from three packs of 15. Hover, focus or select again to inspect a card. Lock a pick to pass the pack. Open **Picks** for a gallery, list or Flux curve and move cards between the deck and bench. These plans stay in this browser until you lock a deck. The server keeps every pick.
 4. Take 23 picks and 17 basic lands into a duel. A two-school deck with plenty of early creatures is a good start. Check the land suggestion and adjust it if you want to splash another school.
 5. Bring your rival from 20 life to zero. In Bell and Game Master duels, draw seven. Each redraw means one more card to put on the bottom after you keep. The first player skips the first draw. Play a free land each turn. Each colored symbol needs one matching land and a number accepts any school. Use the suggested payment or choose specific lands when that would preserve a different color. Spent lands refresh on your turn.
-6. Attacking exhausts a creature unless it has Vigilance. exhausted creatures cannot block until they ready. Choose attackers or blockers, then lock the group. Multiple creatures can block the same attacker. Check the projected damage before confirming. The action list shows the choices available to you. Select a card to narrow that list. Select it again to inspect it. Use the book icon for the duel record. Tournaments use simultaneous elimination rounds with byes when needed.
+6. Attacking exhausts a creature unless it has Vigilance. Exhausted creatures cannot block until they ready. Choose attackers or blockers, then lock the group. Multiple creatures can block the same attacker. Check the projected damage before confirming. The action list shows the choices available to you. Select a card to narrow that list. Select it again to inspect it. Use the book icon for the duel record. Tournaments use simultaneous elimination rounds with byes when needed.
 7. Open **My worlds** to browse the illustrated set, or redraft the same cards for free. Select a world’s title during a game to search the set or filter by school, type and rarity. A redraft deals fresh packs. The menu also lets you return to unfinished tables.
 
 ### Keeping a group together
@@ -36,7 +36,7 @@ The lobby follows Parlor’s accessible QR invitation pattern using `qrcode.reac
 
 The server owns opening hands, private choices, Flux, targeting, stack order, combat and cleanup. Two passes resolve one item. Players automatically pass if there is no alternative. Triggers from paying costs sit above the paid spell. Lands and opening decisions bypass the stack. The two main phases allow one land play between them. Multiple blockers, first and double strike, evasion, combat tricks, damage assignment, delayed effects, tokens, sacrifice, counters, simultaneous deaths and exhaustion use the same resolver in both editions. A simultaneous knockout replays the pairing.
 
-The Flux meter counts ready sources and temporary Flux from your stored tokens. In Bell, these tokens are Hours. Upright lands are ready. Turned lands have paid. exhaust the gem for a guide. A plus sign on a card shows missing Flux. Select a spell or hover over a payment to trace the sources it uses. The mint border shows legal plays. exhaust a creature to attack or withdraw it. For a block, exhaust the defender and then the attacker. Confirm with the button below the action list. Orange chevrons advance toward the opponent, blue shields link blocks, and flame badges show incoming damage before responses.
+The Flux meter counts ready sources and temporary Flux from your stored tokens. In Bell, these tokens are Hours. Upright lands are ready. Turned lands have paid. Exhaust the gem for a guide. A plus sign on a card shows missing Flux. Select a spell or hover over a payment to trace the sources it uses. The mint border shows legal plays. exhaust a creature to attack or withdraw it. For a block, exhaust the defender and then the attacker. Confirm with the button below the action list. Orange chevrons advance toward the opponent, blue shields link blocks, and flame badges show incoming damage before responses.
 
 The speed control cycles between quick, direct and detailed playback. The system reduced-motion setting forces reaction playback. Sound has its own switch. The server retains up to 48 committed actions per duel so one update can show multiple exchanges. Draws carry a seat only. Uncommitted choices stay private. A returning player sees the current state without replaying old actions.
 
@@ -54,7 +54,15 @@ A redraft opens a new table with the current combat rules and the exact saved ca
 
 Use arrows and Enter to draft, I to inspect and P to plan. In a duel, use H for your hand, A for all ready attackers and L for the log. Sound begins after a gesture. Use the speaker button to mute it. The game respects reduced motion independently.
 
-Use **Save progress** to turn a guest into an account before changing devices or clearing cookies. Signing in to an existing identity replaces a guest session. Choose a player name and a password of 8–128 characters. Open your account to generate and store a recovery code. A reset consumes it and signs out other devices. There is no email reset. Guest access depends on the 30-day session cookie.
+### Accounts and the player’s guide
+
+[How to play](https://maelstrom.mistystep.io/how-to-play) covers each stage of a draft, with a searchable glossary and an interactive blocking example. Press / to search and Enter to jump. Links from the table keep play open in its own tab. [The Drowned Observatory](https://maelstrom.mistystep.io/how-to-play#observatory) uses the classic rules.
+
+Open [Sign in](https://maelstrom.mistystep.io/sign-in) with your chosen player name and password. Only explicitly linked email aliases work. Guest nicknames belong to individual tables. Guests have a 30-day session cookie. To bring guest games to other devices, choose **Sign in → Save progress** before clearing cookies. Signing in to a different account replaces the guest session.
+
+Choose your player name, then **Passkeys**. Confirm your password and choose **Add passkey** to enable device sign-in. You can also remove individual passkeys here. Create a recovery code and store it separately. **Forgot password?** accepts the saved code once, removes all passkeys, signs out other devices and requires studio access to be reauthorized. There is no email reset.
+
+Passkeys use [SimpleWebAuthn](https://simplewebauthn.dev/docs/packages/server) on the canonical HTTPS origin or loopback for development. Enrollment requires a current password and active session. Discoverable credentials use the stable account ID as the user handle and require device verification. Each challenge expires after five minutes and is consumed once. Apply migration 0007 before deploying. Include passkeys in protected backups, discard expired challenges and reconcile revoked keys before restoring accounts.
 
 ## Local development
 
@@ -67,7 +75,7 @@ npm run build
 npm start
 ```
 
-Open http://127.0.0.1:8787. For UI development, run `npm run dev` in a second terminal with the Worker still running. Vite proxies API requests to port 8787. Local tables use the seeded generator. The hosted AI call is disabled on local hosts. Store image credentials only in the hosted Worker’s secret store.
+Open http://localhost:8787 for passkey support. For UI development, run `npm run dev` in a second terminal with the Worker still running. Vite proxies API requests to port 8787. Local tables use the seeded generator. The hosted AI call is disabled on local hosts. Store image credentials only in the hosted Worker’s secret store.
 
 ```sh
 npm run typecheck

@@ -7,7 +7,7 @@
     "postbuild": "node scripts/miniatures.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts scripts/*.test.mjs",
-    "start": "wrangler dev --local --port 8787",
+    "start": "wrangler dev --local --port 8787 --infer-origin-from-routes=false",
     "dev": "vite",
     "deploy": "npm run build && wrangler deploy",
     "playtest": "node --import tsx tests/playthrough.mts"
@@ -16,6 +16,8 @@
     "@fontsource/alegreya": "^5.3.1",
     "@fontsource/alegreya-sans": "^5.3.1",
     "@fontsource/cinzel": "^5.3.1",
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
     "lucide-react": "^1.91.0",
     "qrcode.react": "4.2.0",
     "react": "^19.3.1",

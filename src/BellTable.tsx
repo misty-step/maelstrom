@@ -242,7 +242,7 @@ export function BellTable({
               one card on the bottom for each redraw.
             </p>
             <button className="learn-mana" onClick={() => show('mana')}>
-              <Gem size={16} /> Each land pays one Flux · How to play
+              <Gem size={16} /> Each land pays one Flux · Lands & Flux
             </button>
           </div>
         ) : (
@@ -330,7 +330,7 @@ export function BellTable({
               {attack
                 ? 'Exhaust creatures to send or withdraw them.'
                 : block
-                  ? 'Exhaust a blocker, then its attacker.'
+                  ? 'Select a blocker, then its attacker.'
                   : legal.some((m) => m.kind === 'play')
                     ? 'One land per turn. It can pay for a spell right away.'
                     : paying && paying.hours + paying.taps.length > 0
@@ -426,6 +426,14 @@ export function BellTable({
       {panel === 'mana' && (
         <Modal title="Lands & Flux" close={() => show(null)}>
           <ManaGuide me={me} world={v.world!} />
+          <a
+            href={'/how-to-play?table=' + v.code + '#flux'}
+            target="_blank"
+            rel="noopener"
+            className="link"
+          >
+            Read the Flux guide
+          </a>
         </Modal>
       )}
       {panel === 'rules' && (
@@ -433,6 +441,14 @@ export function BellTable({
           <Rule world={v.world!} />
           <TokenGuide world={v.world!} />
           <Routes world={v.world!} />
+          <a
+            href={'/how-to-play?table=' + v.code + '#combat'}
+            target="_blank"
+            rel="noopener"
+            className="link"
+          >
+            Read the combat guide
+          </a>
         </Modal>
       )}
       {panel === 'concede' && (
