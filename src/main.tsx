@@ -1103,7 +1103,7 @@ function App() {
                   signedIn(
                     a,
                     page === 'signup'
-                      ? 'Account saved. Open your player name to add a passkey.'
+                      ? 'Account saved. Select the player icon to add a passkey.'
                       : undefined,
                   )
                 })
@@ -1310,7 +1310,7 @@ function App() {
               >
                 Join table
               </button>
-              {!account && (
+              {loaded && (!account || guest) && (
                 <button type="button" className="link full" onClick={sign}>
                   Sign in first
                 </button>

@@ -564,16 +564,17 @@ const accounts = (
   <>
     <h3>Keep a guest seat</h3>
     <p>
-      Stay in the same browser profile. Choose <b>Sign in</b>, then <b>Save progress</b> to create an
-      account with a player name and password. This keeps your seat and saved sets. A guest nickname alone
-      can’t recover them on a different device.
+      Stay in the same browser profile. On the home screen choose <b>Sign in</b>, then{' '}
+      <b>Save progress</b>. At a table, select the player icon in the upper right. Create an account with
+      a player name and password to keep your seat and saved sets. A guest nickname alone can’t recover
+      them on a different device.
     </p>
     <h3>Return to your account</h3>
     <p>
       Open <a href="/sign-in">Sign in</a> with your player name and password. Use an email only if it’s
-      already linked to your account. Once signed in, select your player name to open
-      <b> Account</b>, then <b>Passkeys</b> and <b>Add passkey</b>. Confirm your password and follow the
-      device prompt. Next time you can use your passkey directly.
+      already linked to your account. Once signed in, select the player icon in the upper right and choose
+      <b> Passkeys</b>. Confirm your password, select <b>Add passkey</b> and follow the device prompt.
+      Next time you can use your passkey directly.
     </p>
     <h3>Forgot your password?</h3>
     <p>

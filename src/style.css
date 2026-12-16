@@ -586,14 +586,6 @@ textarea::placeholder {
   min-width: 230px;
   pointer-events: none;
 }
-.instructions p {
-  margin: 10px 0;
-  color: #d7e3df;
-}
-.instructions h3 {
-  margin-top: 20px;
-}
-.instructions b,
 .rule b {
   color: var(--gold);
 }
