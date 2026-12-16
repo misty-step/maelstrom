@@ -45,6 +45,12 @@ export default {
       cancel_url: back + 'purchase=cancel',
     })
     if (current) {
+      // Match the amount shown in the editor even when a host travels.
+      // Apply the game identity here without rebranding the shared Stripe account.
+      body.set('adaptive_pricing[enabled]', 'false')
+      body.set('branding_settings[display_name]', 'Maelstrom')
+      body.set('branding_settings[background_color]', '#0c1e2b')
+      body.set('branding_settings[button_color]', '#e4b66d')
       // Checkout asks for consent to save. Never set setup_future_usage or
       // issue an off-session charge. Reuse only this player's Stripe Customer.
       body.set('saved_payment_method_options[payment_method_save]', 'enabled')

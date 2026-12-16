@@ -54,6 +54,8 @@ test('Stripe Checkout saves a card only with permission and asks again for every
   assert.equal(form.has('customer'), false)
   assert.equal(form.get('saved_payment_method_options[payment_method_save]'), 'enabled')
   assert.equal(form.get('mode'), 'payment')
+  assert.equal(form.get('branding_settings[display_name]'), 'Maelstrom')
+  assert.equal(form.get('adaptive_pricing[enabled]'), 'false')
   assert.equal(form.get('line_items[0][price_data][unit_amount]'), '1500')
   assert.equal(form.get('line_items[0][price_data][currency]'), 'usd')
   assert.equal(form.get('line_items[0][quantity]'), '1')
