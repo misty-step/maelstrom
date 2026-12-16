@@ -1,4 +1,4 @@
-import { memo, useState, useLayoutEffect, useRef } from 'react'
+import { memo, useState, useLayoutEffect, useRef, type ReactNode } from 'react'
 import {
   BookOpen,
   Hourglass,
@@ -8,6 +8,7 @@ import {
   Gem,
   Crown,
   X,
+  ChevronLeft,
   ChevronRight,
   ChevronsUp,
   FastForward,
@@ -42,6 +43,58 @@ const ChoiceArt = memo(function ChoiceArt({ card }: { card: Card }) {
   )
 })
 
+function OpeningHand({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null)
+  const [behind, previous] = useState(false)
+  const [ahead, next] = useState(false)
+  useLayoutEffect(() => {
+    const row = ref.current!
+    function measure() {
+      previous(row.scrollLeft > 1)
+      next(row.scrollWidth - row.scrollLeft > row.clientWidth + 1)
+    }
+    measure()
+    const size = new ResizeObserver(measure)
+    size.observe(row)
+    row.addEventListener('scroll', measure)
+    return () => {
+      size.disconnect()
+      row.removeEventListener('scroll', measure)
+    }
+  }, [])
+  function page(direction: number) {
+    const row = ref.current!
+    const [a, b] = row.querySelectorAll('button')
+    if (!b) return
+    const width = b.offsetLeft - a.offsetLeft
+    const count = Math.max(1, Math.floor(row.clientWidth / width))
+    row.scrollBy({ left: direction * count * width })
+  }
+  return (
+    <div className={'opening-cards' + (behind || ahead ? ' overflow' : '')}>
+      <button
+        className="hand-page"
+        aria-label="Previous cards in hand"
+        disabled={!behind}
+        onClick={() => page(-1)}
+      >
+        <ChevronLeft />
+      </button>
+      <section ref={ref} data-piece="hand" className="bell-hand" aria-label="Your hand">
+        {children}
+      </section>
+      <button
+        className="hand-page"
+        aria-label="Next cards in hand"
+        disabled={!ahead}
+        onClick={() => page(1)}
+      >
+        <ChevronRight />
+      </button>
+    </div>
+  )
+}
+
 export function BellTable({
   v,
   busy,
@@ -61,6 +114,7 @@ export function BellTable({
   const { pace, changePace, reduced } = useTableMotion(root, d, v.world!, onSettled)
   const mine = me.id === d.priority && !d.winner
   const opening = d.phase === 'Opening'
+  const top = d.stack.at(-1)
   const all = [...hand, ...me.field, ...foe.field, ...me.grave, ...me.exile, ...foe.grave, ...foe.exile]
   const lookup = (id: string) => all.find((f) => f.id === id)
   function statusText(f: Face) {
@@ -68,6 +122,7 @@ export function BellTable({
       f.tapped ? 'Exhausted' : 'Ready',
       f.sick && f.card.kind === 'creature' ? 'Summoning sickness' : '',
       f.attack ? (f.blocked ? 'Blocked' : 'Attacking') : '',
+      top?.targets.includes(f.id) ? 'Target of ' + top.card.name : '',
       ...f.blocks.map((id) => 'Blocking ' + (lookup(id)?.card.name ?? 'an attacker')),
       f.freeze ? 'Skips next refresh' : '',
       f.noBlock ? 'Cannot block' : '',
@@ -100,16 +155,35 @@ export function BellTable({
   const pass = legal.find((l) => l.kind === 'pass')
   const options = legal.filter((l) => l !== pass && (!active || l.source === focus || !l.source))
   const zone = panel === 'me' ? me : panel === 'foe' ? foe : null
-  const hovered = over && legal.find((m) => m.source === over)
-  const candidate = hover !== null ? legal[hover] : hovered || legal.find((m) => m.source === focus)
+  // Pointing at a legal action previews that exact play. Selecting a source
+  // with several recipients must not silently aim at the first one.
+  const sourceMoves = legal.filter((m) => m.source === (focus || over))
+  const aimed =
+    focus && over && focus !== over ? sourceMoves.filter((m) => m.targets?.includes(over)) : []
+  const previews = aimed.length ? aimed : sourceMoves
+  const candidate = hover !== null ? legal[hover] : previews[0]
+  const alternateTargets =
+    hover === null && previews.some((m) => m.targets?.join() !== candidate?.targets?.join())
   const paying = candidate?.payment
-  const targets = candidate?.targets ?? emptyTargets
+  const targets = alternateTargets ? emptyTargets : (candidate?.targets ?? emptyTargets)
   const blocks =
     d.phase === 'Blockers' && focus && hover === null
-      ? legal.filter((m) => m.kind === 'block' && m.source === focus).flatMap((m) => m.targets ?? [])
+      ? sourceMoves.filter((m) => m.kind === 'block').flatMap((m) => m.targets ?? [])
       : []
+  const recipients = new Set(
+    focus && sourceMoves.length > 1
+      ? sourceMoves
+          .filter((m) => m.kind === 'cast' || m.kind === 'activate')
+          .flatMap((m) => m.targets ?? [])
+      : [],
+  )
   const source = candidate?.source
-  const top = d.stack.at(-1)
+  const targetName = (id: string) =>
+    id === me.id
+      ? 'You'
+      : id === foe.id
+        ? foe.name
+        : (lookup(id)?.card.name ?? d.stack.find((s) => s.id === id)?.card.name)
   const attack = d.phase === 'Attackers'
   const block = d.phase === 'Blockers'
   useLayoutEffect(() => {
@@ -173,6 +247,8 @@ export function BellTable({
               onClick={() => point(f)}
               onMouseEnter={() => preview(f.id)}
               onMouseLeave={() => preview('')}
+              onFocus={() => preview(f.id)}
+              onBlur={() => preview('')}
               aria-label={c.name + ' · ' + state}
               className={[
                 'bell-unit',
@@ -185,6 +261,8 @@ export function BellTable({
                 paying?.taps.includes(f.id) ? 'using' : '',
                 targets.includes(f.id) || f.id === focus ? 'targeted' : '',
                 blocks.includes(f.id) ? 'can-stop' : '',
+                alternateTargets && recipients.has(f.id) && f.id !== focus ? 'can-aim' : '',
+                top?.targets.includes(f.id) ? 'pending-target' : '',
               ]
                 .filter(Boolean)
                 .join(' ')}
@@ -244,6 +322,32 @@ export function BellTable({
       </button>
     )
   }
+  const cards = hand.map((f) => {
+    const ready = legal.some((l) => l.source === f.id)
+    const state = opening ? null : handStatus(f, me, ready)
+    return (
+      <button
+        className={(ready ? 'ready ' : '') + (focus === f.id ? 'chosen' : '')}
+        key={f.id}
+        data-piece={f.id}
+        data-hint={state?.hint}
+        onMouseEnter={() => preview(f.id)}
+        onMouseLeave={() => preview('')}
+        onFocus={() => preview(f.id)}
+        onBlur={() => preview('')}
+        aria-label={f.card.name}
+        aria-description={state?.hint}
+        onClick={() => point(f)}
+      >
+        <CardFace card={f.card} cost={f.cost} />
+        {state && (
+          <span className={ready ? 'can-play' : 'short'} aria-hidden="true">
+            {state.mark}
+          </span>
+        )}
+      </button>
+    )
+  })
   return (
     <main
       ref={root}
@@ -276,36 +380,14 @@ export function BellTable({
           </>
         )}
         {status(me)}
-        <section data-piece="hand" className="bell-hand" aria-label="Your hand">
-          {!hand.length && <span>Your hand is empty</span>}
-          {hand.map((f) => {
-            const ready = legal.some((l) => l.source === f.id)
-            const state = opening ? null : handStatus(f, me, ready)
-            return (
-              <button
-                className={(ready ? 'ready ' : '') + (focus === f.id ? 'chosen' : '')}
-                key={f.id}
-                data-piece={f.id}
-                data-hint={state?.hint}
-                onMouseEnter={() => preview(f.id)}
-                onMouseLeave={() => preview('')}
-                onFocus={() => preview(f.id)}
-                onBlur={() => preview('')}
-                aria-label={f.card.name}
-                aria-description={state?.hint}
-                onClick={() => point(f)}
-              >
-                <CardFace card={f.card} cost={f.cost} />
-                {state && (
-                  <span className={ready ? 'can-play' : 'short'} aria-hidden="true">
-                    {state.mark}
-                  </span>
-                )}
-              </button>
-            )
-          })}
-        </section>
+        {!opening && (
+          <section data-piece="hand" className="bell-hand" aria-label="Your hand">
+            {!hand.length && <span>Your hand is empty</span>}
+            {cards}
+          </section>
+        )}
       </div>
+      {opening && <OpeningHand key={hand.map((f) => f.id).join('/')}>{cards}</OpeningHand>}
       <aside className="bell-desk">
         <nav>
           <button title="Round and bracket" onClick={showBracket}>
@@ -362,23 +444,35 @@ export function BellTable({
                 ? 'Select attackers. Select again to withdraw.'
                 : block
                   ? 'Select a blocker, then its attacker.'
-                  : legal.some((m) => m.kind === 'play')
-                    ? 'One land per turn. It can pay for a spell right away.'
-                    : paying && paying.hours + paying.taps.length > 0
-                      ? 'The highlighted sources will pay for this.'
-                      : null}
+                  : recipients.size
+                    ? 'Choose a target from the actions below.'
+                    : legal.some((m) => m.kind === 'play')
+                      ? 'One land per turn. It can pay for a spell right away.'
+                      : paying && paying.hours + paying.taps.length > 0
+                        ? 'The highlighted sources will pay for this.'
+                        : null}
             </div>
           )}
         </div>
         {d.stack.length > 0 && (
-          <div className="bell-stack">
+          <div className="bell-stack" aria-label="Pending spells and abilities">
             <small>STACK · NEXT FIRST</small>
-            {[...d.stack].reverse().map((s) => (
-              <button key={s.id} data-piece={s.id} onClick={() => inspect(s.card)}>
-                <ChoiceArt card={s.card} />
-                {s.controller === me.id ? 'You' : foe.name} · {s.label}
-              </button>
-            ))}
+            {[...d.stack].reverse().map((s, i) => {
+              const names = s.targets.map(targetName).filter(Boolean).join(', ')
+              return (
+                <button key={s.id} data-piece={s.id} onClick={() => inspect(s.card)}>
+                  <ChoiceArt card={s.card} />
+                  <span className="stack-copy">
+                    <strong>
+                      {i + 1}. {s.card.name}
+                    </strong>
+                    {s.controller === me.id ? 'You' : foe.name}
+                    {s.label !== s.card.name && s.label !== names && ' · ' + s.label}
+                    {names && (s.label === names || !s.label.includes(names)) && ' → ' + names}
+                  </span>
+                </button>
+              )
+            })}
           </div>
         )}
         {active && (

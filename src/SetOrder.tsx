@@ -6,6 +6,7 @@ import { validateIdea } from './ideas'
 import { suggestionDeck } from './inspiration'
 
 export function CreateSet({
+  followUp,
   solo,
   idea,
   change,
@@ -14,6 +15,7 @@ export function CreateSet({
   next,
 }: {
   solo: boolean
+  followUp?: string
   idea: string
   change: (s: string) => void
   back: () => void
@@ -39,6 +41,19 @@ export function CreateSet({
       <SetCover review={false} />
       <div className="set-write">
         <label htmlFor="set-idea">What’s your world like?</label>
+        {followUp && idea !== followUp && (
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              undo(idea)
+              change(followUp)
+              field.current?.focus()
+            }}
+          >
+            Use follow-up idea
+          </button>
+        )}
         <textarea
           id="set-idea"
           ref={field}

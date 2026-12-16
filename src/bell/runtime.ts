@@ -336,15 +336,18 @@ export class Game {
   }
   queue(group: Group, opt: Option) {
     const { source, controller } = group
+    const stackId = this.uid()
     this.record({
       kind: 'trigger',
+      stackId,
+      source: this.unit(source.id)?.id,
       seat: controller,
       n: source.n,
       targets: this.publicTargets(opt.targets),
     })
     this.d.stack.push({
       ...opt,
-      id: this.uid(),
+      id: stackId,
       source,
       controller,
       kind: 'trigger',
@@ -354,9 +357,11 @@ export class Game {
     this.d.pending.splice(this.d.pending.indexOf(group), 1)
   }
   copy(item: Item, opt: Option) {
-    this.d.stack.push({ ...item, ...opt, id: this.uid(), kind: 'spell', copy: true })
+    const stackId = this.uid()
+    this.d.stack.push({ ...item, ...opt, id: stackId, kind: 'spell', copy: true })
     this.record({
       kind: 'cast',
+      stackId,
       seat: item.controller,
       n: item.source.n,
       targets: this.publicTargets(opt.targets ?? item.targets),
@@ -367,7 +372,13 @@ export class Game {
     const idx = this.d.stack.findIndex((i) => i.id === item.id)
     if (idx < 0) return
     this.d.stack.splice(idx, 1)
-    this.record({ kind: 'cancel', seat: item.controller, n: item.source.n, targets: [] })
+    this.record({
+      kind: 'cancel',
+      stackId: item.id,
+      seat: item.controller,
+      n: item.source.n,
+      targets: [],
+    })
     const p = this.side(item.source.owner)
     if (item.kind === 'spell' && !item.copy)
       (hand ? p.hand : p.grave).push({ ...item.source, id: this.uid() })

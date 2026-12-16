@@ -1,3 +1,5 @@
+import { curated } from './publicEditions'
+import { nightReport } from './nightReport'
 import { readEdition } from './originality'
 import { digest, nonce, RequestError, throttle, type Body } from './auth'
 import { balances, type StudioKeys } from './allowance'
@@ -126,7 +128,11 @@ async function index(db: D1Database, offset: number, expires: number): Promise<I
     unlinkedNano,
     items: rows.results.slice(0, pageSize).map((value) => {
       const row = value as Omit<LedgerItem, 'sample'> & { sample: string | null }
-      return { ...row, sample: row.sample ? JSON.parse(row.sample) : null }
+      return {
+        ...row,
+        family: curated.has(row.id) ? 'Published' : row.family,
+        sample: row.sample ? JSON.parse(row.sample) : null,
+      }
     }),
     more: rows.results.length > pageSize,
     sessionMs: Math.max(0, expires - Date.now()),
@@ -225,6 +231,7 @@ export async function admin(
       .first<number>('expires'))
   if (!expires) throw new RequestError(401, 'Unlock the generation ledger.')
   if (post) throw new RequestError(405, 'The ledger is read-only.')
+  if (route === 'admin/draft-night') return json(await nightReport(db))
   if (route === 'admin') {
     const offset = Number(url.searchParams.get('offset'))
     if (!Number.isSafeInteger(offset) || offset < 0) throw new RequestError(400, 'Invalid page.')

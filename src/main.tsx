@@ -1,6 +1,9 @@
 import { colorName } from './colors'
 import { AccountForm, Passkeys, authenticateKey } from './Identity'
-import { noonfall } from './catalog'
+import { listed, noonfall, premieres } from './catalog'
+import { PublicBook, SetIndex, Cover, findEdition } from './PublicSets'
+import { DuelFeedback } from './DuelFeedback'
+import { scoreFor } from './score'
 import { briefKey, saved, remember, checkoutKey, checkoutContext } from './briefStore'
 import { validateIdea } from './ideas'
 import { useEffect, useState, useRef, useMemo, memo } from 'react'
@@ -60,8 +63,10 @@ import { Bracket, Draft, Builder, Result } from './Table'
 import { Workshop, Routes, TokenGuide } from './Studio'
 import { BellTable } from './BellTable'
 import './bellSurface.css'
+import './draftNight.css'
+import './publicSets.css'
 import { Battle } from './Battle'
-import { listenForAudio, chime, soundOn, toggleAudio } from './audio'
+import { listenForAudio, chime, soundOn, toggleAudio, scoreTable } from './audio'
 import type { Action } from './engine'
 import { featuredName, FEATURED_ID, featuredSeed } from './featured'
 import { SCHOOLS, type World, type Card } from './world'
@@ -286,6 +291,8 @@ function App() {
     [idea, write] = useState(''),
     [inspect, see] = useState<Card | null>(null)
   const [book, read] = useState<World | null>(null),
+    [publicWorld, publishBook] = useState<World | null>(null),
+    [alternative, offer] = useState(''),
     [revealed, reveal] = useState(''),
     [working, spin] = useState(false)
   const inFlight = useRef(false),
@@ -326,10 +333,44 @@ function App() {
     if (visibleBattle && !visibleBattle.winner) watch(fightKey)
     else if (!visibleBattle) watch('')
   }, [fightKey, visibleBattle?.winner])
+  const collection = !v && /^\/sets\/?$/.test(location.pathname)
+  const edition = !v ? findEdition(location.pathname) : undefined
+  const browsing = !!edition || collection
+  const [unavailable, flagUnavailable] = useState(false)
+  const subject = page === 'world' ? book : edition ? publicWorld : world
+  const theme = useMemo(
+    () => (subject ? scoreFor(subject.name, subject.ruleName) : null),
+    [subject?.name, subject?.ruleName],
+  )
+  useEffect(() => {
+    if (sound && subject && (v?.stage !== 'complete' || playingBell || playing))
+      return scoreTable(subject.name, subject.ruleName, playingBell || playing)
+  }, [sound, subject?.name, subject?.ruleName, playingBell, playing, v?.stage === 'complete'])
+  useEffect(() => {
+    let alive = true
+    document.title = edition
+      ? edition.title + ' · Maelstrom'
+      : collection
+        ? 'Free sets · Maelstrom'
+        : 'Maelstrom'
+    if (edition) {
+      flagUnavailable(false)
+      void api<{ world: World }>('worlds/' + edition.id)
+        .then(({ world }) => {
+          if (alive) publishBook(world)
+        })
+        .catch(() => {
+          if (alive) flagUnavailable(true)
+        })
+    }
+    return () => {
+      alive = false
+    }
+  }, [edition, collection])
   const responses = page === 'world' || !v || !!v.responses
   const context = useMemo(
-    () => ({ modern: page === 'world' || modern, responses, world: page === 'world' ? book : world }),
-    [page === 'world', modern, responses, book, world],
+    () => ({ modern: page === 'world' || modern, responses, world: subject }),
+    [page === 'world', modern, responses, subject],
   )
   const current = me.rooms.filter((r) => r.phase !== 'complete')
 
@@ -368,7 +409,7 @@ function App() {
   function close() {
     if (!busy) open(null)
   }
-  const [nowhere, notFound] = useState(location.pathname !== '/' && !isSignIn())
+  const [nowhere, notFound] = useState(!browsing && location.pathname !== '/' && !isSignIn())
   useEffect(() => {
     if (notice) {
       const t = setTimeout(() => msg(''), 5000)
@@ -401,7 +442,15 @@ function App() {
           history.replaceState(null, '', id ? '/?table=' + encodeURIComponent(id) : '/')
           if (!id) open('funding')
         } else if (['SOLO', 'FRIENDS', 'REVIEW'].includes(compose) && !id) {
-          startCustom(compose !== 'FRIENDS', a.user, compose === 'REVIEW')
+          const source =
+            compose === 'SOLO' ? listed(new URL(location.href).searchParams.get('from') ?? '') : undefined
+          startCustom(
+            compose !== 'FRIENDS',
+            a.user,
+            compose === 'REVIEW',
+            source ? continuation() : '',
+            source?.id,
+          )
           return
         } else if (isSignIn()) {
           open(a.user && !a.user.guest ? 'account' : 'login')
@@ -637,16 +686,37 @@ function App() {
     history.pushState(null, '', '/')
     void task(async () => setMe(await api<Account>('me')))
   }
-  function startCustom(solo: boolean, user: User | null = account, review = false) {
+  // Only public set IDs survive authentication. A private idea never crosses accounts.
+  function continuation() {
+    const card = listed(new URL(location.href).searchParams.get('from') ?? '')
+    return card ? 'Return to ' + card.title + '. ' + card.hook + ' What changes a generation later?' : ''
+  }
+  function followUp(w: World) {
+    if (game) return
+    const context = 'Return to ' + w.name + '. ' + (w.design?.ruleStory ?? w.lore)
+    const brief = context.length <= 112 ? context : context.slice(0, 109).replace(/\s+\S*$/, '') + '…'
+    startCustom(true, account, false, brief + ' What changes a generation later?', listed(w.id)?.id)
+  }
+  function startCustom(
+    solo: boolean,
+    user: User | null = account,
+    review = false,
+    seed = '',
+    source?: string,
+  ) {
     const mode = solo ? 'solo' : 'friends'
     setup({ solo, studio: true })
     if (!user || user.guest) {
       afterSignIn.current = 'custom'
-      history.replaceState(null, '', '/sign-in?create=' + mode)
+      history.replaceState(null, '', '/sign-in?create=' + mode + (source ? '&from=' + source : ''))
       open('login')
       return
     }
-    const text = saved(briefKey(user.id, solo))
+    const key = briefKey(user.id, solo)
+    const prior = saved(key)
+    const text = prior || seed
+    if (!prior && seed) remember(key, seed)
+    offer(prior && prior !== seed ? seed : '')
     write(text)
     const reviewing = review && solo && !validateIdea(text)
     history.replaceState(null, '', '/?create=' + (reviewing ? 'review' : mode))
@@ -748,7 +818,7 @@ function App() {
     }
     const next = afterSignIn.current
     afterSignIn.current = null
-    if (next === 'custom') startCustom(plan.solo, a.user)
+    if (next === 'custom') startCustom(plan.solo, a.user, false, continuation())
     else open(next)
     msg(message)
     chime('pick')
@@ -784,16 +854,12 @@ function App() {
     </p>
   ) : null
   const tableProps = v ? { v, act, busy, inspect: see } : null
-  const base =
-    plan.worldId === noonfall
-      ? 'Noonfall'
-      : plan.worldId === 'bell'
-        ? 'The Thirteenth Bell'
-        : plan.worldId === FEATURED_ID
-          ? featuredName
-          : plan.worldId
-            ? me.worlds.find((w) => w.id === plan.worldId)?.title || world?.name || 'Saved world'
-            : null
+  const base = plan.worldId
+    ? (listed(plan.worldId)?.title ??
+      me.worlds.find((w) => w.id === plan.worldId)?.title ??
+      world?.name ??
+      'Saved world')
+    : null
   // A table link should never render the home screen or fetch its background.
   if (!loaded && query('table'))
     return (
@@ -809,8 +875,21 @@ function App() {
   return (
     <CardContext.Provider value={context}>
       <CardPreview />
-      <div className={'shell ' + (playing || playingBell ? 'in-duel' : game ? 'in-table' : 'on-title')}>
-        <div className="scenery" />
+      <div
+        className={
+          'shell ' +
+          (playing || playingBell
+            ? 'in-duel'
+            : game
+              ? 'in-table'
+              : browsing
+                ? 'in-collection'
+                : 'on-title')
+        }
+      >
+        <div className="scenery">
+          {theme && <i className="world-light" style={{ color: 'hsl(' + theme.light + ' 70% 55%)' }} />}
+        </div>
         {(!game || isReveal) && <Lights />}
         <header className="bar">
           {v ? (
@@ -835,9 +914,31 @@ function App() {
             </>
           ) : (
             <>
-              <a className="link manual" {...guide}>
-                <BookOpen /> How to play
-              </a>
+              <nav className="row top-manual">
+                {browsing ? (
+                  <a href="/" className="link back-name">
+                    <ArrowLeft size={18} />
+                    Maelstrom
+                  </a>
+                ) : (
+                  <a className="link manual" {...guide}>
+                    <BookOpen /> How to play
+                  </a>
+                )}
+                <a className="link" href={browsing ? '/how-to-play' : '/sets'}>
+                  {browsing ? (
+                    <>
+                      <BookOpen />
+                      How to play
+                    </>
+                  ) : (
+                    <>
+                      <LibraryBig />
+                      Free sets
+                    </>
+                  )}
+                </a>
+              </nav>
               <div className="row tools">{tools}</div>
             </>
           )}
@@ -853,6 +954,19 @@ function App() {
               </button>
             </div>
           </div>
+        ) : collection ? (
+          <SetIndex />
+        ) : edition ? (
+          <PublicBook
+            edition={edition}
+            world={publicWorld?.id === edition.id ? publicWorld : null}
+            failed={unavailable}
+            busy={!loaded || busy}
+            inspect={see}
+            play={(solo) => start({ worldId: edition.id, solo })}
+            seat={account?.id}
+            expand={() => publicWorld && followUp(publicWorld)}
+          />
         ) : !v ? (
           <main className="title-page">
             <div className="title-body">
@@ -1086,6 +1200,7 @@ function App() {
         {page === 'bracket' && v && (
           <Modal title="Tournament" close={close}>
             <Bracket v={v} />
+            <DuelFeedback v={v} />
           </Modal>
         )}
         {(page === 'rule' || page === 'gallery') && world && (
@@ -1378,6 +1493,7 @@ function App() {
           <Modal title="Create custom set" close={close} dismissOutside={false}>
             {error}
             <CreateSet
+              followUp={alternative}
               solo={plan.solo}
               idea={idea}
               busy={busy}
@@ -1400,9 +1516,7 @@ function App() {
           <Modal
             title={
               base
-                ? (plan.worldId === noonfall || plan.worldId === FEATURED_ID || plan.worldId === 'bell'
-                    ? 'Draft '
-                    : 'Redraft ') + base
+                ? (listed(plan.worldId) ? 'Draft ' : 'Redraft ') + base
                 : plan.solo
                   ? 'Solo draft'
                   : 'Play with friends'
@@ -1446,6 +1560,21 @@ function App() {
               )}
               {!base && (
                 <>
+                  {premieres.map((e) => (
+                    <button
+                      type="button"
+                      key={e.id}
+                      className="feature premiere"
+                      onClick={() => start({ solo: plan.solo, worldId: e.id })}
+                    >
+                      <Cover edition={e} />
+                      <span>
+                        <small>Free · 120 cards</small>
+                        {e.title}
+                      </span>
+                      <ChevronRight />
+                    </button>
+                  ))}
                   <button
                     className="feature"
                     type="button"
@@ -1540,11 +1669,34 @@ function App() {
               </div>
             ) : (
               <>
+                {me.rooms.some((g) => g.phase === 'complete') && (
+                  <details className="past-games">
+                    <summary>Draft history</summary>
+                    {me.rooms
+                      .filter((g) => g.phase === 'complete')
+                      .map((g) => (
+                        <button key={g.code} className="entry" onClick={() => resume(g.code)}>
+                          <Sigil />
+                          <span>
+                            {g.title}
+                            <small>
+                              {new Date(g.updated).toLocaleDateString()} · {g.players} players · {g.code}
+                            </small>
+                          </span>
+                          <ChevronRight />
+                        </button>
+                      ))}
+                  </details>
+                )}
                 <p className="muted">Open a saved set to redraft it for free.</p>
                 {me.worlds.map((w) => (
                   <div className="row" key={w.id}>
                     <button className="entry" onClick={() => viewWorld(w.id)}>
-                      <img loading="lazy" alt="" src={coverArt(w.seed)} />
+                      {listed(w.id) ? (
+                        <Cover edition={listed(w.id)!} />
+                      ) : (
+                        <img loading="lazy" alt="" src={coverArt(w.seed)} />
+                      )}
                       <span>
                         {w.title}
                         <small>
@@ -1586,6 +1738,18 @@ function App() {
               <button className="btn" onClick={() => start({ worldId: book.id, solo: false })}>
                 Play with friends
               </button>
+            </div>
+            <div className="book-links row wrap center">
+              {listed(book.id) && (
+                <a className="link" href={'/sets/' + listed(book.id)!.slug}>
+                  Open set page
+                </a>
+              )}
+              {!game && (!guest || listed(book.id)) && (
+                <button className="link" onClick={() => followUp(book)}>
+                  Create a follow-up · $15
+                </button>
+              )}
             </div>
             <SetLibrary world={book} inspect={see} />
           </Modal>

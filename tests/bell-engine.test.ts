@@ -139,7 +139,21 @@ test('Crack under removal leaves the Hour spent and the Tax trigger alive after 
     d.stack.map((i) => i.source.n),
     [3, 98],
   )
+  const [ability, trigger] = d.stack.map((i) => i.id)
+  assert.deepEqual(
+    d.moments?.flatMap((e) => (e.kind === 'ability' ? [[e.stackId, e.source]] : [])),
+    [[ability, runner.id]],
+  )
+  assert.ok(!d.moments?.some((e) => e.kind === 'resolve'))
   play((m) => m.targets?.[0] === runner.id)
+  const events = bellView(d, a.id, g.world).moments
+  const response = events.find((e) => e.kind === 'cast')
+  assert.ok(response?.kind === 'cast' && response.stackId)
+  assert.deepEqual(events.flatMap((e) => (e.kind === 'resolve' ? [e.stackId] : [])).slice(0, 3), [
+    response.stackId,
+    trigger,
+    ability,
+  ])
   assert.equal(g.unit(runner.id), undefined)
   assert.equal(a.grave.at(-1)?.n, 3)
   assert.equal(b.life, 19)
@@ -384,6 +398,33 @@ test('Active player orders simultaneous triggers first and the other side resolv
   assert.equal(g.unit(target.id)?.damage, 0)
 })
 
+test('A canceled copy has its own public identity and never launches the original spell', () => {
+  const { g, d, a, b, field, world } = fixture()
+  const unit = field(a, 3)
+  const privateId = a.hand[0].id
+  const option = { label: 'Test', targets: [b.id, privateId] }
+  g.trigger(a, unit, [option])
+  g.queue(d.pending[0], option)
+  const original = d.stack[0]
+  g.copy(original, option)
+  const copy = d.stack[1]
+  g.cancel(copy)
+  const events = bellView(d, b.id, world).moments
+  assert.deepEqual(
+    events.flatMap((e) => ('stackId' in e ? [[e.kind, e.stackId]] : [])),
+    [
+      ['trigger', original.id],
+      ['cast', copy.id],
+      ['cancel', copy.id],
+    ],
+  )
+  assert.ok(!JSON.stringify(events).includes('"' + privateId + '"'))
+  assert.deepEqual(
+    d.stack.map((item) => item.id),
+    [original.id],
+  )
+})
+
 test('Public playback follows the real payment, preserves mana previews and hides the hand and draw', () => {
   const { d, world, g, a, b, hand, play } = fixture()
   d.phase = 'First main'
@@ -407,9 +448,9 @@ test('Public playback follows the real payment, preserves mana previews and hide
   assert.deepEqual(cast.balance, { ready: 0, total: 1 })
   assert.deepEqual(
     foe.moments.map((e) => e.kind),
-    ['enter', 'cast', 'enter', 'turn', 'draw', 'draw'],
+    ['enter', 'cast', 'resolve', 'enter', 'turn', 'draw', 'draw'],
   )
-  assert.deepEqual(foe.moments.at(-1), { kind: 'draw', seat: a.id, seq: 6 })
+  assert.deepEqual(foe.moments.at(-1), { kind: 'draw', seat: a.id, seq: 7 })
   for (const id of [...hidden, drawn]) assert.ok(!JSON.stringify(foe.moments).includes('"' + id + '"'))
 })
 

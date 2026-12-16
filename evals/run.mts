@@ -1,6 +1,7 @@
 // Run one billed, writing-only trial. The caller owns a provider-capped key.
 // Never give the designer access to this process, the rubric or other trials.
 import fs from 'node:fs'
+import { challenge } from './variety'
 import { provider, goal } from '../src/director'
 import { openStudio, designTurn, exhausted } from '../src/studioAgent'
 import { validatePlan } from '../src/designFile'
@@ -21,7 +22,9 @@ if (pitch) {
   s.nano = Math.round(receipt.usage.cost * 1e9)
   save('initial', receipt)
 }
-const ask = provider(key, s, undefined, goal, (stage, x) => save(s.turn + '-' + stage, x))
+const standard = provider(key, s, undefined, goal, (stage, x) => save(s.turn + '-' + stage, x))
+if (pitch && process.env.PITCH_VARIANT === 'challenge') throw Error('Challenge requires a fresh opening.')
+const ask = process.env.PITCH_VARIANT === 'challenge' ? challenge(standard) : standard
 const started = Date.now()
 while (!exhausted(s)) {
   try {

@@ -298,6 +298,9 @@ export function Lobby({ v, act, busy, studio, sourceTitle, redraft, online }: Lo
             </form>
           )}
           <div className="party-moves">
+            {v.shareChampionDeck && (
+              <small>After the final duel, everyone at this table can see the champion’s deck.</small>
+            )}
             {host ? (
               <>
                 <p className="muted" role="status">

@@ -244,7 +244,10 @@ export function Seat({
       }
       aria-label={own ? 'You' : b.name}
     >
-      <div className="life" data-piece={b.id}>
+      <div
+        className={'life' + (d.stack.at(-1)?.targets.includes(b.id) ? ' pending-target' : '')}
+        data-piece={b.id}
+      >
         <Heart size={26} strokeWidth={1.4} />
         {b.life}
         <Forecast d={d} id={b.id} />

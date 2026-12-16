@@ -1,11 +1,13 @@
 import { validateIdea } from './ideas'
 import { signInWithKey, manageKeys } from './passkeys'
 import { normalizeRules, readEdition } from './originality'
-import { noonfall } from './catalog'
+import { listed, noonfall } from './catalog'
+import { curated, publishedArt, rating } from './publicEditions'
 import { approve, cappedKeys, funding, hostKeys, settle, type Sponsor } from './funding'
 import { Trace } from './trace'
 import { projectMaking } from './procession'
 import { admin } from './admin'
+import { measurePace, sendFeedback, type Night } from './nightReport'
 import { compact, cursorHeader } from './snapshot'
 import { authenticate, sessionKey, currentUser, recoveryCode, RequestError, throttle } from './auth'
 import type { Body, User } from './auth'
@@ -23,7 +25,7 @@ interface Env extends StudioEnv {
   CHECKOUT?: Fetcher
   local?: boolean
 }
-interface Setup {
+interface Setup extends Night {
   sponsor?: Sponsor
   creditReleased?: boolean
   runId?: string
@@ -140,6 +142,8 @@ async function featured(db: D1Database): Promise<World> {
 }
 
 async function archived(db: D1Database, userId: string, id: string): Promise<World> {
+  const edition = curated.get(id)
+  if (edition) return structuredClone(edition)
   if (id === 'bell') {
     const first = await db.prepare("SELECT data FROM worlds WHERE id='bell'").first<{ data: string }>()
     return first ? readEdition(first.data) : bellWorld()
@@ -249,6 +253,8 @@ function tableResponse(
   cursor: string | null = null,
   online?: string[],
 ) {
+  const visible = view(room, user.id)
+  if (setup.rehearsal) visible.rehearsal = true
   const snapshot = {
     code: room.code,
     version,
@@ -258,7 +264,7 @@ function tableResponse(
     ...(setup.creditReleased && setup.sponsor?.owner === user.id && { creditReleased: true }),
     ...(setup.job && { making: projectMaking(setup.job) }),
     ...(online && room.stage === 'lobby' && { online }),
-    view: view(room, user.id),
+    view: visible,
   }
   const small = compact(snapshot, cursor)
   if (small)
@@ -272,7 +278,12 @@ type Stored = { state: string; setup: string; version: number; data: string | nu
 function restore(data: Stored): Table {
   const room: Room = JSON.parse(data.state)
   room.world = data.data ? readEdition(data.data) : null
-  return { room, setup: JSON.parse(data.setup), version: data.version }
+  const setup: Setup = JSON.parse(data.setup)
+  if (room.world && (setup.worldId === noonfall || curated.has(setup.worldId ?? ''))) {
+    room.world.ideas = []
+    room.world.parents = []
+  }
+  return { room, setup, version: data.version }
 }
 
 async function loadTable(db: D1Database, code: string, userId?: string): Promise<Table> {
@@ -398,6 +409,7 @@ async function persist(
   const { room, setup, version } = table
   const { code, world, players, stage } = room
   const now = Date.now()
+  measurePace(setup, room, starting, now)
   const initial = version === 0
   const statements: D1PreparedStatement[] = []
   // A returning player's heartbeat can win without changing the room version.
@@ -414,9 +426,15 @@ async function persist(
   if (
     starting &&
     world &&
-    (!setup.worldId || setup.worldId === FEATURED_ID || setup.worldId === 'bell')
+    (!setup.worldId ||
+      curated.has(setup.worldId) ||
+      setup.worldId === FEATURED_ID ||
+      setup.worldId === 'bell')
   ) {
-    const insert = world.id === FEATURED_ID || world.id === 'bell' ? 'INSERT OR IGNORE' : 'INSERT'
+    const insert =
+      curated.has(world.id) || world.id === FEATURED_ID || world.id === 'bell'
+        ? 'INSERT OR IGNORE'
+        : 'INSERT'
     statements.push(
       db
         .prepare(
@@ -532,6 +550,7 @@ async function newTable(env: Env, user: User, body: Body, presence: boolean) {
   }
   if (body.solo != null && typeof body.solo !== 'boolean') throw invalid()
   const { setup, parents } = await sources(env.DB, user.id, body)
+  if (body.rehearsal === true) setup.rehearsal = true
   if (setup.studio) {
     const error = validateIdea(body.idea)
     if (error) throw new RequestError(400, error)
@@ -844,6 +863,8 @@ async function handle(req: Request, env: Env) {
     return json({ ok: true })
   }
   const art = route.match(/^paintings\/([0-9a-f-]{36})$/)
+  if (art && !post && publishedArt.has(art[1]))
+    return env.ASSETS.fetch(new Request(new URL('/editions/' + art[1] + '.webp', url), req))
   if (art && !post) return painting(db, art[1])
   const body = post ? await readBody(req, route === 'passkeys/enroll/finish' ? 32768 : 8192) : {}
   if (route === 'admin' || route.startsWith('admin/')) return admin(db, req, route, body, json, env)
@@ -855,9 +876,17 @@ async function handle(req: Request, env: Env) {
     const result = await authenticate(db, req, route, body)
     return home(db, result.user, result.cookie)
   }
-  if (!post && route === 'worlds/' + noonfall) return json({ world: await archived(db, '', noonfall) })
-  if (!post && route === 'worlds/bell') return json({ world: await archived(db, '', 'bell') })
-  if (!post && route === 'worlds/' + FEATURED_ID) return json({ world: await featured(db) })
+  if (!post && route.startsWith('worlds/') && listed(route.slice(7)))
+    return json({ world: await archived(db, '', route.slice(7)) })
+  if (route.startsWith('ratings/') && listed(route.slice(8))) {
+    const user = await currentUser(db, req)
+    if (post) {
+      if (!user || !checkSeat(req, user.id))
+        throw new RequestError(401, 'Sign in again to rate this set.')
+      await throttle(db, req, 'rate', 30)
+    }
+    return json(await rating(db, route.slice(8), user, post ? { stars: body.stars } : undefined))
+  }
   const match = route.match(/^rooms\/([A-Z2-9]{6})(\/join)?$/i)
   if (match && !match[2]) {
     const since = Number(url.searchParams.get('since'))
@@ -881,6 +910,13 @@ async function handle(req: Request, env: Env) {
   if (post && route === 'recovery-code') return json(await recoveryCode(db, req, body, user))
   if (!post && route.startsWith('worlds/')) {
     return json({ world: await archived(db, user.id, route.slice(7)) })
+  }
+  const feedback = route.match(/^rooms\/([A-Z2-9]{6})\/feedback$/i)
+  if (post && feedback) {
+    checkSeat(req, user.id)
+    await throttle(db, req, 'feedback', 60)
+    const table = await loadTable(db, feedback[1].toUpperCase(), user.id)
+    return json(await sendFeedback(db, table, user.id, body))
   }
   if (post && route === 'rooms') {
     await throttle(db, req, 'create', 40)

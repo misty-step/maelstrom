@@ -69,3 +69,7 @@ Center the title in the table header. Use the Manaburn kit’s illuminated edges
 On hover or focus in a collection, open a large illuminated card with the entire painting, cost, stats and readable abilities. Keep its source visible. Touch and click open the same information for longer reading. Explain all keywords and world-rule choices beside the card. Use the five colors and distinct glyphs consistently. Separate the total mana cost, its required colors and the amount payable with any mana. Show completed art and rotate truthful stage updates as a set is made.
 
 In a newly commissioned set, lead from a concrete event in the world to its playable rule. Use a creature the designer deliberately wrote for that choice as the example.
+
+## A night at the table
+
+Unseal each new pack with a brief cascade of illustrated cards. Keep the next pick available throughout. Pair the live mana curve with concrete interactions from the player's picks. Ground combat lines in the cards' positions. Let each edition's music and lighting carry through to a celebratory tournament result. Honor mute and reduced motion. Show off the art on a permanent public collection page with clear solo and group actions. A private feedback request never stands between a player and their next round.

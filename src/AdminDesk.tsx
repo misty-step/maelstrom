@@ -33,6 +33,7 @@ import {
   type Stage,
 } from './ledger'
 import type { Allowance } from './allowance'
+import type { NightReport } from './nightReport'
 import type { Card, World } from './world'
 import './admin.css'
 
@@ -165,6 +166,100 @@ const recorded = (amount: number, calls: number, priced: number) =>
   !calls ? 'No calls' : !priced ? 'Unknown' : dollars(amount) + (calls !== priced ? ' + ?' : '')
 const percent = (fraction: number) => (100 * fraction).toFixed(1) + '%'
 const shade = (value: number | null) => (value == null ? '' : value < 0 ? 'ld-warning' : 'ld-positive')
+
+function DraftNight({ lock, epoch }: { lock: () => void; epoch: number }) {
+  const [open, setOpen] = useState(false)
+  const [report, setReport] = useState<NightReport>()
+  const [error, fail] = useState('')
+  useEffect(() => {
+    if (!open) return
+    let current = true
+    fail('')
+    api<NightReport>('/draft-night')
+      .then((r) => {
+        if (current) setReport(r)
+      })
+      .catch((e) => {
+        if (!current) return
+        if (e instanceof Locked) lock()
+        else fail(message(e))
+      })
+    return () => {
+      current = false
+    }
+  }, [epoch, lock, open])
+  const replies = report?.replies ?? []
+  const count = (value: string) => replies.filter((r) => r.experience === value).length
+  return (
+    <details className="ld-breakdown ld-overview" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>
+        <b>Draft night</b>
+        <span>Table pace &amp; private duel feedback</span>
+      </summary>
+      {open &&
+        (error ? (
+          <p role="alert">{error}</p>
+        ) : !report ? (
+          <p>Opening report…</p>
+        ) : (
+          <div>
+            <section>
+              <h3>Recent multiplayer tables</h3>
+              <p>
+                Longest wait runs from the first pick to the last in a single pass. Times include breaks.
+              </p>
+              {!report.tables.length && <p>No measured drafts yet.</p>}
+              {report.tables.map((t, i) => (
+                <dl key={i}>
+                  <dt>
+                    <b>
+                      {t.rehearsal && 'Automated · '}
+                      {t.title}
+                    </b>{' '}
+                    · {t.seats} players · {t.day} UTC
+                  </dt>
+                  <div>
+                    <dt>Longest wait · {t.passes} passes</dt>
+                    <dd>{t.longestWait === null ? 'Pending' : elapsed(t.longestWait)}</dd>
+                  </div>
+                  <div>
+                    <dt>Draft · Build · Duels</dt>
+                    <dd>
+                      {[t.draft, t.build, t.battle]
+                        .map((ms) => (ms === null ? '—' : elapsed(ms)))
+                        .join(' · ')}
+                    </dd>
+                  </div>
+                </dl>
+              ))}
+            </section>
+            <section style={{ overflowWrap: 'anywhere' }}>
+              <h3>Private feedback</h3>
+              {replies.length ? (
+                <p>
+                  Latest {replies.length} replies · {count('smooth')} smooth · {count('slow')} slow ·{' '}
+                  {count('confusing')} confusing
+                </p>
+              ) : (
+                <p>No replies yet.</p>
+              )}
+              {replies.map((r, i) => (
+                <div key={i} style={{ marginBlock: 12 }}>
+                  <b>
+                    {r.title} · {r.experience}
+                  </b>
+                  <p>
+                    {r.day} UTC · {r.seats} seats · Round {r.round}
+                  </p>
+                  {r.note && <p dir="auto">{r.note}</p>}
+                </div>
+              ))}
+            </section>
+          </div>
+        ))}
+    </details>
+  )
+}
 
 function Totals({ data }: { data: Index }) {
   const { sales, spend } = data
@@ -1315,6 +1410,7 @@ export function AdminDesk() {
           {data ? (
             <>
               <Totals data={data} />
+              <DraftNight epoch={epoch} lock={lock} />
               <div className="ld-layout">
                 <Register active={item?.id} data={data} pick={choose} />
                 {item ? (

@@ -85,7 +85,7 @@ const opening = (
       more picks to find it some friends.
     </p>
     <p className="guide-note">
-      These rules cover The Thirteenth Bell, Noonfall and new custom sets. Playing{' '}
+      These rules cover new custom sets and all but one of the <a href="/sets">free sets</a>. Playing{' '}
       <a href="#observatory">The Drowned Observatory</a>? Check its changes to the opening hand and
       combat.
     </p>
@@ -528,7 +528,8 @@ const tournament = (
     </p>
     <p>
       Win and wait for the rest of the round to finish. Lose or concede and you’re out. The last player
-      standing takes the crown.
+      standing takes the crown. At new tables, open <b>Champion’s deck</b> to see the winning list and
+      copy it after the final duel. You can return to past results from <b>My worlds</b>.
     </p>
     <h3>Stepping away</h3>
     <p>

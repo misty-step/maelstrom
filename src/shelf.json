@@ -1,0 +1,26 @@
+[
+  {
+    "id": "9b8d6878-1401-48de-8ea5-3a07d210018c",
+    "slug": "saltglass-reach",
+    "title": "Saltglass Reach",
+    "cover": "/editions/saltglass-reach.webp",
+    "hook": "Leap between glass whales to steal lightning from a rival orchard.",
+    "size": 120
+  },
+  {
+    "id": "9a900f2b-649d-418c-8e3a-eb42822ae4b4",
+    "slug": "sunken-cadence",
+    "title": "Sunken Cadence",
+    "cover": "/editions/sunken-cadence.webp",
+    "hook": "Save a drowning audience or finish the last movement.",
+    "size": 120
+  },
+  {
+    "id": "24c444c4-d377-4893-93ba-41c74d5a3a16",
+    "slug": "the-mirror-steeped-drift",
+    "title": "The Mirror-Steeped Drift",
+    "cover": "/editions/the-mirror-steeped-drift.webp",
+    "hook": "Cast a second spell to bring a winged reflection to life.",
+    "size": 120
+  }
+]

@@ -168,3 +168,75 @@ export function listenForAudio() {
     document.removeEventListener('input', onInput, true)
   }
 }
+
+import { scoreFor } from './score'
+
+// A short call and answer with long rests. Keep the voice below action cues.
+// Schedule only one bar at a time so hidden pages cannot accrue a backlog.
+export function scoreTable(title: string, rule: string, duel: boolean) {
+  if (typeof window === 'undefined' || !title || !enabled) return
+  const score = scoreFor(title, rule)
+  const beat = 60 / (score.tempo + (duel ? 15 : 0))
+  let bus: GainNode | undefined,
+    timer = 0,
+    bar = 0
+  function silence() {
+    window.clearTimeout(timer)
+    if (bus && ctx) {
+      const old = bus
+      old.gain.setTargetAtTime(0, ctx.currentTime, 0.035)
+      window.setTimeout(() => old.disconnect(), 220)
+    }
+    bus = undefined
+  }
+  function playBar() {
+    window.clearTimeout(timer)
+    if (document.hidden || !enabled) return
+    const a = ctx
+    if (!a || a.state !== 'running' || !master) {
+      timer = window.setTimeout(playBar, 650)
+      return
+    }
+    if (!bus) {
+      bus = a.createGain()
+      bus.gain.value = 0.55
+      bus.connect(master)
+    }
+    const voice = bus
+    const sound = (hz: number, at: number, length: number, peak: number, rise: number) => {
+      const t = a.currentTime + 0.05 + at * beat,
+        note = a.createOscillator(),
+        amp = a.createGain()
+      note.frequency.value = hz
+      amp.gain.setValueAtTime(0.0001, t)
+      amp.gain.exponentialRampToValueAtTime(peak, t + rise)
+      amp.gain.exponentialRampToValueAtTime(0.0001, t + length * beat)
+      note.connect(amp).connect(voice)
+      note.start(t)
+      note.stop(t + length * beat + 0.05)
+    }
+    const n = bar++ % 8
+    if (n % 4 !== 3) {
+      const root = score.root * 2 ** ([0, 7, score.echo, 0, 0, -5, 0, 0][n] / 12)
+      sound(root, 0, 5, 0.051, 0.62)
+      sound(root * 1.501, 0.18, 4.3, 0.021, 0.83)
+      for (const i of [0, 1, 2]) {
+        const t = (n % 2 ? 1 : 0) + i * (n % 2 ? 1 : 1.5)
+        const hz = score.root * 2 ** (score.melody[(n * 3 + i) % 6] / 12) * (n > 3 ? 4 : 2)
+        sound(hz, t, 2.9, 0.027, 0.034)
+        sound(hz * score.overtone, t, 1.34, 0.008, 0.015)
+      }
+    }
+    timer = window.setTimeout(playBar, 4000 * beat)
+  }
+  const visibility = () => {
+    if (document.hidden) silence()
+    else playBar()
+  }
+  document.addEventListener('visibilitychange', visibility)
+  playBar()
+  return () => {
+    document.removeEventListener('visibilitychange', visibility)
+    silence()
+  }
+}

@@ -42,7 +42,7 @@ Every distinct card in a set has a distinct illustration. Favor relevant scenes 
 
 ## Playing with friends
 
-Let a guest choose a recognizable table name and enter by code or invite link, then return to the same seat after a refresh. Preserve account names and saved progress. At the table, distinguish a connected player from someone who has stepped away. The host can remove bots and pass hosting before play. A waiting group can recover when the host disconnects. A player can leave a lobby, or deliberately hand an active seat to a bot so friends can finish. A short interruption never forfeits a game. Keep other players’ hands, packs and deck lists private. A stale tab, a late poll and a lost response must never double a move or roll back a table. Keep every existing save playable.
+Let a guest choose a recognizable table name and enter by code or invite link, then return to the same seat after a refresh. Preserve account names and saved progress. At the table, distinguish a connected player from someone who has stepped away. The host can remove bots and pass hosting before play. A waiting group can recover when the host disconnects. A player can leave a lobby, or deliberately hand an active seat to a bot so friends can finish. A short interruption never forfeits a game. Keep other players’ hands, packs and deck lists private except for the champion’s final deck on new tables once the tournament ends. A stale tab, a late poll and a lost response must never double a move or roll back a table. Keep every existing save playable.
 
 ## Design study · A different draft night
 
@@ -106,3 +106,9 @@ Show paid revenue, outstanding purchases, generation costs and the difference in
 ## Reading and watching a set
 
 I can understand the cost, every keyword and the world rule from a card, including a card that replaces a reward. Use mana and plain colors throughout, keeping old sets and rules playable. Tie new worlds’ rules to their stories. I can see full paintings while exploring a set or while its illustrations arrive. The table follows actual work, with rotating updates and a reduced-motion option.
+
+## Draft night
+
+Each new pack should feel like opening a collection. I can see how each pick changes my curve, mana and opportunities for cards to work together. I can follow attacks, blockers and spell targets across the table, hear the character of this world and celebrate the tournament winner. I can always play immediately and mute or reduce effects.
+
+I can follow a permanent link to a curated public world, explore the collection and play it with friends without paying. Only deliberately selected editions appear publicly. Keep private worlds and draft decisions private. Support an eight-person rehearsal with anonymous operational measurements and private feedback after duels. Separate actual player feedback from automated tests.

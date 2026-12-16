@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { arrow, type LinkKind } from './bellPaths'
 import type { Card, World, School } from './world'
 import type { BellView, Moment, Spend } from './bell/model'
 import { chime, type Cue } from './audio'
@@ -8,7 +9,8 @@ type Root = RefObject<HTMLElement | null>
 type Point = { x: number; y: number; w: number; h: number; el: HTMLElement }
 type Layout = Map<string, Point>
 type Pace = 'quick' | 'instant' | 'detailed'
-type Wire = { d: string; color: string; type: string }
+type Wire = ReturnType<typeof arrow> & { key: string; color: string; type: LinkKind }
+type Cutout = { x: number; y: number; width: number; height: number }
 const mint = '#80ffda',
   amber = '#ffd585',
   flame = '#ff7853',
@@ -25,6 +27,10 @@ function measure(root: HTMLElement) {
     const cx = r.x + r.width / 2,
       cy = r.y + r.height / 2
     if (clip && (cx < clip.left || cx > clip.right || cy < clip.top || cy > clip.bottom)) continue
+    if (band?.classList.contains('bell-stack')) {
+      const desk = band.closest('.bell-desk')?.getBoundingClientRect()
+      if (desk && (cy < desk.top || cy > desk.bottom)) continue
+    }
     layout.set(el.dataset.piece!, { el, x: cx - rect.x, y: cy - rect.y, w: r.width, h: r.height })
   }
   return layout
@@ -47,7 +53,8 @@ export function Connections({
   targets: string[]
   top?: BellView['stack'][number]
 }) {
-  const [paths, set] = useState<Wire[]>([])
+  const mask = useId()
+  const [drawing, set] = useState<{ paths: Wire[]; cutouts: Cutout[] }>()
   useEffect(() => {
     const table = root.current!
     let frame = 0
@@ -58,44 +65,50 @@ export function Connections({
         !paying &&
         !targets.length &&
         !top?.targets.length &&
-        !d.me.field.some((f) => f.blocks.length) &&
-        !d.foe.field.some((f) => f.blocks.length)
+        !d.me.field.some((f) => f.attack || f.blocks.length) &&
+        !d.foe.field.some((f) => f.attack || f.blocks.length)
       ) {
-        set((old) => (old.length ? [] : old))
+        set(undefined)
         return
       }
       const positions = measure(table)
-      function link(a: string, b: string, type: string) {
+      function link(a: string, b: string, type: LinkKind) {
         const u = positions.get(a),
           v = positions.get(b)
         if (!u || !v || a === b) return
-        const side = Math.abs(u.y - v.y) < 42 || type === 'stack'
-        const h = side ? Math.sign(v.x - u.x) : 0,
-          k = side ? 0 : Math.sign(v.y - u.y)
-        const x = u.x + u.w * h * 0.46,
-          y = u.y + u.h * k * 0.46,
-          tx = v.x - v.w * h * 0.47,
-          ty = v.y - v.h * k * 0.47
-        const mx = (x + tx) / 2,
-          my = (y + ty) / 2
-        const curve = side
-          ? 'C' + mx + ' ' + y + ' ' + mx + ' ' + ty + ' ' + tx + ' ' + ty
-          : 'C' + x + ' ' + my + ' ' + tx + ' ' + my + ' ' + tx + ' ' + ty
-        wires.push({
-          d: 'M' + x + ' ' + y + curve,
-          type,
-          color: type === 'block' ? ice : type === 'mana' ? color(u) : amber,
-        })
+        const tint = { attack: flame, block: ice, stack: '#d2b5ff', aim: amber, mana: color(u) }
+        const key = [type, a, b].join('/')
+        wires.push({ key, ...arrow(u, v, type), type, color: tint[type] })
       }
-      for (const f of [...d.me.field, ...d.foe.field]) for (const id of f.blocks) link(f.id, id, 'block')
-      if (top) for (const t of top.targets ?? []) link(top.id, t, 'stack')
+      for (const side of [d.me, d.foe]) {
+        const defending = side === d.me ? d.foe : d.me
+        for (const f of side.field) {
+          if (f.attack && !f.blocked) link(f.id, defending.id, 'attack')
+          for (const id of f.blocks) link(f.id, id, 'block')
+        }
+      }
+      if (top) for (const t of new Set(top.targets)) link(top.id, t, 'stack')
       if (from) {
         if (paying?.hours)
           link(positions.has('hours-' + d.me.id) ? 'hours-' + d.me.id : 'bank-' + d.me.id, from, 'mana')
         for (const id of paying?.taps ?? []) link(id, from, 'mana')
-        for (const t of targets) if (!paying?.taps.includes(t)) link(from, t, 'aim')
+        for (const t of new Set(targets)) {
+          if (paying?.taps.includes(t)) continue
+          const blocker = d.phase === 'Blockers' && d.me.field.find((f) => f.id === from)
+          if (!blocker || !blocker.blocks.includes(t)) link(from, t, blocker ? 'block' : 'aim')
+        }
       }
-      set(wires)
+      // The painted lines pass beneath intervening cards, stats and controls.
+      const bounds = table.getBoundingClientRect()
+      const cutouts: Cutout[] = []
+      for (const el of table.querySelectorAll<HTMLElement>(
+        '.bell-field .bell-unit, .bell-hand button, .land-row button, .bell-divider > *, .player-sign, .bank-amount, .bell-prompt, .bell-desk nav, .duel-law, .bell-stack button',
+      )) {
+        const r = el.getBoundingClientRect()
+        if (r.width && getComputedStyle(el).visibility !== 'hidden')
+          cutouts.push({ x: r.x - bounds.x, y: r.y - bounds.y, width: r.width, height: r.height })
+      }
+      set({ paths: wires, cutouts })
     }
     const refresh = () => {
       if (!frame) frame = requestAnimationFrame(draw)
@@ -103,6 +116,10 @@ export function Connections({
     draw()
     const size = new ResizeObserver(refresh)
     size.observe(table)
+    for (const el of table.querySelectorAll(
+      '.bell-felt, .bell-stack, .bell-prompt, .bell-field, .bell-desk',
+    ))
+      size.observe(el)
     table.addEventListener('scroll', refresh, true)
     table.addEventListener('transitionend', refresh)
     return () => {
@@ -114,13 +131,43 @@ export function Connections({
   }, [root, d, from, targets, paying, top])
   return (
     <svg className="battle-links" aria-hidden="true">
-      {paths.map(({ d, type, color }, i) => (
-        <g key={i} className={'link-' + type} stroke={color}>
-          <path d={d} stroke="#03121c" strokeOpacity={0.78} strokeWidth={6} />
-          <path d={d} strokeWidth={type === 'block' ? 3 : 2} />
-          <path d={d} stroke="white" strokeDasharray="3 15" strokeWidth={2} />
-        </g>
-      ))}
+      {drawing && (
+        <>
+          <defs>
+            <mask id={mask} maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+              <rect width="100%" height="100%" fill="white" />
+              {drawing.cutouts.map((r, i) => (
+                <rect key={i} {...r} rx="6" fill="black" />
+              ))}
+            </mask>
+          </defs>
+          <g mask={'url(#' + mask + ')'}>
+            {drawing.paths.map(({ key, path, tip, type, color }) => (
+              <g key={key} className={'link-' + type} stroke={color}>
+                <path d={path} stroke="#03121c" strokeOpacity={0.82} strokeWidth={6} />
+                <path d={path} strokeWidth={type === 'mana' ? 2 : 3} />
+                <path
+                  className="link-current"
+                  d={path}
+                  stroke="white"
+                  strokeDasharray="3 15"
+                  strokeWidth={1.5}
+                />
+                {type !== 'mana' && (
+                  <path
+                    transform={tip}
+                    d="M1 0 L-15 -7 L-11 0 L-15 7 Z"
+                    stroke="#041423"
+                    strokeLinejoin="round"
+                    strokeWidth={1.5}
+                    fill={color}
+                  />
+                )}
+              </g>
+            ))}
+          </g>
+        </>
+      )}
     </svg>
   )
 }
@@ -129,7 +176,8 @@ const spacing: Record<Moment['kind'], number> = {
   draw: 96,
   turn: 164,
   enter: 245,
-  cast: 445,
+  cast: 365,
+  resolve: 220,
   ability: 355,
   trigger: 215,
   bank: 164,
@@ -180,7 +228,13 @@ function play(
   const speed = pace === 'detailed' ? 1.28 : 1
   const width = root.clientWidth
   const pan = (p: Point) => p.x / width - 0.5
-  const point = (id: string) => now.get(id) ?? before.get(id) ?? center
+  const staged: Layout = new Map()
+  const located = (id: string) => now.get(id) ?? staged.get(id) ?? before.get(id)
+  const point = (id: string) => located(id) ?? center
+  const podium = (local: boolean) => ({
+    ...center,
+    x: center.x + (local ? -1 : 1) * Math.min(140, center.w * 0.2),
+  })
   const seats = [d.me, d.foe]
   const sounds = new Map<Cue, number>()
   const later = (at: number, fn: () => void) => {
@@ -203,13 +257,21 @@ function play(
     nodes.push(el)
     return el
   }
-  function animate(el: HTMLElement, frames: Keyframe[], at: number, duration: number, remove = true) {
+  function animate(
+    el: HTMLElement,
+    frames: Keyframe[],
+    at: number,
+    duration: number,
+    remove = true,
+    timing: KeyframeAnimationOptions = {},
+  ) {
     if (!animated || !el.isConnected) return
     const a = el.animate(frames, {
       delay: at,
       duration: duration * speed,
       fill: 'backwards',
       easing: 'cubic-bezier(.2,.6,.24,1)',
+      ...timing,
     })
     if (remove) a.onfinish = () => el.remove()
     animations.push(a)
@@ -304,13 +366,51 @@ function play(
       p.el,
       [
         { translate: '0px 0px' },
-        { translate: x + 'px ' + y + 'px', offset: 0.42 },
+        { translate: -x * 0.18 + 'px ' + -y * 0.18 + 'px', offset: 0.19 },
+        { translate: x + 'px ' + y + 'px', offset: 0.41 },
+        { translate: -x * 0.08 + 'px ' + -y * 0.08 + 'px', offset: 0.78 },
         { translate: '0px 0px' },
       ],
       at,
-      310,
+      290,
       false,
+      { fill: 'none', easing: 'linear' },
     )
+  }
+  function strike(a: Point, b: Point, reach: number, at: number) {
+    const dx = b.x - a.x,
+      dy = b.y - a.y
+    const distance = Math.hypot(dx, dy) || 1
+    jolt(a, (reach * dx) / distance, (reach * dy) / distance, at)
+  }
+  function impact(p: Point, tint: string, at: number, shield = false) {
+    if (!animated) return
+    const flash = effect(shield ? 'ward' : 'impact', p, tint)
+    animate(
+      flash,
+      [
+        { opacity: 0, transform: 'scale(.35)' },
+        { opacity: 1, transform: 'scale(1.1)', offset: 0.2 },
+        { opacity: 0, transform: 'scale(.92)' },
+      ],
+      at,
+      330,
+    )
+    if (shield) return
+    for (let i = 0; i < 6; i++) {
+      const chip = effect('chip', p, tint)
+      chip.style.rotate = i * 60 + 13 + 'deg'
+      animate(
+        chip,
+        [
+          { opacity: 0, transform: 'translateX(7px) scaleX(.3)' },
+          { opacity: 1, offset: 0.18 },
+          { opacity: 0, transform: 'translateX(' + (38 + (i % 3) * 16) + 'px) scaleX(1.3)' },
+        ],
+        at,
+        335,
+      )
+    }
   }
   const drawn = d.hand.filter((f) => !old.hand.some((o) => f.id === o.id))
   let last = 0
@@ -375,6 +475,7 @@ function play(
       })
       plane.appendChild(ghost)
       nodes.push(ghost)
+      staged.set(e.id, { ...p, el: ghost })
       animate(
         ghost,
         [{ opacity: 0.96 }, { opacity: 0.94, offset: at / (at + 190) }, { opacity: 0 }],
@@ -429,17 +530,46 @@ function play(
             at,
           )
         pulse(p, hues[c.school], at + (isLand ? 235 : 0), isLand ? '+1' : '')
-        if (!isLand) jolt(p, 0, local ? -9 : 9, at)
+        if (!isLand && now.has(e.id)) jolt(p, 0, local ? -9 : 9, at)
+        break
+      }
+      case 'resolve': {
+        const c = cards.get(e.n)!
+        const stage = located(e.stackId) ?? podium(local)
+        const tint = hues[c.school]
+        // Aim is public while priority passes. Only a resolution launches the
+        // spell. Targets that left play have already been removed by the game.
+        cue('soft', stage, at)
+        pulse(stage, tint, at)
+        for (const id of e.targets) {
+          const target = located(id)
+          if (!target) continue
+          trail(stage, target, tint, at)
+          pulse(target, tint, at + 145)
+        }
+        break
+      }
+      case 'cancel': {
+        const stage = (e.stackId && located(e.stackId)) || podium(local)
+        cue('error', stage, at)
+        impact(stage, ice, at)
+        pulse(stage, ice, at, 'Canceled')
         break
       }
       case 'cast':
       case 'trigger':
-      case 'ability':
-      case 'cancel': {
+      case 'ability': {
         const c = cards.get(e.n)!
-        const prior = local && e.kind === 'cast' ? old.hand.find((f) => f.card.bell === e.n) : null
-        const origin = prior ? (before.get(prior.id) ?? hand) : hand
-        const stage = { ...center, x: center.x + (local ? -1 : 1) * Math.min(140, center.w * 0.2) }
+        const prior =
+          local && e.kind === 'cast'
+            ? old.hand.find((f) => f.card.bell === e.n && !d.hand.some((u) => u.id === f.id))
+            : null
+        const origin =
+          e.kind === 'cast'
+            ? (prior && before.get(prior.id)) || hand
+            : (e.source && located(e.source)) || seat
+        const stage = (e.stackId && now.get(e.stackId)) || podium(local)
+        if (e.stackId) staged.set(e.stackId, stage)
         const paying = !!(e.payment && e.payment.taps.length + e.payment.hours)
         if (paying) {
           cue('surge', bank, at)
@@ -468,23 +598,25 @@ function play(
           }
           if (payment.hours) trail(before.get('hours-' + e.seat) ?? bank, stage, amber, at)
           for (const id of payment.taps) {
-            const u = point(id)
+            const u = located(id) ?? bank
             trail(u, stage, color(u), at)
             pulse(u, color(u), at)
           }
         }
         const fire = at + (paying ? 222 : 0)
-        cue(e.kind === 'cancel' ? 'error' : e.kind === 'trigger' ? 'soft' : 'cast', stage, fire)
-        if (e.kind !== 'trigger') move(c, origin, stage, at, true)
-        else
-          pulse(
-            point(
-              seats.find((s) => s.id === e.seat)?.field.find((f) => f.card.bell === e.n)?.id ?? e.seat,
-            ),
-            amber,
-            at,
-          )
-        for (const t of e.targets) trail(stage, point(t), hues[c.school], fire)
+        cue(e.kind === 'trigger' ? 'soft' : 'cast', stage, fire)
+        if (e.kind === 'cast') move(c, origin, stage, at, !e.stackId || !now.has(e.stackId))
+        else {
+          pulse(origin, hues[c.school], at)
+          trail(origin, stage, hues[c.school], at)
+        }
+        if (!e.stackId) {
+          // Old replays predate the explicit stack-resolution event.
+          for (const t of e.targets) {
+            const target = located(t)
+            if (target) trail(stage, target, hues[c.school], fire)
+          }
+        }
         break
       }
       case 'bank':
@@ -494,32 +626,42 @@ function play(
       case 'attack':
         cue('rush', center, at)
         for (const id of e.ids) {
-          const p = point(id)
+          const p = located(id)
+          if (!p) continue
           const sign = Math.sign(center.y - p.y)
-          jolt(p, 0, sign * 30, at)
+          const defender = point(sign > 0 ? d.me.id : d.foe.id)
+          strike(p, defender, 24, at)
           if (animated) {
             const charge = effect('charge', p, flame)
-            charge.style.rotate = sign > 0 ? '180deg' : '0deg'
+            const dx = defender.x - p.x,
+              dy = defender.y - p.y
+            const distance = Math.hypot(dx, dy) || 1
+            charge.style.rotate = Math.atan2(dy, dx) + Math.PI / 2 + 'rad'
             animate(
               charge,
               [
                 { opacity: 0, translate: '0 0' },
                 { opacity: 1, offset: 0.25 },
                 { opacity: 1, offset: 0.64 },
-                { opacity: 0, translate: '0 ' + (center.y - p.y) + 'px' },
+                { opacity: 0, translate: (96 * dx) / distance + 'px ' + (96 * dy) / distance + 'px' },
               ],
               at,
               465,
             )
           }
-          trail(p, { ...p, y: center.y + sign * 17 }, flame, at)
+          const reach = Math.abs((center.y - p.y) / (defender.y - p.y || 1))
+          trail(p, { ...p, x: p.x + (defender.x - p.x) * reach, y: center.y }, flame, at)
         }
         break
       case 'block':
         cue('brace', center, at)
         for (const [x, y] of e.pairs) {
-          trail(point(x), point(y), ice, at)
-          pulse(point(x), ice, at)
+          const blocker = located(x),
+            attacker = located(y)
+          if (!blocker || !attacker) continue
+          strike(blocker, attacker, 18, at)
+          trail(blocker, attacker, ice, at)
+          impact(blocker, ice, at + 90, true)
         }
         break
       case 'guard':
@@ -531,9 +673,12 @@ function play(
           guard = e.kind === 'guard'
         const player = seats.some((b) => b.id === e.id)
         const tint = hurt ? flame : guard ? ice : mint
-        const source = e.source && point(e.source)
-        if (source) trail(source, p, tint, at)
-        const contact = at + (source ? 135 : 0)
+        const source = e.source && located(e.source)
+        if (source && located(e.id)) {
+          strike(source, p, 22, at)
+          trail(source, p, tint, at)
+        }
+        const contact = at + (source ? 125 * speed : 0)
         cue(
           hurt ? (player ? 'hurt' : 'clash') : guard ? 'shield' : e.kind === 'boost' ? 'soft' : 'heal',
           p,
@@ -541,10 +686,14 @@ function play(
         )
         const key = [e.kind, at, e.id].join('/')
         const total = totals.get(key)
-        if (!total) break
+        if (!total || !located(e.id)) break
         totals.delete(key)
         pulse(p, tint, contact, (hurt ? '−' : guard ? '◇' : '+') + total)
-        if (hurt) jolt(p, player ? 9 : 5, 5, contact)
+        if (guard || hurt) impact(p, tint, contact, guard)
+        if (hurt) {
+          if (source) strike(p, source, player ? -12 : -8, contact)
+          else jolt(p, player ? 9 : 5, 5, contact)
+        }
         break
       }
       case 'leave': {
@@ -620,6 +769,26 @@ export function useTableMotion(root: Root, d: BellView, world: World, onSettled:
       current.current?.stop()
     }
   }, [media])
+  // A hand, battlefield or stack can scroll after the last server snapshot.
+  // Retain the position a card actually left for casts and departing pieces.
+  useEffect(() => {
+    const table = root.current!
+    let frame = 0
+    const refresh = () => {
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        if (last.current) last.current.layout = measure(table)
+      })
+    }
+    table.addEventListener('scroll', refresh, true)
+    window.addEventListener('resize', refresh)
+    return () => {
+      cancelAnimationFrame(frame)
+      table.removeEventListener('scroll', refresh, true)
+      window.removeEventListener('resize', refresh)
+    }
+  }, [root])
   useLayoutEffect(() => {
     const table = root.current!
     const layout = measure(table)

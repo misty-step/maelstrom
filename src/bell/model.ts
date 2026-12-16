@@ -69,12 +69,15 @@ export type Beat =
   | { kind: 'leave'; seat: string; n: number; id: string; how: 'die' | 'return' | 'sacrifice' | 'exile' }
   | {
       kind: 'cast' | 'ability' | 'trigger' | 'cancel'
+      stackId?: string
+      source?: string // Only a permanent on the battlefield, never a card in hand.
       seat: string
       n: number
       targets: string[]
       payment?: Spend
       balance?: { ready: number; total: number }
     }
+  | { kind: 'resolve'; stackId: string; seat: string; n: number; targets: string[] }
   | { kind: 'attack'; ids: string[] }
   | { kind: 'block'; pairs: string[][] }
   | { kind: 'hit' | 'heal' | 'guard' | 'boost'; id: string; source?: string; amount: number }

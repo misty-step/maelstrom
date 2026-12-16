@@ -127,8 +127,67 @@
   border-radius: 18px;
   background: radial-gradient(ellipse at 50% 40%, #194d5663, #05132366 75%);
 }
+/* The whole opening seven share the width below the board and its controls.
+   Every card keeps its printed proportions, even on a short laptop screen. */
+.bell-board.opening {
+  grid-template-rows: minmax(0, 1fr) clamp(190px, min(34svh, 20vw + 4px), 315px);
+  row-gap: 10px;
+}
 .bell-board.opening .bell-felt {
-  grid-template-rows: var(--lane) minmax(156px, 1fr) var(--lane) clamp(170px, 34svh, 315px);
+  grid-template-rows: var(--lane) minmax(156px, 1fr) var(--lane);
+}
+.bell-board.opening .bell-seat.friendly {
+  border-radius: 0 0 16px 16px;
+}
+.opening-cards {
+  --spacing: clamp(7px, 0.75vw, 11px);
+  grid-area: 2 / 1 / 3 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  border: 1px solid var(--brass);
+  border-radius: 18px;
+  background: linear-gradient(165deg, #15323ec2, #030e1bd9);
+}
+.opening-cards .bell-hand {
+  container-type: size;
+  gap: var(--spacing);
+  scrollbar-width: none;
+  border-radius: inherit;
+}
+.opening-cards .bell-hand > button {
+  width: min(calc((100cqw - 6 * var(--spacing) - 1px) / 7), calc(100cqh * 5 / 7));
+  height: auto;
+}
+.opening-cards .hand-page {
+  display: none;
+  color: var(--gold);
+  border: 1px solid var(--brass);
+  border-radius: 12px;
+  background: #0b2635;
+  margin-block: 5px;
+}
+.opening-cards .hand-page:disabled {
+  opacity: 0.33;
+}
+.opening-cards.overflow {
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+}
+.opening-cards.overflow .hand-page {
+  display: grid;
+  place-items: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bell-board:not(.still) .opening-cards .bell-hand {
+    scroll-behavior: smooth;
+  }
+}
+.opening-cards .card-face.authored .card-text.dense {
+  font-size: max(11px, 6.4cqw);
+  -webkit-line-clamp: 4;
+}
+.opening-cards .card-face .card-text:not(.dense) {
+  font-size: max(11px, 7.2cqw);
 }
 .bell-seat,
 .bell-divider,
@@ -661,7 +720,6 @@
   color: #e4dfda;
 }
 @media (hover: hover) {
-  .bell-hand > button:hover,
   .bell-unit:not(.exhausted, .charging, .bracing):hover {
     transform: translateY(-5px);
   }
@@ -742,7 +800,7 @@
   fill: none;
   stroke-linecap: round;
 }
-.battle-links g path:last-child {
+.battle-links .link-current {
   animation: thread 1.2s linear infinite;
 }
 .battle-links .link-mana {
@@ -770,6 +828,40 @@
   box-shadow:
     0 0 17px currentColor,
     inset 0 0 15px currentColor;
+}
+.motion-impact,
+.motion-ward {
+  z-index: 3;
+  width: 72px;
+  height: 72px;
+  margin: -36px;
+  background: radial-gradient(circle, white, currentColor 27%, transparent 68%);
+  clip-path: polygon(
+    0 64%,
+    39% 47%,
+    22% 12%,
+    52% 37%,
+    89% 0,
+    64% 44%,
+    100% 47%,
+    61% 56%,
+    80% 91%,
+    52% 62%,
+    35% 90%,
+    41% 58%
+  );
+}
+.motion-ward {
+  background: linear-gradient(122deg, currentColor, #effdff 50%, currentColor 51%, #3d71af);
+  clip-path: polygon(50% 4%, 89% 20%, 83% 66%, 50% 96%, 17% 66%, 11% 20%);
+}
+.motion-chip {
+  width: 14px;
+  height: 3px;
+  border-radius: 100%;
+  background: white;
+  box-shadow: 0 0 6px 2px currentColor;
+  z-index: 3;
 }
 .motion-ray {
   transform-origin: left;
@@ -816,6 +908,16 @@
   aspect-ratio: 1;
   border-radius: 6px;
   margin-bottom: 4px;
+}
+.bell-board.still
+  .bell-felt
+  :is(.bell-unit, .bell-hand > button, .land-row button):hover:not(
+    .exhausted,
+    .charging,
+    .bracing,
+    .spent
+  ) {
+  transform: none;
 }
 .bell-board.still * {
   animation: none !important;
@@ -874,7 +976,7 @@
   flex: 1;
 }
 .bell-option > span,
-.bell-stack button > span {
+.bell-stack button > span:first-child {
   display: block;
   width: 33px;
   height: 38px;
@@ -915,6 +1017,30 @@
 }
 .bell-stack button {
   border-color: var(--brass);
+  text-align: left;
+  color: var(--muted);
+}
+.bell-stack strong {
+  display: block;
+  color: var(--ivory);
+  font: 600 1rem/1.14 var(--serif);
+  margin-bottom: 3px;
+}
+.bell-stack button:first-of-type {
+  border-color: #c7acfd;
+  background: linear-gradient(110deg, #493e6a, #1b263d);
+}
+.bell-board .pending-target {
+  outline: 2px dashed #d2b5ff;
+  outline-offset: 3px;
+  box-shadow: 0 0 15px #b98dff80;
+}
+.bell-seat .pending-target {
+  border-radius: 4px;
+}
+.bell-board :is(.bell-felt, .opening-cards) button:focus-visible {
+  outline: 3px solid #fff8e0;
+  outline-offset: 2px;
 }
 .bell-last {
   font-size: 0.84rem;
@@ -962,7 +1088,19 @@
     grid-template-rows: var(--lane) 128px 32px 128px var(--lane) 151px;
   }
   .bell-board.opening .bell-felt {
-    grid-template-rows: var(--lane) minmax(150px, auto) var(--lane) 180px;
+    grid-template-rows: var(--lane) minmax(150px, auto) var(--lane);
+  }
+  .opening-cards {
+    height: 202px;
+    flex-shrink: 0;
+  }
+  .opening-cards .bell-hand {
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 7px;
+  }
+  .opening-cards .bell-hand > button {
+    width: calc(100cqh * 5 / 7);
+    scroll-snap-align: start;
   }
   .bell-seat {
     gap: 7px;
@@ -1192,17 +1330,21 @@
 }
 
 /* Leave the middle of the table free for block assignments. */
-.bell-board:has(.bracing) .bell-divider {
+.bell-board:has(.charging, .bracing) .bell-divider {
   justify-content: space-between;
   padding-inline: 14px;
   background: linear-gradient(90deg, #071522bd, transparent 24% 76%, #071522bd);
 }
-.bell-board:has(.bracing) .bell-divider :is(.steps, .spell-count) {
+.bell-board:has(.charging, .bracing) .bell-divider :is(.steps, .spell-count) {
   display: none;
 }
-.bell-board:has(.bracing) .bell-divider strong {
+.bell-board:has(.charging, .bracing) .bell-divider strong {
   border: 0;
   padding: 0;
+}
+.bell-unit.can-aim {
+  outline: 2px dashed #ffce73;
+  outline-offset: 3px;
 }
 .bell-unit.can-stop {
   outline: 2px dashed #77dafa;

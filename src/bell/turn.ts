@@ -121,6 +121,15 @@ function pass(g: Game) {
   d.priority = d.active
   const top = d.stack.pop()
   if (top) {
+    // A single snapshot can cover several responses. Preserve their order and
+    // only trace targets still on the public board as each leaves the stack.
+    g.record({
+      kind: 'resolve',
+      stackId: top.id,
+      seat: top.controller,
+      n: top.source.n,
+      targets: g.publicTargets(top.targets),
+    })
     g.log(g.card(top.source).name + ' · ' + (top.kind === 'spell' ? 'resolves' : top.label))
     g.finish(top)
   } else advance(g)
@@ -195,13 +204,6 @@ function commit(g: Game, p: Side, r: Ref, kind: 'spell' | 'ability', opt: Option
   delete d.payment
   d.passed = false
   g.apply(p, plan)
-  g.record({
-    kind: kind === 'spell' ? 'cast' : 'ability',
-    seat: p.id,
-    n: r.n,
-    targets: g.publicTargets(opt.targets),
-    payment: { taps: plan.taps, hours: plan.hours },
-  })
   const source = kind === 'spell' ? g.take(r.id) : ref(r)
   const item: Item = {
     ...opt,
@@ -212,6 +214,15 @@ function commit(g: Game, p: Side, r: Ref, kind: 'spell' | 'ability', opt: Option
     second: kind === 'spell' && p.spells === 1,
     hour: plan.hours > 0,
   }
+  g.record({
+    kind: kind === 'spell' ? 'cast' : 'ability',
+    stackId: item.id,
+    source: kind === 'ability' ? g.unit(r.id)?.id : undefined,
+    seat: p.id,
+    n: r.n,
+    targets: g.publicTargets(opt.targets),
+    payment: { taps: plan.taps, hours: plan.hours },
+  })
   d.stack.push(item)
   if (kind === 'ability') {
     const u = g.unit(r.id)

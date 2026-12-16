@@ -50,6 +50,7 @@ export interface Match {
   winner: string | null
 }
 export interface Room {
+  shareChampionDeck?: true
   edition?: number
   postcombat?: boolean
   responses?: boolean
@@ -67,6 +68,8 @@ export interface Room {
   random: number
 }
 export interface View {
+  rehearsal?: true
+  shareChampionDeck?: true
   edition?: number
   responses?: boolean
   code: string
@@ -79,6 +82,7 @@ export interface View {
   pack: Card[]
   pool: Card[]
   recommended: number[]
+  winningDeck?: string[]
   round: number
   pick: number
   bracket: Match[]
@@ -135,6 +139,7 @@ export function createRoom(
     edition: 2,
     postcombat: true,
     responses: true,
+    shareChampionDeck: true,
     code,
     host: host.id,
     stage: 'lobby',
@@ -521,6 +526,17 @@ export function view(room: Room, userId: string): View {
   const previous = round > 1 && duel && room.duels.findLast((d) => d !== duel && d.winner === p.id)
   const previousBell = room.bellDuels?.findLast((d) => d !== duel && d.winner === p.id)
   const pool = world ? cardsOf(room, p.pool) : []
+  // Only seated players see a champion list, and only once the last duel ends.
+  // Do not call entrant(): constructing the view must never consume the room RNG.
+  let winningDeck: string[] | undefined
+  if (stage === 'complete' && champion && world && (room.shareChampionDeck || p.id === champion)) {
+    const winner = room.players.find((seat) => seat.id === champion)
+    if (winner?.deck) {
+      const ids = winner.deck.map((i) => winner.pool[i])
+      const lands = room.edition === 2 ? (winner.lands ?? autoLands(cardsOf(room, ids))) : []
+      winningDeck = [...ids.sort(), ...lands.map((school) => basic(world, school).id).sort()]
+    }
+  }
   return {
     code,
     host,
@@ -534,6 +550,7 @@ export function view(room: Room, userId: string): View {
     seq: p.seq,
     edition: room.edition,
     responses: room.responses,
+    shareChampionDeck: room.shareChampionDeck,
     pool,
     players: room.players.map(({ id, name, bot, idea, eliminated, picked, deck }) => ({
       id,
@@ -544,6 +561,7 @@ export function view(room: Room, userId: string): View {
       ready: stage === 'draft' ? picked : !!deck,
     })),
     pack: stage === 'draft' && !p.picked ? cardsOf(room, p.pack) : [],
+    ...(winningDeck && { winningDeck }),
     recommended: stage === 'build' ? (p.deck ?? suggestedDeck(room, pool)) : [],
     ...(duel && world?.bell ? { bell: bellView(duel as BellDuel, p.id, world) } : {}),
     battle: duel && !world?.bell ? duelView(duel as Duel, p.id) : null,

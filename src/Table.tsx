@@ -37,6 +37,9 @@ import {
   hues,
 } from './ui'
 import { chime } from './audio'
+import { Coronation, DraftLens } from './DraftNight'
+import { DuelFeedback } from './DuelFeedback'
+import { ChampionDeck } from './ChampionDeck'
 import type { View, Action } from './engine'
 export type TableProps = { v: View; act: (a: Action) => void; busy: boolean; inspect: (c: Card) => void }
 export function Bracket({ v }: { v: View }) {
@@ -160,38 +163,43 @@ export function Result({
   const done = v.stage === 'complete',
     won = v.champion === v.me,
     out = v.players.find((p) => p.id === v.me)?.eliminated
-  const champ = v.players.find((p) => p.id === v.champion)?.name
   const [log, showLog] = useState(false)
   useEffect(() => {
     if (done) chime(won ? 'win' : 'loss')
   }, [done, won])
   return (
     <div className="page-center">
-      <section className="panel result">
-        {won ? <Crown size={64} className="gold" /> : <Sigil size={62} />}
-        <h1>
-          {won
-            ? 'Victory'
-            : done
-              ? out && v.players.length === 2
-                ? 'Defeat'
-                : 'Tournament complete'
-              : out
+      <section className={'panel result' + (done ? ' finale' : '')}>
+        {done ? (
+          <Coronation v={v} />
+        ) : (
+          <>
+            <Sigil size={62} />
+            <h1>
+              {out
                 ? 'Eliminated'
                 : (v.bell ?? v.battle)?.winner === v.me
                   ? 'Duel won'
                   : 'Waiting for your duel'}
-        </h1>
-        <p>
-          {done
-            ? won
-              ? 'You are the champion of ' + v.world!.name + '.'
-              : champ + ' wins the draft of ' + v.world!.name + '.'
-            : out
-              ? 'Follow the remaining duels below.'
-              : 'Your next duel starts when this round ends.'}
-        </p>
+            </h1>
+            <p>
+              {out ? 'Follow the remaining duels below.' : 'Your next duel starts when this round ends.'}
+            </p>
+          </>
+        )}
+        <div className="row center wrap">
+          <button className="btn" onClick={home}>
+            Main menu
+          </button>
+          {done && (
+            <button className="btn primary" onClick={redraft}>
+              <Shuffle /> Redraft world
+            </button>
+          )}
+        </div>
         <Bracket v={v} />
+        {done && <ChampionDeck v={v} />}
+        <DuelFeedback v={v} />
         {(v.bell || v.battle) && (
           <button className="link" onClick={() => showLog(true)}>
             <ScrollText /> View final moves
@@ -204,16 +212,6 @@ export function Result({
             </button>
           </p>
         )}
-        <div className="row center wrap">
-          <button className="btn" onClick={home}>
-            Main menu
-          </button>
-          {done && (
-            <button className="btn primary" onClick={redraft}>
-              <Shuffle /> Redraft world
-            </button>
-          )}
-        </div>
         {log && (
           <Modal title="Duel record" close={() => showLog(false)}>
             {v.bell?.log.map((l, i) => (
@@ -674,6 +672,7 @@ function Pile({ v, close }: { v: View; close: () => void }) {
                 Your plan carries into deckbuilding.
               </p>
             </div>
+            <DraftLens cards={plan.active} modern={plan.modern} />
             {plan.modern && plan.active.length > 0 && (
               <div className="land-preview">
                 <small>Suggested lands</small>
@@ -704,6 +703,8 @@ function Pile({ v, close }: { v: View; close: () => void }) {
 const packKeys = '1234567890qwert'
 export function Draft({ v, act, busy }: TableProps) {
   const [guide, setGuide] = useState(false)
+  const [flight, setFlight] = useState<{ card: Card; style: CSSProperties } | null>(null)
+  const last = v.pool.at(-1)
   const packId = v.round + '-' + v.pick
   const [choice, choose] = useState({ packId, index: -1 })
   const selected = choice.packId === packId ? choice.index : -1
@@ -724,6 +725,21 @@ export function Draft({ v, act, busy }: TableProps) {
     if (!busy && v.pack[i]) {
       act({ type: 'pick', index: i })
       more(false)
+      if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return
+      const face = document.querySelector('.draft .option.chosen')?.getBoundingClientRect()
+      const tray = document.querySelector('.draft .stage-head .btn')?.getBoundingClientRect()
+      if (!face || !tray) return
+      setFlight({
+        card: v.pack[i],
+        style: {
+          left: face.left,
+          top: face.top,
+          width: face.width,
+          '--x': tray.left + tray.width / 2 - (face.left + face.width / 2) + 'px',
+          '--y': Math.max(18, tray.top + tray.height / 2) - (face.top + face.height / 2) + 'px',
+          '--glow': hues[v.pack[i].school],
+        } as CSSProperties,
+      })
     }
   }
   useEffect(() => {
@@ -780,6 +796,18 @@ export function Draft({ v, act, busy }: TableProps) {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
+  const flying = flight && (
+    <div
+      aria-hidden
+      className="pick-flight"
+      style={flight.style}
+      onAnimationEnd={(e) => {
+        if (e.target === e.currentTarget) setFlight(null)
+      }}
+    >
+      <Art card={flight.card} />
+    </div>
+  )
   const picks = (
     <button className="btn" onClick={() => showPile(true)} aria-keyshortcuts="P">
       <Layers />
@@ -790,6 +818,7 @@ export function Draft({ v, act, busy }: TableProps) {
   if (!v.pack.length)
     return (
       <>
+        {flying}
         <Waiting v={v} label="Pick locked in">
           {picks}
         </Waiting>
@@ -816,6 +845,7 @@ export function Draft({ v, act, busy }: TableProps) {
   const rules = card && cardRules(card, modern, !!v.responses)
   return (
     <>
+      {flying}
       <main className="draft">
         <div className="stage-head">
           <div className="pack-progress">
@@ -872,11 +902,18 @@ export function Draft({ v, act, busy }: TableProps) {
           className={v.pick === 1 ? 'pack opening' : 'pack'}
           style={{ '--columns': Math.max(5, Math.ceil(v.pack.length / 2)) } as CSSProperties}
         >
+          {v.pick === 1 && (
+            <span className="pack-seal" aria-hidden>
+              <Sigil size={82} />
+            </span>
+          )}
           {v.pack.map((c, i) => (
             <button
               key={i + '-' + c.id}
               className={'option ' + (index === i ? 'chosen' : '')}
-              style={{ '--n': i } as CSSProperties}
+              style={
+                { '--n': i, '--tilt': (i % 2 === 0 ? -1 : 1) * (3 + (i % 3)) + 'deg' } as CSSProperties
+              }
               aria-keyshortcuts={packKeys[i]}
               aria-pressed={index === i}
               aria-label={label(c)}
@@ -901,6 +938,7 @@ export function Draft({ v, act, busy }: TableProps) {
           ))}
         </div>
         <div className="draft-foot">
+          <DraftLens cards={v.pool} modern={modern} candidate={card} draft />
           {card ? (
             <button
               className="pick-reading"
@@ -924,10 +962,23 @@ export function Draft({ v, act, busy }: TableProps) {
             </button>
           ) : (
             <div className="pick-hint">
-              <p>Choose a card, then pass the pack.</p>
-              <small>
-                {modern ? 'Favor two colors for reliable mana.' : 'Match colors to earn a discount.'}
-              </small>
+              {last ? (
+                <div className="last-pick" role="status" key={v.pool.length}>
+                  <span className="mini">
+                    <Art card={last} />
+                  </span>
+                  <span>
+                    Picked <b>{last.name}</b>
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <p>Choose a card, then pass the pack.</p>
+                  <small>
+                    {modern ? 'Favor two colors for reliable mana.' : 'Match colors to earn a discount.'}
+                  </small>
+                </>
+              )}
               <small className="key-hint">Arrows to select · Enter to lock · P for picks</small>
             </div>
           )}
@@ -988,7 +1039,7 @@ export function Builder({ v, act, busy }: TableProps) {
         <p>
           {creatures} creatures · {indices.length - creatures} spells
         </p>
-        <Chart cards={active} />
+        <DraftLens cards={active} modern={modern} />
         {modern ? (
           <>
             <LandSummary plan={plan} edit={() => edit(true)} />
