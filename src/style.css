@@ -560,11 +560,6 @@ input::placeholder,
 textarea::placeholder {
   color: #92a8ae;
 }
-.random {
-  font-size: 16px;
-  color: var(--gold);
-  margin-bottom: -10px;
-}
 .toast,
 .error {
   padding: 12px 18px;
@@ -957,14 +952,6 @@ textarea::placeholder {
   color: #fff7e4;
   text-shadow: 0 2px 4px #02101a;
 }
-.idea-hint {
-  display: block;
-  margin-top: 10px;
-  font-size: 0.85rem;
-  font-weight: 400;
-  text-align: left;
-  color: #acbfbe;
-}
 .ideas {
   text-align: left;
   color: var(--gold);
@@ -1095,21 +1082,9 @@ textarea::placeholder {
   }
 }
 
-.funding-detail {
-  border: 1px solid #a9905c66;
-  border-radius: 8px;
-  margin-top: 9px;
-  padding: 12px 15px;
-  font-variant-numeric: tabular-nums;
-  background: #020f173d;
-}
-.funding-detail strong,
 .auth details a,
 .auth details summary {
   color: #f5da9a;
-}
-.funding-detail p {
-  margin: 4px 0;
 }
 .auth details summary {
   cursor: pointer;
@@ -1134,5 +1109,7 @@ textarea::placeholder {
   flex: none;
   border-radius: 6px;
   border: 1px solid #d3af6c9c;
-  background: #153846 url('/api/paintings/dbeaaf54-3bd1-453f-92f1-91cdc9a25913') left top / 600% 400%;
+  background:
+    url('/api/paintings/dbeaaf54-3bd1-453f-92f1-91cdc9a25913') left top / 600% 400% no-repeat,
+    #153846 url('/art/dawn0-2.webp') center / cover;
 }

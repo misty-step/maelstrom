@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import worker from '../src/worker'
 import { digest, nonce } from '../src/auth'
 import checkout from '../src/checkout'
+import { hostKeys, settle } from '../src/funding'
 import { SCHOOLS } from '../src/world'
 import { plan, rows } from './designer-fixture'
 
@@ -62,26 +63,42 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   })
   const paid: string[] = []
   let order = ''
+  const sessions = new Map<string, URLSearchParams>()
+  let failNext = false
+  let expired = false
+  let created = 0
   let editor = 0
   let balance = 8
   const personal = 'sk-or-v1-' + nonce()
   globalThis.fetch = async (url, init) => {
     if (String(url).startsWith('https://api.stripe.com/')) {
+      let id = String(url).split('/').at(-1)!
       if (init?.method === 'POST') {
         const form = init.body as URLSearchParams
         assert.equal(form.get('line_items[0][price_data][unit_amount]'), '1500')
         order = String(form.get('client_reference_id'))
+        id = 'cs_live_' + order.replaceAll('-', '')
+        assert.equal(new Headers(init.headers).get('Idempotency-Key'), 'maelstrom-' + order)
+        if (sessions.has(id)) assert.equal(String(form), String(sessions.get(id)))
+        sessions.set(id, form)
+        created++
+        if (failNext) {
+          failNext = false
+          return new Response(null, { status: 502 })
+        }
       }
+      const form = sessions.get(id)!
       return Response.json({
-        id: 'cs_live_' + order.replaceAll('-', ''),
+        id,
         mode: 'payment',
         livemode: true,
         amount_total: 1500,
         currency: 'usd',
-        client_reference_id: order,
-        metadata: { product: 'maelstrom-set-v1' },
-        status: cleared ? 'complete' : 'open',
+        client_reference_id: form.get('client_reference_id'),
+        metadata: { product: form.get('metadata[product]') },
+        status: expired ? 'expired' : cleared ? 'complete' : 'open',
         payment_status: cleared ? 'paid' : 'unpaid',
+        customer: form.get('customer') ?? (cleared ? 'cus_' + id.slice(8) : null),
         url: 'https://checkout.stripe.com/example',
       })
     }
@@ -147,21 +164,53 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   await friend('funding', undefined, 403)
   await friend('funding', { action: 'connect', key: personal }, 403)
   const connection = 'redeem'
+  const idea = 'A reef of singing clams'
+  const buy = { action: 'checkout', idea }
+  const solo = { solo: true, studio: true, idea }
+  await host('funding', { action: 'checkout' }, 400)
+  await host('funding', { action: 'checkout', idea: '  ' }, 400)
+  await host('funding', { action: 'checkout', idea: 'x'.repeat(161) }, 400)
+  await host('rooms', { studio: true, solo: true, idea: ' ' }, 400)
+  assert.equal(created, 0)
   await host('funding', { action: 'connect', key: personal }, 400)
-  await friend('rooms', { studio: true, solo: true, funding: 'studio' }, 403)
-  await host('rooms', { studio: true, solo: true, funding: 'studio' }, 402)
+  await friend('rooms', { ...solo, funding: 'studio' }, 403)
+  await host('rooms', { ...solo, funding: 'studio' }, 402)
   await host('rooms', { solo: true }, 402)
   const free = await friend('rooms', { solo: true, worldId: 'bell' })
   assert.equal(free.view.world.cards.length, 120)
+  // An interrupted first response stays private. Read-only status checks can't
+  // create new checkouts. A retry must send the exact same Stripe parameters.
+  failNext = true
+  await host('funding', { ...buy, table: 'ABC234', customer: 'cus_wrong' }, 503)
+  await host('funding')
+  assert.equal(created, 1)
   assert.equal(
-    (await host('funding', { action: 'checkout' })).checkout,
+    (await host('funding', { ...buy, table: 'XYZ234' })).checkout,
     'https://checkout.stripe.com/example',
   )
+  assert.equal(sessions.size, 1)
+  const first = sessions.values().next().value!
+  assert.match(first.get('success_url')!, /table=ABC234/)
+  assert.equal(first.has('customer'), false)
+  assert.equal(first.get('customer_creation'), 'always')
+  assert.equal(decodeURIComponent(String(first)).includes('clams'), false)
+  assert.equal((await host('funding', buy)).checkout, 'https://checkout.stripe.com/example')
+  assert.equal(created, 2)
+  assert.equal(await DB.prepare('SELECT count(*) n FROM stripe_customers').first('n'), 0)
   assert.equal((await host('funding?paid=true')).available, false)
-  await host('rooms', { studio: true, solo: true, funding: connection }, 402)
+  await host('rooms', { ...solo, funding: connection }, 402)
   cleared = true
-  assert.equal((await host('funding')).available, true)
-  assert.equal((await host('funding')).available, true)
+  const firstCustomer = 'cus_' + order.replaceAll('-', '')
+  await Promise.all([settle(env), settle(env)])
+  const available = await host('funding')
+  assert.equal(available.available, true)
+  assert.ok(!JSON.stringify(available).includes(firstCustomer))
+  assert.equal(
+    await DB.prepare('SELECT customer FROM stripe_customers WHERE owner=?').bind(u.id).first('customer'),
+    firstCustomer,
+  )
+  assert.equal((await host('funding', buy)).available, true)
+  assert.equal(created, 2)
   assert.equal(paid.length, 0)
   const lobby = await host('rooms', { studio: true, idea: 'Reef' })
   const path = 'rooms/' + lobby.code
@@ -176,7 +225,7 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   await move(friend, { type: 'transfer', id: u.id })
   await move(host, { type: 'start' })
   assert.equal(paid.length, 0)
-  await host('rooms', { solo: true, studio: true, funding: connection }, 402)
+  await host('rooms', { ...solo, funding: connection }, 402)
   for (let i = 0; i < 16; i++) {
     const snap = await friend(path)
     assert.ok(!JSON.stringify(snap).includes(order))
@@ -190,7 +239,7 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   assert.equal(paid.filter((k) => k === 'Bearer operator-design').length, 9)
   assert.equal(paid.filter((k) => k === 'Bearer operator-art').length, 6)
   assert.equal((await host('funding')).available, false)
-  await host('rooms', { solo: true, studio: true, funding: 'redeem' }, 402)
+  await host('rooms', { ...solo, funding: 'redeem' }, 402)
   const player = (await operator('signup', { name: 'Staff', password })).user
   const alias = 'staff@example.invalid'
   await DB.prepare('INSERT INTO studio_hosts(user_id,connection,alias_digest) VALUES(?,?,?)')
@@ -198,14 +247,43 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
     .run()
   await operator('logout', {})
   assert.equal((await operator('login', { name: alias, password })).user.name, 'Staff')
-  assert.equal((await operator('funding')).studio, true)
-  await operator('rooms', { solo: true, studio: true, funding: 'redeem' }, 402)
+  assert.equal('studio' in (await operator('funding')), false)
+  await operator('rooms', { ...solo, funding: 'studio' }, 402)
+  // A pre-upgrade job may finish only on its own table. A former grant
+  // cannot start another generation or bind another customer's saved card.
+  const legacy = { owner: player.id, studio: nonce() }
+  await DB.prepare(
+    `INSERT INTO rooms(code,updated,phase,title,players,setup,state)
+   VALUES ('LEG234',?,'lobby','In progress',2,?,'{}')`,
+  )
+    .bind(Date.now(), JSON.stringify({ sponsor: legacy, job: { step: 1 } }))
+    .run()
+  assert.equal((await hostKeys(env, legacy, 'LEG234')).NEON_KEY, env.NEON_KEY)
+  assert.deepEqual(await hostKeys(env, legacy, lobby.code), {})
+  await operator('funding', buy, 409)
+  await DB.prepare("UPDATE rooms SET setup=json_remove(setup,'$.job') WHERE code='LEG234'").run()
+  assert.deepEqual(await hostKeys(env, legacy, 'LEG234'), {})
+  cleared = false
+  assert.equal(
+    (await operator('funding', { ...buy, customer: firstCustomer })).checkout,
+    'https://checkout.stripe.com/example',
+  )
+  assert.equal([...sessions.values()].at(-1)!.has('customer'), false)
+  expired = true
+  await settle(env)
+  expired = false
+  await operator('rooms', { ...solo, funding: 'redeem' }, 402)
   // A second purchase with a provider outage must remain redeemable.
   cleared = false
-  await host('funding', { action: 'checkout' })
+  await host('funding', { ...buy, customer: 'cus_wrong' })
+  const next = [...sessions.values()].at(-1)!
+  assert.equal(next.get('customer'), firstCustomer)
+  assert.equal(next.has('customer_creation'), false)
+  assert.equal(next.get('saved_payment_method_options[payment_method_save]'), 'enabled')
+  assert.equal(next.get('saved_payment_method_options[payment_method_remove]'), 'enabled')
   cleared = true
   assert.equal((await host('funding')).available, true)
-  const other = await host('rooms', { solo: true, studio: true, funding: 'redeem' })
+  const other = await host('rooms', { ...solo, funding: 'redeem' })
   const savedKey = env.NEON_KEY
   env.NEON_KEY = ''
   await host('rooms/' + other.code, { forge: true })
@@ -214,14 +292,34 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   assert.equal(paid.length, 15)
   const { code } = await operator('recovery-code', { password })
   await operator('recover', { name: 'Staff', code, password: nonce() })
-  assert.equal((await operator('funding')).studio, false)
+  assert.equal('studio' in (await operator('funding')), false)
+  assert.equal(await DB.prepare('SELECT count(*) n FROM stripe_customers').first('n'), 1)
   // Two buyers compete for the final provider-funded slot. Exactly one can reserve it.
   const buyers = [client(), client()]
   for (const [i, buyer] of buyers.entries()) await buyer('signup', { name: 'Buyer' + i, password })
   cleared = false
-  balance = 4.5 // pending unspent host credit plus one last checkout
-  const attempts = await Promise.allSettled(buyers.map((b) => b('funding', { action: 'checkout' })))
+  balance = 6 // pending unspent host credit plus one last checkout
+  const attempts = await Promise.allSettled(buyers.map((b) => b('funding', buy)))
   assert.equal(attempts.filter((x) => x.status === 'fulfilled').length, 1)
+  assert.equal(
+    await DB.prepare('SELECT count(*) n FROM purchases WHERE paid IS NULL AND expired IS NULL').first(
+      'n',
+    ),
+    1,
+  )
+  // A lost create with no URL is safe to expire. A real session stays open
+  // until Stripe confirms its outcome, even when its D1 row is equally old.
+  const orphan = crypto.randomUUID()
+  await DB.prepare('INSERT INTO purchases(id,owner,created,amount,return_table) VALUES(?,?,1,1500,?)')
+    .bind(orphan, player.id, '')
+    .run()
+  await DB.prepare(
+    'UPDATE purchases SET created=1 WHERE paid IS NULL AND expired IS NULL AND checkout IS NOT NULL',
+  ).run()
+  const attemptsBefore = created
+  await settle(env)
+  assert.equal(created, attemptsBefore)
+  assert.ok(await DB.prepare('SELECT expired FROM purchases WHERE id=?').bind(orphan).first('expired'))
   assert.equal(
     await DB.prepare('SELECT count(*) n FROM purchases WHERE paid IS NULL AND expired IS NULL').first(
       'n',

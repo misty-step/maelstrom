@@ -47,7 +47,7 @@ Use the existing private generation timeline to show the model, creative decisio
 
 ## Hosting
 
-Lead with the free curated editions. Let a signed-in host buy a $15 custom set once and explicitly use it for solo or multiplayer play. Show price, generation status and the remaining credit without disclosing internal costs. Keep provider balances in the operator ledger.
+Lead with the free curated editions. Let a signed-in host buy a $15 custom set once and explicitly use it for solo or multiplayer play. Show price, payment confirmation and generation status without disclosing internal costs. Keep provider balances in the operator ledger.
 
 ## Maelstrom identity
 
@@ -56,3 +56,9 @@ Use a single gold Maelstrom wordmark. Lead with full-bleed painting, an inset ve
 ## Finding your way
 
 Label sign-in and account creation explicitly. Support password managers and device sign-in, with a clear recovery path and an easy return to free play. Make How to play a native, illustrated field guide with searchable chapters, stable links, examples, readable line lengths and navigation that works with a keyboard or a phone. Keep active play visible in its own tab when consulting the book.
+
+## Custom sets
+
+Lead with Create custom set. Give the player space to write one vivid idea and a way to discover dozens of surprising starting points. Keep the price beside the decision. Make review, editing and returning after payment effortless. Keep internal billing and implementation language out of the player experience.
+
+Center the title in the table header. Use the Manaburn kit’s illuminated edges, layered ink and measured motion as references. Make the wait worth watching with real milestones and emerging world details, restrained musical cues and a quiet reduced-motion view. Keep cost, receipts and outstanding obligations easy to compare in the private ledger.

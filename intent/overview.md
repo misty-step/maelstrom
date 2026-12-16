@@ -10,7 +10,7 @@ Guests can start immediately. A guest can keep their seat and library by registe
 
 An illustrated featured world can be played immediately, saved alongside the player's own worlds and remixed. New worlds use seed-stable original Nano Banana 3 paintings, with an opt-in publishing step for fully bespoke art. Starting a table never initiates a paid image request.
 
-The storyteller can weave together guest and registered players' suggestions within the approving host’s allowance. Show the table how its suggestions informed the new world, even when a model is unavailable. Local play and redrafts are independent of hosted inference.
+The storyteller can weave together guest and registered players' suggestions in a set purchased by the host. Show the table how its suggestions informed the new world, even when a model is unavailable. Local play and redrafts are independent of hosted inference.
 
 ## Second edition
 
@@ -78,7 +78,7 @@ Let the players' ideas drive an autonomous designer. Give Gemini 4 Neon room to 
 
 ## Host-funded drafts
 
-Everyone can host, join and replay the curated editions or replay an existing saved set for free. Guests can contribute to a custom table. New generations require a signed-in host redeeming one $15 purchase or the operator-provisioned studio account. No user-supplied keys, subscriptions or automatic purchases. Keep costs and provider secrets private. Fail closed on unverified allowances. Keep old tables playable.
+Everyone can host, join and replay the curated editions or replay an existing saved set for free. Guests can contribute to a custom table. Every new generation requires a signed-in host redeeming one $15 Stripe purchase. Preserve work already funded before cutover. No user-supplied keys, subscriptions or automatic purchases. Keep costs and provider secrets private. Fail closed on unverified allowances. Keep old tables playable.
 
 ## Maelstrom
 
@@ -91,3 +91,9 @@ Offer a signed-in host a one-time Stripe Checkout purchase for one original set 
 Players can sign in with their player name or a linked email, save a guest account in place, and use a device passkey for repeat visits. Keep existing credentials, tables and purchases. Require verification before a new device key can be registered or removed. Account recovery revokes old credentials. Make the path from a fresh browser to an existing account explicit.
 
 Teach the game at a permanent, linkable address. Lead with the current draft and duel, explain older tables separately and let people consult the rules during a match without disturbing their seat.
+
+## Creating a world
+
+Give solo and multiplayer hosts one clear creation path. Sign in, supply a required idea or choose a suggestion, review it and pay $15 for one set through Stripe. Allow a returning customer to reuse a saved card with explicit approval. Preserve ideas across accidental dismissal, reloads and checkout. Players can return to any completed set and draft it again with friends for free. Give the whole table a live, resumable look at the ideas, decisions and cards the Game Master has actually finished. Show only player-safe details.
+
+Show paid revenue, outstanding purchases, generation costs and the difference in the private ledger. Keep incomplete costs explicit. Scale inference capacity with paid demand, bounded by the work each purchased generation can do. Never let a player's privilege, a return URL or a repeated request create another paid set.

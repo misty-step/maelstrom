@@ -1,3 +1,4 @@
+import { validateIdea } from './ideas'
 import { useState } from 'react'
 import {
   Check,
@@ -172,6 +173,7 @@ export function Lobby({ v, act, busy, studio, sourceTitle, redraft, online }: Lo
   const away = (id: string) => online !== undefined && id !== v.me && !online.includes(id)
   const missing = v.players.filter((p) => !p.bot && away(p.id))
   const unsaved = !redraft && idea.trim() !== mine.idea
+  const needsIdea = studio && !v.players.some((p) => !p.bot && !validateIdea(p.idea))
   const owner = v.players.find((p) => p.id === v.host)!
   return (
     <main className="page-center party-page">
@@ -289,9 +291,9 @@ export function Lobby({ v, act, busy, studio, sourceTitle, redraft, online }: Lo
                 </button>
               </div>
               <small>
-                {studio
-                  ? 'Save your idea before the host starts. Only the host pays. The table’s ideas go to the AI design service.'
-                  : 'Everyone sees your idea. This set uses local design.'}
+                {unsaved
+                  ? 'Save to share this idea with the table.'
+                  : 'Everyone at this table can see saved ideas.'}
               </small>
             </form>
           )}
@@ -301,11 +303,13 @@ export function Lobby({ v, act, busy, studio, sourceTitle, redraft, online }: Lo
                 <p className="muted" role="status">
                   {unsaved
                     ? 'Save your idea before starting.'
-                    : missing.length
-                      ? 'Wait for away players or free their seats.'
-                      : v.players.length < 2
-                        ? 'Invite a friend or add a bot to start.'
-                        : 'Everyone’s here. Start when you’re ready.'}
+                    : needsIdea
+                      ? 'Add an idea to begin.'
+                      : missing.length
+                        ? 'Wait for away players or free their seats.'
+                        : v.players.length < 2
+                          ? 'Invite a friend or add a bot to start.'
+                          : 'Everyone’s here. Start when you’re ready.'}
                 </p>
                 <div className="row">
                   <button
@@ -318,11 +322,11 @@ export function Lobby({ v, act, busy, studio, sourceTitle, redraft, online }: Lo
                   </button>
                   <button
                     className="btn primary"
-                    disabled={busy || v.players.length < 2 || unsaved || !!missing.length}
+                    disabled={busy || v.players.length < 2 || unsaved || !!needsIdea || !!missing.length}
                     onClick={() => act({ type: 'start' })}
                   >
                     <Sparkles size={19} />
-                    {busy ? 'Preparing…' : 'Start draft'}
+                    {busy ? 'Preparing…' : studio ? 'Review set' : 'Start draft'}
                   </button>
                 </div>
               </>

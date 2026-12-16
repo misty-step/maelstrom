@@ -1,6 +1,7 @@
 import { AccountForm, Passkeys, authenticateKey } from './Identity'
 import { noonfall } from './catalog'
-import { priceLabel } from './price'
+import { briefKey, saved, remember, checkoutKey, checkoutContext } from './briefStore'
+import { validateIdea } from './ideas'
 import { useEffect, useState, useRef, useMemo, memo } from 'react'
 import { createRoot } from 'react-dom/client'
 import { preload } from 'react-dom'
@@ -16,7 +17,6 @@ import {
   Sparkles,
   Users,
   Fingerprint,
-  Dices,
   HelpCircle,
   LogOut,
   Play,
@@ -35,6 +35,7 @@ import './style.css'
 import './cards.css'
 import './folio.css'
 import './party.css'
+import './setCreation.css'
 import { GuestName, HandedOff, inviteCode, Lobby } from './Party'
 import { CardPreview } from './preview'
 import { SetLibrary, SchoolGuide } from './SetLibrary'
@@ -63,7 +64,7 @@ import { listenForAudio, chime, soundOn, toggleAudio } from './audio'
 import type { Action } from './engine'
 import { featuredName, FEATURED_ID, featuredSeed } from './featured'
 import { SCHOOLS, type World, type Card } from './world'
-import { Commission } from './SetOrder'
+import { Commission, CreateSet } from './SetOrder'
 import type { Funding } from './funding'
 import type { User } from './auth'
 type Account = {
@@ -109,14 +110,6 @@ const saw = (code: string) => {
     return false
   }
 }
-const prompts = [
-  'A moon stolen by a parliament of owls',
-  'Cities growing on the backs of wandering giants',
-  'A kingdom where memories are currency',
-  'Sea witches guarding a drowned library',
-  'A star that falls in love with a mountain',
-  'An orchard of dragons blooming in winter',
-]
 const stageLabels: Record<string, string> = {
   lobby: 'Lobby',
   draft: 'Draft',
@@ -238,9 +231,7 @@ function Inspirations({ world }: { world: World }) {
   if (world.design)
     return (
       <details className="ideas set-story">
-        <summary>
-          How this set was made · {world.design.source === 'model' ? 'AI-assisted' : 'Local design'}
-        </summary>
+        <summary>Inside this set</summary>
         {world.ideas.map((text, i) => (
           <p key={i}>“{text}”</p>
         ))}
@@ -279,6 +270,7 @@ function App() {
   const [sound, setSound] = useState(soundOn),
     [busy, lock] = useState(false),
     [loaded, ready] = useState(false)
+  const [cancelled, setCancelled] = useState(query('purchase') === 'CANCEL')
   const [notice, msg] = useState(''),
     [offline, disconnected] = useState(false),
     [code, invite] = useState(inviteCode(query('join'))),
@@ -362,6 +354,9 @@ function App() {
   const [err, setErr] = useState('')
   function open(p: Page) {
     setErr('')
+    if (query('create') && !['login', 'signup', 'recover', 'play', 'commission'].includes(p ?? '')) {
+      history.replaceState(null, '', '/')
+    }
     if (isSignIn() && p !== 'login' && p !== 'signup' && p !== 'recover') {
       const here = new URL(location.href)
       here.pathname = '/'
@@ -387,26 +382,29 @@ function App() {
     let live = true
     const load = async () => {
       try {
-        const id = query('table')
+        let id = query('table')
         const a = await api<Account>('me')
         if (!live) return
         setMe(a)
-        if (isSignIn()) {
+        const purchaseReturn = !!query('purchase')
+        const compose = query('create')
+        if (query('purchase') && a.user && !a.user.guest) {
+          const restored = checkoutContext(a.user.id, id)
+          remember(checkoutKey(a.user.id), '')
+          id = restored.table
+          if (!id && restored.idea) {
+            remember(briefKey(a.user.id, true), restored.idea)
+            startCustom(true, a.user, true)
+            return
+          }
+          history.replaceState(null, '', id ? '/?table=' + encodeURIComponent(id) : '/')
+          if (!id) open('funding')
+        } else if (['SOLO', 'FRIENDS', 'REVIEW'].includes(compose) && !id) {
+          startCustom(compose !== 'FRIENDS', a.user, compose === 'REVIEW')
+          return
+        } else if (isSignIn()) {
           open(a.user && !a.user.guest ? 'account' : 'login')
           return
-        }
-        if (query('purchase') && a.user && !a.user.guest) {
-          let draft = ''
-          try {
-            draft = sessionStorage.getItem('maelstrom-order-' + a.user.id) ?? ''
-            sessionStorage.removeItem('maelstrom-order-' + a.user.id)
-          } catch {}
-          if (draft.startsWith('solo:')) {
-            setup({ solo: true, studio: true })
-            write(draft.slice(5))
-          }
-          open(id || draft.startsWith('solo:') ? 'commission' : 'funding')
-          history.replaceState(null, '', id ? '/?table=' + encodeURIComponent(id) : '/')
         }
         if (id) {
           if (a.user && a.rooms.some((r) => r.code === id)) {
@@ -417,7 +415,17 @@ function App() {
                 undefined,
                 a.user.id,
               )
-              if (live) setGame(g)
+              if (live) {
+                setGame(g)
+                if (
+                  purchaseReturn &&
+                  g.studio &&
+                  !g.making &&
+                  g.view.stage === 'lobby' &&
+                  g.view.host === a.user.id
+                )
+                  open('commission')
+              }
               return
             } catch (e) {
               if ((e as { status?: number }).status !== 404) throw e
@@ -623,7 +631,23 @@ function App() {
     history.pushState(null, '', '/')
     void task(async () => setMe(await api<Account>('me')))
   }
+  function startCustom(solo: boolean, user: User | null = account, review = false) {
+    const mode = solo ? 'solo' : 'friends'
+    setup({ solo, studio: true })
+    if (!user || user.guest) {
+      afterSignIn.current = 'custom'
+      history.replaceState(null, '', '/sign-in?create=' + mode)
+      open('login')
+      return
+    }
+    const text = saved(briefKey(user.id, solo))
+    write(text)
+    const reviewing = review && solo && !validateIdea(text)
+    history.replaceState(null, '', '/?create=' + (reviewing ? 'review' : mode))
+    open(reviewing ? 'commission' : 'play')
+  }
   function start(p: Plan) {
+    if (query('create')) history.replaceState(null, '', '/')
     setup(p)
     write('')
     open('play')
@@ -633,16 +657,31 @@ function App() {
       const user = await ensure()
       const g = await api<Game>(
         'rooms',
-        { ...plan, funding, idea: idea.trim(), nickname: plan.solo ? undefined : guestName(user) },
+        {
+          ...plan,
+          funding,
+          idea: plan.studio ? idea.trim() : undefined,
+          nickname: plan.solo ? undefined : guestName(user),
+        },
         undefined,
         user.id,
       )
+      if (plan.studio) {
+        remember(briefKey(user.id, plan.solo), '')
+        remember(checkoutKey(user.id), '')
+        setCancelled(false)
+      }
       enter(g)
     }, plan.solo)
   }
   function act(action: Action, approval?: { funding?: string }) {
     if (!game) return
-    if (action.type === 'start' && game.studio && account && !guest && !approval) {
+    if (action.type === 'start' && game.studio && !approval) {
+      if (!account || guest) {
+        open('signup')
+        return
+      }
+      setCancelled(false)
       open('commission')
       return
     }
@@ -703,7 +742,7 @@ function App() {
     }
     const next = afterSignIn.current
     afterSignIn.current = null
-    if (next === 'custom') start({ ...plan, studio: true })
+    if (next === 'custom') startCustom(plan.solo, a.user)
     else open(next)
     msg(message)
     chime('pick')
@@ -779,9 +818,7 @@ function App() {
                   <BookOpen size={18} />
                 </button>
               ) : (
-                <a className="world-name" {...guide}>
-                  Maelstrom <BookOpen size={18} />
-                </a>
+                <span className="world-name table-wordmark">Maelstrom</span>
               )}
               <div className="row tools">
                 <a className="icon help" aria-label="How to play" {...guide}>
@@ -1085,6 +1122,11 @@ function App() {
             close={close}
           >
             {error}
+            {afterSignIn.current === 'custom' && (
+              <p className="custom-invitation">
+                Sign in or create an account to make a custom set. It’ll be saved in My worlds.
+              </p>
+            )}
             <AccountForm
               mode={page}
               switchTo={open}
@@ -1200,24 +1242,33 @@ function App() {
           </Modal>
         )}
         {(page === 'commission' || page === 'funding') && account && !guest && (
-          <Modal title={page === 'commission' ? 'Make this set' : 'Custom sets'} close={close}>
+          <Modal
+            title={page === 'commission' ? 'Review your set' : 'Custom sets'}
+            close={close}
+            dismissOutside={false}
+          >
             {error}
             <Commission
-              key={account.id}
+              key={account.id + (game?.code ?? '')}
               busy={busy}
               table={game?.code}
-              save={() => {
-                try {
-                  sessionStorage.setItem(
-                    'maelstrom-order-' + account.id,
-                    page === 'commission' && !game ? 'solo:' + idea : '',
-                  )
-                } catch {}
+              ideas={
+                game
+                  ? game.view.players.filter((p) => !p.bot && p.idea).map((p) => p.idea)
+                  : [idea.trim()]
+              }
+              cancelled={cancelled}
+              edit={() => {
+                setCancelled(false)
+                if (game) close()
+                else startCustom(true)
               }}
+              create={() => (game ? home() : startCustom(true))}
+              save={() => remember(checkoutKey(account.id), game ? 'table:' + game.code : 'solo:' + idea)}
               load={(body) => api<Funding>('funding', body, undefined, account.id)}
               begin={
                 page === 'commission'
-                  ? (funding) => (game ? act({ type: 'start' }, { funding }) : submit(funding))
+                  ? () => (game ? act({ type: 'start' }, { funding: 'redeem' }) : submit('redeem'))
                   : undefined
               }
             />
@@ -1233,10 +1284,12 @@ function App() {
               <LibraryBig />
               My worlds
             </button>
-            <button className="btn full" onClick={() => open('funding')}>
-              <Sparkles />
-              Custom sets
-            </button>
+            {!game && (
+              <button className="btn full" onClick={() => startCustom(true)}>
+                <Sparkles />
+                Create custom set
+              </button>
+            )}
             <button className="btn full" onClick={() => open('passkeys')}>
               <Fingerprint /> Passkeys
             </button>
@@ -1318,18 +1371,38 @@ function App() {
             </form>
           </Modal>
         )}
-        {page === 'play' && (
+        {page === 'play' && plan.studio && account && !guest && (
+          <Modal title="Create custom set" close={close} dismissOutside={false}>
+            {error}
+            <CreateSet
+              solo={plan.solo}
+              idea={idea}
+              busy={busy}
+              change={(value) => {
+                write(value)
+                remember(briefKey(account.id, plan.solo), value)
+              }}
+              back={() => start({ solo: plan.solo })}
+              next={() => {
+                setCancelled(false)
+                if (plan.solo) {
+                  history.replaceState(null, '', '/?create=review')
+                  open('commission')
+                } else submit()
+              }}
+            />
+          </Modal>
+        )}
+        {page === 'play' && !plan.studio && (
           <Modal
             title={
               base
                 ? (plan.worldId === noonfall || plan.worldId === FEATURED_ID || plan.worldId === 'bell'
                     ? 'Draft '
                     : 'Redraft ') + base
-                : plan.studio
-                  ? 'Create a custom set'
-                  : plan.solo
-                    ? 'Solo draft'
-                    : 'Play with friends'
+                : plan.solo
+                  ? 'Solo draft'
+                  : 'Play with friends'
             }
             close={close}
           >
@@ -1337,15 +1410,10 @@ function App() {
               className="auth"
               onSubmit={(e) => {
                 e.preventDefault()
-                if (plan.solo && plan.studio && account && !guest) open('commission')
-                else submit()
+                if (base) submit()
               }}
             >
-              <p className="intro">
-                {plan.solo
-                  ? 'Draft three packs of 15, choose 23 cards and add 17 lands. Face a rival mage at 20 life.'
-                  : 'Invite up to seven friends. Draft together, then duel for the crown.'}
-              </p>
+              {!base && <p className="edition-choice">Choose a free set</p>}
               {plan.worldId === 'bell' && (
                 <div className="bell-invite">
                   At midnight you can buy an hour of tomorrow. The market closes at the thirteenth bell.
@@ -1373,7 +1441,7 @@ function App() {
                   ))}
                 </div>
               )}
-              {!base && !plan.studio && (
+              {!base && (
                 <>
                   <button
                     className="feature"
@@ -1411,51 +1479,23 @@ function App() {
                   </button>
                   <button
                     type="button"
-                    className="btn primary full"
-                    onClick={() => (account && !guest ? start({ ...plan, studio: true }) : sign())}
+                    className="btn primary full custom-choice"
+                    onClick={() => startCustom(plan.solo)}
                   >
                     <Sparkles />
-                    {account && !guest ? 'Create a custom set' : 'Sign in for a custom set'} ·{' '}
-                    {priceLabel}
+                    Create custom set
                   </button>
                 </>
               )}
-              {(base || plan.studio) && (
+              {base && (
                 <>
                   {!plan.solo && (!account || guest) && (
                     <GuestName name={nickname} onChange={setNickname} />
                   )}
-                  {!base && (
-                    <label>
-                      What should this world hold? <small className="muted">Optional</small>
-                      <textarea
-                        maxLength={160}
-                        rows={3}
-                        placeholder="Floating gardens, forgotten gods, a little mischief…"
-                        value={idea}
-                        onChange={(e) => write(e.target.value)}
-                      />
-                      <button
-                        className="link random"
-                        type="button"
-                        onClick={() => {
-                          const pool = prompts.filter((p) => p !== idea)
-                          write(pool[Math.floor(Math.random() * pool.length)])
-                        }}
-                      >
-                        <Dices />
-                        Suggest an idea
-                      </button>
-                      <small className="idea-hint">
-                        Custom sets cost {priceLabel} once. Only the host pays, and only when they choose
-                        checkout. Your ideas go to the design service.
-                      </small>
-                    </label>
-                  )}
                   {error}
                   <button className="btn primary full" disabled={busy}>
                     <Sparkles />
-                    {plan.solo ? (plan.studio ? 'Review custom set' : 'Start draft') : 'Create table'}
+                    {plan.solo ? 'Start draft' : 'Create table'}
                   </button>
                 </>
               )}

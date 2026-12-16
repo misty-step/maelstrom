@@ -1,5 +1,6 @@
 import { balances, type StudioKeys } from './allowance'
 import { RequestError, throttle, type Body, type User } from './auth'
+import { validateIdea } from './ideas'
 import { artMinimum, designMinimum } from './ledger'
 import { price } from './price'
 
@@ -7,20 +8,21 @@ export interface FundingEnv extends StudioKeys {
   DB: D1Database
   CHECKOUT?: Fetcher
 }
+// Only stored, pre-cutover rooms can carry a studio sponsor.
 export type Sponsor = { owner: string; purchase?: string; studio?: string }
 export type Funding = {
-  studio: boolean
   available: boolean
   ready: boolean
   checkout?: string
   pending: boolean
 }
-type Order = { id: string; checkout: string | null; owner: string }
-async function grant(db: D1Database, owner: string) {
-  return db
-    .prepare('SELECT connection FROM studio_hosts WHERE user_id=?')
-    .bind(owner)
-    .first<string>('connection')
+type Order = {
+  id: string
+  checkout: string | null
+  owner: string
+  created: number
+  return_table: string | null
+  customer: string | null
 }
 const unspent = `paid IS NOT NULL AND NOT EXISTS
  (SELECT 1 FROM rooms r WHERE json_extract(r.setup,'$.sponsor.purchase')=p.id)`
@@ -37,15 +39,18 @@ export async function cappedKeys(keys: StudioKeys): Promise<StudioKeys> {
     BELL_STUDIO_KEY: art.status === 'ready' && art.left > 0 ? keys.BELL_STUDIO_KEY : undefined,
   }
 }
-// Count an order exactly once, including the transition from paid to in progress.
+// Count a reservation once throughout checkout, payment and generation.
 // This expression runs inside the checkout INSERT to arbitrate the last slot.
 const held = `(SELECT count(*) FROM purchases p WHERE expired IS NULL AND (paid IS NULL OR (${unspent})))+
  (SELECT count(*) FROM rooms WHERE json_extract(setup,'$.job') IS NOT NULL AND json_extract(setup,'$.sponsor') IS NOT NULL)`
 
+// $2.20 stops new design requests. Leave another $0.80 for calls in flight.
+// The art reserve covers all six independently claimed sheets.
+const designReserve = 3
 async function slots(env: FundingEnv) {
   const { design, art } = await balances(env)
   if (design.status !== 'ready' || art.status !== 'ready') return 0
-  return Math.floor(Math.min(design.left / 2.2, art.left / artMinimum))
+  return Math.floor(Math.min(design.left / designReserve, art.left / artMinimum))
 }
 async function capacity(env: FundingEnv, selling = false) {
   if (selling) {
@@ -61,111 +66,163 @@ async function capacity(env: FundingEnv, selling = false) {
   )
 }
 export async function approve(env: FundingEnv, user: User, choice: unknown): Promise<Sponsor> {
-  if (user.guest) throw new RequestError(403, 'Sign in to commission a set.')
-  const studio = choice === 'studio' && (await grant(env.DB, user.id))
+  if (user.guest) throw new RequestError(403, 'Sign in to create a custom set.')
   const purchase = choice === 'redeem' && (await credit(env.DB, user.id))
-  if (!studio && !purchase) throw new RequestError(402, 'Choose a free edition or purchase a custom set.')
-  if (!(await capacity(env)))
-    throw new RequestError(409, 'The studio is at capacity. Your credit is safe.')
-  return studio ? { owner: user.id, studio } : { owner: user.id, purchase: purchase || undefined }
+  if (!purchase) throw new RequestError(402, 'Complete checkout to create this set.')
+  if (!(await capacity(env))) throw new RequestError(409, 'Try again later. Your set is paid for.')
+  return { owner: user.id, purchase }
 }
 export async function hostKeys(env: FundingEnv, s?: Sponsor, code?: string): Promise<StudioKeys> {
-  if (!s) return {}
-  if (
-    (s.studio && (await grant(env.DB, s.owner)) === s.studio) ||
-    (s.purchase &&
-      code &&
-      (await env.DB.prepare(
+  if (!s || !code) return {}
+  // Match the durable claim on this specific unfinished room. A linked email
+  // or an old session can never authorize a new generation.
+  const valid = s.purchase
+    ? await env.DB.prepare(
         `SELECT 1 FROM purchases p JOIN rooms r ON json_extract(r.setup,'$.sponsor.purchase')=p.id
-  WHERE p.id=? AND p.owner=? AND p.paid IS NOT NULL AND r.code=?`,
+         WHERE p.id=? AND p.owner=? AND p.paid IS NOT NULL AND r.code=?
+         AND json_extract(r.setup,'$.sponsor.owner')=p.owner
+         AND json_extract(r.setup,'$.job') IS NOT NULL`,
       )
         .bind(s.purchase, s.owner, code)
-        .first()))
-  )
-    return { NEON_KEY: env.NEON_KEY, BELL_STUDIO_KEY: env.BELL_STUDIO_KEY }
-  return {}
+        .first()
+    : s.studio &&
+      (await env.DB.prepare(
+        `SELECT 1 FROM rooms WHERE code=? AND json_extract(setup,'$.sponsor.owner')=?
+         AND json_extract(setup,'$.sponsor.studio')=? AND json_extract(setup,'$.job') IS NOT NULL`,
+      )
+        .bind(code, s.owner, s.studio)
+        .first())
+  return valid ? { NEON_KEY: env.NEON_KEY, BELL_STUDIO_KEY: env.BELL_STUDIO_KEY } : {}
 }
 
-async function reconcile(env: FundingEnv, o: Order, table?: unknown) {
+const openOrders = `SELECT p.id,p.owner,p.checkout,p.created,p.return_table,c.customer
+ FROM purchases p LEFT JOIN stripe_customers c ON c.owner=p.owner
+ WHERE p.paid IS NULL AND p.expired IS NULL`
+
+async function reconcile(env: FundingEnv, o: Order) {
   const unavailable = () =>
     new RequestError(503, 'Checkout is unavailable. Reopen your account to check a payment.')
   if (!env.CHECKOUT) throw unavailable()
+  const current = o.return_table !== null
   const response = await env.CHECKOUT.fetch('https://checkout.internal/', {
     method: 'POST',
     body: JSON.stringify({
       order: o.id,
       id: o.checkout,
-      table: typeof table === 'string' ? table : undefined,
+      ...(current && { table: o.return_table, created: o.created, customer: o.customer ?? undefined }),
     }),
   })
   if (!response.ok) throw unavailable()
-  const r = await response.json<{ id: string; paid: boolean; expired: boolean; url?: string }>()
+  const r = await response.json<{
+    id: string
+    paid: boolean
+    expired: boolean
+    url?: string
+    customer?: string
+  }>()
   if (!r.id || (o.checkout && o.checkout !== r.id)) throw unavailable()
   const now = Date.now()
-  await env.DB.prepare(
-    `UPDATE purchases SET checkout=?, paid=?, expired=?
- WHERE id=? AND owner=? AND paid IS NULL AND expired IS NULL AND (checkout IS NULL OR checkout=?)`,
-  )
-    .bind(r.id, r.paid ? now : null, r.expired ? now : null, o.id, o.owner, r.id)
+  const writes = [
+    env.DB.prepare(
+      `UPDATE purchases SET checkout=?, paid=?, expired=?
+     WHERE id=? AND owner=? AND paid IS NULL AND expired IS NULL AND (checkout IS NULL OR checkout=?)`,
+    ).bind(r.id, r.paid ? now : null, r.expired ? now : null, o.id, o.owner, r.id),
+  ]
+  if (r.paid && current) {
+    if (!r.customer || (o.customer && r.customer !== o.customer)) throw unavailable()
+    // Only a verified, paid order can bind a Customer. The same Customer may
+    // never be attached to two players, even during concurrent reconciliation.
+    writes.push(
+      env.DB.prepare(
+        `INSERT INTO stripe_customers(owner,customer,first_purchase)
+       SELECT owner,?,id FROM purchases WHERE id=? AND owner=? AND checkout=? AND paid IS NOT NULL
+       AND NOT EXISTS(SELECT 1 FROM stripe_customers WHERE owner=? AND customer=?)`,
+      ).bind(r.customer, o.id, o.owner, r.id, o.owner, r.customer),
+    )
+  }
+  const [saved] = await env.DB.batch(writes)
+  if (!saved.meta.changes || r.paid || r.expired) return
+  if (!r.url) throw new RequestError(409, 'Stripe is confirming your payment. Check again in a moment.')
+  if (new URL(r.url).origin !== 'https://checkout.stripe.com') throw unavailable()
+  return r.url
+}
+
+// An interrupted creation cannot have handed out a URL before it saved the
+// Session ID. Release only those orphaned reservations, never a real Checkout.
+async function releaseOrphans(db: D1Database) {
+  const now = Date.now()
+  await db
+    .prepare(
+      'UPDATE purchases SET expired=? WHERE checkout IS NULL AND paid IS NULL AND expired IS NULL AND created<?',
+    )
+    .bind(now, now - 15 * 60_000)
     .run()
-  if (!r.paid && !r.expired && r.url && new URL(r.url).origin === 'https://checkout.stripe.com')
-    return r.url
 }
 
 // Recover even when the browser closes before returning. Only Stripe can attest payment.
 export async function settle(env: FundingEnv) {
   if (!env.CHECKOUT) return
+  await releaseOrphans(env.DB)
   const orders = await env.DB.prepare(
-    'SELECT id,owner,checkout FROM purchases WHERE paid IS NULL AND expired IS NULL AND checkout IS NOT NULL ORDER BY random() LIMIT 8',
+    openOrders + ' AND p.checkout IS NOT NULL ORDER BY random() LIMIT 8',
   ).all<Order>()
   await Promise.allSettled(orders.results.map((o) => reconcile(env, o)))
 }
 
 export async function funding(env: FundingEnv, req: Request, user: User, body: Body): Promise<Funding> {
-  if (user.guest) throw new RequestError(403, 'Sign in to buy a custom set.')
+  if (user.guest) throw new RequestError(403, 'Sign in to create a custom set.')
   const db = env.DB
   const buy = req.method === 'POST'
-  if (buy && (req.headers.get('X-WM-Seat') !== user.id || body.action !== 'checkout'))
-    throw new RequestError(400, 'Reopen your account to purchase a set.')
-  await throttle(db, req, 'checkout', buy ? 12 : 60)
-  const studio = !!(await grant(db, user.id))
+  if (buy) {
+    if (req.headers.get('X-WM-Seat') !== user.id || body.action !== 'checkout')
+      throw new RequestError(400, 'Reopen your account to purchase a set.')
+    const issue = validateIdea(body.idea)
+    if (issue) throw new RequestError(400, issue)
+  }
+  await throttle(db, req, buy ? 'checkout-start' : 'checkout-status', buy ? 12 : 60)
   if (
-    !studio &&
-    (await db
+    await db
       .prepare(
         "SELECT 1 FROM rooms WHERE json_extract(setup,'$.sponsor.owner')=? AND json_extract(setup,'$.job') IS NOT NULL",
       )
       .bind(user.id)
-      .first())
+      .first()
   )
     throw new RequestError(409, 'Your custom set is in progress. Resume it from the main menu.')
   const open = () =>
     db
-      .prepare(
-        'SELECT id,owner,checkout FROM purchases WHERE owner=? AND expired IS NULL AND paid IS NULL',
-      )
+      .prepare(openOrders + ' AND p.owner=?')
       .bind(user.id)
       .first<Order>()
+  if (buy) await releaseOrphans(db)
   let o = await open()
   const prior = await credit(db, user.id)
-  if (buy && !studio && !prior && !o) {
+  if (buy && !prior && !o) {
     const limit = await slots(env)
     if (!env.CHECKOUT || !limit) throw new RequestError(409, 'Custom orders are paused. Try a free set.')
+    const table = typeof body.table === 'string' && /^[A-Z2-9]{6}$/.test(body.table) ? body.table : ''
     await db
       .prepare(
-        `INSERT OR IGNORE INTO purchases(id,owner,created,amount)
-      SELECT ?,?,?,? WHERE (${held}) < ? AND NOT EXISTS
+        `INSERT OR IGNORE INTO purchases(id,owner,created,amount,return_table)
+      SELECT ?,?,?,?,? WHERE (${held}) < ? AND NOT EXISTS
       (SELECT 1 FROM purchases p WHERE owner=? AND ${unspent})
       AND NOT EXISTS (SELECT 1 FROM rooms WHERE json_extract(setup,'$.sponsor.owner')=? AND json_extract(setup,'$.job') IS NOT NULL)`,
       )
-      .bind(crypto.randomUUID(), user.id, Date.now(), price, limit, user.id, user.id)
+      .bind(crypto.randomUUID(), user.id, Date.now(), price, table, limit, user.id, user.id)
       .run()
     o = await open()
     if (!o) throw new RequestError(409, 'Availability changed. Check your order status.')
   }
-  const url = o ? await reconcile(env, o, body.table) : undefined
+  // GET and cron may retrieve a Session, but creating one requires a deliberate POST.
+  const url = !prior && o && (buy || o.checkout) ? await reconcile(env, o) : undefined
   const available = !!(prior || (await credit(db, user.id)))
-  const ready =
-    studio || available ? await capacity(env) : !!env.CHECKOUT && (!!url || (await capacity(env, true)))
-  return { studio, available, ready, pending: !!url, ...(buy && url ? { checkout: url } : {}) }
+  const ready = available
+    ? await capacity(env)
+    : !!env.CHECKOUT && ((!!o && !o.checkout && !buy) || !!url || (await capacity(env, true)))
+  return {
+    available,
+    ready,
+    pending: !available && !!url,
+    ...(buy && !available && url ? { checkout: url } : {}),
+  }
 }

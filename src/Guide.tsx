@@ -90,13 +90,14 @@ const tables = (
     <h3>Making a custom set</h3>
     <p>
       The three featured sets are free. For an original set, a <a href="#accounts">signed-in host</a> pays{' '}
-      {priceLabel} once for the whole table. Guests can join and save an idea in the lobby. Tell the Game
-      Master what you want to discover, such as a maze that grows every time someone tells a lie.
+      {priceLabel} once for the whole table. Start with an idea or try <b>Suggest an idea</b>. Friends can
+      add theirs in the lobby. Tell the Game Master what you want to discover, such as a maze that grows
+      every time someone tells a lie.
     </p>
     <p>
-      Save ideas before the host starts. The table shares them with the AI design service. The Game Master
-      designs cards, strategies and artwork. Watch progress at the table, then explore the completed set
-      together. Open <b>My worlds</b> to draft a saved edition again for free.
+      Save ideas before the host chooses <b>Review set</b>. The Game Master designs cards, strategies and
+      artwork. Watch progress at the table, then explore the completed set together. Open <b>My worlds</b>{' '}
+      to draft a saved edition again for free.
     </p>
   </>
 )

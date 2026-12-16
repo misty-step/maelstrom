@@ -334,11 +334,13 @@ export function Modal({
   close,
   children,
   wide = false,
+  dismissOutside = true,
 }: {
   title: string
   close?: () => void
   children: ReactNode
   wide?: boolean
+  dismissOutside?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -360,7 +362,7 @@ export function Modal({
         close?.()
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) close?.()
+        if (dismissOutside && e.target === e.currentTarget) close?.()
       }}
     >
       <div className="modal-box">

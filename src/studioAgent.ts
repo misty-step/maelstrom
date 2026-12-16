@@ -24,6 +24,7 @@ export interface StudioState extends Meter {
   log: string[]
   revised: boolean
   inspection?: number[]
+  tests?: { round: number; duels: number; drafts: number }
   error?: string
   turn: number
 }
@@ -44,13 +45,6 @@ export function openStudio(
     nano: 0,
     unknown: 0,
   }
-}
-export function describeStudio(s: StudioState) {
-  if (!s.plan) return 'Comparing worlds and ten draft strategies'
-  if (s.rows.filter(Boolean).length < 120) return 'Designing cards, abilities and illustrations'
-  return s.revised
-    ? 'Testing the revised cards · Round ' + (s.round + 1)
-    : 'Drafting, playing and reviewing the first edition'
 }
 export function applyEdit(s: StudioState, a: Action) {
   const edits = a.changes ?? []
@@ -135,6 +129,8 @@ export async function designTurn(s: StudioState, ask: Ask, prior: World[], trace
   const file = { ...s, plan: s.plan }
   const { world, feedback, ok } = evidence(file, prior, games, s.seed + round)
   const sim = feedback.simulation
+  if (sim) s.tests = { round: round + 1, duels: sim.completed, drafts: sim.drafts }
+  else delete s.tests
   await trace?.step(
     'Playtest ' + (round + 1),
     sim

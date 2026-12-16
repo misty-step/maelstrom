@@ -11,6 +11,8 @@ export type LedgerItem = {
   ruleName: string
   seed: number
   generation: string | null
+  receiptCents: number | null
+  funding: 'paid' | 'studio' | 'released' | 'unverified' | 'none'
   sample: Card | null
   family: 'Studio' | 'Classic' | 'Published'
   opened: number | null
@@ -34,7 +36,27 @@ export type LedgerItem = {
   source: string | null
   measured: number
 }
+export type Sales = {
+  openOrders: number
+  expiredOrders: number
+  delivered: number
+  making: number
+  unused: number
+  deliveredCents: number
+  makingCents: number
+  unusedCents: number
+}
+export type Spend = {
+  calls: number
+  priced: number
+  artCalls: number
+  artPriced: number
+  writingNano: number
+  artNano: number
+}
 export interface Index {
+  sales: Sales
+  spend: Spend
   items: LedgerItem[]
   more: boolean
   balances?: { design: Allowance; art: Allowance }
@@ -84,4 +106,45 @@ export function total(v: LedgerItem) {
     dollars(v.writing + v.art) +
     (status === 'Partial' || status === 'In progress' ? ' + ?' : '')
   )
+}
+
+// Convert once and subtract integer nanodollars before formatting any values.
+export const fromCents = (cents: number) => cents * 10_000_000
+
+export function deliveredMargin(item: LedgerItem) {
+  if (!item.receiptCents || !['Reported', 'Estimated', 'Local'].includes(coverage(item))) return null
+  const receipts = fromCents(item.receiptCents)
+  return (receipts - item.art - item.writing) / receipts
+}
+
+export function operations({ sales, spend, items }: Index) {
+  const outstanding = sales.making + sales.unused
+  const outstandingNano = fromCents(sales.makingCents + sales.unusedCents)
+  const deliveredNano = fromCents(sales.deliveredCents)
+  const gross = outstandingNano + deliveredNano
+  const costs = spend.writingNano + spend.artNano
+  const historical = items.filter((item) => coverage(item) === 'Historical').length
+  const partial = items.filter((item) => coverage(item) === 'Partial').length
+  const unknown =
+    !spend.priced && !!(spend.calls || historical || partial || items.some((item) => item.drafting))
+  // The register can span pages. Don't show a ratio if a claim changed while
+  // paging or any delivery is missing its final cost. Weight by paid amount.
+  const delivered = items.filter((item) => item.receiptCents && !item.drafting)
+  const complete =
+    sales.delivered > 0 &&
+    delivered.length === sales.delivered &&
+    delivered.reduce((sum, item) => sum + (item.receiptCents ?? 0), 0) === sales.deliveredCents &&
+    delivered.every((item) => deliveredMargin(item) !== null)
+  const deliveredCost = delivered.reduce((sum, item) => sum + item.art + item.writing, 0)
+  return {
+    paid: sales.delivered + outstanding,
+    gross,
+    outstandingNano,
+    costs: unknown ? null : costs,
+    difference: unknown ? null : gross - costs,
+    deliveredNano,
+    margin: complete ? (deliveredNano - deliveredCost) / deliveredNano : null,
+    historical,
+    partial,
+  }
 }

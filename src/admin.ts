@@ -1,6 +1,6 @@
 import { digest, nonce, RequestError, throttle, type Body } from './auth'
 import { balances, type StudioKeys } from './allowance'
-import type { Entry, Index, LedgerItem, Stage } from './ledger'
+import type { Entry, Index, LedgerItem, Stage, Sales, Spend } from './ledger'
 
 // Find the generating table once, even after redrafts. Never return its invite
 // code, room state, player identities or credentials. A run can predate a world.
@@ -38,6 +38,12 @@ const indexSQL =
  SELECT code,count(*) AS sheets, sum(result='ready') AS ready FROM paintings GROUP BY code
 )
 SELECT e.id,e.title,e.ruleName,e.run AS generation,
+ sale.amount AS receiptCents,
+ CASE WHEN sale.id IS NOT NULL THEN 'paid'
+      WHEN json_extract(origin.setup,'$.sponsor.studio') IS NOT NULL THEN 'studio'
+      WHEN json_extract(origin.setup,'$.sponsor.purchase') IS NOT NULL THEN 'unverified'
+      WHEN json_extract(origin.setup,'$.sponsor.owner') IS NOT NULL THEN 'released'
+      ELSE 'none' END AS funding,
  json_extract(e.data,'$.cards['||abs(coalesce(json_extract(e.data,'$.seed'),0)%max(1,coalesce(json_array_length(e.data,'$.cards'),0)))||']') AS sample,coalesce(json_extract(e.data,'$.seed'),0) AS seed,
  CASE WHEN e.id IN ('moonfall','bell') THEN 'Published'
       WHEN e.studio=1 OR json_extract(e.data,'$.bell')=1 THEN 'Studio' ELSE 'Classic' END AS family,
@@ -50,23 +56,79 @@ SELECT e.id,e.title,e.ruleName,e.run AS generation,
  coalesce(t.input,0) AS input,coalesce(t.output,0) AS output
 FROM editions e LEFT JOIN events t ON t.run=e.run LEFT JOIN commissions c ON c.code=e.code
  LEFT JOIN prints p ON p.code=e.code
+ LEFT JOIN rooms origin ON origin.code=e.code
+ LEFT JOIN purchases sale ON sale.id=json_extract(origin.setup,'$.sponsor.purchase')
+   AND sale.owner=json_extract(origin.setup,'$.sponsor.owner') AND sale.paid IS NOT NULL
 ORDER BY coalesce(e.opened,e.finished,0) DESC, e.id LIMIT ? OFFSET ?`
 
+// Read the order book and metered calls independently of the paged register.
+// A purchase has at most one claim (one_use). A released claim is still owed.
+// Replays, multiple seats and six sheet records cannot multiply a receipt.
+const ordersSQL = `WITH orders AS (
+  SELECT p.amount, CASE
+    WHEN p.expired IS NOT NULL THEN 'expired'
+    WHEN p.paid IS NULL THEN 'open'
+    WHEN json_extract(r.setup,'$.job') IS NOT NULL THEN 'making'
+    WHEN r.world_id IS NOT NULL THEN 'delivered'
+    ELSE 'unused' END AS status
+  FROM purchases p LEFT JOIN rooms r
+    ON json_extract(r.setup,'$.sponsor.purchase') IS NOT NULL
+    AND json_extract(r.setup,'$.sponsor.purchase')=p.id
+    AND json_extract(r.setup,'$.sponsor.owner')=p.owner
+    AND json_extract(r.setup,'$.worldId') IS NULL
+)
+SELECT count(*) FILTER (WHERE status='open') AS openOrders,
+  count(*) FILTER (WHERE status='expired') AS expiredOrders,
+  count(*) FILTER (WHERE status='delivered') AS delivered,
+  count(*) FILTER (WHERE status='making') AS making,
+  count(*) FILTER (WHERE status='unused') AS unused,
+  coalesce(sum(amount) FILTER (WHERE status='delivered'),0) AS deliveredCents,
+  coalesce(sum(amount) FILTER (WHERE status='making'),0) AS makingCents,
+  coalesce(sum(amount) FILTER (WHERE status='unused'),0) AS unusedCents
+FROM orders`
+
+// Count each end receipt once, including failed requests and attempts without
+// a saved set. A missing receipt never contributes an invented dollar value.
+const spendSQL = `WITH attempts AS (
+  SELECT run, count(*) FILTER (WHERE kind='begin') AS calls,
+    count(*) FILTER (WHERE kind='end' AND nanodollars IS NOT NULL) AS priced,
+    count(*) FILTER (WHERE kind='begin' AND service='art') AS artCalls,
+    count(*) FILTER (WHERE kind='end' AND service='art' AND nanodollars IS NOT NULL) AS artPriced,
+    sum(nanodollars) FILTER (WHERE kind='end' AND service='writing') AS writing,
+    sum(nanodollars) FILTER (WHERE kind='end' AND service='art') AS art,
+    NOT EXISTS(SELECT 1 FROM rooms r WHERE json_extract(r.setup,'$.runId') IS NOT NULL
+      AND json_extract(r.setup,'$.runId')=g.run) AS unlinked
+  FROM generation_events g GROUP BY run
+)
+SELECT count(*) FILTER (WHERE unlinked) AS unlinked,
+  coalesce(sum(coalesce(writing,0)+coalesce(art,0)) FILTER (WHERE unlinked),0) AS unlinkedNano,
+  coalesce(sum(calls),0) AS calls,coalesce(sum(priced),0) AS priced,
+  coalesce(sum(artCalls),0) AS artCalls,coalesce(sum(artPriced),0) AS artPriced,
+  coalesce(sum(writing),0) AS writingNano,coalesce(sum(art),0) AS artNano
+FROM attempts`
+
 async function index(db: D1Database, offset: number, expires: number): Promise<Index> {
-  const [rows, stats] = await db.batch([
+  const [rows, orders, spend] = await db.batch([
     db.prepare(indexSQL).bind(pageSize + 1, offset),
-    db.prepare(`SELECT count(distinct run) AS unlinked,coalesce(sum(nanodollars),0) AS unlinkedNano FROM generation_events g
-      WHERE NOT EXISTS(SELECT 1 FROM rooms r WHERE json_extract(r.setup,'$.runId') IS NOT NULL AND json_extract(r.setup,'$.runId')=g.run)`),
+    db.prepare(ordersSQL),
+    db.prepare(spendSQL),
   ])
-  const info = stats.results[0] as { unlinked: number; unlinkedNano: number }
+  const { unlinked, unlinkedNano, ...costs } = spend.results[0] as Pick<
+    Index,
+    'unlinked' | 'unlinkedNano'
+  > &
+    Spend
   return {
+    sales: orders.results[0] as Sales,
+    spend: costs,
+    unlinked,
+    unlinkedNano,
     items: rows.results.slice(0, pageSize).map((value) => {
       const row = value as Omit<LedgerItem, 'sample'> & { sample: string | null }
       return { ...row, sample: row.sample ? JSON.parse(row.sample) : null }
     }),
     more: rows.results.length > pageSize,
     sessionMs: Math.max(0, expires - Date.now()),
-    ...info,
   }
 }
 

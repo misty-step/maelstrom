@@ -124,15 +124,16 @@
 }
 .ld-stats {
   display: grid;
-  grid-template-columns: 1fr 1.22fr 1.2fr 1fr;
-  padding: 24px 0 28px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 20px 0;
 }
 .ld-stats > div {
   display: grid;
   gap: 4px;
   align-items: center;
   border-left: 1px solid var(--hair);
-  padding-left: clamp(15px, 3vw, 48px);
+  padding-left: clamp(15px, 2vw, 34px);
+  overflow-wrap: anywhere;
 }
 .ld-stats > div:first-child {
   border: 0;
@@ -143,7 +144,9 @@
   color: var(--quiet);
 }
 .ld-stats strong {
-  font: 600 clamp(22px, 2.15vw, 33px)/1.05 var(--serif);
+  font:
+    700 clamp(24px, 2.5vw, 36px)/1.05 'Alegreya Sans',
+    sans-serif;
 }
 .ld-stats strong span {
   color: var(--quiet);
@@ -723,7 +726,7 @@
   }
   .ld-wrap:not(.ld-focused) .ld-book,
   .ld-focused .ld-register,
-  .ld-focused .ld-stats {
+  .ld-focused .ld-overview {
     display: none;
   }
   .ld-wrap .ld-back {
@@ -936,5 +939,167 @@
   }
   .ld-tabs button {
     font-size: 14px;
+  }
+}
+
+/* All monetary totals share one baseline, including an explicit zero. */
+.ld-overview {
+  margin-bottom: 20px;
+}
+.ld-overview .ld-positive {
+  color: var(--good);
+}
+.wm-ledger .ld-warning {
+  color: var(--alert);
+}
+.ld-inventory {
+  border-top: 1px solid var(--hair);
+  padding-block: 15px;
+}
+.ld-inventory strong {
+  font-size: 22px;
+  font-weight: 500;
+}
+.ld-inventory > div {
+  grid-template-rows: auto 1fr auto;
+}
+.ld-inventory > div:has(progress) {
+  grid-template-columns: 1fr auto;
+}
+.ld-inventory > div:has(progress) label,
+.ld-inventory > div:has(progress) small {
+  grid-column: 1/-1;
+}
+.ld-inventory progress {
+  width: clamp(34px, 4vw, 78px);
+  margin-inline: 7px 16px;
+}
+.ld-breakdown {
+  background: var(--sheet);
+  border-block: 1px solid var(--hair);
+  color: var(--quiet);
+  font-size: 16px;
+}
+.ld-breakdown summary {
+  cursor: pointer;
+  padding: 11px 15px;
+  color: var(--brass);
+}
+.ld-breakdown summary b {
+  margin-left: 5px;
+}
+.ld-breakdown summary span {
+  color: var(--quiet);
+  float: right;
+}
+.ld-breakdown > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+  padding: 14px 22px;
+}
+.ld-breakdown h3 {
+  font: 600 22px/1.1 var(--serif);
+  color: var(--text);
+}
+.ld-breakdown dl {
+  margin-block: 12px;
+}
+.ld-breakdown dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--hair);
+  padding-block: 6px;
+}
+.ld-breakdown dd {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.ld-breakdown dl > div:last-child {
+  border: none;
+  font-weight: 700;
+  color: var(--text);
+}
+.ld-breakdown > p {
+  border-top: 1px solid var(--hair);
+  padding: 14px 22px;
+}
+.ld-sale {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  padding: 14px 18px;
+  gap: 10px;
+  background: var(--sheet);
+  border: 1px solid var(--hair);
+  border-radius: 8px;
+}
+.ld-sale b {
+  display: block;
+  font-size: 21px;
+  overflow-wrap: anywhere;
+}
+.ld-sale > div + div {
+  border-left: 1px solid var(--hair);
+  padding-left: 14px;
+}
+@media (max-width: 910px) {
+  .ld-inventory progress {
+    width: min(11vw, 65px);
+  }
+  .ld-inventory strong {
+    font-size: 20px;
+  }
+}
+@media (max-width: 640px) {
+  .ld-inventory > div:has(progress) {
+    grid-template-columns: 1fr;
+  }
+  .ld-inventory progress {
+    width: 90%;
+    margin: 4px 0;
+  }
+  .ld-overview {
+    margin-bottom: 12px;
+  }
+  .ld-breakdown summary {
+    padding: 10px 12px;
+  }
+  .ld-breakdown summary span {
+    display: block;
+    float: none;
+    margin: 3px 0 0 20px;
+    font-size: 14px;
+  }
+  .ld-breakdown > div {
+    grid-template-columns: 1fr;
+    gap: 22px;
+    padding: 12px 16px;
+  }
+  .ld-breakdown > p {
+    padding: 12px 16px;
+  }
+  .ld-sale {
+    display: block;
+    padding: 7px 12px;
+  }
+  .ld-sale > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding-block: 5px;
+    gap: 6px;
+  }
+  .ld-sale > div + div {
+    border-left: none;
+    border-top: 1px solid var(--hair);
+    padding-left: 0;
+  }
+  .ld-sale b {
+    font-size: 18px;
   }
 }

@@ -1,6 +1,9 @@
-import { useState } from 'react'
-import { BellRing, CheckCircle2, Sparkles } from 'lucide-react'
-import { Art, Detail, Sigil, SchoolIcon } from './ui'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { BellRing, Check, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
+import { chime } from './audio'
+import type { Glimpse, Making } from './procession'
+import { SCHOOLS } from './world'
+import { Art, Detail, Sigil, SchoolIcon, hues } from './ui'
 import type { Card, World, School } from './world'
 import type { Game } from './snapshot'
 
@@ -30,8 +33,6 @@ export function TokenGuide({ world }: { world: World }) {
   )
 }
 export function Routes({ world }: { world: World }) {
-  const all = [...world.cards, ...(world.extras ?? [])]
-  const count = all.filter((c) => c.sheet).length
   return (
     <details className="bell-routes">
       <summary>Ten draft plans · Set notes</summary>
@@ -50,75 +51,306 @@ export function Routes({ world }: { world: World }) {
           </li>
         ))}
       </ul>
-      {world.id !== 'bell' && (
-        <p>
-          {world.cards.some((c) => c.script)
-            ? 'Designed and playtested by Gemini 4 Neon'
-            : world.design?.source === 'model'
-              ? 'AI-assisted design'
-              : 'Local design'}{' '}
-          · {world.design?.style}
-        </p>
-      )}
-      <p className="muted">
-        {world.id === 'bell'
-          ? 'Original paintings for all 120 cards, five lands and three tokens.'
-          : count +
-            ' new paintings · ' +
-            (all.length - count) +
-            ' archive paintings. Your archive keeps this exact edition.'}
-      </p>
+      {world.design?.style && <p className="muted">{world.design.style}</p>}
     </details>
   )
 }
-export function Workshop({ game }: { game: Game }) {
-  const { step, name, progress } = game.making!
-  const [permission, setPermission] = useState(() =>
-    typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
-  )
+
+const stages = [
+  ['world', 'World'],
+  ['cards', 'Cards'],
+  ['testing', 'Playtests'],
+  ['painting', 'Art'],
+  ['finishing', 'Finishing'],
+] as const
+
+function Milestones({ phase, progress }: Making) {
+  const at = stages.findIndex(([key]) => key === phase)
   return (
-    <main className="page-center">
-      <section className="panel workshop">
-        <div className="work-cover">
-          <Sigil size={58} />
-        </div>
-        <small>THE GAME MASTER · {game.code}</small>
-        <h1>{name ?? 'A world takes shape'}</h1>
-        <p role="status">
-          {progress ??
-            (step === 0
-              ? 'Finding a shared story, designing ten draft plans and writing 120 cards…'
-              : step === 6
-                ? 'Painting lands and tokens…'
-                : 'Painting the cards · Sheet ' + step + ' of 6')}
+    <div className="work-milestones">
+      <ol aria-label="Set creation">
+        {stages.map(([key, title], i) => (
+          <li key={key} data-complete={i < at} aria-current={i === at ? 'step' : undefined}>
+            <span>{i < at ? <Check size={13} strokeWidth={2.6} /> : null}</span>
+            {title}
+          </li>
+        ))}
+      </ol>
+      <p role="status">{progress}</p>
+    </div>
+  )
+}
+
+function Sky({ page }: { page: Glimpse }) {
+  const sheet = page.painting
+  return (
+    <div
+      className="work-sky"
+      aria-hidden
+      style={{ '--aura': page.school ? hues[page.school] : '#74e7ef' } as CSSProperties}
+    >
+      <div className="work-mist" />
+      <svg viewBox="-200 -200 400 400" className="work-chart" fill="none" stroke="currentColor">
+        <circle r="177" strokeOpacity=".45" strokeWidth=".8" />
+        <circle r="167" strokeDasharray="1 4.2465" strokeWidth="5" strokeOpacity=".7" />
+        <circle r="156" strokeOpacity=".38" />
+        <g className="work-stars">
+          {Array.from({ length: 24 }, (_, i) => (
+            <g key={i} transform={'rotate(' + i * 15 + ')'}>
+              <path d="M0 -172 V-162" strokeWidth="1.4" />
+              {i % 3 === 0 && <path d="M0 -187 4 -177 0 -167 -4 -177 Z" fill="currentColor" />}
+              {i % 3 !== 0 && <circle cy="-177" r="1.5" fill="currentColor" />}
+            </g>
+          ))}
+          <path d="M0 -156 156 0 0 156 -156 0Z" strokeOpacity=".34" />
+          <path d="M0 -156 156 0 0 156 -156 0Z" transform="rotate(45)" strokeOpacity=".34" />
+        </g>
+        <g className="work-lens">
+          {Array.from({ length: 8 }, (_, i) => (
+            <ellipse
+              key={i}
+              rx="148"
+              ry="104"
+              transform={'rotate(' + i * 22.5 + ')'}
+              strokeWidth=".6"
+              strokeOpacity=".45"
+            />
+          ))}
+        </g>
+        <circle r="115" strokeWidth="1.4" />
+        <circle r="106" strokeOpacity=".7" strokeWidth="1" />
+      </svg>
+      <div className="work-portal">
+        <div className="work-vortex" />
+        <Sigil size={104} />
+        {sheet && (
+          <div
+            className="work-paint"
+            key={sheet.id + sheet.tile}
+            style={{
+              backgroundImage: 'url(/api/paintings/' + sheet.id + ')',
+              backgroundPosition:
+                (sheet.tile % 6) * 20 + '% ' + (Math.floor(sheet.tile / 6) * 100) / 3 + '%',
+            }}
+          />
+        )}
+      </div>
+      {SCHOOLS.map((school, i) => (
+        <span
+          key={school}
+          className="work-school"
+          data-lit={school === page.school}
+          style={{ '--angle': i * 72 + 'deg', '--school': hues[school] } as CSSProperties}
+        >
+          <SchoolIcon school={school} size={22} />
+        </span>
+      ))}
+      {Array.from({ length: 26 }, (_, i) => (
+        <i
+          className="work-mote"
+          key={i}
+          style={{
+            left: 7 + ((i * 37) % 87) + '%',
+            top: 6 + ((i * 53) % 89) + '%',
+            animationDelay: -(i * 2.3) + 's',
+            animationDuration: 6 + (i % 7) + 's',
+          }}
+        />
+      ))}
+    </div>
+  )
+}
+
+function readyPermission() {
+  return typeof Notification === 'undefined' || !Notification.requestPermission
+    ? 'unsupported'
+    : Notification.permission
+}
+
+function ReadyAlert() {
+  const [permission, setPermission] = useState(readyPermission)
+  const [waiting, setWaiting] = useState(false)
+  useEffect(() => {
+    const refresh = () => setPermission(readyPermission())
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [])
+  async function request() {
+    setWaiting(true)
+    try {
+      setPermission(await Notification.requestPermission())
+    } catch {
+      setPermission('unsupported')
+    } finally {
+      setWaiting(false)
+    }
+  }
+  return (
+    <footer className="work-alert">
+      <p>
+        You can reload safely or come back through <b>Resume game</b>.
+      </p>
+      {permission === 'default' && (
+        <button className="btn" onClick={request} disabled={waiting}>
+          <BellRing size={17} />
+          {waiting ? 'Waiting for permission…' : 'Notify me when ready'}
+        </button>
+      )}
+      {permission === 'granted' && (
+        <p className="work-enabled" role="status">
+          <BellRing size={17} /> Keep this tab open for a ready alert.
         </p>
-        <progress value={progress ? undefined : step} max={7} />
-        <div className="work-notes">
-          {game.view.players
-            .filter((p) => p.idea)
-            .map((p) => (
-              <p key={p.id}>
-                <strong>{p.name}</strong> “{p.idea}”
-              </p>
-            ))}
-        </div>
-        <p className="muted">Your seat is saved. Your shared set will appear here when it’s ready.</p>
-        {permission === 'default' && (
-          <button
-            className="btn"
-            onClick={async () => setPermission(await Notification.requestPermission())}
+      )}
+      {permission === 'denied' && <p role="status">Alerts are blocked in this browser.</p>}
+    </footer>
+  )
+}
+
+function reduced() {
+  return (
+    typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  )
+}
+
+export function Workshop({ game }: { game: Game }) {
+  const making = game.making!
+  const { name, phase, step } = making
+  const pages: Glimpse[] = [
+    ...(making.pages ?? []),
+    ...game.view.players
+      .filter((p) => p.idea)
+      .map((p, i) => ({
+        id: 'idea-' + i,
+        label: 'From the table',
+        title: p.name,
+        text: '“' + p.idea + '”',
+      })),
+  ]
+  if (!pages.length)
+    pages.push({
+      id: 'opening',
+      label: 'The Game Master',
+      title: 'A world takes shape',
+      text: 'The first glimpses of your set will appear here.',
+    })
+
+  const [pinned, pin] = useState<string>()
+  const [playing, play] = useState(() => !reduced())
+  const [reduce, setReduce] = useState(reduced)
+  const [hovered, hover] = useState(false)
+  const milestone = [game.code, phase, step, making.progress, pages[0].id].join('/')
+  const previous = useRef(milestone)
+  const current = Math.max(
+    0,
+    pages.findIndex((p) => p.id === pinned),
+  )
+  const page = pages[current]
+  const next = pages[(current + 1) % pages.length].id
+  const auto = playing && !reduce && !hovered && pages.length > 1
+  useEffect(() => {
+    const pref = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    const update = () => setReduce(reduced())
+    pref?.addEventListener('change', update)
+    return () => pref?.removeEventListener('change', update)
+  }, [])
+  useEffect(() => {
+    if (previous.current === milestone) return
+    previous.current = milestone
+    if (playing) pin(undefined)
+    if (document.hidden) return
+    // Use the table's instruments so a mute cancels the whole phrase immediately.
+    chime('land', -0.25)
+    chime(phase === 'painting' ? 'pick' : 'cast', 0.2, 0.28)
+    chime('hour', 0.08, 0.84)
+  }, [milestone, phase, playing])
+  useEffect(() => {
+    if (!auto) return
+    const timer = setInterval(
+      () => {
+        if (!document.hidden) pin(next)
+      },
+      Math.max(9200, page.text.length * 60),
+    )
+    return () => clearInterval(timer)
+  }, [auto, next, page.text])
+  function turn(direction: number) {
+    play(false)
+    pin(pages[(current + direction + pages.length) % pages.length].id)
+    chime('draw', direction * 0.2)
+  }
+  return (
+    <main className="workshop" data-phase={phase}>
+      <div className="work-inner">
+        <header className="work-head">
+          <div className="work-caption">Table {game.code}</div>
+          <h1>{name || 'A world takes shape'}</h1>
+          <Milestones {...making} />
+        </header>
+        <div className="work-leaf">
+          <Sky page={page} />
+          <section
+            className="work-folio"
+            aria-label="Glimpses of your set"
+            onMouseEnter={() => hover(true)}
+            onMouseLeave={() => hover(false)}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                e.preventDefault()
+                turn(e.key === 'ArrowLeft' ? -1 : 1)
+              }
+            }}
           >
-            <BellRing size={18} />
-            Notify me when ready
-          </button>
-        )}
-        {permission === 'granted' && (
-          <p>
-            <CheckCircle2 size={16} /> Ready alerts on for this tab
-          </p>
-        )}
-        {permission === 'unsupported' && <Sparkles size={20} />}
-      </section>
+            <div
+              className="work-copy"
+              key={page.id + '-' + page.title}
+              aria-live={auto ? 'off' : 'polite'}
+            >
+              <div className="work-caption">
+                {page.school && <SchoolIcon school={page.school} size={17} />}
+                {page.label}
+              </div>
+              {page.title !== (name || 'A world takes shape') && <h2>{page.title}</h2>}
+              <p>{page.text}</p>
+            </div>
+            {pages.length > 1 && (
+              <div className="work-pages">
+                <button className="icon" aria-label="Previous glimpse" onClick={() => turn(-1)}>
+                  <ChevronLeft />
+                </button>
+                <span>
+                  {current + 1} / {pages.length}
+                </span>
+                <button className="icon" aria-label="Next glimpse" onClick={() => turn(1)}>
+                  <ChevronRight />
+                </button>
+                {!reduce && (
+                  <button
+                    className="link"
+                    onClick={() => {
+                      if (playing) pin(page.id)
+                      play(!playing)
+                      hover(false)
+                    }}
+                  >
+                    {playing ? (
+                      <>
+                        <Pause size={15} />
+                        Pause
+                      </>
+                    ) : (
+                      <>
+                        <Play size={15} />
+                        Play
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+        </div>
+        <ReadyAlert />
+      </div>
     </main>
   )
 }

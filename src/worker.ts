@@ -1,9 +1,10 @@
+import { validateIdea } from './ideas'
 import { signInWithKey, manageKeys } from './passkeys'
 import { readEdition } from './originality'
 import { noonfall } from './catalog'
 import { approve, cappedKeys, funding, hostKeys, settle, type Sponsor } from './funding'
 import { Trace } from './trace'
-import { describeStudio } from './studioAgent'
+import { projectMaking } from './procession'
 import { admin } from './admin'
 import { compact, cursorHeader } from './snapshot'
 import { authenticate, sessionKey, currentUser, recoveryCode, RequestError, throttle } from './auth'
@@ -200,6 +201,8 @@ async function start(
   }
   if (!setup.worldId && !env.local) setup.studio = true
   if (setup.studio) {
+    if (!room.players.some((p) => !p.bot && !validateIdea(p.idea)))
+      throw new RequestError(400, 'Save an idea before generating your set.')
     setup.sponsor = env.local ? undefined : await approve(env, user, connection)
     setup.job = { step: 0 }
     return
@@ -243,19 +246,7 @@ function tableResponse(
     sourceTitle: setup.sourceTitle,
     redraft: !!setup.worldId,
     ...(setup.studio && { studio: true }),
-    ...(setup.job && {
-      making: {
-        step: setup.job.step,
-        name: setup.job.proof?.name ?? setup.job.designer?.plan?.name,
-        progress: setup.job.designer
-          ? !setup.job.proof
-            ? describeStudio(setup.job.designer)
-            : setup.job.step === 6 && !setup.job.retakes
-              ? 'Inspecting paintings and selecting retakes'
-              : undefined
-          : undefined,
-      },
-    }),
+    ...(setup.job && { making: projectMaking(setup.job) }),
     ...(online && room.stage === 'lobby' && { online }),
     view: view(room, user.id),
   }
@@ -531,6 +522,10 @@ async function newTable(env: Env, user: User, body: Body, presence: boolean) {
   }
   if (body.solo != null && typeof body.solo !== 'boolean') throw invalid()
   const { setup, parents } = await sources(env.DB, user.id, body)
+  if (setup.studio) {
+    const error = validateIdea(body.idea)
+    if (error) throw new RequestError(400, error)
+  }
   const room = createRoom(inviteCode(), tablePlayer(user, body.nickname), !!body.solo)
   idea(room, user, body.idea)
   if (body.solo) await start(env, user, room, setup, parents, body.funding)
@@ -773,10 +768,10 @@ async function progress(env: Env, table: Table) {
   // The seat or cron advancing a job cannot change who paid for it.
   const sponsor = table.setup.sponsor
   let scoped = await hostKeys(env, sponsor, room.code)
-  // A host may remove the provider cap or exhaust it between checkpoints.
+  // Recheck the shared provider allowance between checkpoints.
   if (sponsor && (job.designer || job.painting)) scoped = await cappedKeys(scoped)
   const world = await advanceWork(
-    { DB: env.DB, IMAGES: env.IMAGES, ...scoped, payer: sponsor?.owner },
+    { DB: env.DB, IMAGES: env.IMAGES, ...scoped, payer: sponsor?.owner, purchase: sponsor?.purchase },
     room.code,
     job,
     room.players.map((p) => p.idea).filter(Boolean),

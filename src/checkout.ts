@@ -1,18 +1,38 @@
-// Private service binding only. No public routes, no database or game secrets.
-// Only create one fixed-price checkout or inspect that exact order.
+// Private service binding only. The browser cannot choose the order, price,
+// customer, return host or charge an attached card without a new Checkout.
 import { price } from './price'
+
 const origin = 'https://maelstrom.mistystep.io'
+const sessionID = /^cs_live_[a-zA-Z0-9]+$/
+const customerID = /^cus_[a-zA-Z0-9]+$/
+
+type Order = {
+  order: string
+  id?: string | null
+  table?: string
+  // Omitted for checkout sessions started by the previous release.
+  created?: number
+  customer?: string
+}
+
 export default {
   async fetch(req: Request, env: { STRIPE_KEY: string }) {
-    const { order, id, table } = await req.json<{ order: string; id?: string; table?: string }>()
-    if (!/^[a-f0-9-]{36}$/.test(order) || (id && !/^cs_live_[a-zA-Z0-9]+$/.test(id)))
+    const { order, id, table, created, customer } = await req.json<Order>()
+    const current = created !== undefined
+    if (
+      !/^[a-f0-9-]{36}$/.test(order) ||
+      (id != null && !sessionID.test(id)) ||
+      (current && !Number.isSafeInteger(created)) ||
+      (customer != null && (!current || !customerID.test(customer)))
+    )
       return new Response(null, { status: 400 })
     const back = origin + '/?' + (table && /^[A-Z2-9]{6}$/.test(table) ? 'table=' + table + '&' : '')
+    const product = current ? 'maelstrom-set-v2' : 'maelstrom-set-v1'
     const body = new URLSearchParams({
       mode: 'payment',
       'payment_method_types[0]': 'card',
       client_reference_id: order,
-      'metadata[product]': 'maelstrom-set-v1',
+      'metadata[product]': product,
       'line_items[0][quantity]': '1',
       'line_items[0][price_data][currency]': 'usd',
       'line_items[0][price_data][unit_amount]': String(price),
@@ -22,12 +42,25 @@ export default {
       success_url: back + 'purchase=return',
       cancel_url: back + 'purchase=cancel',
     })
+    if (current) {
+      // Checkout asks for consent to save. Never set setup_future_usage or
+      // issue an off-session charge. Reuse only this player's Stripe Customer.
+      body.set('saved_payment_method_options[payment_method_save]', 'enabled')
+      if (customer) {
+        body.set('customer', customer)
+        body.set('saved_payment_method_options[payment_method_remove]', 'enabled')
+      } else {
+        body.set('customer_creation', 'always')
+      }
+      body.set('expires_at', String(Math.floor(created / 1000) + 3600))
+    }
     const response = await fetch('https://api.stripe.com/v1/checkout/sessions' + (id ? '/' + id : ''), {
       method: id ? 'GET' : 'POST',
       redirect: 'manual',
       signal: AbortSignal.timeout(10000),
       headers: {
         Authorization: 'Bearer ' + env.STRIPE_KEY,
+        ...(current ? { 'Stripe-Version': '2026-11-18.endive' } : {}),
         ...(id ? {} : { 'Idempotency-Key': 'maelstrom-' + order }),
       },
       body: id ? undefined : body,
@@ -42,24 +75,30 @@ export default {
       livemode: boolean
       payment_status: string
       status: string
-      url: string
+      url: string | null
+      customer: string | null
       metadata?: { product?: string }
     }>()
+    const paid = s.status === 'complete' && s.payment_status === 'paid'
     if (
+      !sessionID.test(s.id) ||
       s.client_reference_id !== order ||
-      !s.livemode ||
+      s.livemode !== true ||
       s.mode !== 'payment' ||
       s.amount_total !== price ||
       s.currency !== 'usd' ||
-      s.metadata?.product !== 'maelstrom-set-v1' ||
-      (id && id !== s.id)
+      s.metadata?.product !== product ||
+      (id && id !== s.id) ||
+      (customer && s.customer !== customer) ||
+      (current && paid && !customerID.test(s.customer ?? ''))
     )
       return new Response(null, { status: 409 })
     return Response.json({
       id: s.id,
-      paid: s.status === 'complete' && s.payment_status === 'paid',
+      paid,
       expired: s.status === 'expired',
-      url: s.url,
+      url: s.status === 'open' ? s.url : null,
+      ...(current && paid ? { customer: s.customer } : {}),
     })
   },
 }

@@ -19,6 +19,7 @@ import { artReview } from './artEditor'
 export interface StudioEnv extends StudioKeys {
   DB: D1Database
   payer?: string
+  purchase?: string
   IMAGES?: ImagesBinding
 }
 export interface Work {
@@ -33,7 +34,7 @@ export interface Work {
 const cents = SHEET_COUNT * SHEET_CENTS
 // The provider enforces the money limit. Reserve only outstanding work and
 // briefly cover reporting lag. Completed historical rows remain audit evidence.
-export async function book(db: D1Database, code: string, availableCents: number, payer?: string) {
+export async function book(db: D1Database, code: string, availableCents: number) {
   if (!Number.isSafeInteger(availableCents) || availableCents < cents) return false
   const now = Date.now()
   await db
@@ -41,10 +42,9 @@ export async function book(db: D1Database, code: string, availableCents: number,
       `INSERT OR IGNORE INTO commissions(code,reserved_cents,created)
     SELECT ?,?,? WHERE (SELECT COALESCE(SUM(c.reserved_cents),0)
       FROM commissions c JOIN rooms r ON r.code=c.code
-      WHERE json_extract(r.setup,'$.sponsor.owner') IS ? AND
-      (c.created>=? OR (r.phase='lobby' AND json_extract(r.setup,'$.job') IS NOT NULL))) + ? <= ?`,
+      WHERE c.created>=? OR (r.phase='lobby' AND json_extract(r.setup,'$.job') IS NOT NULL)) + ? <= ?`,
     )
-    .bind(code, cents, now, payer ?? null, now - 5 * 60_000, cents, availableCents)
+    .bind(code, cents, now, now - 5 * 60_000, cents, availableCents)
     .run()
   return !!(await db.prepare('SELECT 1 FROM commissions WHERE code=?').bind(code).first())
 }
@@ -196,7 +196,13 @@ export async function advanceWork(
             : 'Cannot verify a capped design key. Using local writing.',
           'fallback',
         )
-      } else if (await reserve(env.DB, 'neon:' + (env.payer ?? 'local'), 8)) {
+      } else if (
+        await reserve(
+          env.DB,
+          env.purchase ? 'order:' + env.purchase : 'neon:' + (env.payer ?? 'local'),
+          8,
+        )
+      ) {
         work.designer = openStudio(ideas)
         await trace?.step(
           'Game Master',
@@ -251,8 +257,7 @@ export async function advanceWork(
     const funds = await allowance(
       env.IMAGES && (!env.payer || work.proof.cards[0]?.script) ? env.BELL_STUDIO_KEY : undefined,
     )
-    work.painting =
-      funds.status === 'ready' && (await book(env.DB, code, Math.floor(funds.left * 100), env.payer))
+    work.painting = funds.status === 'ready' && (await book(env.DB, code, Math.floor(funds.left * 100)))
     await trace?.step(
       'Art direction',
       work.painting

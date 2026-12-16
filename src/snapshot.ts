@@ -4,7 +4,7 @@ import { SCHOOLS, type Card, type World } from './world'
 
 export type Game = {
   studio?: boolean
-  making?: { step: number; name?: string; progress?: string }
+  making?: import('./procession').Making
   online?: string[]
   version: number
   code: string

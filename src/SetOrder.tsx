@@ -1,7 +1,113 @@
-import { useEffect, useState } from 'react'
-import { Sparkles } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, ArrowRight, Check, Dices, RotateCcw, Sparkles, PencilLine } from 'lucide-react'
 import type { Funding } from './funding'
 import { priceLabel } from './price'
+import { validateIdea } from './ideas'
+import { suggestionDeck } from './inspiration'
+
+export function CreateSet({
+  solo,
+  idea,
+  change,
+  back,
+  busy,
+  next,
+}: {
+  solo: boolean
+  idea: string
+  change: (s: string) => void
+  back: () => void
+  busy: boolean
+  next: () => void
+}) {
+  const [suggest] = useState(suggestionDeck)
+  const [prior, undo] = useState('')
+  const field = useRef<HTMLTextAreaElement>(null)
+  const warning = validateIdea(idea)
+  return (
+    <form
+      className="new-set"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (warning) {
+          field.current?.focus()
+          return
+        }
+        next()
+      }}
+    >
+      <SetCover review={false} />
+      <div className="set-write">
+        <label htmlFor="set-idea">What’s your world like?</label>
+        <textarea
+          id="set-idea"
+          ref={field}
+          value={idea}
+          maxLength={160}
+          required
+          rows={4}
+          placeholder="A salt desert where ancient ships set sail whenever it rains…"
+          aria-describedby="idea-foot"
+          onChange={(e) => {
+            change(e.target.value)
+            undo('')
+          }}
+        />
+        <div className="set-suggest" id="idea-foot">
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              if (!prior) undo(idea)
+              change(suggest(idea))
+            }}
+          >
+            <Dices size={18} />
+            Suggest an idea
+          </button>
+          {prior && (
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                change(prior)
+                undo('')
+              }}
+            >
+              <RotateCcw size={15} />
+              Undo
+            </button>
+          )}
+          <span>{idea.length} / 160</span>
+        </div>
+        {warning && idea.length > 0 && <small role="alert">{warning}</small>}
+      </div>
+      {!solo && (
+        <p className="set-invite">Invite friends to add their ideas before you generate the set.</p>
+      )}
+      <div className="set-actions">
+        <button className="link" type="button" onClick={back} disabled={busy}>
+          <ArrowLeft />
+          Back
+        </button>
+        <button className="btn primary" disabled={busy || !!warning}>
+          {solo ? 'Review set' : 'Create table'}
+          <ArrowRight size={18} />
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function SetCover({ review, paid = false }: { review: boolean; paid?: boolean }) {
+  return (
+    <div className={'set-etching' + (review ? ' review' : '')}>
+      <div className="set-edition">120 cards</div>
+      <strong>{paid ? 'Already paid' : priceLabel + ' to generate'}</strong>
+      <p>Draft it as often as you like, solo or with friends.</p>
+    </div>
+  )
+}
 
 export function Commission({
   load,
@@ -9,96 +115,126 @@ export function Commission({
   busy,
   table,
   save,
+  ideas,
+  edit,
+  create,
+  cancelled,
 }: {
   load: (body?: object) => Promise<Funding>
-  begin?: (choice: string) => void
+  begin?: () => void
   busy: boolean
   table?: string
-  save: () => void
+  save: () => boolean
+  ideas: string[]
+  edit: () => void
+  create: () => void
+  cancelled: boolean
 }) {
   const [data, show] = useState<Funding>()
   const [error, fail] = useState('')
-  const [pending, wait] = useState(false)
+  const [pending, wait] = useState(true)
+  const active = useRef(false)
+  const [redirecting, redirect] = useState(false)
+  const idea = ideas.find((s) => !validateIdea(s))
   async function check(buy = false) {
+    if (active.current || (buy && busy) || redirecting) return
+    if (buy && (!begin || !idea)) return
+    active.current = true
     wait(true)
     fail('')
     try {
-      const result = await load(buy ? { action: 'checkout', table } : undefined)
+      if (buy && !save())
+        throw Error('Save your idea before leaving this tab. Allow site storage and try again.')
+      const result = await load(buy ? { action: 'checkout', table, idea } : undefined)
       show(result)
       if (buy && result.checkout) {
-        save()
         location.assign(result.checkout)
+        redirect(true)
       }
     } catch (e) {
       fail(e instanceof Error ? e.message : 'Could not check your order.')
     } finally {
+      active.current = false
       wait(false)
     }
   }
   useEffect(() => {
     void check()
+    const restore = (e: PageTransitionEvent) => {
+      if (e.persisted) location.reload()
+    }
+    window.addEventListener('pageshow', restore)
+    return () => window.removeEventListener('pageshow', restore)
   }, [])
-  const owns = data?.studio || data?.available
+  const stop = busy || pending || redirecting
   return (
-    <section className="auth">
-      <p className="intro">
-        One original set of 120 cards, designed around your ideas. Invite seven friends and replay it as
-        often as you like.
-      </p>
+    <section className="new-set">
+      <SetCover review paid={data?.available} />
+      {begin && (
+        <div className="set-review">
+          <div className="row space">
+            <strong>{ideas.length > 1 ? 'Table ideas' : 'Your idea'}</strong>
+            <button type="button" disabled={stop} className="link" onClick={edit}>
+              <PencilLine size={16} />
+              {table ? 'Back to table' : 'Edit'}
+            </button>
+          </div>
+          <div className="review-text">
+            {ideas.map((s, i) => (
+              <p key={i}>{s}</p>
+            ))}
+          </div>
+        </div>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      {!data && pending && <p role="status">Checking your account…</p>}
-      {data && (
+      {pending && <p role="status">{data ? 'Opening checkout…' : 'Checking your purchase…'}</p>}
+      {data && !error && !pending && (
         <>
-          <div className="funding-detail">
-            <strong>
-              {data.studio
-                ? 'Misty Step studio'
-                : data.available
-                  ? 'One custom set available'
-                  : priceLabel + ' · One custom set'}
-            </strong>
-            <p>
-              {!data.ready
-                ? 'Custom generation is paused. Any unused purchase stays on your account.'
-                : owns
-                  ? 'Allow 10–15 minutes. If the studio has to use a local design, you keep your credit.'
-                  : 'One payment via Stripe. No subscription. Buying a set does not start generation.'}
-            </p>
-          </div>
-          {owns ? (
-            begin ? (
-              <button
-                className="btn primary full"
-                disabled={busy || pending || !data.ready}
-                onClick={() => begin(data.studio ? 'studio' : 'redeem')}
-              >
-                <Sparkles />
-                {data.studio ? 'Generate with studio allowance' : 'Use one set credit'}
+          {!begin ? (
+            <>
+              {data.available && <p>Choose an idea to use your purchase.</p>}
+              <button type="button" disabled={stop} className="btn primary full" onClick={create}>
+                Create custom set <ArrowRight size={17} />
               </button>
-            ) : (
-              <p>Choose a custom set from solo play or start a table to use it.</p>
-            )
-          ) : (
-            <button
-              className="btn primary full"
-              disabled={pending || busy || !data.ready}
-              onClick={() => void check(true)}
-            >
-              {data.pending ? 'Resume checkout' : 'Continue to Stripe · ' + priceLabel}
+            </>
+          ) : !idea ? (
+            <button className="btn full" onClick={edit}>
+              Add an idea
             </button>
+          ) : !data.ready ? (
+            <p role="status">
+              {data.available
+                ? 'Your payment is saved. Please try generating later.'
+                : 'New sets are temporarily unavailable. Your idea is saved.'}
+            </p>
+          ) : data.available ? (
+            <>
+              <div className="set-confirm">
+                <Check size={18} />
+                Payment received. No further charge.
+              </div>
+              <button className="btn primary full" disabled={stop} onClick={begin}>
+                <Sparkles size={18} />
+                Generate set
+              </button>
+            </>
+          ) : (
+            <>
+              {cancelled && <p role="status">Checkout cancelled. Your idea is saved.</p>}
+              <button className="btn primary full" disabled={stop} onClick={() => void check(true)}>
+                {data.pending ? 'Resume checkout' : 'Continue to Stripe'}
+                <ArrowRight size={18} />
+              </button>
+            </>
           )}
-          <small>
-            Generation uses AI for design and artwork. Some illustrations may come from our collection.
-            Only share ideas you’re comfortable sending to the design service.
-          </small>
         </>
       )}
       {(error || data?.pending || !data?.ready) && !pending && (
-        <button className="link full" onClick={() => void check()}>
+        <button className="link full" disabled={stop} onClick={() => void check()}>
           Check order status
         </button>
       )}

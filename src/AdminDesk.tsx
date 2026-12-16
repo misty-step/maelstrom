@@ -22,6 +22,9 @@ import {
   artMinimum,
   designMinimum,
   coverage,
+  operations,
+  deliveredMargin,
+  fromCents,
   dollars,
   total,
   type Entry,
@@ -55,7 +58,8 @@ const cover = (w: World) =>
   plates(w)?.length === 3
     ? plates(w)!
     : [w.cards[0], w.cards[Math.floor(w.cards.length / 3)], w.cards[w.cards.length - 1]].filter(Boolean)
-const attention = (s: LedgerItem) => s.sheets > s.ready || s.warnings > 0 || coverage(s) === 'Partial'
+const attention = (s: LedgerItem) =>
+  s.funding === 'unverified' || s.sheets > s.ready || s.warnings > 0 || coverage(s) === 'Partial'
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Connection interrupted.')
 class Locked extends Error {}
 async function api<T>(path = '', body?: Record<string, string>): Promise<T> {
@@ -142,49 +146,194 @@ function Budget({ label, balance, floor }: { label: string; balance?: Allowance;
       </strong>
       <progress aria-label={label + ' remaining'} value={available.left} max={available.cap || 1} />
       <small>
-        {available.left < floor && <b className="ld-warning">Fallback · </b>}
+        {available.left < floor && <b className="ld-warning">Low · </b>}
         {period}
       </small>
     </div>
   )
 }
 
+const money = (nano: number | null) =>
+  nano == null
+    ? 'Unknown'
+    : (nano / 1e9).toLocaleString('en-US', {
+        style: 'currency',
+        currency: 'USD',
+        maximumFractionDigits: Math.abs(nano) < 10_000_000 ? 9 : 2,
+      })
+const recorded = (amount: number, calls: number, priced: number) =>
+  !calls ? 'No calls' : !priced ? 'Unknown' : dollars(amount) + (calls !== priced ? ' + ?' : '')
+const percent = (fraction: number) => (100 * fraction).toFixed(1) + '%'
+const shade = (value: number | null) => (value == null ? '' : value < 0 ? 'ld-warning' : 'ld-positive')
+
 function Totals({ data }: { data: Index }) {
-  const archived = data.items.filter((s) => !s.drafting)
-  const measured = data.items.filter((s) => s.measured)
-  const sum = (field: 'writing' | 'art' | 'priced' | 'calls') =>
-    measured.reduce((a, b) => a + b[field], 0)
-  const writing = sum('writing'),
-    art = sum('art'),
-    complete = measured.filter((s) => !['Partial', 'In progress'].includes(coverage(s))).length
+  const { sales, spend } = data
+  const result = operations(data)
+  const active = data.items.filter((item) => item.drafting).length
+  const saved = data.items.length - active
   return (
-    <>
-      <section className="ld-stats" aria-label="All editions">
+    <div className="ld-overview">
+      <section className="ld-stats ld-finance" aria-label="All-time receipts and spending in US dollars">
         <div>
-          <label>Saved sets</label>
-          <strong>{archived.length}</strong>
+          <label>Stripe receipts</label>
+          <strong>{money(result.gross)}</strong>
           <small>
-            {complete} tracked · {data.items.length - archived.length} active ·{' '}
-            {data.items.filter(attention).length} to review
+            {num(result.paid)} paid · {num(sales.delivered)} delivered
           </small>
         </div>
         <div>
-          <label>Known generation cost</label>
-          <strong>{sum('priced') || complete ? '≈ ' + dollars(writing + art) : 'Unknown'}</strong>
+          <label>Recorded spend</label>
+          <strong>{money(result.costs)}</strong>
+          <small className={spend.priced !== spend.calls ? 'ld-warning' : ''}>
+            {num(spend.priced)} of {num(spend.calls)} calls priced
+          </small>
+        </div>
+        <div>
+          <label>Receipts less spend</label>
+          <strong className={shade(result.difference)}>{money(result.difference)}</strong>
+          <small>Before fees and refunds</small>
+        </div>
+        <div>
+          <label>Generation margin</label>
+          <strong className={shade(result.margin)}>
+            {result.margin == null ? '—' : percent(result.margin)}
+          </strong>
           <small>
-            {sum('priced')} of {sum('calls')} tracked calls priced
+            {!sales.delivered
+              ? 'No paid deliveries'
+              : result.margin == null
+                ? 'Incomplete delivery costs'
+                : 'Paid deliveries only'}
+          </small>
+        </div>
+      </section>
+      <section className="ld-stats ld-inventory" aria-label="All editions and provider budgets">
+        <div>
+          <label>Saved sets</label>
+          <strong>{num(saved)}</strong>
+          <small>
+            {active} active · {data.items.filter(attention).length} to review
+          </small>
+        </div>
+        <div>
+          <label>Awaiting delivery</label>
+          <strong>{money(result.outstandingNano)}</strong>
+          <small>
+            {sales.making} in progress · {sales.unused} unused
           </small>
         </div>
         <Budget label="Design" balance={data.balances?.design} floor={designMinimum} />
         <Budget label="Illustration" balance={data.balances?.art} floor={artMinimum} />
       </section>
-      {!!data.unlinked && (
-        <p className="ld-note">
-          {data.unlinked} attempts with no saved table are separate from these totals. Known cost{' '}
-          {dollars(data.unlinkedNano)}.
+      <details className="ld-breakdown">
+        <summary>
+          <b>Orders &amp; spending</b>
+          <span>
+            All time · USD · {num(sales.openOrders)} open {sales.openOrders === 1 ? 'order' : 'orders'}
+          </span>
+        </summary>
+        <div>
+          <section>
+            <h3>Stripe payments</h3>
+            <dl>
+              <div>
+                <dt>Delivered · {sales.delivered}</dt>
+                <dd>{money(result.deliveredNano)}</dd>
+              </div>
+              <div>
+                <dt>In progress · {sales.making}</dt>
+                <dd>{money(fromCents(sales.makingCents))}</dd>
+              </div>
+              <div>
+                <dt>Unused · {sales.unused}</dt>
+                <dd>{money(fromCents(sales.unusedCents))}</dd>
+              </div>
+              <div>
+                <dt>Gross receipts · {result.paid}</dt>
+                <dd>{money(result.gross)}</dd>
+              </div>
+            </dl>
+            <p>
+              Only verified payments count. {sales.openOrders} open and {sales.expiredOrders} expired
+              orders are excluded. A failed generation returns its purchase to unused.
+            </p>
+          </section>
+          <section>
+            <h3>Generation expenses</h3>
+            <dl>
+              <div>
+                <dt>Writing &amp; design</dt>
+                <dd>
+                  {recorded(
+                    spend.writingNano,
+                    spend.calls - spend.artCalls,
+                    spend.priced - spend.artPriced,
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>Illustration</dt>
+                <dd>{recorded(spend.artNano, spend.artCalls, spend.artPriced)}</dd>
+              </div>
+              <div>
+                <dt>Total recorded</dt>
+                <dd>{result.costs === null ? 'Unknown' : dollars(result.costs)}</dd>
+              </div>
+            </dl>
+            <p>
+              Historical sets without costs · {result.historical}. Partial records · {result.partial}.
+              Totals include failed attempts, work in progress and earlier studio runs. Missing charges
+              and reservations are excluded.
+            </p>
+            {!!data.unlinked && (
+              <p>
+                Attempts without a saved table · {data.unlinked}. Recorded cost included above ·{' '}
+                {dollars(data.unlinkedNano)}.
+              </p>
+            )}
+          </section>
+        </div>
+        <p>
+          Receipts less spend includes payments for undelivered sets. Generation margin compares only
+          delivered purchases with their own generation costs. Figures include provider charges and any
+          writing estimates. They exclude refunds, disputes, payment fees, taxes and hosting.
         </p>
-      )}
-    </>
+      </details>
+    </div>
+  )
+}
+
+function Sale({ item }: { item: LedgerItem }) {
+  if (!item.receiptCents) {
+    const description = {
+      studio: 'Earlier studio run · No Stripe payment',
+      released: 'Purchase released · No payment applied to this set',
+      unverified: 'No verified payment for this order',
+      none: 'No Stripe payment linked to this set',
+      paid: 'Payment amount unavailable',
+    }[item.funding]
+    return <p className={item.funding === 'unverified' ? 'ld-warning' : 'ld-sub'}>{description}</p>
+  }
+  const gross = fromCents(item.receiptCents)
+  const margin = deliveredMargin(item)
+  const difference = margin == null && !item.priced ? null : gross - item.writing - item.art
+  return (
+    <section className="ld-sale" aria-label="Payment for this set">
+      <div>
+        <small>Stripe payment</small>
+        <b>{money(gross)}</b>
+      </div>
+      <div>
+        <small>Payment less cost</small>
+        <b className={shade(difference)}>{money(difference)}</b>
+      </div>
+      <div>
+        <small>Generation margin</small>
+        <b className={shade(margin)}>
+          {margin == null ? (item.drafting ? 'In progress' : 'Incomplete') : percent(margin)}
+        </b>
+      </div>
+    </section>
   )
 }
 
@@ -197,6 +346,8 @@ function Register({ data, active, pick }: { data: Index; active?: string; pick: 
         filter === i.family ||
         filter === coverage(i) ||
         (filter === 'Needs review' && attention(i)) ||
+        (filter === 'Paid sets' && i.funding === 'paid') ||
+        (filter === 'Released' && i.funding === 'released') ||
         (filter === 'Tracked' && i.measured)) &&
       [i.title, i.ruleName, i.id].join(' ').toLowerCase().includes(q.trim().toLowerCase()),
   )
@@ -217,6 +368,8 @@ function Register({ data, active, pick }: { data: Index; active?: string; pick: 
           <select aria-label="Filter sets" value={filter} onChange={(e) => setFilter(e.target.value)}>
             {[
               'All sets',
+              'Paid sets',
+              'Released',
               'Studio',
               'Classic',
               'Published',
@@ -264,7 +417,12 @@ function Register({ data, active, pick }: { data: Index; active?: string; pick: 
             <span>
               <b>{item.title}</b>
               <small>
-                {item.family} · {date(item.opened || item.finished)}
+                {item.funding === 'paid'
+                  ? 'Paid'
+                  : item.funding === 'released'
+                    ? 'Released'
+                    : item.family}{' '}
+                · {date(item.opened || item.finished)}
               </small>
               <span className={attention(item) ? 'ld-warning' : ''}>
                 {attention(item) ? 'Review · ' : ''}
@@ -343,8 +501,10 @@ function Pricing() {
         and database overhead are outside this calculation.
       </p>
       <p>
-        Missing receipts remain unknown, even on a failed sheet. A redraft reuses the edition. The
-        original generation counts once.
+        The payment comparison subtracts this set’s recorded generation cost from the verified Stripe
+        payment. It excludes payment fees, refunds, disputes, taxes and overhead. Missing receipts remain
+        unknown, even on a failed sheet. A redraft reuses the edition. The original generation counts
+        once.
       </p>
       <a
         href="https://developers.cloudflare.com/workers-ai/platform/pricing/"
@@ -407,6 +567,7 @@ function Costs({ item, entry, trace }: { item: LedgerItem; entry: Entry; trace: 
         </div>
         <span className="ld-badge">{status}</span>
       </div>
+      <Sale item={item} />
       {status === 'Published' ? (
         <p>
           This edition was published before play. Opening another table reuses its cards and paintings.
