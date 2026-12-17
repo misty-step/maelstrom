@@ -1365,30 +1365,38 @@ function App() {
             dismissOutside={false}
           >
             {error}
-            <Commission
-              key={account.id + (game?.code ?? '')}
-              busy={busy}
-              table={game?.code}
-              ideas={
-                game
-                  ? game.view.players.filter((p) => !p.bot && p.idea).map((p) => p.idea)
-                  : [idea.trim()]
-              }
-              cancelled={cancelled}
-              edit={() => {
-                setCancelled(false)
-                if (game) close()
-                else startCustom(true)
-              }}
-              create={() => (game ? home() : startCustom(true))}
-              save={() => remember(checkoutKey(account.id), game ? 'table:' + game.code : 'solo:' + idea)}
-              load={(body) => api<Funding>('funding', body, undefined, account.id)}
-              begin={
-                page === 'commission'
-                  ? (funding) => (game ? act({ type: 'start' }, { funding }) : submit(funding))
-                  : undefined
-              }
-            />
+            {err ? (
+              <button type="button" className="btn full" onClick={() => setErr('')}>
+                Check funding again
+              </button>
+            ) : (
+              <Commission
+                key={account.id + (game?.code ?? '')}
+                busy={busy}
+                table={game?.code}
+                ideas={
+                  game
+                    ? game.view.players.filter((p) => !p.bot && p.idea).map((p) => p.idea)
+                    : [idea.trim()]
+                }
+                cancelled={cancelled}
+                edit={() => {
+                  setCancelled(false)
+                  if (game) close()
+                  else startCustom(true)
+                }}
+                create={() => (game ? home() : startCustom(true))}
+                save={() =>
+                  remember(checkoutKey(account.id), game ? 'table:' + game.code : 'solo:' + idea)
+                }
+                load={(body) => api<Funding>('funding', body, undefined, account.id)}
+                begin={
+                  page === 'commission'
+                    ? (funding) => (game ? act({ type: 'start' }, { funding }) : submit(funding))
+                    : undefined
+                }
+              />
+            )}
           </Modal>
         )}
         {page === 'account' && account && (
