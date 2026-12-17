@@ -11,6 +11,7 @@ import {
   type BellDuel,
 } from '../src/bell'
 import { Game } from '../src/bell/runtime'
+import { applyScript } from '../src/bell/script'
 import { settle } from '../src/bell/turn'
 import { beginDamage } from '../src/bell/combat'
 import type { Side } from '../src/bell/model'
@@ -41,6 +42,84 @@ function fixture() {
   }
   return { world, d, g, a, b, field, hand, play }
 }
+
+test('Hand feedback follows actual prices, priority and combat choices without changing the duel', () => {
+  const { d, a, b, world, hand, field } = fixture()
+  const read = () => bellView(d, a.id, world)
+  const reasons = () => read().hand.map((f) => f.unplayable)
+  d.phase = 'First main'
+  hand(a, 25, 3, 9)
+  assert.deepEqual(reasons(), [
+    undefined,
+    'Need 1 red mana and 1 more mana of any kind',
+    'Need 1 red mana',
+  ])
+  field(a, 25)
+  a.land = true
+  a.nextReduction = 1
+  assert.deepEqual(reasons(), ['Already played a land this turn', undefined, 'Need a creature in play'])
+  const other = JSON.stringify(bellView(d, b.id, world))
+  assert.ok(!other.includes('Need a creature in play'))
+  assert.ok(!other.includes('Already played a land'))
+  field(b, 3)
+  d.phase = 'Start of combat'
+  assert.deepEqual(reasons(), ['Already played a land this turn', 'Wait for your main phase', undefined])
+  assert.ok(read().legal.some((m) => m.kind === 'cast' && m.source === a.hand[2].id))
+  d.phase = 'Attackers'
+  d.selecting = []
+  assert.ok(reasons().every((hint) => hint === 'Choose attackers'))
+  delete d.selecting
+  d.phase = 'After attacks'
+  d.priority = b.id
+  const before = structuredClone(d)
+  assert.ok(reasons().every((hint) => hint === 'Lark to act'))
+  assert.ok(read().me.field.every((f) => !('unplayable' in f)))
+  assert.deepEqual(d, before)
+})
+
+test('Affordable spells explain missing discard and sacrifice costs separately from mana', () => {
+  const { d, a, world, hand, field } = fixture()
+  d.phase = 'First main'
+  field(a, 25)
+  field(a, 100)
+  a.mana = 1
+  hand(a, 12)
+  assert.equal(bellView(d, a.id, world).hand[0].unplayable, 'Need another card to discard')
+  hand(a, 12, 86)
+  const hints = () => bellView(d, a.id, world).hand.map((f) => f.unplayable)
+  assert.deepEqual(hints(), [undefined, 'Need a creature or artifact to sacrifice'])
+  field(a, 3)
+  assert.deepEqual(hints(), [undefined, undefined])
+})
+
+test('Generated spells use their own target modes and Ambush timing even on a busy stack', () => {
+  const { d, a, b, g, world, hand, field } = fixture()
+  d.phase = 'First main'
+  applyScript(g.card(9), 'cancel/recover', world)
+  applyScript(g.card(3), 'Ambush', world)
+  hand(a, 9, 3, 25)
+  field(a, 25)
+  a.mana = 1
+  d.stack.push({
+    id: g.uid(),
+    controller: a.id,
+    source: { n: 3, id: g.uid(), owner: a.id },
+    kind: 'spell',
+    label: '',
+    second: false,
+    hour: false,
+  })
+  const hints = () => bellView(d, a.id, world).hand.map((f) => f.unplayable)
+  assert.deepEqual(hints(), [
+    'Need an opposing spell on the stack or a creature card in your discard pile',
+    undefined,
+    'Wait for the stack to clear',
+  ])
+  d.stack[0].controller = b.id
+  assert.equal(hints()[0], undefined)
+  d.payment = { source: a.hand[1].id, kind: 'spell', opt: { label: '' } }
+  assert.ok(hints().every((hint) => hint === 'Choose mana sources'))
+})
 
 test('Opening redraw is private, keeping bottoms exactly the debt and skips the first draw', () => {
   const { d, a, b, play, world } = fixture()

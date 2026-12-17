@@ -32,7 +32,9 @@ Bring the study’s readable printed cards, illustrated set identity, pair guida
 
 ## The moving table
 
-Give each player a bank of illustrated lands. Color, number and orientation show ready and spent mana. Trace payment from the selected sources into the card. Lift attackers toward the center line, brace defenders and draw their connections. Keep wounds, counters, protection, restrictions and legal plays legible in a still frame. Pair short sounds with physical actions. Preserve a quiet mode and reduced motion. Leave decisions available during playback.
+Give each player a bank of illustrated lands. Color, number and orientation show ready and spent mana. Trace payment from the selected sources into the card. Lift attackers toward the center line, brace defenders and draw their connections. Keep wounds, counters, protection, restrictions and legal plays legible in a still frame. Pair short sounds with physical actions. Preserve a quiet mode and reduced motion. Let a player finish playback immediately to take the next decision. Give each opposing play time to read, hold the combat formation before impact and reveal the outcome after the strike. Keep simultaneous damage together. A quieter pace still makes the sequence readable.
+
+Keep the hand anchored as a card lifts under the pointer. Light the battlefield and eligible targets as it crosses into play. Signal a bad drop with shape, color and a short explanation. Keep normal inspection, keyboard play and scrolling available. Drop on a target to aim, then ask for any remaining choices before committing.
 
 ## Reading a new set
 

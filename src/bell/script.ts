@@ -310,10 +310,12 @@ function targetName(g: Game, p: Side, r: Ref, available: (Ref | undefined)[]) {
   return g.card(r).name + ordinal + (u ? ' ' + g.power(u) + '/' + g.health(u) : '')
 }
 
+const targetOf = (mode: Effect[]) => mode.map((e) => action(e).target).find(Boolean)
+
 function options(g: Game, p: Side, script: Script, i: number): Option[] {
   const rule = script.rules[i]
   return rule.modes.flatMap((branch, j) => {
-    const target = branch.map((e) => action(e).target).find(Boolean)
+    const target = targetOf(branch)
     const label = cap(bodyText(branch, castOf(g.world)))
     const available = target ? targets(g, p, target) : [undefined]
     return available.map((r): Option => ({
@@ -328,6 +330,25 @@ function options(g: Game, p: Side, script: Script, i: number): Option[] {
 export function scriptCasts(g: Game, p: Side, s: Script) {
   return s.rules[0]?.when === 'cast' ? options(g, p, s, 0) : [{ label: '' }]
 }
+
+const targetNeeds: Record<Target, string> = {
+  enemy: 'an opposing creature',
+  ally: 'a creature you control',
+  either: 'an opponent or their creature',
+  grave: 'a creature card in your discard pile',
+  spell: 'an opposing spell on the stack',
+}
+
+/** Called only if every mode of a cast failed to find a target. */
+export function scriptTargetHint(s: Script) {
+  const needs = new Set<string>()
+  for (const mode of s.rules[0].modes) {
+    const target = targetOf(mode)
+    if (target) needs.add(targetNeeds[target])
+  }
+  return 'Need ' + [...needs].join(' or ')
+}
+
 export function scriptAbilities(g: Game, p: Side, u: Unit, s: Script) {
   if (u.tapped || (u.sick && !g.has(u, 'Haste'))) return []
   return s.rules.flatMap(({ when }, i) =>
@@ -384,7 +405,7 @@ export function scriptResolve(g: Game, item: Item, s: Script) {
   if (!branch) throw Error('Missing ability or mode')
   const p = g.side(item.controller)
   const id = item.targets?.[0] ?? ''
-  const target = branch.map((e) => action(e).target).find(Boolean)
+  const target = targetOf(branch)
   if (target && !targets(g, p, target).some((t) => t.id === id)) {
     g.log(g.card(item.source).name + ' lost its target.')
     return

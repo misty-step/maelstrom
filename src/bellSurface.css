@@ -1589,3 +1589,118 @@
     transition: none;
   }
 }
+.bell-progress {
+  width: 100%;
+  height: 3px;
+  margin: 12px 0;
+  background: #f2de9a21;
+}
+.bell-progress i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #bd9149, #ffe2a1);
+  box-shadow: 0 0 8px #ffcd7980;
+  transition: width 0.24s ease;
+}
+.bell-skip {
+  border-radius: 8px;
+  border: 1px solid var(--brass);
+  padding: 7px 12px;
+  color: var(--gold);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.bell-skip:hover {
+  background: #eccc8a15;
+}
+.bell-board[data-replaying] .bell-prompt {
+  background: linear-gradient(110deg, #f3bb5014, transparent);
+  padding: 12px;
+  border-left: 2px solid var(--gold);
+}
+@media (max-width: 760px), (max-height: 565px) {
+  .bell-board[data-replaying] .bell-prompt {
+    padding: 6px 10px;
+  }
+  .bell-board[data-replaying] .bell-prompt h2 {
+    flex: 1 0 55%;
+  }
+  .bell-board[data-replaying] .bell-choices {
+    display: none;
+  }
+  .bell-progress {
+    width: auto;
+    flex: 1;
+    margin: 5px 0;
+  }
+}
+.bell-controls {
+  display: flex;
+  gap: 8px;
+}
+.bell-reveal {
+  margin: 12px auto 0;
+  width: min(88%, 25dvh);
+  filter: drop-shadow(0 7px 20px #0009);
+  animation: bell-arrive 0.23s ease-out;
+}
+@keyframes bell-arrive {
+  from {
+    opacity: 0.3;
+    translate: 0 10px;
+    scale: 0.96;
+  }
+}
+.bell-clash > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0;
+  background: #102a39b0;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid #efcb8029;
+}
+.bell-clash strong {
+  font: 700 1.12rem/1.15 var(--serif);
+}
+.bell-clash p {
+  margin: 0;
+  color: var(--gold);
+}
+.bell-clash span {
+  position: relative;
+  flex: none;
+  width: 51px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.bell-board[data-replaying='hit'] .bell-clash p {
+  color: #ff987c;
+  font-weight: 700;
+}
+.bell-board[data-replaying='block'] .bell-clash p {
+  color: #8cddff;
+}
+@media (min-width: 761px) and (min-height: 566px) {
+  .bell-board[data-replaying] .bell-prompt h2 {
+    min-height: 2.24em;
+  }
+}
+
+.quiet-pass {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 8px;
+  color: var(--gold);
+  font-size: 0.92rem;
+  border: 1px solid #d3ae644a;
+  border-radius: 8px;
+}
+.quiet-pass:hover {
+  background: #d3ae6415;
+}

@@ -8,7 +8,8 @@ import { Trace } from './trace'
 import { projectMaking } from './procession'
 import { admin } from './admin'
 import { measurePace, sendFeedback, type Night } from './nightReport'
-import { compact, cursorHeader } from './snapshot'
+import { compact, cursorHeader, withBellFrames } from './snapshot'
+import type { BellView } from './bell/model'
 import { authenticate, sessionKey, currentUser, recoveryCode, RequestError, throttle } from './auth'
 import type { Body, User } from './auth'
 import { bellWorld } from './bellSet'
@@ -252,6 +253,7 @@ function tableResponse(
   user: User,
   cursor: string | null = null,
   online?: string[],
+  frames?: BellView[],
 ) {
   const visible = view(room, user.id)
   if (setup.rehearsal) visible.rehearsal = true
@@ -266,12 +268,12 @@ function tableResponse(
     ...(online && room.stage === 'lobby' && { online }),
     view: visible,
   }
-  const small = compact(snapshot, cursor)
+  const small = compact(snapshot, cursor, frames)
   if (small)
     return new Response(small, {
       headers: { ...responseHeaders, 'content-type': 'application/json', [cursorHeader]: '1' },
     })
-  return json(snapshot)
+  return json({ ...snapshot, view: withBellFrames(visible, frames) })
 }
 
 type Stored = { state: string; setup: string; version: number; data: string | null }
@@ -745,6 +747,9 @@ async function move(
       throw stale()
     }
     const pair = body.seq === seat.seq ? parallelDuel(room, user.id, action) : undefined
+    // A failed compare-and-swap can retry the entire action. Only return
+    // playback produced by the attempt that actually committed.
+    const bellFrames: BellView[] | undefined = action.type === 'bell' ? [] : undefined
     const priorHost = room.host
     const removal =
       action.type === 'leave'
@@ -761,6 +766,7 @@ async function move(
         act(room, user.id, action, undefined, {
           hostAway: !!away && action.type === 'claim',
           awayId: away ? removal?.id : undefined,
+          bellFrames,
         }),
       )
       if (room.host !== priorHost && table.setup.sourceTitle) table.setup.sourceOwner ??= priorHost
@@ -773,7 +779,7 @@ async function move(
         : await persist(env.DB, table, null, action.type === 'start', removal)
     if (saved) {
       if (action.type === 'leave') return json({ left: true })
-      return tableResponse(table, user, cursor, presence ? connected : undefined)
+      return tableResponse(table, user, cursor, presence ? connected : undefined, bellFrames)
     }
     if (!rebase || body.seq == null) break
   }

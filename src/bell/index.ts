@@ -1,7 +1,8 @@
 import type { Card, World } from '../world'
 import { project } from './combat'
-import { traits } from './effects'
-import type { BellAction, BellDuel, BellView, Board, Face, Ref, Side, Unit } from './model'
+import { ambush, traits } from './effects'
+import { manaHint, shortfall } from './hand'
+import type { BellAction, BellDuel, BellView, Board, Face, Move, Ref, Side, Unit } from './model'
 import { Game, shuffle } from './runtime'
 import { costOf, decision, prompt, settle } from './turn'
 export type { BellAction, BellDuel, BellView, Board, Face, Play } from './model'
@@ -71,7 +72,84 @@ export function beginBell(
   }
 }
 
-export function fightBell(d: BellDuel, actor: string, action: BellAction, world: World) {
+export type BellObserver = (g: Game) => void
+
+// One recorder follows one seat's action through its mandatory work and the
+// responding bots. It is never attached to the serializable duel.
+export function bellRecorder(d: BellDuel, actor: string, frames: BellView[]): BellObserver {
+  let seq = d.moments?.at(-1)?.seq ?? 0
+  return (g) => {
+    if (g.d !== d || frames.length >= 16) return
+    const last = d.moments?.at(-1)
+    if (!last || last.seq <= seq) return
+    seq = last.seq
+    frames.push(projectSeat(g, actor, true))
+  }
+}
+
+// Confirming attacks, blocks or damage is also spelled "pass" in the move
+// list. Only a normal priority window permits this shortcut.
+function ordinaryPriority(d: BellDuel) {
+  return !(
+    d.winner ||
+    d.stack.length ||
+    d.pending.length ||
+    d.choice ||
+    d.payment ||
+    d.legend ||
+    d.selecting ||
+    d.assigning ||
+    d.phase === 'Opening' ||
+    d.phase === 'Cleanup' ||
+    d.phase === 'Attackers' ||
+    d.phase === 'Blockers'
+  )
+}
+
+function quietPass(g: Game, actor: string, offered: Move[]) {
+  const { d } = g
+  const turn = d.turn
+  const event = d.moments?.at(-1)?.seq
+  // Some phase changes clear mana or combat flags without emitting a beat.
+  // Compare exactly what this seat could see and leave hidden zones private.
+  const board = () => {
+    const { me, foe, hand } = projectSeat(g, actor, true)
+    return JSON.stringify([me, foe, hand], (key, value) => (key === 'card' ? value.id : value))
+  }
+  const initial = board()
+  const responses = (moves: Move[]) =>
+    new Set(
+      moves
+        .filter((m) => m.kind === 'activate' || m.kind === 'cast')
+        .map((m) => JSON.stringify([m.kind, m.source, m.targets, m.label, m.payment])),
+    )
+  let previous = responses(offered)
+  return () => {
+    if (
+      d.priority !== actor ||
+      d.turn !== turn ||
+      d.moments?.at(-1)?.seq !== event ||
+      !ordinaryPriority(d) ||
+      g.main(g.side(actor)) ||
+      board() !== initial
+    )
+      return
+    const moves = decision(g)
+    const current = responses(moves)
+    for (const option of current) if (!previous.has(option)) return
+    previous = current
+    return moves.find((m) => m.kind === 'pass')
+  }
+}
+
+export function fightBell(
+  d: BellDuel,
+  actor: string,
+  action: BellAction,
+  world: World,
+  observe?: BellObserver,
+  respond?: () => void,
+) {
   const g = new Game(d, world)
   if (d.winner || !g.side(actor)) throw new Error('This duel is not active for you.')
   if (action.type === 'concede') {
@@ -81,17 +159,36 @@ export function fightBell(d: BellDuel, actor: string, action: BellAction, world:
   }
   if (actor !== d.priority) throw new Error('Wait for priority.')
   if (!Number.isSafeInteger(action.index) || action.index < 0) throw new Error('Invalid action.')
-  const move = decision(g)[action.index]
+  const moves = decision(g)
+  const move = moves[action.index]
   if (!move) throw new Error('That choice is no longer legal.')
+  if (action.quiet !== undefined && typeof action.quiet !== 'boolean') throw Error('Invalid action.')
+  if (action.quiet && (move.kind !== 'pass' || !ordinaryPriority(d)))
+    throw Error('You can only pass quiet phases with an empty stack and no pending decision.')
+  const next = action.quiet ? quietPass(g, actor, moves) : undefined
   move.go()
-  settle(g)
+  settle(g, observe)
+  // This permission lives only for this submission. A bot can return
+  // priority, but another human's optional move always ends the shortcut.
+  if (!next) return
+  for (let count = 1; count < 16; count++) {
+    if (!d.winner && d.priority !== actor) respond?.()
+    const pass = next()
+    if (!pass) return
+    pass.go()
+    settle(g, observe)
+  }
 }
 
 export function bellView(d: BellDuel, actor: string, world: World): BellView {
-  const g = new Game(d, world)
+  return projectSeat(new Game(d, world), actor, false)
+}
+
+function projectSeat(g: Game, actor: string, frame: boolean): BellView {
+  const { d, world } = g
   const me = g.side(actor)
   if (!me) throw new Error('No seat in this duel.')
-  const selecting = d.priority === actor ? d.selecting : undefined
+  const selecting = !frame && d.priority === actor ? d.selecting : undefined
   const face = (r: Ref): Face => {
     const u = 'tapped' in r ? (r as Unit) : undefined
     const card = g.card(r)
@@ -107,7 +204,7 @@ export function bellView(d: BellDuel, actor: string, world: World): BellView {
       noBlock: !!u?.noBlock,
       shield: u?.shield ?? 0,
       holding: !!u?.keep,
-      temporary: u?.traits ?? [],
+      temporary: u?.traits.slice() ?? [],
       power: u ? g.power(u) : card.power,
       health: u ? g.health(u) : card.health,
       counters: u?.counters ?? 0,
@@ -115,13 +212,13 @@ export function bellView(d: BellDuel, actor: string, world: World): BellView {
       tapped: !!u?.tapped,
       sick: !!u?.sick && !keys.has('Haste'),
       traits: [...keys],
-      used: u?.used ?? [],
+      used: u?.used.slice() ?? [],
       attack: !!u?.attack || !!(d.phase === 'Attackers' && selecting?.some(([x]) => x === r.id)),
       blocked: !!u?.blocked || !!selecting?.some(([, y]) => y === r.id),
       blocks:
         d.phase === 'Blockers' && selecting
           ? selecting.filter(([x]) => x === r.id).map(([, y]) => y)
-          : (u?.blocks ?? []),
+          : (u?.blocks.slice() ?? []),
     }
   }
   const board = (p: Side): Board => ({
@@ -139,17 +236,43 @@ export function bellView(d: BellDuel, actor: string, world: World): BellView {
     reduction: p.nextReduction,
     spells: p.spells,
   })
+  const mine = board(me)
+  const blocked = new Map<string, string>()
+  const legal =
+    !frame && actor === d.priority
+      ? decision(g, blocked).map(({ go, ...play }, index) => ({ ...play, index }))
+      : []
+  // Avoid a second pass button when the ordinary pass already skips
+  // every intervening phase (e.g. only a land is playable).
+  const canPassQuiet =
+    ordinaryPriority(d) &&
+    legal.some((m) => {
+      if (m.kind === 'activate') return true
+      if (m.kind !== 'cast' || !m.source) return false
+      const r = g.find(m.source)
+      return r && (g.card(r).subtype === 'Instant' || ambush(g, me, r))
+    })
+  const instruction = frame ? d.phase : prompt(g, actor)
+  const hand = me.hand.map(face)
+  if (!frame)
+    for (const f of hand) {
+      const reason = blocked.get(f.id)
+      if (reason) f.unplayable = manaHint(shortfall(f, mine)) ?? reason
+      else if (!legal.some((m) => m.source === f.id && (m.kind === 'play' || m.kind === 'cast')))
+        f.unplayable = instruction
+    }
   const incoming: Record<string, number> = {}
   return {
     active: d.active,
     priority: d.priority,
     phase: d.phase,
     turn: d.turn,
-    winner: d.winner,
-    me: board(me),
+    winner: frame ? null : d.winner,
+    me: mine,
     foe: board(g.foe(me)),
-    hand: me.hand.map(face),
-    legal: actor === d.priority ? decision(g).map(({ go, ...play }, index) => ({ ...play, index })) : [],
+    hand,
+    legal,
+    ...(canPassQuiet && { canPassQuiet: true as const }),
     stack: d.stack.map((i) => ({
       id: i.id,
       targets: g.publicTargets(i.targets),
@@ -157,10 +280,10 @@ export function bellView(d: BellDuel, actor: string, world: World): BellView {
       controller: i.controller,
       label: i.label || g.card(i.source).name,
     })),
-    log: d.log.slice(),
-    prompt: prompt(g, actor),
-    moments: d.moments?.slice() ?? [],
-    projection: project(g, actor, incoming),
+    log: d.log.slice(frame ? -1 : 0),
+    prompt: instruction,
+    moments: d.moments?.slice(frame ? -1 : 0) ?? [],
+    projection: frame ? [] : project(g, actor, incoming),
     incoming,
   }
 }
@@ -180,9 +303,9 @@ export function bellBot(v: BellView): BellAction {
 
 /** Same moves and scores as the public bot. Skip materializing a board and
  * rebuilding the legal menu for every turn of an entirely automated match. */
-export function stepBellBot(d: BellDuel, world: World) {
+export function stepBellBot(d: BellDuel, world: World, observe?: BellObserver) {
   const g = new Game(d, world)
   const moves = decision(g)
   moves[best(moves)].go()
-  settle(g)
+  settle(g, observe)
 }

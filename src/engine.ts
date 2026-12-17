@@ -1,6 +1,16 @@
 import { assertOriginal } from './originality'
 import type { Card, School, World } from './world'
-import { beginBell, fightBell, bellView, stepBellBot, type BellDuel, type BellView } from './bell/index'
+import {
+  beginBell,
+  bellRecorder,
+  fightBell,
+  bellView,
+  stepBellBot,
+  type BellAction,
+  type BellDuel,
+  type BellObserver,
+  type BellView,
+} from './bell/index'
 import { autoLands, basic } from './edition'
 import type { CombatAction, BattleView, Duel } from './duel'
 export {
@@ -28,7 +38,7 @@ export type Action =
   | { type: 'start' }
   | { type: 'pick'; index: number }
   | { type: 'deck'; indices: number[]; lands?: School[] }
-  | { type: 'bell'; index: number }
+  | BellAction
   | CombatAction
 export type Stage = 'lobby' | 'draft' | 'build' | 'battle' | 'complete'
 interface Seat extends Player {
@@ -350,13 +360,13 @@ function nextRound(room: Room, remaining: Seat[]) {
   advanceBracket(room)
 }
 
-function runBots(room: Room, duel: Duel | BellDuel) {
+function runBots(room: Room, duel: Duel | BellDuel, observe?: BellObserver) {
   if (room.world!.bell) {
     const game = duel as BellDuel
     let remaining = 4000
     while (!game.winner && player(room, game.priority).bot) {
       if (--remaining === 0) throw Error('Duel exceeded its action limit.')
-      stepBellBot(game, room.world!)
+      stepBellBot(game, room.world!, observe)
     }
     return
   }
@@ -367,10 +377,10 @@ function runBots(room: Room, duel: Duel | BellDuel) {
   }
 }
 
-function advanceDuel(room: Room, duel: Duel | BellDuel, actor: Seat) {
+function advanceDuel(room: Room, duel: Duel | BellDuel, actor: Seat, observe?: BellObserver) {
   const opposing = duel.sides.find((side) => side.id !== actor.id)!
   player(room, opposing.id).seq++
-  runBots(room, duel)
+  runBots(room, duel, observe)
   advanceBracket(room)
 }
 
@@ -481,11 +491,11 @@ export function act(
   userId: string,
   action: Action,
   world?: World,
-  presence?: Presence,
+  options?: Presence & { bellFrames?: BellView[] },
 ): Room {
   const p = player(room, userId)
   if (p.bot || !action || typeof action.type !== 'string') throw Error('Invalid move.')
-  if (room.stage === 'lobby') inLobby(room, p, action, world, presence)
+  if (room.stage === 'lobby') inLobby(room, p, action, world, options)
   else if (action.type === 'handoff' && room.stage !== 'complete') handoff(room, p)
   else if (room.stage === 'draft' && action.type === 'pick') {
     draftOne(p, action.index)
@@ -503,14 +513,16 @@ export function act(
   ) {
     const duel = latest(room, p.id)
     if (!duel || duel.winner) throw Error('There is no active duel for you.')
+    let observe: BellObserver | undefined
     if (room.world?.bell) {
       if (action.type !== 'bell' && action.type !== 'concede') throw Error('Choose a listed action.')
-      fightBell(duel as BellDuel, p.id, action, room.world)
+      if (options?.bellFrames) observe = bellRecorder(duel as BellDuel, p.id, options.bellFrames)
+      fightBell(duel as BellDuel, p.id, action, room.world, observe, () => runBots(room, duel, observe))
     } else {
       if (action.type === 'bell') throw Error('That action is not available here.')
       fight(duel as Duel, p.id, action)
     }
-    advanceDuel(room, duel, p)
+    advanceDuel(room, duel, p, observe)
   } else throw Error('That action is not available now.')
   p.seq++
   return room

@@ -177,10 +177,12 @@ export interface BellDuel {
   resume?: string
 }
 
-export type BellAction = { type: 'bell'; index: number } | { type: 'concede' }
+export type BellAction = { type: 'bell'; index: number; quiet?: boolean } | { type: 'concede' }
 export interface Face {
   id: string
   card: Card
+  /** Present only in your hand when you cannot play or cast the card. */
+  unplayable?: string
   power: number
   health: number
   damage: number
@@ -226,6 +228,9 @@ export interface Play {
   card?: Card
 }
 export interface BellView {
+  // Request-local animation frames. Only the enclosing view is actionable.
+  frames?: BellView[]
+  canPassQuiet?: true
   winner: string | null
   priority: string
   active: string

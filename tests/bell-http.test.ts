@@ -180,6 +180,12 @@ test('The Thirteenth Bell · 120 paid casts and opposing response windows across
     const cast = state.view.bell!.legal.find((m) => m.kind === 'cast' && m.source === source)
     assert.ok(cast, print.name)
     state = await request(seat, state, cast)
+    if (n === 1) {
+      const launch = state.view.bell!.frames?.find((frame) => frame.moments[0].kind === 'cast')
+      assert.equal(launch?.stack.at(-1)?.card.bell, n)
+      assert.deepEqual(launch?.legal, [])
+      assert.equal((await request(1 - seat)).view.bell!.frames, undefined)
+    }
     let responded = false
     for (let j = 0; j < 40; j++) {
       const priority = ids.indexOf(state.view.bell!.priority)
@@ -199,6 +205,7 @@ test('The Thirteenth Bell · 120 paid casts and opposing response windows across
     const reload = await clients[seat].table(code)
     assert.equal(reload.version, state.version)
     const v = reload.view.bell!
+    assert.equal(v.frames, undefined)
     assert.ok(
       v.me.field.some((f) => f.tapped && f.card.subtype === 'Basic land'),
       'No mana paid for ' + print.name,

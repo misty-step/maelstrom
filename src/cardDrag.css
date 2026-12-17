@@ -1,0 +1,160 @@
+[data-card-grip] {
+  touch-action: pan-x pinch-zoom;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+[data-card-grip].ready {
+  cursor: grab;
+}
+[data-card-grip] * {
+  -webkit-user-drag: none;
+}
+body:has([data-card-dragging]) .card-peek {
+  display: none;
+}
+[data-card-dragging],
+[data-card-dragging] * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+[data-lifted] {
+  opacity: 0.34;
+}
+[data-drop-zone] {
+  transition:
+    box-shadow 0.14s,
+    background-color 0.14s;
+}
+[data-card-dragging='free'] [data-drop-zone] {
+  box-shadow:
+    inset 0 0 0 1px #74ffcd69,
+    inset 0 0 36px #65edc224;
+}
+[data-card-dragging] [data-drop-over='play'],
+[data-card-dragging] [data-drop-over='choose'] {
+  background-color: #6deac71c;
+  box-shadow:
+    inset 0 0 0 2px #8effd6c4,
+    inset 0 0 52px #6dffca38;
+}
+[data-card-dragging] [data-drop-ready] {
+  outline: 2px solid #ffcf79 !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 22px #ffbf466e;
+}
+[data-card-dragging] [data-drop-ready][data-drop-over] {
+  outline: 3px solid #abffdf !important;
+  box-shadow: 0 0 30px #6bffca88;
+}
+[data-card-dragging] [data-drop-over='blocked'],
+[data-rejected] {
+  outline: 2px solid #ff936f !important;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 34px #ff632e38 !important;
+}
+.duel-lift,
+.duel-refusal {
+  position: fixed;
+  pointer-events: none;
+  z-index: 1100;
+  --signal: #ffdb92;
+  font:
+    600 16px/1.15 'Alegreya Sans',
+    system-ui,
+    sans-serif;
+}
+.duel-lift {
+  left: 0;
+  top: 0;
+  width: 0;
+  display: grid;
+  justify-items: center;
+  justify-content: center;
+  gap: 5px;
+  will-change: transform;
+}
+.duel-lift[data-state='play'] {
+  --signal: #93ffdb;
+}
+.duel-lift[data-state='blocked'],
+.duel-refusal {
+  --signal: #ffad8e;
+}
+.duel-lift > div {
+  position: relative;
+  border: 2px solid var(--signal);
+  border-radius: 10px;
+  width: 88px;
+  height: 98px;
+  background: #092432;
+  overflow: hidden;
+  transform: rotate(-4deg);
+  box-shadow:
+    0 10px 25px #000a,
+    0 0 20px color-mix(in srgb, var(--signal) 38%, transparent);
+}
+.duel-lift > div .art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.duel-lift strong {
+  position: absolute;
+  inset: auto 0 0;
+  text-align: center;
+  padding: 14px 3px 5px;
+  color: #fffae7;
+  background: linear-gradient(transparent, #061626ef 42%);
+  font: 700 14px/1 var(--serif);
+}
+.duel-lift > span,
+.duel-refusal:not(:empty) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--signal);
+  background: #071723f7;
+  color: var(--signal);
+  border-radius: 9px;
+  width: max-content;
+  max-width: min(92vw, 222px);
+  padding: 6px 10px;
+  box-shadow: 0 6px 20px #0009;
+}
+.duel-lift svg,
+.duel-refusal svg {
+  flex: none;
+}
+.duel-refusal:not(:empty) {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: clamp(90px, 29dvh, 300px);
+  max-width: min(92vw, 450px);
+  padding: 10px 15px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-pace]:not([data-pace='instant']) [data-rejected] {
+    animation: duel-rebound 0.28s ease-out;
+  }
+  @keyframes duel-rebound {
+    25% {
+      translate: -6px 0;
+    }
+    50% {
+      translate: 5px 0;
+    }
+    75% {
+      translate: -2px 0;
+    }
+  }
+}
+
+[data-card-dragging='attack'] [data-drop-zone='rival'],
+[data-card-dragging='withdraw'] [data-drop-zone='home'] {
+  outline: 2px dashed #f8c27c;
+  outline-offset: -4px;
+}
+[data-card-dragging] [data-drop-over='cancel'] {
+  cursor: grabbing;
+}

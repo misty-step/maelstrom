@@ -321,6 +321,69 @@ test('Inspecting a creature distinguishes printed abilities from current protect
   assert.equal(lines.filter((line) => line.includes('prevents 2 damage')).length, 2)
 })
 
+test('Normal playback separates each opposing play while keeping a local cast immediate', () => {
+  const duel = beginDuel(ember, ash, 'embers', 2, true, true)
+  const caster = duel.sides[0]
+  caster.hand = [moth, { ...moth, id: 'second', name: 'Lantern Drake' }]
+  caster.lands = [landCard('Tide', 55), landCard('Tide', 55)]
+  caster.mana = caster.maxMana = 2
+  const local = structuredClone(duelView(duel, ember.id))
+  const previous = structuredClone(duelView(duel, ash.id))
+  fight(duel, ember.id, { type: 'cast', index: 0 })
+  assert.equal(planPlayback(local, duelView(duel, ember.id), 'normal')[0].duration, 0)
+  fight(duel, ember.id, { type: 'cast', index: 0 })
+  const current = duelView(duel, ash.id)
+  const frames = planPlayback(previous, current, 'normal')
+  assert.deepEqual(
+    frames.map((f) => f.title),
+    ['Ivory Moth', 'Lantern Drake'],
+  )
+  assert.deepEqual(
+    frames.map((f) => f.board.foe.units.length),
+    [1, 2],
+  )
+  assert.ok(frames.every((f) => f.duration >= 600))
+  assert.deepEqual(
+    frames.flatMap((f) => f.effects),
+    current.events.slice(previous.events.length),
+  )
+  assert.doesNotMatch(JSON.stringify(planPlayback(null, duelView(opening(), ash.id), 'normal')), /Hidden/)
+})
+
+test('Normal combat shows each pair, simultaneous return damage, casualties and survivors in order', () => {
+  const duel = beginDuel(ember, ash, 'echo')
+  duel.sides[0].units = [unit('a'), unit('b')]
+  duel.sides[1].units = [unit('c', 'Shield'), unit('d')]
+  const before = structuredClone(duelView(duel, ash.id))
+  fight(duel, ember.id, { type: 'attack', attackers: ['a', 'b'] })
+  fight(duel, ash.id, { type: 'block', blocks: { a: 'c', b: 'd' } })
+  const current = duelView(duel, ash.id)
+  const frames = planPlayback(before, current, 'normal')
+  assert.deepEqual(
+    frames.map((f) => f.event.type),
+    ['attack', 'attack', 'block', 'block', 'shield', 'death', 'turn'],
+  )
+  assert.deepEqual(frames[3].pairs, { a: 'c', b: 'd' })
+  assert.deepEqual(
+    frames[4].effects.map((e) => e.target),
+    ['c', 'a', 'd', 'b'],
+  )
+  assert.equal(frames[5].effects.length, 3)
+  assert.equal(frames[5].board.foe.units.length, 2)
+  assert.deepEqual(frames.at(-1)!.board.you.units, current.you.units)
+  assert.deepEqual(frames.at(-1)!.board.foe.units, [])
+  assert.deepEqual(
+    frames.flatMap((f) => f.effects),
+    current.events.slice(before.events.length),
+  )
+  const html = render(duel, ash.id)
+  assert.match(html, /data-pace="normal"/)
+  assert.match(html, /data-card-grip=""/)
+  assert.match(html, /data-drop-zone=""/)
+  assert.match(html, /data-drop-target="c"/)
+  assert.match(html, /data-drop-target="ember"/)
+})
+
 test('Quick play keeps grouped casts, shields and simultaneous damage on a single visible board', () => {
   const opened = opening()
   const b = duelView(opened, ash.id)
@@ -592,6 +655,7 @@ test('Undertow points to the spell under it. A canceled artifact never appears i
   assert.match(render(d, ash.id), /Undertow needs 2 blue lands to counter Sunken Dial. You control 1./)
   responder.lands[1] = landCard('Tide', 55)
   assert.match(render(d, ash.id), /Undertow can counter Sunken Dial/)
+  assert.match(render(d, ash.id), /data-drop-target="undertow"/)
   assert.match(render(d, ash.id), /wm-land-hint">Counter</)
   fight(d, ash.id, { type: 'cast', index: 0, target: UNDERTOW })
   const queued = structuredClone(duelView(d, ember.id))

@@ -405,6 +405,13 @@
     0 0 0 2px #29678a,
     0 0 14px #64c9ff8a;
 }
+.battle .wm-unit.engaged {
+  outline: 2px solid #ffedbd;
+  outline-offset: 4px;
+  box-shadow:
+    0 0 0 3px #332115,
+    0 0 25px color-mix(in srgb, var(--rim) 80%, transparent);
+}
 .battle .wm-unit.wm-target {
   --rim: #ffd881;
   box-shadow:
@@ -913,6 +920,9 @@
   transform-origin: 50% 100%;
   transition: transform 0.18s cubic-bezier(0.18, 0.83, 0.25, 1);
 }
+.battle .wm-inhand.live[data-card-grip] {
+  cursor: grab;
+}
 .battle .wm-inhand.live > .card-face {
   box-shadow:
     0 0 0 2px #89d4bd,
@@ -942,6 +952,19 @@
 .wm-cast {
   margin-top: 14px;
   width: 100%;
+}
+.wm-play-reason {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: #ffd7c3;
+  border: 1px solid #ed937553;
+  background: #48211f91;
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+}
+.wm-play-reason svg {
+  flex-shrink: 0;
 }
 .modal-box .wm-play {
   flex-wrap: wrap;
@@ -1384,7 +1407,7 @@
     transform: translateY(calc(55% * var(--forward))) scale(1.12);
   }
   100% {
-    transform: translateY(0);
+    transform: translateY(calc(var(--forward) * var(--wm-forward)));
   }
 }
 @keyframes wm-caption {
@@ -1401,10 +1424,10 @@
 }
 @keyframes wm-shock {
   25% {
-    transform: translateX(-4px);
+    translate: -4px;
   }
   70% {
-    transform: translateX(3px);
+    translate: 3px;
   }
 }
 @keyframes wm-tally {

@@ -267,6 +267,12 @@ const duels = (
       <b> Redraw</b> shuffles your hand back and deals seven new cards. When you keep, put one card on the
       bottom of your deck for each redraw. Redraw twice and you’ll start with five cards.
     </p>
+    <h3>Play from your hand</h3>
+    <p>
+      Drag a card onto the field or a highlighted target. If there’s a choice left, pick the action you
+      want. A red outline explains what’s missing. Return the card to your hand or press Escape to cancel.
+      On a phone, swipe sideways to browse your hand and drag up to play.
+    </p>
     <h3>One turn, in order</h3>
     <ol className="guide-turn">
       <li>
@@ -340,6 +346,11 @@ const responses = (
       Look at the top of the stack to see what will happen next. Choose <b>Pass priority</b> to let your
       rival act. Two passes in a row resolve just the top effect. Both players get another chance to act.
       Two passes on an empty stack advance the turn. If all you can do is pass, the game does it for you.
+    </p>
+    <p>
+      <b>Pass quiet phases</b> passes through repeated opportunities to make the same play. It stops at a
+      new play, a combat decision, a change to the board or a new turn. Use the regular pass button to
+      take one step at a time.
     </p>
     <div className="guide-stack">
       <div>
@@ -419,19 +430,25 @@ const combat = (
   <>
     <h3>Send attackers</h3>
     <p>
-      Select ready creatures to attack as a group. Select one again to withdraw it before you confirm. A
-      new creature can block right away but needs Haste to attack this turn. Attacking exhausts it unless
-      it has Vigilance. Keep a defender back if you’re worried about the return swing.
+      Drag ready creatures across the center line or select them to attack as a group. Select one again to
+      withdraw it before you confirm. A new creature can block right away but needs Haste to attack this
+      turn. Attacking exhausts it unless it has Vigilance. Keep a defender back if you’re worried about
+      the return swing.
     </p>
     <h3>Choose blockers</h3>
     <p>
-      Select a ready defender, then the attacker it should stop. Each defender normally stops one
-      attacker. You can put several defenders in front of the same attacker. Blocking leaves them ready.
-      Choose <b>Lock blocks</b> or <b>Take the attack</b> if you’re letting everything through.
+      Drag a ready defender onto an attacker, or select the two in that order. Each defender normally
+      stops one attacker. You can put several defenders in front of the same attacker. Blocking leaves
+      them ready. Choose <b>Lock blocks</b> or <b>Take the attack</b> if you’re letting everything
+      through.
     </p>
     <p>
       Both players can respond after attacks and again after blocks. Once blocked, an attacker stays
       blocked even if its blocker leaves. An attacker with Trample can still push damage through.
+    </p>
+    <p>
+      Pause a replay to study the board, or choose <b>Skip replay</b> to jump to the next decision. The
+      speed control changes how fast plays unfold. Your choices stay the same at every speed.
     </p>
     <h3>Deal damage</h3>
     <p>

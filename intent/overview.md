@@ -60,6 +60,8 @@ Bring all 120 draftable Thirteenth Bell designs, their lands and tokens to live 
 
 As a player at a Bell or generated table, I can see each land I play, what it can pay for, which sources a spell uses and when they refresh. I can read the board, hand, threats, defenses, changes of control and damage in motion or at rest. I can follow automatic moves and the final blow. My private decisions stay private until committed. Sound and movement respect my preferences.
 
+I can follow the opponent’s turn one play at a time, including which attackers met which blockers, the impact and what survived. I can pause or skip a replay and opt to pass repeated, unchanged priority windows. I can drag to organize attackers and blockers before confirming. I can drag a card from my hand onto the table or a legal target with a mouse or touch. I can still select it without dragging. Show me what I can do while holding the card, why a play is unavailable and whether it succeeded. Canceling or missing a drop never spends resources.
+
 ## A different game at each table
 
 The Thirteenth Bell is one authored set. A commissioned set gets its own cast, tokens, token abilities and strategic choices, even if the storyteller is offline. The set rule should change which cards I draft and give me a real decision during play. Show what triggers it, the normal reward, and a specific card that lets me take a different reward. Preserve the same rules and illustrations across seats and redrafts. Keep earlier worlds intact.

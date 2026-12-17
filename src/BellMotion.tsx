@@ -8,7 +8,7 @@ import { hues, thumbnail, artPath } from './ui'
 type Root = RefObject<HTMLElement | null>
 type Point = { x: number; y: number; w: number; h: number; el: HTMLElement }
 type Layout = Map<string, Point>
-type Pace = 'quick' | 'instant' | 'detailed'
+import { lastMoment, scenes, timeline, speed as multiplier, type Pace, type Scene } from './bellReplay'
 type Wire = ReturnType<typeof arrow> & { key: string; color: string; type: LinkKind }
 type Cutout = { x: number; y: number; width: number; height: number }
 const mint = '#80ffda',
@@ -172,42 +172,6 @@ export function Connections({
   )
 }
 
-const spacing: Record<Moment['kind'], number> = {
-  draw: 96,
-  turn: 164,
-  enter: 245,
-  cast: 365,
-  resolve: 220,
-  ability: 355,
-  trigger: 215,
-  bank: 164,
-  leave: 150,
-  attack: 305,
-  block: 265,
-  hit: 175,
-  guard: 145,
-  heal: 130,
-  boost: 135,
-  cancel: 165,
-}
-const simultaneous = new Set(['hit', 'guard', 'heal', 'boost', 'leave', 'enter', 'draw'])
-function timeline(events: Moment[], pace: Pace) {
-  let at = 0,
-    previous: Moment | undefined
-  const beats = events.map((e) => {
-    if (previous && !(previous.kind === e.kind && simultaneous.has(e.kind))) at += spacing[previous.kind]
-    previous = e
-    return { at, e }
-  })
-  const scale =
-    pace === 'instant'
-      ? 0
-      : pace === 'quick'
-        ? Math.min(1, 1440 / (at || 1))
-        : Math.min(1.6, 2950 / (at || 1))
-  return beats.map(({ at, e }) => ({ at: Math.round(at * scale), e }))
-}
-
 function play(
   root: HTMLElement,
   world: World,
@@ -217,7 +181,8 @@ function play(
   now: Layout,
   pace: Pace,
 ) {
-  const events = (d.moments ?? []).filter((e) => e.seq > (old.moments?.at(-1)?.seq ?? 0))
+  const events =
+    pace === 'instant' ? [] : (d.moments ?? []).filter((e) => e.seq > (old.moments?.at(-1)?.seq ?? 0))
   const plane = root.querySelector<HTMLElement>('.bell-motion')!
   const center = now.get('center') ?? now.get('hand')!
   const animations: Animation[] = [],
@@ -225,7 +190,7 @@ function play(
     timers: number[] = []
   const cards = new Map([...world.cards, ...(world.extras ?? [])].map((c) => [c.bell, c]))
   const animated = pace !== 'instant' && !!plane.animate
-  const speed = pace === 'detailed' ? 1.28 : 1
+  const speed = multiplier[pace] || 1
   const width = root.clientWidth
   const pan = (p: Point) => p.x / width - 0.5
   const staged: Layout = new Map()
@@ -730,7 +695,12 @@ function play(
         false,
       )
   })
-  if (d.priority === d.me.id && old.priority !== d.priority && !d.winner)
+  if (
+    d.priority === d.me.id &&
+    d.legal.length &&
+    (!old.legal.length || old.priority !== d.priority) &&
+    !d.winner
+  )
     cue('soft', point('decision'), last + 75)
   if (d.winner) cue(d.winner === d.me.id ? 'win' : 'loss', center, last + 230)
   return {
@@ -746,17 +716,75 @@ function play(
 function saved() {
   try {
     const p = localStorage.getItem('wild-replay')
-    if (p === 'detailed' || p === 'instant') return p
+    if (p === 'detailed' || p === 'instant' || p === 'quick') return p
   } catch {}
-  return 'quick'
+  return 'normal'
 }
-export function useTableMotion(root: Root, d: BellView, world: World, onSettled: () => void) {
+export function useTableMotion(root: Root, live: BellView, world: World, onSettled: () => void) {
   const [pace, setPace] = useState<Pace>(saved)
   const [media] = useState(() => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'))
   const [reduced, setReduced] = useState(!!media?.matches)
   const effective = reduced ? 'instant' : pace
   const last = useRef<{ d: BellView; layout: Layout } | undefined>(undefined)
   const current = useRef<ReturnType<typeof play> | undefined>(undefined)
+  // Keep the authoritative response and poll cursor live. Only this table
+  // plays through the sequence. Never paint the final board for one frame
+  // before starting playback, or restart it for an unrelated room update.
+  const [replay, setReplay] = useState<{ seen: BellView; queue: Scene[]; index: number }>({
+    seen: live,
+    queue: [],
+    index: 0,
+  })
+  const { seen, queue, index } = replay
+  if (seen !== live) {
+    const same =
+      seen.foe.id === live.foe.id &&
+      seen.me.id === live.me.id &&
+      lastMoment(seen) === lastMoment(live) &&
+      seen.winner === live.winner
+    if (same) setReplay({ ...replay, seen: live })
+    else {
+      const steps = effective === 'instant' || document.hidden ? [] : scenes(seen, live)
+      const pending =
+        steps.length && index < queue.length && queue.length - index + steps.length <= 16
+          ? queue.slice(index)
+          : []
+      setReplay({ seen: live, queue: [...pending, ...steps], index: 0 })
+    }
+  }
+  const [paused, pause] = useState(false)
+  const scene = queue[index]
+  const d = scene?.board ?? live
+  const skipping = useRef(false)
+  function skip() {
+    current.current?.stop()
+    skipping.current = true
+    setReplay((r) => ({ ...r, queue: [], index: 0 }))
+  }
+  useLayoutEffect(() => {
+    if (!scene) {
+      pause(false)
+      return
+    }
+    const change = () => {
+      if (document.hidden) skip()
+    }
+    if (effective === 'instant' || document.hidden) {
+      skip()
+      return
+    }
+    const timer = paused
+      ? undefined
+      : window.setTimeout(
+          () => setReplay((r) => (r.queue[r.index] === scene ? { ...r, index: r.index + 1 } : r)),
+          scene.duration * multiplier[effective],
+        )
+    document.addEventListener('visibilitychange', change)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', change)
+    }
+  }, [scene, effective, paused])
   const settle = useRef(onSettled)
   useEffect(() => {
     settle.current = onSettled
@@ -798,6 +826,11 @@ export function useTableMotion(root: Root, d: BellView, world: World, onSettled:
       if (d.phase === 'Opening') chime('deal')
       return
     }
+    if (skipping.current) {
+      skipping.current = false
+      if (d.winner) chime(d.winner === d.me.id ? 'win' : 'loss')
+      return
+    }
     if (previous.d === d && effective === 'instant') current.current?.stop()
     if (previous.d !== d) {
       const moved = d.moments?.at(-1)?.seq !== previous.d.moments?.at(-1)?.seq
@@ -808,7 +841,10 @@ export function useTableMotion(root: Root, d: BellView, world: World, onSettled:
         d.phase === 'Opening'
       ) {
         current.current?.stop()
-        current.current = play(table, world, d, previous.d, previous.layout, layout, effective)
+        const gap = moved && (d.moments?.[0]?.seq ?? 0) > lastMoment(previous.d) + 1
+        current.current = gap
+          ? undefined
+          : play(table, world, d, previous.d, previous.layout, layout, effective)
       } else if (d.phase === 'Blockers' || d.phase === 'Attackers') {
         const changed = d.me.field.some((f) => {
           const old = previous.d.me.field.find((o) => o.id === f.id)
@@ -827,11 +863,29 @@ export function useTableMotion(root: Root, d: BellView, world: World, onSettled:
     return () => clearTimeout(timer)
   }, [d.winner, effective])
   function changePace() {
-    const next = pace === 'quick' ? 'instant' : pace === 'instant' ? 'detailed' : 'quick'
+    const next =
+      pace === 'normal'
+        ? 'quick'
+        : pace === 'quick'
+          ? 'instant'
+          : pace === 'instant'
+            ? 'detailed'
+            : 'normal'
     try {
       localStorage.setItem('wild-replay', next)
     } catch {}
     setPace(next)
   }
-  return { pace: effective, changePace, reduced }
+  return {
+    d,
+    scene,
+    skip,
+    paused,
+    pause,
+    step: index + 1,
+    count: queue.length,
+    pace: effective,
+    changePace,
+    reduced,
+  }
 }

@@ -1,4 +1,5 @@
 import type { BattleView, View } from './engine'
+import type { BellView } from './bell/model'
 import { landCard } from './edition'
 import { SCHOOLS, type Card, type World } from './world'
 
@@ -47,13 +48,42 @@ function changes(b: BattleView, foe: string, seq: number) {
   return { ...b, after: seq, events: b.events.filter((e) => e.seq > seq) }
 }
 
-export function compact(game: Game, header: string | null) {
-  const v = game.view
-  if (!header || !v.world) return
+// Use a tagged card reference. Player-supplied strings cannot alias one.
+function cardRef(_key: string, value: unknown) {
+  const card = value as Partial<Card> | null
+  return typeof card?.art === 'number' && card.school && card.kind ? { $card: card.id } : value
+}
+
+// A knockout may already have started the next pairing. Attach only to the
+// committed duel, and never replay a rematch or a truncated event range.
+export function withBellFrames(view: View, frames?: BellView[], small = false): View {
+  if (!frames?.length) return view
+  const key = view.bell?.foe.id === frames[0].foe.id ? 'bell' : 'previousBell'
+  const duel = view[key]
+  if (!duel || !duel.moments.length) return view
+  const first = duel.moments[0].seq
+  const last = duel.moments.at(-1)!.seq
+  const kept: BellView[] = []
+  const encoder = new TextEncoder()
+  let left = 128 * 1024 - 2
+  for (const frame of frames) {
+    const seq = frame.moments.at(-1)?.seq
+    if (frame.me.id !== view.me || frame.foe.id !== duel.foe.id || !seq || seq < first || seq > last)
+      return view
+    left -= encoder.encode(JSON.stringify(frame, small ? cardRef : undefined)).length + 1
+    if (left < 0) break
+    kept.push(frame)
+  }
+  return kept.length ? { ...view, [key]: { ...duel, frames: kept } } : view
+}
+
+export function compact(game: Game, header: string | null, frames?: BellView[]) {
+  if (!header || !game.view.world) return
   const [code, worldId, me, foe, count, previous] = header.split(',')
-  if (code !== game.code || worldId !== v.world.id || me !== v.me) return
+  if (code !== game.code || worldId !== game.view.world.id || me !== game.view.me) return
   const seq = Number(count)
   if (!Number.isSafeInteger(seq) || seq < 0) return
+  const v = withBellFrames(game.view, frames, true)
   function bellDelta(d: NonNullable<View['bell']>) {
     if (d.foe.id !== foe || !seq || seq > (d.moments.at(-1)?.seq ?? 0)) return d
     return { ...d, since: seq, moments: d.moments.filter((m) => m.seq > seq) }
@@ -69,12 +99,7 @@ export function compact(game: Game, header: string | null) {
       v.previousBattle &&
       (v.previousBattle.foe.id === previous ? true : changes(v.previousBattle, foe, seq)),
   }
-  // Use a tagged card reference. Player-supplied strings cannot alias one.
-  return JSON.stringify({ ...game, view }, (_key, value) =>
-    value && typeof value === 'object' && typeof value.art === 'number' && value.school && value.kind
-      ? { $card: value.id }
-      : value,
-  )
+  return JSON.stringify({ ...game, view }, cardRef)
 }
 
 export function expand(text: string, base: Game): Game {
@@ -83,7 +108,9 @@ export function expand(text: string, base: Game): Game {
   const next: Game = JSON.parse(text, (_key, value) => {
     if (_key === 'previousBell' && value === true) {
       if (!base.view.previousBell) throw Error('Missing previous duel')
-      return base.view.previousBell
+      if (!base.view.previousBell.frames) return base.view.previousBell
+      const { frames, ...prior } = base.view.previousBell
+      return prior
     }
     if (_key === 'previousBattle' && value === true) {
       if (!base.view.previousBattle) throw Error('Missing previous duel')

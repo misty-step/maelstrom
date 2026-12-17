@@ -3,7 +3,7 @@ import { basic, ref, type Payment } from './runtime'
 import type { BellDuel, Item, Move, Option, Phase, Ref, Side, Unit } from './model'
 import { abilities, ambush, casts, discount } from './effects'
 import { assign, beginDamage, declare } from './combat'
-import { prepareScriptTriggers } from './script'
+import { prepareScriptTriggers, scriptTargetHint } from './script'
 import { legendary } from '../edition'
 
 function startTurn(g: Game, p: Side) {
@@ -282,12 +282,30 @@ function castScore(g: Game, p: Side, r: Ref, opt: Option) {
   return 3 + c.cost + (opt.score ?? 0) + (threat ? 4 : 0)
 }
 
+// Requirements for the printed edition when casts() has no options.
+// Generated editions describe their own targets through their rules.
+const castNeeds: Record<number, string> = {
+  10: 'an artifact or a creature that blocked this turn',
+  12: 'another card to discard',
+  36: 'a spell on the stack',
+  42: 'a spell targeting a creature you control',
+  61: 'a creature on each side',
+  68: 'two creatures you control',
+  86: 'a creature or artifact to sacrifice',
+  93: 'a damaged creature',
+  109: 'a creature you control',
+  110: 'an attacking creature with 4 or more power',
+  117: 'a creature you control',
+}
+
 /** The same legality path serves priority auto-passes, the client and the bot.
  * A saved choice is validated only against the matching room revision. */
-function actions(g: Game, p: Side): Move[] {
+function actions(g: Game, p: Side, blocked?: Map<string, string>): Move[] {
   const d = g.d
   const moves: Move[] = []
-  const slow = g.main(p) && !d.stack.length
+  const main = g.main(p)
+  const slow = main && !d.stack.length
+  const wait = main ? 'Wait for the stack to clear' : 'Wait for your main phase'
   const include = (r: Ref, kind: 'spell' | 'ability', opt: Option, plans: Payment[]) => {
     if (!plans.length) return
     const label = [g.card(r).name, opt.label, plans.length === 1 ? plans[0].label : 'Choose payment']
@@ -324,13 +342,25 @@ function actions(g: Game, p: Side): Move[] {
             g.log(p.name + ' plays ' + c.name + '.')
           },
         })
-      }
+      } else blocked?.set(r.id, p.land ? 'Already played a land this turn' : wait)
       continue
     }
-    if (!slow && (c.kind === 'creature' || c.subtype !== 'Instant') && !ambush(g, p, r)) continue
+    if (!slow && (c.kind === 'creature' || c.subtype !== 'Instant') && !ambush(g, p, r)) {
+      blocked?.set(r.id, wait)
+      continue
+    }
     const plans = price(g, p, r, 'spell', { label: '' })
-    if (!plans.length) continue
-    for (const opt of casts(g, p, r)) include(r, 'spell', opt, plans)
+    if (!plans.length) {
+      blocked?.set(r.id, 'Not enough mana')
+      continue
+    }
+    const options = casts(g, p, r)
+    if (!options.length)
+      blocked?.set(
+        r.id,
+        c.script ? scriptTargetHint(c.script) : 'Need ' + (castNeeds[r.n] ?? 'a creature in play'),
+      )
+    for (const opt of options) include(r, 'spell', opt, plans)
   }
   for (const r of [...p.field, ...p.grave.filter((r) => r.n === 88 && !g.card(r).script)]) {
     const u = g.unit(r.id)
@@ -378,7 +408,7 @@ function pendingMoves(g: Game) {
 function allLegend(g: Game, p: Side, n: number) {
   return p.field.filter((u) => u.n === n)
 }
-function checkState(g: Game) {
+function checkState(g: Game, observe?: (g: Game) => void) {
   const d = g.d
   for (;;) {
     const lost = d.sides.filter((s) => s.life <= 0 || s.failed)
@@ -396,6 +426,7 @@ function checkState(g: Game) {
     )
     if (!dead.length) break
     g.remove(dead, 'die')
+    observe?.(g)
   }
   const p = g.side(d.active)
   for (const side of [p, g.foe(p)]) {
@@ -408,7 +439,7 @@ function checkState(g: Game) {
   }
 }
 
-export function decision(g: Game): Move[] {
+export function decision(g: Game, blocked?: Map<string, string>): Move[] {
   const d = g.d
   const p = g.side(d.priority)
   if (d.winner) return []
@@ -493,20 +524,23 @@ export function decision(g: Game): Move[] {
         p.grave.push(g.take(r.id))
       },
     }))
-  return actions(g, p)
+  return actions(g, p, blocked)
 }
 
-export function settle(g: Game) {
+export function settle(g: Game, observe?: (g: Game) => void) {
   const d = g.d
   // Do all compulsory work before returning a decision. A phase or stack item
   // advances only after two consecutive passes. Never auto-decline a choice.
   for (;;) {
+    // The last move is complete, including simultaneous damage, but lethal
+    // creatures are still on the field. Individual records can be mid-mutation.
+    observe?.(g)
     if (d.winner || d.phase === 'Opening' || d.payment) return
     if (d.choice) {
       d.priority = d.choice.player
       return
     }
-    checkState(g)
+    checkState(g, observe)
     if (d.winner || d.legend) return
     // Simultaneous deaths can remove a source of extra toughness. Wait for
     // all resulting deaths before presenting recipients for triggered gifts.

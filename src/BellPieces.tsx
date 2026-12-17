@@ -42,15 +42,13 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { Art, hues, SchoolIcon, useCardPreview } from './ui'
-import { cardType } from './edition'
+import { available, land, manaHint, prism, shortfall, source } from './bell/hand'
 import type { BellView, Face, Board, Phase, Spend } from './bell/model'
-import type { Card, School } from './world'
+import type { Card } from './world'
+
+export { available, land, shortfall, source }
 
 export const schoolStyle = (c: Card) => ({ '--school': hues[c.school] }) as CSSProperties
-export const land = (f: Face) => cardType(f.card) === 'Land'
-const prism = (f: Face) => f.card.bell === 62 && !f.card.script
-export const source = (f: Face) => land(f) || prism(f)
-export const available = (b: Board) => b.field.filter((f) => source(f) && !f.tapped)
 const traits: Record<string, LucideIcon> = {
   Flying: Feather,
   Haste: Zap,
@@ -125,36 +123,20 @@ export function Paid({ plan, me }: { plan: Spend; me: Board }) {
   )
 }
 
-// Explain the shortfall in the printed price. Legality and the actual payment
-// choices come from the resolver, including any non-mana costs.
-export function shortfall(f: Face, b: Board) {
-  const pool = available(b)
-  const missing: School[] = []
-  for (const s of f.card.symbols ?? []) {
-    let i = pool.findIndex((u) => land(u) && u.card.school === s)
-    if (i === -1) i = pool.findIndex(prism)
-    if (i < 0) missing.push(s)
-    else pool.splice(i, 1)
-  }
-  return { missing, generic: Math.max(0, f.cost - (f.card.symbols?.length ?? 0) - b.mana - pool.length) }
-}
-
 export function handStatus(f: Face, b: Board, ready: boolean) {
   if (ready) return { hint: 'Playable now', mark: land(f) ? <Mountain /> : <WandSparkles /> }
   if (land(f))
     return {
-      hint: b.land ? 'Already played a land' : 'Wait for your main phase',
+      hint: f.unplayable ?? (b.land ? 'Already played a land' : 'Wait for your main phase'),
       mark: b.land ? <Lock /> : <Timer />,
     }
-  const { missing, generic } = shortfall(f, b)
-  if (!missing.length && !generic)
-    return { hint: 'Enough mana · waiting for timing, a target or another cost', mark: <Timer /> }
-  const needs = [...new Set(missing)].map(
-    (s) => missing.filter((k) => k === s).length + ' ' + color(s) + ' mana',
-  )
-  if (generic) needs.push(generic + ' more mana of any kind')
+  const shortage = shortfall(f, b)
+  const mana = manaHint(shortage)
+  const hint = f.unplayable ?? mana ?? 'Wait for a legal play'
+  if (hint !== mana) return { hint, mark: <Timer /> }
+  const { missing, generic } = shortage
   return {
-    hint: 'Need ' + needs.join(' and '),
+    hint,
     mark: (
       <>
         <Plus size={12} />
@@ -249,6 +231,9 @@ export function Seat({
       <div
         className={'life' + (d.stack.at(-1)?.targets.includes(b.id) ? ' pending-target' : '')}
         data-piece={b.id}
+        data-drop-target={b.id}
+        data-drop-name={own ? 'yourself' : b.name}
+        data-drop-seat={own ? 'home' : 'rival'}
       >
         <Heart size={26} strokeWidth={1.4} />
         {b.life}
@@ -276,11 +261,17 @@ export function Seat({
           </span>
           <small>Mana</small>
         </button>
-        <div className="land-row" aria-label={lands.filter((f) => !f.tapped).length + ' available lands'}>
+        <div
+          data-drop-zone={own ? '' : undefined}
+          className="land-row"
+          aria-label={lands.filter((f) => !f.tapped).length + ' available lands'}
+        >
           {lands.map((f) => (
             <button
               key={f.id}
               data-piece={f.id}
+              data-drop-target={f.id}
+              data-drop-name={f.card.name}
               data-school={f.card.school}
               className={
                 'terrain ' +
@@ -376,7 +367,7 @@ export function TurnDial({ d }: { d: BellView }) {
   const active = steps.findIndex(([, phases]) => phases.includes(d.phase))
   const mine = d.active === d.me.id
   return (
-    <div className="bell-divider" data-piece="center">
+    <div className="bell-divider" data-piece="center" data-drop-zone="">
       <span className="whose">
         <Crown size={14} />
         {mine ? 'Your turn' : d.foe.name + '’s turn'} · {d.turn}
