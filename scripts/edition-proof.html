@@ -490,7 +490,7 @@
       tab.onclick = () => {
         selected = label
         search.value = ''
-        medium.value = ''
+        if (!Object.values(colors).includes(label)) medium.value = ''
         draw()
       }
       find('nav').insertBefore(tab, medium)

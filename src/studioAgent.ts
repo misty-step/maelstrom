@@ -6,6 +6,7 @@ import { compileFile, validatePlan, type FileState } from './designFile'
 import {
   invent,
   inventSet,
+  sceneGoal,
   writeFile,
   review,
   remember,
@@ -25,6 +26,7 @@ export interface StudioState extends Meter {
   seed: number
   ideas: string[]
   format?: 'cards'
+  sceneDirection?: 'subject'
   testSeed?: number
   previous?: { plan: Plan; rows: string[]; revised: boolean; report?: ReturnType<typeof snapshot> }
   memory?: Lens[]
@@ -59,7 +61,7 @@ export function openStudio(
 }
 // The absence of a version on a saved job selects its original tool contract.
 export function openSet(ideas: string[], seed?: number): StudioState {
-  return { ...openStudio(ideas, seed), format: 'cards' }
+  return { ...openStudio(ideas, seed), format: 'cards', sceneDirection: 'subject' }
 }
 export function applyEdit(s: StudioState, a: Action) {
   const edits = a.changes ?? []
@@ -239,8 +241,18 @@ export async function designTurn(
   // holes after a lost request. Fill only a missing chapter in that case.
   const i = SCHOOLS.findIndex((_, i) => !s.rows[i * 24])
   if (i !== -1) {
-    const chapter = { ...writeFile(s.plan, i, s.rows.filter(Boolean)), session: session(s) }
-    const out = (await ask(SCHOOLS[i] + ' · ' + s.turn, chapter, 16000, [], ['write_cards'])) as {
+    const chapter = {
+      ...writeFile(s.plan, i, s.rows.filter(Boolean), s.sceneDirection),
+      session: session(s),
+    }
+    const out = (await ask(
+      SCHOOLS[i] + ' · ' + s.turn,
+      chapter,
+      16000,
+      [],
+      ['write_cards'],
+      s.sceneDirection ? sceneGoal : undefined,
+    )) as {
       rows: string[]
       note?: string
     }

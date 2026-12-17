@@ -187,3 +187,37 @@ test('A saved experiment can revise whole mechanics, compare like seeds, undo, a
   assert.equal(tested?.cards[0].name, 'Old Aria')
   assert.equal(s.previous, undefined)
 })
+
+test('Scene writers get the story without the lead palette, while saved chapter calls replay unchanged', async () => {
+  for (const legacy of [true, false]) {
+    const s = file()
+    const plan = s.plan
+    const before = structuredClone(plan)
+    if (legacy) delete s.sceneDirection
+    s.rows = []
+    await designTurn(
+      s,
+      async (_stage, data, _max, _images, _allowed, instructions) => {
+        const request = JSON.parse(JSON.stringify(data))
+        if (legacy) {
+          assert.equal(instructions, undefined)
+          const { session, ...chapter } = request
+          assert.deepEqual(chapter, JSON.parse(JSON.stringify(writeFile(plan, 0))))
+          assert.equal(request.set.style, plan.style)
+        } else {
+          assert.match(instructions!, /Leave medium, light and palette/)
+          assert.doesNotMatch(instructions!, /Describe art through medium/)
+          assert.equal(request.set.lore, plan.lore)
+          assert.deepEqual(request.set.tokens, plan.tokens)
+          assert.deepEqual(request.set.motifs, plan.motifs)
+          for (const key of ['style', 'process', 'spot', 'tokenScenes']) assert.ok(!(key in request.set))
+          assert.match(request.return, /Leave medium, light and palette/)
+        }
+        return { rows: rows(0), note: 'First color complete.' }
+      },
+      [],
+    )
+    assert.equal(s.rows.length, 24)
+    assert.deepEqual(s.plan, before)
+  }
+})
