@@ -32,6 +32,14 @@ test('Family evidence separates printed coverage from real triggers and matched 
   const s = simulate(world, 2, 73)
   assert.equal(s.completed, 2, JSON.stringify(s.failures))
   assert.equal(s.packs, 24)
+  assert.equal(s.openingPack?.length, 15)
+  const opened = s.openingPack!.map(({ slot, name }) => {
+    const card = world.cards.find((c) => c.bell === slot)!
+    assert.deepEqual({ slot, name }, { slot: card.bell, name: card.name })
+    return card
+  })
+  assert.equal(new Set(opened).size, 15)
+  assert.equal(opened.filter((c) => c.rarity === 'common').length, 11)
   assert.equal(s.pickTension.tested, 16)
   assert.ok(s.pickTension.changed > 0 && s.pickTension.example)
   const [first, other] = s.pickTension.example.picks

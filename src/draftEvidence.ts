@@ -44,6 +44,7 @@ const poolColors = (cards: Card[]) =>
 export class DraftEvidence {
   private readonly stats
   private readonly trials: Trial[] = []
+  private openingPack?: { slot: number; name: string }[]
   private packs = 0
   private tested = 0
   private changed = 0
@@ -55,6 +56,9 @@ export class DraftEvidence {
 
   // Only original openings count. A pack passed around the table is still one pack.
   opening(pack: Card[], pool: Card[], neighbor: Card[], picked: number, edition?: number) {
+    // Show the editor one actual deal without drawing more cards or changing the simulation.
+    if (this.stats.length && !this.openingPack)
+      this.openingPack = pack.map((c) => ({ slot: c.bell!, name: c.name }))
     this.packs++
     for (const f of this.stats) {
       if (pack.some((c) => f.bySlot.has(c.bell!))) f.packs++
@@ -170,6 +174,7 @@ export class DraftEvidence {
     return {
       families,
       packs: this.packs,
+      ...(this.openingPack && { openingPack: this.openingPack }),
       pickTension: { tested: this.tested, changed: this.changed, example: this.example },
       ...(failure && { replayError: failure }),
     }
