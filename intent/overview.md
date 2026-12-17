@@ -46,7 +46,7 @@ A fresh world should be recognizable from its cards without reading its title. G
 
 Every distinct card in a set has a distinct illustration. Favor relevant scenes across the library, avoid recently seen paintings when possible and give legendary creatures special attention. Save selections with the world. Keep drafting fast and free of per-player image charges. Price fully bespoke and selective illustration options separately.
 
-Judge cohesion across a pack. Let a few specific names, places and events establish the world. Give a card room to earn its place through elegant play alone. Use a single word or a short phrase when it says enough. Give illustrators distinct voices, from everyday tenderness and dry humor to terror and spectacle. At card size, a gesture or silhouette should carry the picture. Reward a second look.
+Bring several distinct illustrators into each new edition. Spread their work across colors and rarities so even a single-color deck can contain different media, palettes and brushwork. The wrapper and a shared ink can connect them. Keep the same six-sheet budget and preserve older crop assignments. Judge cohesion across a pack. Let a few specific names, places and events establish the world. Give a card room to earn its place through elegant play alone. Use a single word or a short phrase when it says enough. Give illustrators distinct voices, from everyday tenderness and dry humor to terror and spectacle. At card size, a gesture or silhouette should carry the picture. Reward a second look.
 
 ## Playing with friends
 
