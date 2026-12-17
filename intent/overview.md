@@ -115,6 +115,8 @@ Show paid revenue, outstanding purchases, generation costs and the difference in
 
 ## Reading and watching a set
 
+An offline illustrated proof should show the same generic and colored requirements as a playable card, including repeated and mixed colors. Let me compare illustration styles in the opening pack and across the set.
+
 I can understand the cost, every keyword and the world rule from a card, including a card that replaces a reward. Use mana and plain colors throughout, keeping old sets and rules playable. Tie new worlds’ rules to their stories. I can see full paintings while exploring a set or while its illustrations arrive. The table follows actual work, with rotating updates and a reduced-motion option.
 
 ## Sealed and Draft
