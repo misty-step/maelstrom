@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>
+    Maelstrom print room
+  </title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f6f0df;
+      color: #222923;
+      font:
+        17px/1.38 Georgia,
+        serif;
+    }
+    header,
+    main {
+      width: min(94%, 1550px);
+      margin: auto;
+    }
+    header {
+      padding: 26px 0 20px;
+      border-top: 7px solid #28322f;
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      justify-content: space-between;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(60px, 8vw, 115px);
+      letter-spacing: -0.065em;
+      line-height: 1;
+      font-weight: 400;
+    }
+    small,
+    button,
+    input,
+    .stat,
+    .folio,
+    label {
+      font:
+        600 12px/1.4 system-ui,
+        sans-serif;
+      letter-spacing: 0.03em;
+    }
+    small,
+    .folio {
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+    }
+    .folio {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .sun {
+      width: 28px;
+      height: 28px;
+      background: #ca491b;
+      display: inline-block;
+      border-radius: 50%;
+    }
+    .lead {
+      max-width: 445px;
+      font-size: clamp(17px, 2vw, 23px);
+      line-height: 1.27;
+    }
+    nav {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      flex-wrap: wrap;
+      padding: 11px 0;
+      border-block: 1px solid #554f42;
+    }
+    button,
+    input {
+      color: inherit;
+      padding: 9px 12px;
+      border: 1px solid transparent;
+      background: none;
+      border-radius: 3px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button[aria-pressed='true'] {
+      background: #263430;
+      color: #fffbed;
+    }
+    button:hover {
+      border-color: #263430;
+    }
+    input {
+      margin-left: auto;
+      background: #fffaf1;
+      border-color: #c0bcae;
+      min-width: 180px;
+    }
+    button:focus-visible,
+    input:focus-visible {
+      outline: 3px solid #ce5225;
+      outline-offset: 2px;
+    }
+    #result {
+      margin: 17px 0 14px;
+      font: italic 16px Georgia;
+    }
+    #grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 26px 16px;
+      margin-bottom: 45px;
+    }
+    article {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      border-bottom: 1px solid #a79d87;
+      padding-bottom: 15px;
+    }
+    .art {
+      display: block;
+      border: none;
+      padding: 0;
+      width: 100%;
+      aspect-ratio: 1;
+      background-size: 600% 400%;
+      border-radius: 1px;
+      cursor: zoom-in;
+    }
+    .art:hover {
+      outline: 2px solid #c6431f;
+    }
+    h2 {
+      font-size: clamp(19px, 1.58vw, 26px);
+      letter-spacing: -0.045em;
+      line-height: 1.1;
+    }
+    .head {
+      display: flex;
+      align-items: start;
+      margin: 12px 0 6px;
+      gap: 7px;
+      justify-content: space-between;
+    }
+
+    .stat {
+      color: #57574b;
+      font-weight: 500;
+      letter-spacing: 0;
+    }
+    article p {
+      margin-top: 10px;
+      font-size: 16px;
+    }
+    dialog {
+      width: min(95%, 900px);
+      max-height: 92dvh;
+      background: #fcf7ea;
+      color: inherit;
+      border: 0;
+      padding: 0;
+    }
+    dialog::backdrop {
+      background: #10130fe3;
+    }
+    .spread {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-items: start;
+    }
+    .copy {
+      padding: 23px;
+    }
+    .copy h2 {
+      font-size: 29px;
+    }
+    .copy p {
+      margin-top: 13px;
+    }
+    .flavor {
+      font-style: italic;
+      color: #65553d;
+    }
+    .copy .study {
+      border-top: 1px solid #b6a88c;
+      margin-top: 20px;
+      padding-top: 16px;
+    }
+    .study small {
+      color: #9d391a;
+    }
+    .study p {
+      font-size: 16px;
+    }
+    footer {
+      display: flex;
+      padding: 9px;
+      position: sticky;
+      bottom: 0;
+      background: #f4edda;
+      border-top: 1px solid #c3baa8;
+      gap: 12px;
+    }
+    footer button:last-child {
+      margin-left: auto;
+    }
+    #enlarge {
+      cursor: default;
+    }
+    @media (max-width: 1110px) {
+      #grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 850px) {
+      #grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      header {
+        flex-wrap: wrap;
+        gap: 14px;
+      }
+      .lead {
+        max-width: 680px;
+      }
+    }
+    @media (max-width: 620px) {
+      #grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px 12px;
+      }
+      nav button {
+        padding: 8px;
+      }
+      input {
+        width: 100%;
+      }
+      .spread {
+        display: block;
+      }
+      #enlarge {
+        width: min(100%, 42dvh);
+        margin: auto;
+      }
+      .copy {
+        padding: 14px;
+      }
+      article p {
+        font-size: 15px;
+      }
+      dialog {
+        width: 93%;
+      }
+    }
+    body.signal {
+      background: #f3f3eb;
+      color: #122d46;
+    }
+    .signal header {
+      border-color: #153353;
+    }
+    .signal .sun {
+      background: repeating-radial-gradient(#153353 0px 2px, transparent 3px 5px);
+      position: relative;
+    }
+    .signal .sun:after {
+      content: '';
+      position: absolute;
+      inset: 9px;
+      border-radius: 50%;
+      background: #d58215;
+    }
+    .signal button[aria-pressed='true'] {
+      background: #153353;
+    }
+    .signal input,
+    .signal select {
+      background: white;
+    }
+    .signal .art:hover {
+      outline-color: #d58215;
+    }
+    .head {
+      flex-wrap: wrap;
+      align-items: center;
+      row-gap: 5px;
+    }
+    h2 {
+      flex: 1 1 105px;
+      overflow-wrap: anywhere;
+    }
+    .copy h2 {
+      flex-basis: 180px;
+    }
+    .price {
+      display: flex;
+      gap: 3px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .pip {
+      display: grid;
+      place-items: center;
+      width: 23px;
+      height: 23px;
+      border-radius: 50%;
+      font: 800 13px/1 system-ui;
+      letter-spacing: 0;
+      background: #dcd8cd;
+      color: #252623;
+      box-shadow: inset 0 0 0 1px #3332;
+    }
+    .pip.R {
+      background: #b63b21;
+      color: #fff;
+    }
+    .pip.U {
+      background: #185e9d;
+      color: #fff;
+    }
+    .pip.G {
+      background: #216746;
+      color: #fff;
+    }
+    .pip.B {
+      background: #282134;
+      color: #fff;
+    }
+    .pip.W {
+      background: #fffceb;
+      color: #392d14;
+      box-shadow: inset 0 0 0 1px #908874;
+    }
+    .key {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px 16px;
+      font: 12px/1.45 system-ui;
+      color: #4d5047;
+      padding-top: 12px;
+    }
+    .key span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .key .pip {
+      height: 18px;
+      width: 18px;
+      font-size: 11px;
+    }
+    select {
+      font: 600 12px/1.4 system-ui;
+      padding: 8px;
+      color: inherit;
+      background: #fffaf0;
+      border: 1px solid #928976;
+      border-radius: 3px;
+      max-width: 100%;
+    }
+    #tech {
+      font: italic 17px/1.4 Georgia;
+      max-width: 70ch;
+      margin: 10px 0;
+    }
+    input {
+      width: 168px;
+    }
+    h1 {
+      max-width: 12em;
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 620px) {
+      h1 {
+        font-size: clamp(46px, 12vw, 60px);
+      }
+      .head h2 {
+        flex-basis: 100%;
+      }
+      .head .price {
+        margin-bottom: 2px;
+      }
+      .pip {
+        width: 21px;
+        height: 21px;
+        font-size: 12px;
+      }
+      nav input,
+      select {
+        width: 100%;
+      }
+      .key {
+        gap: 5px 10px;
+      }
+      article h2 {
+        font-size: 20px;
+      }
+      .copy .head h2 {
+        flex-basis: 180px;
+      }
+    }
+    /*ART*/
+  </style>
+  <header>
+    <div>
+      <div class="folio"><span class="sun"></span> Maelstrom &nbsp; / &nbsp; Artist’s proof</div>
+      <h1></h1>
+    </div>
+    <p class="lead"></p>
+  </header>
+  <main>
+    <nav id="filters" aria-label="Collection">
+      <select id="medium" aria-label="Filter by illustration style">
+        <option value="">All styles</option>
+      </select>
+      <input type="search" aria-label="Search the set" placeholder="Search cards" />
+    </nav>
+    <div class="key" aria-label="Mana key"></div>
+    <div id="tech" hidden></div>
+    <div id="result" role="status"></div>
+    <div id="grid"></div>
+  </main>
+  <dialog aria-label="Inspect card">
+    <div class="spread">
+      <div class="art" id="enlarge" role="img"></div>
+      <div class="copy"></div>
+    </div>
+    <footer>
+      <button id="prev">← Previous</button><button id="next">Next →</button
+      ><button id="close">Close ×</button>
+    </footer>
+  </dialog>
+  <script>
+    const { cards, pack, studies, hands, name: editionName, intro } = EDITION_DATA
+    const find = (q) => document.querySelector(q),
+      grid = find('#grid'),
+      search = find('input'),
+      modal = find('dialog'),
+      medium = find('#medium')
+    const el = (t, name, txt) => {
+      let e = document.createElement(t)
+      e.className = name
+      if (txt) e.textContent = txt
+      return e
+    }
+    document.title = editionName + ' · Maelstrom'
+    find('h1').textContent = editionName
+    find('.lead').textContent = intro
+    const colors = { R: 'Red', U: 'Blue', G: 'Green', B: 'Black', W: 'White' }
+    function pip(s) {
+      return el('b', 'pip ' + s, s)
+    }
+    for (const [s, label] of Object.entries(colors)) {
+      const l = el('span', '')
+      l.append(pip(s), label)
+      find('.key').append(l)
+    }
+    find('.key').append(
+      el('span', '', 'Pay the number with any mana. Each letter requires one mana of its color.'),
+    )
+    medium.hidden = !hands
+    if (hands) {
+      document.body.className = 'signal'
+      hands.forEach((h, i) => medium.add(new Option(h.label, String(i))))
+    }
+    const count = Object.keys(studies).length
+    const studyTab = count + ' studies'
+    let selected = 'Opening pack',
+      visible = [],
+      index = 0
+    for (const label of [
+      'Opening pack',
+      'All cards',
+      ...Object.values(colors),
+      'Lands & tokens',
+      ...(count ? [studyTab] : []),
+    ]) {
+      const tab = el('button', '', label)
+      tab.onclick = () => {
+        selected = label
+        search.value = ''
+        medium.value = ''
+        draw()
+      }
+      find('nav').insertBefore(tab, medium)
+    }
+    function picture(e, c) {
+      e.className = 'art art' + c.image
+      e.style.backgroundPosition = (c.tile % 6) * 20 + '% ' + (Math.floor(c.tile / 6) * 100) / 3 + '%'
+      e.setAttribute('aria-label', e.tagName === 'BUTTON' ? 'Inspect ' + c.name : c.name)
+    }
+    function details(c, full) {
+      const x = el('div', full ? 'copy' : 'caption'),
+        h = el('div', 'head')
+      h.append(el('h2', '', c.name))
+      if (!c.extra) {
+        const price = el('span', 'price')
+        price.title = c.price
+        price.setAttribute('role', 'img')
+        price.setAttribute('aria-label', c.price)
+        price.append(...c.signs.map(pip))
+        h.append(price)
+      }
+      x.append(
+        h,
+        el(
+          'div',
+          'stat',
+          [String(c.n).padStart(3, '0'), c.colors.join('/'), c.subtype, c.stats, c.extra ? '' : c.rarity]
+            .filter(Boolean)
+            .join(' · '),
+        ),
+      )
+      if (full && !c.extra) x.append(el('p', 'stat', c.price))
+      if (c.text) x.append(el('p', '', c.text))
+      if (full && c.flavor) x.append(el('p', 'flavor', c.flavor))
+      if (full && c.subject) {
+        x.append(
+          el('p', 'stat', 'Art direction' + (hands ? ' · ' + hands[c.image].label : '')),
+          el('p', '', c.subject),
+        )
+      }
+      if (studies[c.n] && (full || selected === studyTab)) {
+        const box = el('div', 'study')
+        if (!full) box.style.marginTop = '12px'
+        box.append(el('small', '', 'Study · ' + studies[c.n][0]))
+        if (full) box.append(el('p', '', studies[c.n][1]))
+        x.append(box)
+      }
+      return x
+    }
+    function inspect(n) {
+      index = (n + visible.length) % visible.length
+      const c = visible[index]
+      picture(find('#enlarge'), c)
+      find('.copy').replaceWith(details(c, true))
+      if (!modal.open) modal.showModal()
+      modal.scrollTop = 0
+    }
+    function draw() {
+      const q = search.value.toLowerCase().trim()
+      document
+        .querySelectorAll('nav button')
+        .forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === selected)))
+      const items =
+        selected === 'Opening pack'
+          ? pack.map((n) => cards.find((c) => c.n === n))
+          : cards.filter(
+              (c) =>
+                selected === 'All cards' ||
+                (selected === studyTab
+                  ? studies[c.n]
+                  : selected === 'Lands & tokens'
+                    ? c.extra
+                    : c.colors.includes(selected)),
+            )
+      const filtered = medium.value !== ''
+      find('#tech').hidden = !filtered
+      find('#tech').textContent = filtered ? hands[+medium.value].brief : ''
+      visible = items.filter(
+        (c) =>
+          (!filtered || String(c.image) === medium.value) &&
+          [c.name, c.text, c.subtype, c.n, c.signs?.join(''), studies[c.n]?.[0]]
+            .join(' ')
+            .toLowerCase()
+            .includes(q),
+      )
+      find('#result').textContent =
+        visible.length +
+        ' of ' +
+        items.length +
+        '   ·   ' +
+        (!visible.length
+          ? 'No matches. Try another style or clear the search.'
+          : selected === studyTab
+            ? 'Open a painting to compare its original brief with a proposed alternative.'
+            : selected === 'Opening pack'
+              ? 'Pack one, pick one. Open a painting for a closer look.'
+              : 'Open any painting, then use the arrow keys to browse.')
+      grid.replaceChildren()
+      visible.forEach((c, i) => {
+        const a = el('article', ''),
+          im = el('button', 'art')
+        picture(im, c)
+        im.onclick = () => inspect(i)
+        a.append(im, details(c, false))
+        grid.append(a)
+      })
+    }
+    search.oninput = draw
+    medium.onchange = draw
+    find('#close').onclick = () => modal.close()
+    find('#prev').onclick = () => inspect(index - 1)
+    find('#next').onclick = () => inspect(index + 1)
+    modal.onkeydown = (e) => {
+      if (e.key === 'ArrowLeft') inspect(index - 1)
+      if (e.key === 'ArrowRight') inspect(index + 1)
+    }
+    draw()
+  </script>
+</html>

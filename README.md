@@ -187,3 +187,9 @@ npx wrangler d1 export wildmagic --remote --output "$HOME/.maelstrom-backups/mae
 ```
 
 Keep encrypted off-device copies. Verify a backup by importing it into a separate, empty local D1 database. Check the accounts, seats, worlds, library and rooms counts, run `PRAGMA foreign_key_check`, then play a disposable table there. Use [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) or a reviewed replacement database to recover production. A restore can revive old sessions and superseded account credentials. Invalidate sessions and reconcile account changes before reopening play.
+
+## Offline illustrated proofs
+
+Run `node --import tsx scripts/edition-proof.mts INPUT OUTPUT.html --intro "Premise"` from the checkout. Use a private input directory with the finished `world.json`, its opening `pack.json` and six WebP sheets named by their saved IDs. The optional `--studies Studies.md` takes numbered headings like `## 01 · Study title / 09 · Card title` followed by a blank line and the alternate brief. The export makes no network requests and requires a new output path.
+
+The proof prints the generic amount followed by one letter per required color (R red, U blue, G green, B black, W white). Open a card for its full price. Use the illustration style selector on new commissions to see one technique across colors. A proof includes the art and the introduction you supply. Treat it as private until you choose to share it.
