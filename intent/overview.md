@@ -12,6 +12,12 @@ An illustrated featured world can be played immediately, saved alongside the pla
 
 The storyteller can weave together guest and registered players' suggestions in a set purchased by the host. Show the table how its suggestions informed the new world, even when a model is unavailable. Local play and redrafts are independent of hosted inference.
 
+## An illustrated edition on every table
+
+Follow the device appearance on first visit and as it changes. Offer an explicit light, dark or system setting throughout the game, guide and desk. Keep the table readable on a phone, by keyboard and with motion reduced.
+
+Give each new set a visual identity. The Game Master chooses an image process and print treatment that fit the players’ world and can differ from earlier editions. Its card art, accents, backs, packs, table and reveals belong together. Carry the choice through play, sharing and replays. Keep every existing set intact and give it a stable presentation. No visual choice may change the rules, costs or information available to a player.
+
 ## Second edition
 
 Give a draft real stakes in school selection. New Draft tables open three packs of fifteen with the rare first. Plan the deck while drafting, then bring 23 picks and 17 basic lands to a duel at 20 life. A land played from hand provides its own school each turn. A double school cost should be hard to splash. Creatures, quick and slow spells, artifacts, enchantments and legends create different decisions in familiar combat. The initial deal should be playable. Opponents, including bots, obey the same rules. Previously started tables retain their pack size, deck requirements and duel rules. Saved worlds retain the same cards, names and art.

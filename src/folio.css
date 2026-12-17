@@ -25,7 +25,7 @@
 }
 .payment-seal b {
   font:
-    700 11cqw/1 'Alegreya Sans',
+    700 11cqw/1 var(--mb-sans),
     sans-serif;
   font-variant-numeric: lining-nums;
 }
@@ -49,7 +49,7 @@
   align-items: center;
   gap: 1.1cqw;
   font:
-    700 5.4cqw/1 'Alegreya Sans',
+    700 5.4cqw/1 var(--mb-sans),
     sans-serif;
   letter-spacing: 0.025em;
   color: var(--rarity);
@@ -85,7 +85,6 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
-  max-height: 24cqw;
   line-height: 1.07;
   padding-top: 0.6cqw;
   font-size: 7.2cqw;
@@ -141,16 +140,9 @@
   transform-origin: top left;
   pointer-events: none;
   text-align: left;
-  background: radial-gradient(ellipse at top left, #1b3b45, #06151f 75%);
   border-radius: 14px;
-  border: 1px solid #b99862;
   padding: 12px;
   color: var(--ivory);
-  box-shadow:
-    0 20px 65px #000b,
-    0 1px 9px #0009,
-    inset 0 0 0 4px #06121e,
-    inset 0 0 0 5px #c69e6547;
   container-type: inline-size;
   animation: preview-in 155ms ease-out;
 }
@@ -162,7 +154,7 @@
 }
 .preview-hint {
   display: block;
-  color: #b7e5da;
+  color: var(--good);
   text-align: center;
   font-size: 16px;
   line-height: 1.12;
@@ -183,16 +175,16 @@
 }
 .card-notes em {
   font: italic 400 1.04em/1.23 var(--serif);
-  color: #e6d5b6;
+  color: var(--gold);
   padding-top: 8px;
-  border-top: 1px solid #e0c0904f;
+  border-top: 1px solid var(--mb-line);
 }
 .codex-type {
   font-size: 0.94em;
   font-weight: 700;
 }
 .timing {
-  color: #bdd1d4;
+  color: var(--ivory);
   font-size: 0.93em;
 }
 .modal-box .inspect {
@@ -214,7 +206,7 @@
   text-wrap: balance;
 }
 .print-mark b {
-  border-left: 1px solid #cfac6961;
+  border-left: 1px solid var(--mb-line);
   padding-left: 7px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -223,7 +215,7 @@
   display: block;
   font-size: 0.94em;
   line-height: 1.22;
-  color: #b7cfcd;
+  color: var(--muted);
   margin-top: 5px;
 }
 .reveal-fan > button {
@@ -259,9 +251,9 @@
 
 .field-status {
   padding: 7px 10px;
-  border-left: 2px solid #87d2f0;
-  background: #153140;
-  color: #c3eafd;
+  border-left: 2px solid var(--rim);
+  background: var(--wash);
+  color: var(--ivory);
 }
 
 .world-notes summary {
@@ -300,8 +292,15 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   background:
-    radial-gradient(ellipse at 27% 25%, #1e4650, transparent 46%),
-    linear-gradient(90deg, #0b202a, #081721 48%, #041017 50%, #0d2833 52%, #0a1c26);
+    radial-gradient(ellipse at 27% 25%, var(--wash), transparent 46%),
+    linear-gradient(
+      90deg,
+      var(--mb-surface),
+      var(--mb-surface) 48%,
+      var(--mb-surface) 50%,
+      var(--wash) 52%,
+      var(--mb-surface)
+    );
 }
 .reveal-story,
 .reveal-play {
@@ -323,7 +322,12 @@
   position: absolute;
   left: 0;
   inset-block: 5%;
-  background: linear-gradient(transparent, #d3ac667d 20%, #d3ac667d 80%, transparent);
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--gold) 49%, transparent) 20%,
+    color-mix(in srgb, var(--gold) 49%, transparent) 80%,
+    transparent
+  );
 }
 .reveal .reveal-fan {
   height: auto;
@@ -344,7 +348,7 @@
   align-items: center;
   gap: 10px;
   letter-spacing: 0.1em;
-  font: 600 1.1rem var(--display);
+  font: 400 1.1rem var(--display);
   color: var(--gold);
 }
 .reveal-label span {
@@ -369,7 +373,7 @@
   .panel.reveal {
     width: min(540px, 100%);
     grid-template-columns: minmax(0, 1fr);
-    background: radial-gradient(ellipse at top, #183b48, #081922 73%);
+    background: radial-gradient(ellipse at top, var(--wash), var(--mb-surface) 73%);
   }
   .reveal-story,
   .reveal-play {
@@ -409,7 +413,7 @@
   }
   .reveal-play .school-guide {
     order: 1;
-    border-top: 1px solid #cbac6d4a;
+    border-top: 1px solid var(--mb-line);
     padding-top: 12px;
     margin-top: 0;
   }
@@ -434,7 +438,7 @@
   align-items: center;
   gap: clamp(12px, 3cqw, 23px);
   font:
-    400 17px/1.25 'Alegreya Sans',
+    400 17px/1.25 var(--mb-sans),
     sans-serif;
 }
 .reading-print {
@@ -454,7 +458,7 @@
   justify-content: flex-start;
   margin: 0 0 12px;
   padding-bottom: 10px;
-  border-bottom: 1px solid #ddc28354;
+  border-bottom: 1px solid var(--mb-line);
   text-align: left;
 }
 .reading .print-mark svg {
@@ -538,25 +542,25 @@
 }
 .reading .timing {
   font-size: 1em;
-  color: #dfebe8;
+  color: var(--ivory);
 }
 .reading .timing b {
-  color: #f3d99e;
+  color: var(--gold);
   margin-right: 3px;
 }
 .reading .law-reminder {
   border-left: 2px solid var(--accent);
-  background: #a8d2df0d;
+  background: color-mix(in srgb, var(--good) 5%, transparent);
   padding: 9px 10px;
   display: grid;
   gap: 5px;
 }
 .reading .law-reminder b {
-  color: #efce8e;
+  color: var(--gold);
   font: 600 1.12em/1 var(--serif);
 }
 .reading .law-reminder span {
-  color: #c5d9d9;
+  color: var(--ivory);
 }
 .reading .card-notes em {
   padding-top: 10px;
@@ -567,7 +571,7 @@
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;
-  text-decoration-color: #e4c78380;
+  text-decoration-color: color-mix(in srgb, var(--gold) 50%, transparent);
   display: inline;
   vertical-align: baseline;
 }
@@ -575,7 +579,7 @@
   vertical-align: middle;
   display: inline-block;
   position: relative;
-  border: 1px solid #cbad76;
+  border: 1px solid var(--edge);
   width: 1.65em;
   height: 1.65em;
   border-radius: 50%;
@@ -600,7 +604,7 @@
 }
 .family-guide > span,
 .family-guide small {
-  color: #b7cfcd;
+  color: var(--muted);
   font-size: 0.91em;
 }
 .family-guide article {
@@ -609,7 +613,7 @@
   align-content: start;
   gap: 4px;
   padding-top: 8px;
-  border-top: 1px solid #d6ad6945;
+  border-top: 1px solid var(--mb-line);
 }
 .reveal-play:has(.family-guide) {
   gap: 12px;
@@ -619,7 +623,7 @@
   display: none;
 }
 .family-guide article > em {
-  color: #bfd5d0;
+  color: var(--ivory);
   font: italic 1em/1.25 var(--serif);
   margin: 0 0 4px;
 }

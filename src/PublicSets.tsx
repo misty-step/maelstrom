@@ -40,8 +40,7 @@ export function SetIndex() {
             <Cover edition={e} />
             <span className="folio-caption">
               <small>
-                {i === 0 ? 'Featured · ' : ''}
-                {e.size} cards
+                {String(i + 1).padStart(2, '0')} / {String(shelf.length).padStart(2, '0')} ·{e.size} cards
               </small>
               <strong>{e.title}</strong>
               <span>{e.hook}</span>

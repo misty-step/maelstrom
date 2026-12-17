@@ -110,7 +110,7 @@
 .battle .wm-hp small {
   display: block;
   color: #fff0d4;
-  font: 600 13px/1 var(--display);
+  font: 400 13px/1 var(--display);
 }
 .battle .wm-hp b {
   display: flex;
@@ -149,7 +149,7 @@
   color: #d8cdb9;
   text-align: center;
   font:
-    500 15px/1.12 'Alegreya Sans',
+    500 15px/1.12 var(--mb-sans),
     sans-serif;
 }
 .battle .wm-counts b {
@@ -178,7 +178,7 @@
 }
 .battle .wm-stock small {
   font:
-    500 16px 'Alegreya Sans',
+    500 16px var(--mb-sans),
     sans-serif;
   color: #a7c9d2;
 }
@@ -319,7 +319,7 @@
   grid-column: 1/-1;
   text-align: center;
   color: #efe4cbae;
-  font: 600 14px var(--display);
+  font: 400 14px var(--display);
   letter-spacing: 0.09em;
   text-shadow:
     0 2px 5px #030812,
@@ -833,7 +833,7 @@
   overflow-wrap: anywhere;
 }
 .battle .wm-turn {
-  font: 600 15px var(--display);
+  font: 400 15px var(--display);
   color: var(--gold);
 }
 .battle .wm-choices {

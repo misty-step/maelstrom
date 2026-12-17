@@ -1,3 +1,4 @@
+import { processOf, validSpot, type Process } from './printing'
 import { creatureOnly, familyKey, familyText, vocabulary, type Family } from './families'
 import { functions, readCall, type Call, type ToolName } from './studioTools'
 import { color } from './colors'
@@ -30,6 +31,8 @@ export type Plan = {
   lore: string
   motifs: string[]
   style: string
+  process?: Process
+  spot?: string
   factions: string[]
   law: string
   event: string
@@ -46,6 +49,8 @@ export type Lens = {
   rule: string
   cast: string[]
   palette?: string
+  process?: Process
+  spot?: string
   lanes?: string[]
   patterns?: string[]
 }
@@ -57,6 +62,8 @@ export function remember(world: World): Lens {
     cast: world.extras?.filter((c) => c.bell! >= 126).map((c) => c.name) ?? [],
     patterns: world.design?.families?.map(familyKey),
     palette: world.design?.style,
+    process: processOf(world),
+    spot: validSpot(world.design?.spot) ? world.design.spot : undefined,
     lanes: world.design?.lanes,
   }
 }
@@ -76,6 +83,9 @@ export function invent(ideas: string[], history: Lens[], seed: number) {
       name: 'set title',
       lore: 'two vivid sentences showing what the characters do and what they gain from it, without rules jargon',
       motifs: 'eight concrete nouns as array',
+      spot: 'One #RRGGBB ink that ties your paintings to the game table. Choose a chromatic highlight from your palette.',
+      process:
+        'Choose the print process that tells this story. Compare recent processes and seek a different visual experience. Let the player ideas lead.',
       style: 'one art direction sentence',
       factions: 'five faction names in ETBDA color order as array',
       regions: 'five basic land names in ETBDA order as array',
@@ -125,6 +135,9 @@ export function inventSet(ideas: string[], seed: number) {
       factions: 'five names in ETBDA order',
       regions: 'five basic land names in ETBDA order',
       motifs: 'eight concrete nouns',
+      spot: 'One #RRGGBB ink that ties your paintings to the game table. Choose a chromatic highlight from your palette.',
+      process:
+        'Choose the print process that tells this story. Compare recent processes and seek a different visual experience. Let the player ideas lead.',
       style: 'one art direction sentence with a distinctive medium, light and palette',
       tokens:
         'Two short names for potential 1/1 and 2/2 creature tokens. Only used tokens are printed. Only if the brief calls for storing mana until next turn, prepend a third name for the store.',
@@ -325,6 +338,8 @@ export type Action = {
   reward?: string
   law?: string
   style?: string
+  process?: Process
+  spot?: string
   story?: string
   lore?: string
   families?: Family[]
@@ -346,7 +361,7 @@ export function review(plan: Plan, rows: string[], feedback: object, log: string
           ? 'Final review. Approve the tested file or decline for a specific serious defect.'
           : 'Use evidence to make the most consequential revision. Read the ordinary cards as a player. Can you infer the world? What changes a pick, creates a pivot, or lets the opponent answer? Compare exposure in packs with actual triggers and same-deck replays after the busiest sources lose family text. A narrow discovery can be wonderful if the wider plan still plays. Trace repetition, complexity or failure to concrete slots. Preserve surprising interactions. Small bot samples are leads, never proof of balance or fun. Check an independent sample before changing power. Publish once sound. Do not repeatedly tune the top or bottom of a leaderboard.',
       tools:
-        'Inspect slots, playtest a new seed, or refine the design and retest the same seed. You may replace the families array in m1, m2 order and edit the cards together. On every refinement supply ten concise player tips in pair order. Check each against the actual commons and abilities. Your initial lanes are hypotheses. Correct every unsupported claim about costs, targeting, keywords, removal or timing. No sacrifice outlets or mass removal exist. A discount never fixes colors. Supplying a keyword to a token never grants it to other creatures. Use everyday language and color names. Compare the result to the last test. Restore if a revision made things worse. Publish the exact file after a meaningful revision and a passing retest. Cite evidence in your note.',
+        'Inspect slots, playtest a new seed, or refine the design and retest the same seed. You may replace the families array in m1, m2 order and edit the cards together. If the medium or accent no longer serves the story, revise style, process and spot together. On every refinement supply ten concise player tips in pair order. Check each against the actual commons and abilities. Your initial lanes are hypotheses. Correct every unsupported claim about costs, targeting, keywords, removal or timing. No sacrifice outlets or mass removal exist. A discount never fixes colors. Supplying a keyword to a token never grants it to other creatures. Use everyday language and color names. Compare the result to the last test. Restore if a revision made things worse. Publish the exact file after a meaningful revision and a passing retest. Cite evidence in your note.',
     }
   return {
     plan,

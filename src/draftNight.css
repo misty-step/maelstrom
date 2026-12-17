@@ -22,7 +22,7 @@
   width: 31px;
   height: 31px;
   border: 1px solid var(--gold);
-  box-shadow: 0 0 12px #f7c86136;
+  box-shadow: var(--shadow);
 }
 .last-pick b {
   color: var(--gold);
@@ -38,8 +38,13 @@
     position: absolute;
     pointer-events: none;
     border-radius: inherit;
-    background: linear-gradient(122deg, transparent 40%, #fff5b66e 50%, transparent 61%) 125% 0 / 340%
-      100%;
+    background: linear-gradient(
+        122deg,
+        transparent 40%,
+        color-mix(in srgb, var(--gold) 43%, transparent) 50%,
+        transparent 61%
+      )
+      125% 0 / 340% 100%;
     animation: foil 780ms 100ms both;
   }
   .pack-seal {
@@ -50,14 +55,6 @@
     left: 50%;
     translate: -50% -50%;
     width: 110px;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    border: 3px double #fad797;
-    background: radial-gradient(circle, #4e9d96, #1b4952 50%, #092339 65%);
-    box-shadow:
-      0 0 0 4px #9a7736,
-      0 0 0 10px #faeda132,
-      0 0 70px 10px #ffca74;
     pointer-events: none;
     z-index: 5;
     animation: wax-star 520ms var(--ease) both;
@@ -73,12 +70,10 @@
     z-index: 15;
     pointer-events: none;
     aspect-ratio: 5/7;
-    border: 3px solid #ffec9f;
+    border: 3px solid var(--edge);
     border-radius: 6% / 4%;
     overflow: hidden;
-    box-shadow:
-      0 0 28px var(--glow),
-      0 0 72px #f4c77377;
+    box-shadow: var(--shadow);
     animation: into-tray 410ms cubic-bezier(0.26, 0.07, 0.31, 1) both;
   }
   .pack-meter i {
@@ -142,8 +137,8 @@
    selected card only and is never part of a confirmed pick count. */
 .draft-lens,
 .curve-details {
-  --body-color: #7ecac3;
-  --spell-color: #e5b873;
+  --body-color: var(--good);
+  --spell-color: var(--gold);
   font-variant-numeric: tabular-nums;
 }
 .draft-lens {
@@ -156,7 +151,7 @@
   padding: 4px 0;
 }
 .draft-lens:hover .lens-caption {
-  color: #fff3bc;
+  color: var(--gold);
 }
 .draft-foot .draft-lens {
   flex: 0 0 clamp(182px, 21vw, 247px);
@@ -194,7 +189,7 @@
 .night-curve b {
   color: var(--ivory);
   font:
-    500 15px/1 'Alegreya Sans',
+    500 15px/1 var(--mb-sans),
     sans-serif;
   white-space: nowrap;
 }
@@ -202,14 +197,14 @@
   vertical-align: top;
   font-size: 12px;
   line-height: 1;
-  color: #fff0ae;
+  color: var(--gold);
 }
 .mana-stack {
   display: flex;
   flex-direction: column-reverse;
   height: 29px;
-  background: #8dadbc12;
-  border-bottom: 1px solid #c5caae7a;
+  background: color-mix(in srgb, var(--muted) 7%, transparent);
+  border-bottom: 1px solid var(--mb-line);
   margin: 3px 0;
   overflow: hidden;
   border-radius: 3px 3px 0 0;
@@ -217,22 +212,22 @@
 .mana-stack i {
   display: block;
   background: var(--body-color);
-  box-shadow: inset 0 -1px #0002;
+  box-shadow: var(--shadow);
   transition: height 200ms var(--ease);
 }
 .mana-stack i:nth-child(2) {
   background: var(--spell-color);
 }
 .mana-stack i:nth-child(3) {
-  background: repeating-linear-gradient(-48deg, #ffeb96 0 3px, #b4812e 3px 5px);
-  box-shadow: inset 0 1px #fffbd6;
+  background: repeating-linear-gradient(-48deg, var(--gold) 0 3px, var(--danger) 3px 5px);
+  box-shadow: var(--shadow);
 }
 .would-add {
   color: var(--gold);
 }
 .would-add .mana-stack {
-  background: #c59e5633;
-  outline: 1px solid #e5b87377;
+  background: color-mix(in srgb, var(--gold) 20%, transparent);
+  outline: 1px solid var(--mb-line);
 }
 .lens-caption {
   display: flex;
@@ -293,7 +288,7 @@
 }
 .card-link {
   padding: 11px 0;
-  border-top: 1px solid #c9b78947;
+  border-top: 1px solid var(--mb-line);
 }
 .card-link > div {
   display: grid;
@@ -341,7 +336,7 @@
     grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
     align-items: center;
     gap: 13px;
-    border-top: 1px solid #c6aa6a35;
+    border-top: 1px solid var(--mb-line);
     padding-block: 5px 0;
   }
   .last-pick {
@@ -417,8 +412,12 @@
   width: min(100%, 655px);
   padding-block: 18px 24px;
   background:
-    radial-gradient(ellipse 64% 250px at 50% 11%, #cc9d534a, transparent),
-    radial-gradient(ellipse at top, #234349, #0b212b 44%, #06151f);
+    radial-gradient(
+      ellipse 64% 250px at 50% 11%,
+      color-mix(in srgb, var(--gold) 29%, transparent),
+      transparent
+    ),
+    radial-gradient(ellipse at top, var(--wash), var(--mb-surface) 44%, var(--mb-surface));
   overflow: hidden;
 }
 .finale > * + * {
@@ -439,8 +438,12 @@
   position: absolute;
   z-index: -1;
   inset: -62px -20% -48px;
-  background: repeating-conic-gradient(from 3deg, #ffe6a433, transparent 4deg 10deg);
-  mask-image: radial-gradient(ellipse closest-side, #000, transparent);
+  background: repeating-conic-gradient(
+    from 3deg,
+    color-mix(in srgb, var(--gold) 20%, transparent),
+    transparent 4deg 10deg
+  );
+  mask-image: radial-gradient(ellipse closest-side, var(--mb-surface), transparent);
   pointer-events: none;
 }
 .champion-print {
@@ -451,9 +454,7 @@
   aspect-ratio: 5 / 7;
   border-radius: 7% / 5%;
   overflow: hidden;
-  box-shadow:
-    0 4px 18px #04111daa,
-    0 0 13px color-mix(in srgb, var(--tint) 35%, transparent);
+  box-shadow: var(--shadow);
   transform-origin: bottom center;
   transform: translateX(var(--spread, 0%)) rotate(var(--turn, 0deg));
 }
@@ -461,8 +462,8 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(transparent 48%, #0009);
-  border: 3px double #ffeaa8;
+  background: linear-gradient(transparent 48%, color-mix(in srgb, var(--mb-surface) 60%, transparent));
+  border: 3px double var(--edge);
   box-shadow: inset 0 0 0 2px var(--tint);
   border-radius: inherit;
 }
@@ -488,19 +489,17 @@
   position: relative;
   z-index: 2;
   border-radius: 50%;
-  color: #fff4bd;
-  background: radial-gradient(circle at center, #64451a, #142029 70%);
-  border: 4px double #f3d78f;
-  box-shadow:
-    0 0 18px 3px #fee18c88,
-    inset 0 0 15px #ffba42aa;
+  color: var(--gold);
+  background: radial-gradient(circle at center, var(--danger-wash), var(--mb-surface) 70%);
+  border: 4px double var(--edge);
+  box-shadow: var(--shadow);
 }
 .crown-ring svg {
   position: absolute;
   width: 62%;
   height: 62%;
-  fill: #ebbd60;
-  filter: drop-shadow(0 3px 3px #180d03);
+  fill: var(--gold);
+  filter: drop-shadow(0 3px 3px var(--mb-surface));
 }
 .crown-ring .sigil {
   width: 160%;
@@ -514,7 +513,7 @@
   align-items: center;
   justify-content: center;
   gap: 14px;
-  font: 600 clamp(15px, 2vw, 19px)/1.12 var(--display);
+  font: 400 clamp(15px, 2vw, 19px)/1.12 var(--display);
   color: var(--gold);
   letter-spacing: 0.12em;
 }
@@ -530,8 +529,7 @@
 }
 .coronation h1 {
   margin-top: 6px;
-  color: #ffedb3;
-  text-shadow: 0 1px 18px #f0b95840;
+  color: var(--gold);
   font-size: clamp(29px, 4vw, 52px);
 }
 .coronation p {

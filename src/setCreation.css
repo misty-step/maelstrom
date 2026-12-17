@@ -2,47 +2,18 @@
 .shell:is(.in-table, .in-duel) .bar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  background: linear-gradient(90deg, #050e18e6, #102431ef 50%, #050e18e6);
+  background: var(--mb-surface);
 }
 .shell .bar .tools {
   justify-self: end;
 }
 .shell .bar .world-name {
-  display: block;
-  text-align: center;
-  align-self: center;
-  line-height: 44px;
-  max-width: calc(100vw - 378px);
-  margin: 0;
-}
-.shell .bar .table-wordmark {
-  font-size: 1.33rem;
-  letter-spacing: 0.06em;
-  background: linear-gradient(#fff0c6 18%, #e0ad57 94%) text;
-  color: transparent;
-}
-@media (max-width: 760px) {
-  .shell .bar .world-name {
-    font-size: 0.95rem;
-    max-width: calc(100vw - 232px);
-  }
-  .shell .bar .table-wordmark {
-    font-size: clamp(0.79rem, 4.1vw, 1.12rem);
-    letter-spacing: 0;
-  }
-}
-@media (max-width: 360px) {
-  .shell .bar .tools {
-    gap: 0;
-  }
-  .shell .bar .world-name {
-    max-width: calc(100vw - 204px);
-  }
+  max-width: calc(100vw - 410px);
 }
 .modal:has(.new-set),
 .modal:has(.custom-choice) {
   width: min(500px, calc(100vw - 24px));
-  background: linear-gradient(156deg, #112b37, #071722 68%, #07131d);
+  background: linear-gradient(156deg, var(--wash), var(--mb-surface) 68%, var(--mb-surface));
   border-radius: 12px;
 }
 .modal:has(.new-set) .modal-top,
@@ -83,7 +54,7 @@
   min-height: 50px;
 }
 .custom-invitation {
-  color: #ecdec3;
+  color: var(--ivory);
   font: 1.08rem/1.27 var(--serif);
 }
 .new-set {
@@ -124,8 +95,8 @@
   font: 600 1.23rem/1.26 var(--serif);
 }
 .set-write textarea {
-  background: #04111b;
-  border-color: #698784a6;
+  background: var(--mb-surface);
+  border-color: color-mix(in srgb, var(--rim) 65%, transparent);
   padding: 14px;
   margin: 10px 0 0;
   font-size: 19px;
@@ -143,7 +114,7 @@
 }
 .set-actions {
   justify-content: space-between;
-  border-top: 1px solid #b694604d;
+  border-top: 1px solid var(--mb-line);
   padding-top: 18px;
 }
 .set-actions .btn {
@@ -162,7 +133,7 @@
   font-variant-numeric: tabular-nums;
 }
 .set-write small {
-  color: #ffd799;
+  color: var(--gold);
 }
 .set-review {
   margin-top: -5px;
@@ -170,7 +141,7 @@
 .review-text {
   max-height: 35dvh;
   overflow: auto;
-  border-left: 2px solid #c39b58;
+  border-left: 2px solid var(--edge);
   padding-left: 15px;
   margin-top: 6px;
 }
@@ -189,7 +160,7 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  color: #a8dec2;
+  color: var(--good);
 }
 @media (max-width: 420px) {
   .new-set {

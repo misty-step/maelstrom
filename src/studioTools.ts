@@ -1,3 +1,4 @@
+import { processes } from './printing'
 import type { StudioState } from './studioAgent'
 
 // The durable context is the work itself, plus the designer's public decisions.
@@ -28,6 +29,15 @@ function operation(description: string, parameters: object) {
 }
 const note = { type: 'string', description: 'A short public decision and its effect on this set.' }
 const decision = record({ note })
+const printing = {
+  process: {
+    type: 'string',
+    enum: Object.keys(processes),
+    description:
+      'Print family for the art, card backs and table. Invent a distinct palette and technique within it in style.',
+  },
+  spot: { type: 'string', description: 'One signature ink in six-digit hex including #.' },
+}
 const families = list(record({ name: string, when: string, condition: string, story: string }))
 export const toolkit = {
   design_set: operation(
@@ -41,6 +51,7 @@ export const toolkit = {
       law: string,
       families,
       motifs: strings,
+      ...printing,
       style: string,
       factions: strings,
       regions: strings,
@@ -62,6 +73,7 @@ export const toolkit = {
       reward: string,
       law: string,
       motifs: strings,
+      ...printing,
       style: string,
       factions: strings,
       regions: strings,
@@ -91,6 +103,7 @@ export const toolkit = {
         lanes: strings,
         law: string,
         lore: string,
+        ...printing,
         style: string,
         note,
       },
@@ -106,6 +119,7 @@ export const toolkit = {
         reward: string,
         story: string,
         lore: string,
+        ...printing,
         style: string,
         law: string,
         note,
@@ -137,7 +151,7 @@ export function functions(allowed: ToolName[]) {
 export type Call = { function?: { name: string; arguments: string } }
 // The provider can return valid JSON that violates a nested field of the tool schema.
 function validate(value: unknown, schema: object) {
-  const spec = schema as ReturnType<typeof record> & { items: object }
+  const spec = schema as ReturnType<typeof record> & { items: object; enum?: string[] }
   switch (spec.type) {
     case 'array':
       if (!Array.isArray(value)) throw Error('Invalid list')
@@ -155,7 +169,8 @@ function validate(value: unknown, schema: object) {
       if (!Number.isSafeInteger(value)) throw Error('Invalid integer')
       break
     case 'string':
-      if (typeof value !== 'string') throw Error('Invalid string')
+      if (typeof value !== 'string' || (spec.enum && !spec.enum.includes(value)))
+        throw Error('Invalid string')
       break
     default:
       throw Error('Invalid schema')

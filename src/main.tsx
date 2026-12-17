@@ -6,12 +6,10 @@ import { AccountForm, Passkeys, authenticateKey } from './Identity'
 import { listed, noonfall, premieres } from './catalog'
 import { PublicBook, SetIndex, Cover, findEdition } from './PublicSets'
 import { DuelFeedback } from './DuelFeedback'
-import { scoreFor } from './score'
 import { briefKey, saved, remember, checkoutKey, checkoutContext } from './briefStore'
 import { validateIdea } from './ideas'
-import { useEffect, useState, useRef, useMemo, memo } from 'react'
+import { useEffect, useState, useRef, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
-import { preload } from 'react-dom'
 import {
   BookOpen,
   Volume2,
@@ -19,10 +17,8 @@ import {
   ArrowLeft,
   ChevronRight,
   UserRound,
-  Swords,
   LibraryBig,
   Sparkles,
-  Users,
   Fingerprint,
   HelpCircle,
   LogOut,
@@ -30,14 +26,8 @@ import {
   KeyRound,
   Copy,
 } from 'lucide-react'
-import '@fontsource/cinzel/latin-600.css'
-import '@fontsource/cinzel/latin-700.css'
-import '@fontsource/alegreya/latin-400.css'
-import '@fontsource/alegreya/latin-400-italic.css'
-import '@fontsource/alegreya/latin-600.css'
-import '@fontsource/alegreya-sans/latin-400.css'
-import '@fontsource/alegreya-sans/latin-500.css'
-import '@fontsource/alegreya-sans/latin-700.css'
+import '@misty-step/manaburn/manaburn.css'
+import { Appearance, LivingCover, useEdition } from './Appearance'
 import './style.css'
 import './cards.css'
 import './folio.css'
@@ -52,8 +42,7 @@ import { showcase } from './edition'
 import {
   Sigil,
   SchoolIcon,
-  hues,
-  Ornament,
+  inkFor,
   Modal,
   Rule,
   CardFace,
@@ -70,6 +59,7 @@ import './cardDrag.css'
 import './draftNight.css'
 import './sealed.css'
 import './publicSets.css'
+import './press.css'
 import { Battle } from './Battle'
 import { listenForAudio, chime, soundOn, toggleAudio, scoreTable } from './audio'
 import type { Action } from './engine'
@@ -164,23 +154,6 @@ async function api<T>(path: string, body?: unknown, base?: Game, seat = base?.vi
     })
   return data
 }
-const Lights = memo(function Lights() {
-  return (
-    <div className="lights" aria-hidden>
-      {Array.from({ length: 16 }, (_, i) => (
-        <i
-          key={i}
-          style={{
-            left: ((i * 17.24) % 99) + '%',
-            bottom: ((i * 43.7) % 94) + '%',
-            animationDelay: -((i * 3.9) % 14) + 's',
-            animationDuration: 7 + (i % 8) + 's',
-          }}
-        />
-      ))}
-    </div>
-  )
-})
 function Recovery({
   account,
   issue,
@@ -254,7 +227,7 @@ function Inspirations({ world }: { world: World }) {
           <p key={i}>“{text}”</p>
         ))}
         {world.design.factions?.map((name, i) => (
-          <div key={i} style={{ color: hues[SCHOOLS[i]] }}>
+          <div key={i} style={{ color: inkFor(SCHOOLS[i]) }}>
             <SchoolIcon school={SCHOOLS[i]} size={16} />
             <b>{colorName(SCHOOLS[i])}</b>
             <span>{name}</span>
@@ -351,10 +324,7 @@ function App() {
   const browsing = !!edition || collection
   const [unavailable, flagUnavailable] = useState(false)
   const subject = page === 'world' ? book : edition ? publicWorld : world
-  const theme = useMemo(
-    () => (subject ? scoreFor(subject.name, subject.ruleName) : null),
-    [subject?.name, subject?.ruleName],
-  )
+  useEdition(subject, game?.making)
   useEffect(() => {
     if (sound && subject && (v?.stage !== 'complete' || playingBell || playing))
       return scoreTable(subject.name, subject.ruleName, playingBell || playing)
@@ -852,6 +822,7 @@ function App() {
     : { href: '/how-to-play' }
   const tools = (
     <>
+      <Appearance />
       <button
         className="icon"
         aria-label={sound ? 'Mute sound' : 'Enable sound'}
@@ -933,10 +904,7 @@ function App() {
                 : 'on-title')
         }
       >
-        <div className="scenery">
-          {theme && <i className="world-light" style={{ color: 'hsl(' + theme.light + ' 70% 55%)' }} />}
-        </div>
-        {(!game || isReveal) && <Lights />}
+        {!game && !browsing ? <LivingCover /> : <div className="scenery" aria-hidden="true" />}
         <header className="bar">
           {v ? (
             <>
@@ -961,6 +929,9 @@ function App() {
           ) : (
             <>
               <nav className="row top-manual">
+                <a className="home-mark" href="/" aria-label="Maelstrom home">
+                  <Sigil size={38} />
+                </a>
                 {browsing ? (
                   <a href="/" className="link back-name">
                     <ArrowLeft size={18} />
@@ -1015,14 +986,16 @@ function App() {
           />
         ) : !v ? (
           <main className="title-page">
-            <div className="title-body">
-              <div className="crest">
-                <Ornament />
+            <div className="title-body" data-calm="">
+              <div className="cover-index">
+                Draft <i /> Sealed <i /> 1–8 players
               </div>
               <h1 className="wordmark">
                 <span>Maelstrom</span>
               </h1>
-              <p className="subtitle">Draft or Sealed. A world of your own.</p>
+              <p className="subtitle">
+                Invent a world together. Open its packs, build a deck and duel your friends.
+              </p>
               <div className="start-actions">
                 {current.length > 0 && (
                   <button className="btn resume" onClick={() => open('games')}>
@@ -1035,7 +1008,6 @@ function App() {
                   disabled={!loaded || busy}
                   onClick={() => start({ solo: true })}
                 >
-                  <Swords />
                   Play solo
                 </button>
                 <button
@@ -1043,15 +1015,7 @@ function App() {
                   disabled={!loaded || busy}
                   onClick={() => start({ solo: false })}
                 >
-                  <Users />
                   Play with friends
-                </button>
-                <button
-                  className="bell-shortcut link"
-                  disabled={!loaded || busy}
-                  onClick={() => viewWorld('bell', true)}
-                >
-                  <BookOpen size={18} /> Explore The Thirteenth Bell
                 </button>
                 <div className="title-links">
                   <button
@@ -1073,6 +1037,7 @@ function App() {
               </div>
             </div>
             <button
+              data-calm=""
               className="portal-book"
               aria-label="Explore The Thirteenth Bell"
               disabled={busy || !loaded}
@@ -1841,6 +1806,5 @@ if (/^\/admin\/?$/.test(location.pathname)) {
     ),
   )
 } else {
-  preload(query('table') ? '/art/arena.webp' : '/art/portal.webp', { as: 'image' })
   root.render(<App />)
 }

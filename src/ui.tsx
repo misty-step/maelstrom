@@ -15,6 +15,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -48,12 +49,21 @@ export const hues = {
   Dusk: '#c8bfdd',
   Dawn: '#fff8e5',
 }
+// Text and icons sit on paper or on slate. Effects and illustrations keep the full luminous palette.
+const paperHues = {
+  Ember: '#a03123',
+  Tide: '#12528a',
+  Bloom: '#22613a',
+  Dusk: '#493666',
+  Dawn: '#6a5021',
+}
+export const inkFor = (school: School) => 'light-dark(' + paperHues[school] + ',' + hues[school] + ')'
 export function SchoolIcon({ school, size = 18 }: { school: School; size?: number }) {
   const Icon = sigils[school]
   return (
     <Icon
       size={size}
-      color={hues[school]}
+      color={inkFor(school)}
       fill={school === 'Dusk' ? '#12101e' : 'none'}
       strokeWidth={1.8}
       aria-label={colorName(school)}
@@ -70,13 +80,14 @@ export function Sigil({ size = 40 }: { size?: number }) {
       aria-hidden="true"
       className="sigil"
     >
-      <g stroke="currentColor" strokeWidth="1.6">
-        <circle cx="50" cy="50" r="34" />
-        <circle cx="50" cy="50" r="30" strokeDasharray="1 4" />
-        <path d="M16 16 50 34 84 16 66 50 84 84 50 66 16 84 34 50Z" />
-      </g>
-      <path fill="currentColor" d="M50 0 58 41 100 50 58 59 50 100 42 59 0 50 42 41Z" />
-      <path d="M50 27 56 50 50 73 44 50Z" fill="#163540" />
+      {Array.from({ length: 11 }, (_, i) => (
+        <path
+          key={i}
+          transform={'rotate(' + (i * 360) / 11 + ' 50 50)'}
+          fill="currentColor"
+          d="M49 4 C77 6 94 37 75 60 Q90 21 49 4Z"
+        />
+      ))}
     </svg>
   )
 }
@@ -168,7 +179,7 @@ function CardNotes({
   const cost = live.cost ?? card.cost
   return (
     <span className="card-notes">
-      <span className="codex-type" style={{ color: hues[card.school] }}>
+      <span className="codex-type" style={{ color: inkFor(card.school) }}>
         {modern ? costLabel(card, cost) : cost + ' mana'}
       </span>
       {live.status && <span className="field-status">{live.status}</span>}
@@ -234,7 +245,7 @@ export function CardInspection({
 }) {
   const { world } = useContext(CardContext)
   return (
-    <span className="reading" style={{ '--accent': hues[card.school] } as CSSProperties}>
+    <span className="reading" style={{ '--accent': inkFor(card.school) } as CSSProperties}>
       <span className="reading-print">
         <CardFace card={card} full cost={live?.cost} />
       </span>
@@ -404,7 +415,8 @@ export function Modal({
   dismissOutside?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  // Close before React detaches the portal so native dialog focus restoration still runs.
+  useLayoutEffect(() => {
     const dlg = ref.current!
     dlg.showModal()
     chime('open')

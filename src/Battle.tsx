@@ -885,6 +885,7 @@ function Crest({
             Hand<b>{handSize}</b>
           </span>
           <span>
+            <i className="print-back" aria-hidden="true" />
             Deck<b>{deckSize}</b>
           </span>
           <span>

@@ -59,7 +59,7 @@ body:has([data-card-dragging]) .card-peek {
   z-index: 1100;
   --signal: #ffdb92;
   font:
-    600 16px/1.15 'Alegreya Sans',
+    600 16px/1.15 var(--mb-sans),
     system-ui,
     sans-serif;
 }

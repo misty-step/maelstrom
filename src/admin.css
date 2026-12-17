@@ -1,36 +1,3 @@
-.wm-ledger {
-  --ground: #07141d;
-  --surface: #10222d;
-  --sheet: #0b1c26;
-  --hair: #304451;
-  --quiet: #a6bbc5;
-  --brass: #efc685;
-  --text: #f4efdf;
-  --wash: #193340;
-  --good: #95d8c9;
-  --alert: #ffb589;
-  background: radial-gradient(ellipse at 70% 0, #23424b40, transparent 65%), var(--ground);
-  color: var(--text);
-  font-size: 17px;
-  min-height: 100dvh;
-  font-variant-numeric: tabular-nums;
-}
-@media (prefers-color-scheme: light) {
-  .wm-ledger {
-    color-scheme: light;
-    --ground: #ebe9e0;
-    --surface: #fffcf3;
-    --sheet: #f5f3e9;
-    --hair: #c8c8ba;
-    --quiet: #526665;
-    --brass: #88551d;
-    --text: #162c33;
-    --wash: #e1ede9;
-    --good: #1b6759;
-    --alert: #a93f20;
-    background: var(--ground);
-  }
-}
 .wm-ledger :is(h1, h2, h3) {
   color: inherit;
 }
@@ -145,13 +112,13 @@
 }
 .ld-stats strong {
   font:
-    700 clamp(24px, 2.5vw, 36px)/1.05 'Alegreya Sans',
+    700 clamp(24px, 2.5vw, 36px)/1.05 var(--mb-sans),
     sans-serif;
 }
 .ld-stats strong span {
   color: var(--quiet);
   font:
-    500 16px 'Alegreya Sans',
+    500 16px var(--mb-sans),
     sans-serif;
 }
 .ld-stats progress {
@@ -536,7 +503,7 @@
 }
 .ld-event i {
   font:
-    500 13px 'Alegreya Sans',
+    500 13px var(--mb-sans),
     sans-serif;
   color: var(--alert);
   text-transform: capitalize;
@@ -637,18 +604,23 @@
   display: grid;
   place-items: center;
   background:
-    linear-gradient(#03121b44, #07122299),
-    url('/art/portal.webp') center/cover;
+    linear-gradient(90deg, var(--mb-canvas), transparent),
+    url('/art/crossing.webp') center/cover;
+}
+:root[data-mb-theme='dark'] .wm-unlock {
+  background:
+    linear-gradient(90deg, var(--mb-canvas), transparent),
+    url('/art/crossing-night.webp') center/cover;
   padding: 24px;
 }
 .wm-unlock form {
   width: min(422px, 100%);
   text-align: center;
-  border: 1px solid #a2844d;
+  border: 1px solid var(--hair);
   border-radius: 18px;
   background: var(--surface);
   padding: 34px 36px;
-  box-shadow: 0 32px 130px #010a11bb;
+  box-shadow: var(--shadow);
 }
 .wm-unlock .sigil {
   color: var(--brass);
@@ -656,10 +628,10 @@
   margin: 0 auto 16px;
 }
 .wm-unlock h1 {
-  font: 600 36px/1.1 var(--serif);
+  font: 400 42px/1.1 var(--serif);
   margin: 8px 0 28px;
 }
-.wm-unlock label {
+.wm-unlock label:not(.appearance) {
   text-align: left;
   display: block;
   font-weight: 700;
@@ -674,9 +646,9 @@
   justify-content: center;
 }
 .wm-unlock button {
-  background: linear-gradient(#f6d997, #d4a85f);
-  color: #15252b;
-  border-radius: 7px;
+  background: var(--mb-cta-bg);
+  color: var(--mb-cta-fg);
+  border-radius: var(--mb-pill-radius);
   width: 100%;
   padding: 12px;
   font-weight: 700;

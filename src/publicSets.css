@@ -12,21 +12,9 @@
   width: 18px;
   height: 18px;
 }
-.world-light {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse at 84% 18%, currentColor, transparent 62%),
-    radial-gradient(ellipse at -15% 90%, currentColor, transparent 58%);
-  opacity: 0.23;
-  pointer-events: none;
-}
-.in-collection .scenery {
-  background: radial-gradient(ellipse at 60% 10%, #14323e, transparent 67%), #06131e;
-}
 .in-collection .bar {
-  border-bottom: 1px solid #ebcd8c33;
-  background: #02101b66;
+  border-bottom: 1px solid var(--mb-line);
+  background: color-mix(in srgb, var(--mb-surface) 40%, transparent);
 }
 .back-name {
   font-family: var(--display);
@@ -56,26 +44,12 @@
 .edition-intro p {
   font: 1.2rem var(--serif);
   margin-top: 10px;
-  color: #cedbda;
+  color: var(--ivory);
 }
 .shelf {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 22px;
-}
-.folio-link {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: flex;
-  align-items: end;
-  aspect-ratio: 1/1.12;
-  border: 1px solid #d1b16c78;
-  background: #11232b;
-  border-radius: 6px;
-  color: var(--ivory);
-  text-decoration: none;
-  box-shadow: 0 12px 32px #01091266;
 }
 .jacket {
   background-size: cover;
@@ -88,33 +62,6 @@
   inset: 0;
   z-index: -2;
 }
-.folio-link > .jacket {
-  transition: transform 0.65s var(--ease);
-}
-.folio-link:after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(transparent 26%, #06141c40 39%, #020c15e6 76%, #020c15);
-  z-index: -1;
-}
-.folio-link > svg {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  border: 1px solid #e9cc876e;
-  border-radius: 50%;
-  background: #03121caa;
-  width: 38px;
-  height: 38px;
-  color: var(--gold);
-  padding: 9px;
-}
-.folio-caption {
-  padding: clamp(16px, 2vw, 31px);
-  display: grid;
-  gap: 8px;
-}
 .folio-caption small,
 .edition-cover small {
   font-weight: 700;
@@ -122,24 +69,6 @@
   text-transform: uppercase;
   color: var(--gold);
   font-size: 0.74rem;
-}
-.folio-caption strong {
-  font: 600 clamp(1.15rem, 2vw, 1.75rem)/1.13 var(--display);
-  text-wrap: balance;
-  color: #fff3d9;
-}
-.folio-caption > span {
-  font: 1rem/1.32 var(--serif);
-  color: #d1e0dd;
-}
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .folio-link:hover > .jacket {
-    transform: scale(1.055);
-  }
-  .folio-link:hover,
-  .folio-link:focus-visible {
-    border-color: var(--gold);
-  }
 }
 .shelf-back {
   margin-bottom: 16px;
@@ -196,7 +125,7 @@
 .edition-ribbon,
 .next-edition {
   justify-content: space-between;
-  border-bottom: 1px solid #ebcd8c40;
+  border-bottom: 1px solid var(--mb-line);
   padding: 15px 0;
 }
 .edition-law {
@@ -204,8 +133,8 @@
 }
 .edition-law[open] {
   padding: 20px;
-  background: #081721;
-  border: 1px solid #ddbd7630;
+  background: var(--mb-surface);
+  border: 1px solid var(--mb-line);
   border-radius: 8px;
 }
 .edition-law summary,
@@ -226,7 +155,7 @@
 .book-actions a,
 .book-actions button {
   gap: 6px;
-  color: #cadbdc;
+  color: var(--ivory);
   font-size: 0.94rem;
   min-height: 40px;
 }
@@ -239,7 +168,7 @@
 .stars {
   margin-top: 12px;
   font-size: 0.91rem;
-  color: #f7dda0;
+  color: var(--gold);
 }
 .stars button {
   padding: 5px;
@@ -253,9 +182,9 @@
 }
 .next-edition {
   margin-top: 30px;
-  color: #cadae0;
+  color: var(--ivory);
   border-bottom: none;
-  border-top: 1px solid #ebcd8c40;
+  border-top: 1px solid var(--mb-line);
 }
 .premiere > .jacket,
 .entry > .jacket {
@@ -273,7 +202,7 @@
 .victor-deck {
   margin: 12px 0;
   padding: 12px 0;
-  border-block: 1px solid #c8a5634f;
+  border-block: 1px solid var(--mb-line);
 }
 .victor-deck ol {
   list-style: none;
@@ -284,7 +213,7 @@
   margin: 12px 0;
 }
 .victor-deck li {
-  border-bottom: 1px solid #fffae518;
+  border-bottom: 1px solid var(--mb-line);
   padding: 5px 0;
 }
 .victor-deck li span {
@@ -304,9 +233,6 @@
   }
   .edition-cover > div {
     max-width: 77%;
-  }
-  .folio-link {
-    aspect-ratio: 1/1.04;
   }
 }
 @media (max-width: 650px) {
@@ -330,15 +256,6 @@
   .shelf {
     grid-template-columns: 1fr;
     gap: 16px;
-  }
-  .folio-link {
-    aspect-ratio: 1.15;
-  }
-  .folio-caption {
-    padding: 20px;
-  }
-  .folio-caption strong {
-    font-size: 1.55rem;
   }
   .edition-cover {
     padding: clamp(135px, 45vw, 268px) 17px 22px;

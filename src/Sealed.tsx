@@ -93,7 +93,11 @@ export function SealedPacks({
             aria-label={'Pack ' + (i + 1) + (seen.includes(i) ? ', viewed' : '')}
             onClick={() => open(i)}
           >
-            <Art card={pool[i * PACK_SIZE]} />
+            {seen.includes(i) ? (
+              <Art card={pool[i * PACK_SIZE]} />
+            ) : (
+              <i className="print-back" aria-hidden="true" />
+            )}
             <span>
               <small>Pack </small>
               {i + 1}

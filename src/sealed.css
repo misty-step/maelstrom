@@ -5,9 +5,9 @@
 }
 .format-choice button {
   border-radius: 8px;
-  border: 1px solid #77969968;
+  border: 1px solid var(--mb-line);
   padding: 14px 16px;
-  background: #071923bb;
+  background: color-mix(in srgb, var(--mb-surface) 73%, transparent);
   color: var(--muted);
 }
 .format-choice button:hover {
@@ -15,14 +15,20 @@
 }
 .format-choice button[aria-pressed='true'] {
   color: var(--ivory);
-  background: radial-gradient(ellipse at top left, #3b594d99, transparent 96%), #10232c;
+  background:
+    radial-gradient(
+      ellipse at top left,
+      color-mix(in srgb, var(--good-wash) 60%, transparent),
+      transparent 96%
+    ),
+    var(--mb-surface);
   border-color: var(--gold);
   box-shadow:
-    inset 0 0 0 3px #07151d,
-    inset 0 0 0 4px #ebcd8c38;
+    inset 0 0 0 3px var(--mb-surface),
+    inset 0 0 0 4px color-mix(in srgb, var(--gold) 22%, transparent);
 }
 .format-choice strong {
-  font: 600 19px var(--display);
+  font: 400 19px var(--display);
   display: flex;
   gap: 8px;
   align-items: center;
@@ -106,7 +112,7 @@
   position: absolute;
   bottom: 8px;
   left: 13px;
-  font: 600 22px var(--display);
+  font: 400 22px var(--display);
   text-shadow: 0 2px 6px #000;
 }
 .sealed-packs small {
@@ -219,7 +225,7 @@
     position: sticky;
     top: 0;
     z-index: 4;
-    background: linear-gradient(#07151df7 82%, transparent);
+    background: linear-gradient(var(--mb-surface) 82%, transparent);
     padding: 8px 0 12px;
     gap: 6px;
   }

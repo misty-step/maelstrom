@@ -1,3 +1,4 @@
+import { Appearance } from './Appearance'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowLeft,
@@ -102,6 +103,7 @@ function Unlock({ open }: { open: () => void }) {
   return (
     <div className="wm-unlock">
       <form onSubmit={submit} autoComplete="off">
+        <Appearance />
         <Sigil size={68} />
         <div className="ld-label">Maelstrom · Private archive</div>
         <h1>Generation ledger</h1>
@@ -1409,6 +1411,7 @@ export function AdminDesk() {
               </div>
             </div>
             <div>
+              <Appearance />
               <button onClick={() => void read()} disabled={busy} aria-label="Refresh ledger">
                 <RefreshCw size={17} />
                 <span>Refresh</span>

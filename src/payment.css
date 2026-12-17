@@ -31,7 +31,7 @@
   margin-block: 9px;
 }
 .wm-pay-sources button {
-  border: 1px solid #637274;
+  border: 1px solid var(--rim);
   background: var(--ink);
   border-radius: 6px;
   color: var(--ivory);
@@ -42,7 +42,7 @@
 }
 .wm-pay-sources button[aria-pressed='true'] {
   border-color: var(--gold);
-  background: #303029;
+  background: var(--wash);
   color: var(--gold);
 }
 .wm-pay-sources button:enabled:hover {
@@ -57,7 +57,7 @@
   z-index: 4;
   display: grid;
   gap: 9px;
-  background: #081a23;
+  background: var(--mb-surface);
 }
 .modal-box .wm-spell-modes .btn {
   white-space: normal;

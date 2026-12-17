@@ -1,3 +1,4 @@
+import { isProcess, validSpot, type Process } from './printing'
 import { familyText, validFamily } from './families'
 import { castRule, type Cast } from './bell/words'
 import { colorName, colorText } from './colors'
@@ -21,6 +22,8 @@ export type Making = {
   progress: string
   name?: string
   pages: Glimpse[]
+  process?: Process
+  spot?: string
 }
 
 // Only player-facing writing is eligible, including before the final card check.
@@ -244,5 +247,13 @@ export function projectMaking(work: Work): Making {
       })
     }
   }
-  return { step, ...status(work), name, pages }
+  const art = proof?.design ?? plan
+  return {
+    step,
+    ...status(work),
+    name,
+    pages,
+    ...(isProcess(art?.process) && { process: art.process }),
+    ...(validSpot(art?.spot) && { spot: art.spot }),
+  }
 }

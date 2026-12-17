@@ -3,7 +3,7 @@ import { colors, colorName } from './colors'
 import { memo, useContext, useDeferredValue, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { cardType, legendary } from './edition'
-import { CardContext, CardFace, SchoolIcon, cardRules, costLabel, hues, keywordName } from './ui'
+import { CardContext, CardFace, SchoolIcon, cardRules, costLabel, inkFor, keywordName } from './ui'
 import { KEYWORDS, SCHOOLS, type Card, type Keyword, type School, type World } from './world'
 
 export function SchoolGuide() {
@@ -11,7 +11,7 @@ export function SchoolGuide() {
     <div className="school-guide">
       <div className="school-key" aria-label="Five colors of mana">
         {SCHOOLS.map((school) => (
-          <span key={school} style={{ color: hues[school] }}>
+          <span key={school} style={{ color: inkFor(school) }}>
             <SchoolIcon school={school} size={17} />
             <b>{colorName(school)}</b>
           </span>
@@ -273,7 +273,7 @@ export function SetLibrary({ world, inspect }: Props) {
             key={school}
             aria-pressed={filters.school === school}
             onClick={() => filter({ school: filters.school === school ? '' : school })}
-            style={{ color: hues[school] }}
+            style={{ color: inkFor(school) }}
           >
             <span>
               <SchoolIcon school={school} size={16} /> {colorName(school)}

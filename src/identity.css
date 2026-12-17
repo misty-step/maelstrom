@@ -25,8 +25,8 @@ a:focus-visible {
   display: grid;
   grid-template-columns: 1fr 1fr;
   padding: 4px;
-  background: #06161ec7;
-  border: 1px solid #e6c07652;
+  background: color-mix(in srgb, var(--mb-surface) 78%, transparent);
+  border: 1px solid var(--mb-line);
   border-radius: 8px;
 }
 .id-choices button {
@@ -37,15 +37,15 @@ a:focus-visible {
   color: var(--muted);
 }
 .id-choices button[aria-pressed='true'] {
-  background: linear-gradient(110deg, #304344, #1b3038);
-  box-shadow: inset 0 0 0 1px #f6cf8066;
+  background: linear-gradient(110deg, var(--wash), var(--wash));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 40%, transparent);
   color: var(--gold);
   font-weight: 700;
 }
 #id-hint,
 .id-key {
   font-size: 16px;
-  color: #becdca;
+  color: var(--muted);
   margin-top: 6px;
 }
 .id-password {
@@ -75,7 +75,7 @@ a:focus-visible {
 .id-divider::before,
 .id-divider::after {
   content: '';
-  background: #d9bb8144;
+  background: color-mix(in srgb, var(--gold) 27%, transparent);
   height: 1px;
   flex: 1;
 }
@@ -96,7 +96,7 @@ a:focus-visible {
   margin: auto;
 }
 .id-key {
-  border-block-end: 1px solid #d9bb8144;
+  border-block-end: 1px solid var(--mb-line);
   padding-bottom: 10px;
 }
 .id-key > div {

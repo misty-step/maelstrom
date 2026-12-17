@@ -1,0 +1,1393 @@
+/* Maelstrom on Manaburn. Paper, print and ink inherit the reader’s appearance. */
+:root {
+  --display: var(--mb-display);
+  --serif: var(--mb-display);
+  --ink: var(--mb-canvas);
+  --ivory: var(--mb-ink);
+  --muted: var(--mb-muted);
+  --gold: var(--mb-accent-text);
+  --edge: color-mix(in srgb, var(--mb-ink) 35%, transparent);
+  --rim: color-mix(in srgb, var(--mb-ink) 25%, transparent);
+  --wash: color-mix(in srgb, var(--mb-ink) 7%, var(--mb-surface));
+  --shadow: 0 2px 5px #110d0712, 0 10px 30px #110d0708;
+  --good: light-dark(#15634e, #9bdcbe);
+  --danger: light-dark(#9d3021, #ffa593);
+  --good-wash: color-mix(in srgb, var(--good) 12%, var(--mb-surface));
+  --danger-wash: color-mix(in srgb, var(--danger) 12%, var(--mb-surface));
+  --ease: var(--mb-ease-out);
+  --cut: 37deg;
+  --pigment: #a13e26;
+  --bright: #ffae84;
+  --matrix: repeating-linear-gradient(var(--cut), currentColor 0 1px, transparent 1px 6px);
+  --print-face: var(--display);
+  --print-style: normal;
+  --print-track: -0.02em;
+  --ink-mark: light-dark(var(--pigment), var(--bright));
+  --print-radius: 5%/3.6%;
+  --lift: 12px;
+  --fold: 0deg;
+  background: var(--mb-canvas);
+  font-variant-numeric: tabular-nums;
+}
+body {
+  margin: 0;
+}
+h1,
+h2,
+.modal-top h2 {
+  font-weight: 400;
+  letter-spacing: -0.025em;
+}
+h3 {
+  font: 500 1rem/1.25 var(--mb-sans);
+}
+:is(button, input, select, textarea, a, summary):focus-visible,
+.appearance:focus-within {
+  outline: 2px solid var(--mb-accent-text);
+  outline-offset: 3px;
+}
+select {
+  color: var(--mb-ink);
+  background-color: var(--mb-surface);
+}
+.btn,
+.icon,
+.link,
+.appearance {
+  font-family: var(--mb-sans);
+  font-size: 0.92rem;
+  letter-spacing: 0;
+  color: var(--mb-ink);
+  text-shadow: none;
+}
+.btn,
+.icon,
+.appearance {
+  border-radius: var(--mb-pill-radius);
+  transition:
+    transform 0.24s var(--ease),
+    background-color 0.17s,
+    color 0.17s;
+}
+.btn {
+  border: 1px solid var(--rim);
+  padding: 9px 20px;
+  box-shadow: none;
+  background: var(--mb-surface);
+  position: relative;
+  font-weight: 500;
+}
+.btn.primary,
+.btn.resume {
+  background: var(--mb-cta-bg);
+  border-color: transparent;
+  color: var(--mb-cta-fg);
+}
+.btn.large {
+  min-height: 54px;
+  padding-inline: 28px;
+  font-size: 1rem;
+}
+.btn svg,
+.link svg {
+  width: 1.04em;
+  height: 1.04em;
+}
+.btn:hover:enabled,
+.icon:hover:enabled,
+.appearance:hover {
+  background: var(--wash);
+  border-color: var(--edge);
+}
+.btn.primary:hover:enabled,
+.btn.resume:hover:enabled {
+  background: color-mix(in srgb, var(--mb-cta-bg) 85%, var(--mb-accent));
+}
+.link:hover:enabled,
+a.link:hover {
+  color: var(--mb-accent-text);
+}
+.icon,
+.appearance,
+.home-mark {
+  width: 44px;
+  height: 44px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  position: relative;
+}
+.icon svg {
+  width: 20px;
+  height: 20px;
+}
+.appearance select,
+.wm-ledger .appearance select {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.tools {
+  gap: 2px;
+}
+.tools .account.btn {
+  margin-left: 9px;
+}
+.bar {
+  border-bottom: 1px solid var(--mb-line);
+  background: var(--mb-canvas);
+  padding-inline: var(--mb-gutter);
+}
+.on-title .bar {
+  background: none;
+  border: none;
+  height: clamp(70px, 10svh, 100px);
+}
+.top-manual .link {
+  font-size: 15px;
+  gap: 7px;
+}
+.top-manual .link svg {
+  display: none;
+}
+.top-manual .back-name {
+  font: 400 26px var(--display);
+}
+.home-mark svg,
+.guide-brand svg {
+  color: var(--mb-accent);
+}
+.in-table .bar,
+.in-duel .bar {
+  padding-inline: clamp(8px, 1.6vw, 28px);
+}
+.table-wordmark {
+  display: grid;
+  align-items: center;
+}
+.bar .world-name {
+  font: var(--print-style) 400 clamp(22px, 2vw, 32px)/1.2 var(--print-face);
+  letter-spacing: var(--print-track);
+  color: var(--mb-ink);
+  position: static;
+}
+.world-name svg {
+  width: 16px;
+  color: var(--muted);
+}
+.modal,
+.panel,
+.card-peek {
+  background: var(--mb-surface);
+  border: 1px solid var(--mb-line);
+  box-shadow:
+    0 24px 85px #07070829,
+    0 4px 25px #08080815;
+  border-radius: var(--mb-drawer-radius);
+}
+.modal {
+  width: min(486px, calc(100vw - 24px));
+}
+.modal::backdrop {
+  background: #0c0d107d;
+  backdrop-filter: blur(7px);
+}
+.modal-top h2 {
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+}
+.modal-top {
+  border-color: var(--mb-line);
+}
+.modal-box {
+  line-height: 1.42;
+}
+.modal .entry {
+  background: transparent;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  box-shadow: none;
+  border-color: var(--mb-line);
+  padding: 12px 5px;
+}
+.modal .entry:hover {
+  background: var(--wash);
+}
+.modal .entry small,
+.edition-choice,
+.set-edition {
+  font: 400 0.76rem/1.45 var(--mb-mono);
+  letter-spacing: 0.04em;
+}
+.modal .entry img {
+  border-radius: 7px;
+  border: 0;
+}
+.modal .entry > svg:last-child {
+  color: var(--muted);
+}
+input:not([type='checkbox'], [type='radio'], [type='range']),
+textarea {
+  border-color: var(--rim);
+  background: var(--mb-surface);
+  color: var(--mb-ink);
+}
+.link,
+.btn {
+  line-height: 1.17;
+}
+.error {
+  color: var(--danger);
+  background: var(--danger-wash);
+}
+.scenery {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -2;
+  background: var(--mb-canvas);
+}
+[data-print] .scenery::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  color: var(--ink-mark);
+  background: var(--matrix);
+  opacity: 0.12;
+  mask-image: linear-gradient(155deg, #000, transparent 32%, transparent 74%, #000);
+}
+/* Two impressions of the same crossing, with a quiet margin for the title. */
+.on-title {
+  position: relative;
+  overflow: clip;
+  display: flex;
+  flex-direction: column;
+}
+.living-cover,
+.currents,
+.currents canvas,
+.crossing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.living-cover {
+  z-index: -1;
+}
+.currents {
+  opacity: 0.36;
+  mask-image:
+    linear-gradient(100deg, #000 10%, #0008 45%, transparent 70%),
+    linear-gradient(transparent 2%, #000 21%);
+  mask-composite: intersect;
+}
+.crossing {
+  left: auto;
+  width: 65%;
+  background-image: url('/art/crossing.webp');
+  background-size: cover;
+  background-position: 51% center;
+  mask-image: radial-gradient(ellipse 95% 86% at 94% 50%, #000 49%, #000d 62%, transparent 97%);
+}
+:root[data-mb-theme='dark'] .crossing {
+  background-image: url('/art/crossing-night.webp');
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mb-theme='light']) .crossing {
+    background-image: url('/art/crossing-night.webp');
+  }
+}
+.title-page {
+  width: 100%;
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  flex-direction: column;
+  padding: 3svh 0 clamp(124px, 17svh, 185px) 7vw;
+}
+.title-body {
+  position: relative;
+  width: max-content;
+  max-width: 100%;
+  text-align: left;
+}
+.cover-index,
+.portal-book-name small,
+.folio-caption small {
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+  font: 500 clamp(11px, 0.89vw, 14px)/1.4 var(--mb-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.cover-index {
+  color: var(--mb-accent-text);
+}
+.cover-index i {
+  width: 4px;
+  height: 4px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.title-page .wordmark {
+  font: 400 min(12.2vw, 21svh)/1 var(--display);
+  letter-spacing: -0.058em;
+  margin: 1.7svh 0 2.5svh -0.025em;
+  color: var(--mb-ink);
+}
+.subtitle {
+  font: 400 clamp(17px, 1.4vw, 23px)/1.45 var(--mb-sans);
+  max-width: min(35ch, 36vw);
+  text-wrap: balance;
+}
+.start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: clamp(25px, 4.3svh, 50px);
+  max-width: 43vw;
+}
+.start-actions .btn {
+  padding-inline: clamp(19px, 1.9vw, 32px);
+}
+.start-actions .btn:not(.primary) {
+  background: var(--mb-surface);
+}
+.start-actions .btn:not(.primary):hover {
+  border-color: var(--mb-ink);
+}
+.start-actions .btn.resume {
+  order: 2;
+  font-size: 15px;
+  min-height: 44px;
+  background: none;
+  color: var(--gold);
+  padding: 0 5px;
+}
+.title-links {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  order: 3;
+}
+.title-links i {
+  height: 14px;
+  border-left: 1px solid var(--edge);
+}
+.title-links .link {
+  font-size: 15px;
+  font-weight: 400;
+  gap: 7px;
+}
+.start-actions:before {
+  content: '';
+  width: 100%;
+  order: 1;
+}
+.portal-book {
+  position: absolute;
+  left: 7vw;
+  bottom: clamp(30px, 6svh, 74px);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.souvenirs {
+  width: 105px;
+  height: 75px;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.souvenirs > span {
+  position: absolute;
+  width: 51px;
+  height: 71px;
+  border-radius: 5px;
+  background: #171b1e;
+  overflow: hidden;
+  box-shadow: 0 2px 7px #0004;
+  transition: transform 0.38s var(--ease);
+  border: 2px solid #ede6d6;
+  display: grid;
+  place-items: center;
+}
+.souvenirs img {
+  height: 100%;
+  width: 100%;
+  position: absolute;
+  object-fit: cover;
+}
+.souvenirs .sigil {
+  position: absolute;
+  bottom: 4px;
+  color: #fff;
+  height: 12px;
+}
+.souvenirs > span:first-child {
+  transform: translate(-45%, 5%) rotate(-14deg);
+}
+.souvenirs > span:nth-child(2) {
+  z-index: 1;
+}
+.souvenirs > span:last-child {
+  transform: translate(45%, 5%) rotate(14deg);
+}
+.portal-book:hover .souvenirs > span:first-child {
+  transform: translate(-61%, 5%) rotate(-21deg);
+}
+.portal-book:hover .souvenirs > span:last-child {
+  transform: translate(61%, 5%) rotate(21deg);
+}
+.portal-book:hover .souvenirs > span:nth-child(2) {
+  transform: translateY(-12%);
+}
+.portal-book-name {
+  font: 400 26px var(--display);
+}
+.portal-book-name small {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+.portal-book-name svg {
+  margin-left: 7px;
+}
+@media (max-width: 960px) {
+  .title-page {
+    padding-left: 5vw;
+  }
+  .portal-book {
+    left: 5vw;
+  }
+  .start-actions {
+    max-width: 50vw;
+  }
+  .subtitle {
+    max-width: 42vw;
+  }
+  .start-actions .btn {
+    font-size: 15px;
+  }
+}
+@media (max-width: 760px) {
+  .bar,
+  .in-collection .bar {
+    padding-inline: 12px;
+    gap: 4px;
+  }
+  .bar .row {
+    gap: 2px;
+  }
+  .bar .top-manual {
+    gap: 14px;
+  }
+  .bar .top-manual .link {
+    font-size: 14px;
+    min-width: 0;
+  }
+  .top-manual .back-name {
+    display: none;
+  }
+  .bar .account.btn {
+    margin: 0;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+  .bar .account span {
+    max-width: 16vw;
+  }
+  .bar .account.btn svg {
+    display: none;
+  }
+  .home-mark {
+    width: 34px;
+  }
+  .home-mark svg {
+    width: 31px;
+  }
+  .shell:is(.in-duel, .in-table) .bar {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    padding-inline: 6px;
+  }
+  .shell .bar .world-name {
+    max-width: 100%;
+    margin: 0;
+    min-width: 0;
+    text-align: left;
+    font-size: 21px;
+  }
+  .bar .world-name svg {
+    display: none;
+  }
+  .on-title .bar {
+    height: 62px;
+    background: var(--mb-canvas);
+  }
+  .crossing {
+    top: 62px;
+    width: 100%;
+    height: clamp(215px, 38svh, 425px);
+    mask-image: linear-gradient(#000 66%, transparent 100%);
+    background-position: center 52%;
+  }
+  .currents {
+    mask-image: linear-gradient(transparent 30%, #000);
+    opacity: 0.29;
+  }
+  .title-page {
+    align-items: center;
+    justify-content: flex-start;
+    padding: clamp(197px, 34svh, 375px) 14px 28px;
+  }
+  .title-body {
+    text-align: center;
+  }
+  .title-page .wordmark {
+    font-size: min(22vw, 116px);
+    margin: 8px auto 12px;
+  }
+  .cover-index,
+  .start-actions,
+  .title-links {
+    justify-content: center;
+  }
+  .subtitle {
+    max-width: min(38ch, 92vw);
+    font-size: 16px;
+    margin: auto;
+    text-wrap: balance;
+  }
+  .start-actions {
+    gap: 7px;
+    max-width: 100%;
+    margin-top: 21px;
+  }
+  .start-actions .btn.large {
+    min-height: 49px;
+    padding-inline: clamp(13px, 5vw, 26px);
+  }
+  .portal-book {
+    position: static;
+    gap: 12px;
+    border-top: 1px solid var(--mb-line);
+    padding-top: 20px;
+    margin-top: 18px;
+  }
+  .portal-book-name {
+    font-size: 23px;
+  }
+  .souvenirs {
+    width: 85px;
+    height: 58px;
+  }
+  .souvenirs > span {
+    width: 41px;
+    height: 56px;
+  }
+}
+@media (max-width: 385px) {
+  .bar .top-manual {
+    gap: 9px;
+  }
+  .bar .home-mark {
+    display: none;
+  }
+  .bar .account.btn {
+    padding: 0 9px;
+  }
+  .start-actions .btn.large {
+    padding-inline: 12px;
+    font-size: 14px;
+  }
+}
+
+/* The press determines the type and the geometry. Spot colors are bounded
+   separately on light and dark stock so a pale ink still reads on paper. */
+[data-print='woodblock'] {
+  --pigment: #8d4124;
+  --bright: #fbb48c;
+  --matrix: repeating-linear-gradient(
+    var(--cut),
+    currentColor 0 1px,
+    transparent 1px 4px,
+    currentColor 4px 5px,
+    transparent 5px 12px
+  );
+  --lift: 20px;
+  --print-radius: 2%;
+}
+[data-print='cyanotype'] {
+  --pigment: #18528c;
+  --bright: #94d5ff;
+  --matrix: repeating-radial-gradient(
+    ellipse at var(--origin, 20%) 68%,
+    transparent 0 6px,
+    currentColor 6.5px 7.5px,
+    transparent 8px 13px
+  );
+  --print-style: italic;
+  --lift: -12px;
+  --fold: 10deg;
+  --print-track: 0.005em;
+}
+[data-print='gouache'] {
+  --pigment: #803769;
+  --bright: #ffb7d3;
+  --matrix: repeating-radial-gradient(
+    ellipse 48px 13px at var(--origin, 18%) 28%,
+    transparent 0 18px,
+    currentColor 20px 23px,
+    transparent 24px 33px
+  );
+  --print-style: italic;
+  --fold: -18deg;
+  --print-radius: 7%/5%;
+}
+[data-print='paper'] {
+  --pigment: #126251;
+  --bright: #91e3c4;
+  --matrix: repeating-conic-gradient(
+    from var(--cut) at 70% 55%,
+    currentColor 0 3deg,
+    transparent 3deg 15deg
+  );
+  --print-face: var(--mb-sans);
+  --print-track: -0.035em;
+  --fold: 58deg;
+  --print-radius: 1%;
+}
+[data-print='halftone'] {
+  --pigment: #9c301d;
+  --bright: #ff9c78;
+  --matrix: radial-gradient(currentColor 1.55px, transparent 1.85px) 0 0 / 7px 7px;
+  --print-face: var(--mb-mono);
+  --print-track: -0.065em;
+  --fold: -45deg;
+}
+[data-print='silver'] {
+  --pigment: #45495b;
+  --bright: #d9d9ee;
+  --matrix:
+    repeating-linear-gradient(var(--cut), currentColor 0 1px, transparent 1px 14px),
+    repeating-linear-gradient(calc(90deg + var(--cut)), currentColor 0 1px, transparent 1px 14px);
+  --print-track: 0.03em;
+  --lift: 0px;
+  --fold: 17deg;
+  --print-radius: 1%;
+}
+[data-print='tapestry'] {
+  --pigment: #78321e;
+  --bright: #f8bd85;
+  --matrix:
+    repeating-linear-gradient(var(--cut), currentColor 0 2px, transparent 2px 11px),
+    repeating-linear-gradient(calc(-1 * var(--cut)), currentColor 0 2px, transparent 2px 11px);
+  --print-track: 0.025em;
+  --print-style: italic;
+  --fold: 22deg;
+}
+[data-print] {
+  --ink-mark: light-dark(var(--pigment), var(--bright));
+  --press-base: color-mix(in srgb, var(--pigment) 46%, #11171c);
+  --print-ink: color-mix(in srgb, var(--bright) 57%, #fff8da);
+}
+@supports (color: oklch(from red l c h)) {
+  :root[data-print][data-spot] {
+    --pigment: oklch(from var(--spot) 0.435 clamp(0.04, c, 0.15) h);
+    --bright: oklch(from var(--spot) 0.847 clamp(0.045, c, 0.13) h);
+  }
+}
+.print-back {
+  display: inline-block;
+  position: relative;
+  isolation: isolate;
+  width: 14px;
+  aspect-ratio: 5/7;
+  border-radius: var(--print-radius);
+  color: var(--print-ink, #ffb984);
+  background: var(--press-base, #192631);
+  box-shadow: inset 0 0 0 1px currentColor;
+  vertical-align: middle;
+}
+.print-back:before,
+.print-back:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.print-back:before {
+  background: var(--matrix);
+  opacity: 0.44;
+}
+.print-back:after {
+  background: currentColor;
+  mask: var(--seal, url('/sigil.svg')) center / contain no-repeat;
+  inset: 17%;
+  rotate: var(--cut);
+}
+.sealed-packs button {
+  box-shadow: none;
+  overflow: hidden;
+  border: 1px solid var(--mb-line);
+  color: #fff4dd;
+}
+.sealed-packs button .print-back {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  z-index: -1;
+  box-shadow: none;
+}
+.sealed-packs button .print-back:after {
+  inset: 10% 6% 10% 42%;
+}
+.sealed-packs button .print-back:before {
+  mask-image: linear-gradient(90deg, #0003, #000);
+}
+.sealed-packs button[aria-pressed='true'],
+.sealed-packs button:hover {
+  color: white;
+  border-color: var(--mb-canvas);
+  box-shadow: 0 0 0 2px var(--ink-mark);
+}
+.sealed-packs button > span:last-of-type {
+  font-family: var(--mb-mono);
+  font-size: 18px;
+  font-weight: 500;
+}
+.sealed-packs button .art {
+  opacity: 1;
+}
+.sealed-packs svg {
+  color: #fffbf0;
+}
+.sealed-head > div > span,
+.sealed-index > span {
+  font: 500 13px/1.35 var(--mb-mono);
+  color: var(--ink-mark);
+}
+.sealed-head button svg:last-child {
+  display: none;
+}
+.work-head h1,
+.sealed-head h1,
+.build-title h1,
+.stage-head h1,
+.reveal h1,
+.edition-cover h1,
+.opening-inscription h1 {
+  font-family: var(--print-face);
+  font-weight: 400;
+  letter-spacing: var(--print-track);
+  font-style: var(--print-style);
+}
+.sealed-index button {
+  color: var(--ink-mark);
+}
+
+@keyframes ink-settle {
+  from {
+    transform: scale(1.1) rotateY(var(--fold));
+    opacity: 0.2;
+  }
+}
+@keyframes unfold-print {
+  from {
+    opacity: 0;
+    transform: perspective(680px) rotateY(var(--fold)) translateY(var(--lift));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sealed-packs .art {
+    animation: ink-settle 0.35s var(--ease);
+  }
+  .sealed-spread button {
+    animation-name: unfold-print;
+  }
+  .draft .pack.opening .option > .card-face {
+    animation-name: unfold-print;
+  }
+  .draft .pack-seal {
+    width: 76px;
+    aspect-ratio: 5/7;
+    box-shadow: 0 8px 22px #07070833;
+  }
+  .draft .pack-seal .print-back {
+    width: 100%;
+  }
+}
+@media (max-width: 740px) {
+  .sealed .sealed-head {
+    background: var(--mb-canvas);
+  }
+  .sealed-packs button .print-back:after {
+    inset: 10% 15% 40%;
+  }
+  .sealed-packs button > span:last-of-type {
+    font-size: 16px;
+  }
+  .sealed-index > span {
+    font-size: 11px;
+  }
+}
+.edition-intro {
+  text-align: left;
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 15px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--edge);
+  margin-bottom: 25px;
+}
+.edition-intro h1 {
+  font-size: clamp(54px, 7vw, 104px);
+  letter-spacing: -0.047em;
+  color: var(--mb-ink);
+}
+.edition-intro p {
+  font: 400 17px/1.45 var(--mb-sans);
+  max-width: 37ch;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+.shelf {
+  gap: clamp(28px, 4vw, 58px) clamp(14px, 2vw, 36px);
+}
+.shelf .folio-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  column-gap: 8px;
+  color: inherit;
+  text-decoration: none;
+  isolation: isolate;
+}
+.shelf .folio-link > .jacket {
+  position: relative;
+  grid-column: 1/-1;
+  width: 100%;
+  aspect-ratio: 1.45;
+  display: block;
+  z-index: 0;
+  border-radius: 12px;
+  transition: transform 0.4s var(--ease);
+}
+.folio-link:hover .jacket {
+  transform: translateY(-4px);
+}
+.folio-caption {
+  display: grid;
+  gap: 7px;
+}
+.folio-caption small {
+  margin-top: 17px;
+  color: var(--muted);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  font-size: 12px;
+}
+.folio-caption strong {
+  font: 400 clamp(27px, 2.75vw, 42px)/1.03 var(--display);
+  letter-spacing: -0.025em;
+}
+.folio-caption > span {
+  font-size: 0.94rem;
+  color: var(--muted);
+}
+.shelf .folio-link > svg {
+  width: 21px;
+  margin-top: 15px;
+}
+.folio-link:hover strong,
+.folio-link:hover > svg {
+  color: var(--mb-accent-text);
+}
+.party {
+  border-color: var(--mb-line);
+  background: var(--mb-surface);
+  box-shadow: var(--shadow);
+}
+.ticket {
+  background: color-mix(in srgb, var(--mb-ink) 4%, var(--mb-surface));
+  border-right: 1px dashed var(--edge);
+  gap: 32px;
+}
+.ticket-heading .ornament {
+  margin: auto auto 16px;
+}
+.ticket-heading h1 {
+  font-size: clamp(32px, 3vw, 47px);
+}
+.ticket-qr {
+  padding: 3px;
+  background: var(--mb-canvas);
+  box-shadow: var(--shadow);
+  border-color: var(--rim);
+}
+.ticket-label,
+.ticket-caption {
+  color: var(--muted);
+}
+.ticket-code {
+  font: 500 2.1rem/1.2 var(--mb-mono);
+  color: var(--mb-ink);
+}
+.ticket-share .btn {
+  font-size: 15px;
+}
+.guestbook h2 {
+  font-size: 34px;
+}
+.roster li,
+.party-heading {
+  border-color: var(--mb-line);
+}
+@media (max-width: 740px) {
+  .ticket {
+    border: 0;
+    border-bottom: 1px dashed var(--edge);
+    gap: 12px;
+  }
+  .ticket-code {
+    font-size: 1.55rem;
+  }
+}
+.guide {
+  background: var(--mb-canvas);
+  --rule: 1px solid var(--mb-line);
+}
+.guide .guide-mast {
+  background: var(--mb-canvas);
+}
+.guide-mast .appearance {
+  margin-left: auto;
+}
+.guide .guide-brand {
+  font: 400 27px/1 var(--display);
+  letter-spacing: -0.02em;
+  color: var(--mb-ink);
+}
+.guide article {
+  font-family: var(--mb-sans);
+  font-size: 1.02rem;
+}
+.guide article h2 {
+  font-size: clamp(31px, 3vw, 46px);
+}
+.guide article h3 {
+  font: 500 1.12rem/1.3 var(--mb-sans);
+}
+.wm-ledger {
+  --ground: var(--mb-canvas);
+  --surface: var(--mb-surface);
+  --sheet: var(--mb-surface);
+  --hair: var(--mb-line);
+  --quiet: var(--mb-muted);
+  --brass: var(--mb-accent-text);
+  --text: var(--mb-ink);
+  --wash: color-mix(in srgb, var(--mb-ink) 6%, var(--mb-surface));
+  --alert: var(--danger);
+  background: var(--ground);
+  color: var(--text);
+  font-size: 16px;
+  min-height: 100dvh;
+  font-variant-numeric: tabular-nums;
+}
+.wm-unlock .appearance {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  background: var(--mb-canvas);
+}
+.wm-ledger .appearance {
+  display: grid;
+  place-items: center;
+}
+.wm-ledger .appearance select {
+  min-width: 0;
+}
+
+/* Cards stay printed in full color in either room. Reserve the strongest
+   outlines for selection and the top two corners for game information. */
+:is(
+  .card-face,
+  .bell-board,
+  .wm-board,
+  .edition-cover,
+  .bell-invite,
+  .observatory,
+  .set-etching,
+  .sealed-packs,
+  .set-painting
+) {
+  color-scheme: dark;
+  --ivory: #faf7ef;
+  --muted: #c6c6c5;
+  --ink: #111418;
+  --gold: var(--bright, #ffb59a);
+  --edge: #e7e2d76b;
+  color: var(--ivory);
+}
+.card-face {
+  background: var(--press-base, #161718);
+  box-shadow: 0 2px 4px #03050a36;
+  border-radius: var(--print-radius);
+}
+.card-face:is(.rare, .mythic) {
+  box-shadow: 0 2px 7px #03050a40;
+}
+.card-face .portrait {
+  border-radius: 0;
+}
+.card-face:after,
+.card-face:is(.rare, .mythic):after {
+  display: none;
+}
+.card-face:before,
+.card-face.gilded:before {
+  border: 0;
+  box-shadow:
+    inset 0 -1.7cqw var(--school),
+    inset 0 0 0 0.6cqw #10131666;
+}
+.card-face .card-frame {
+  background: linear-gradient(
+    transparent 0%,
+    #0c0f13d9 15%,
+    #101318f7 38%,
+    color-mix(in srgb, var(--press-base, #202029) 45%, #111319) 100%
+  );
+}
+.card-face .card-frame strong {
+  font: 400 10.5cqw/0.98 var(--display);
+  letter-spacing: -0.015em;
+  color: #fff;
+  min-height: 18cqw;
+  text-shadow: 0 1px 4px #08090c;
+}
+.card-face .card-frame strong.long-name {
+  font-size: 8.6cqw;
+}
+.card-face .kind {
+  font: 500 5.35cqw/1.4 var(--mb-mono);
+  letter-spacing: 0.025em;
+}
+.card-face .kind i {
+  height: 0.4cqw;
+}
+.card-face .card-text {
+  font-size: 6.5cqw;
+  max-height: none;
+  line-height: 1.17;
+}
+.card-face .card-text.ability {
+  font-weight: 500;
+  font-size: 6.85cqw;
+}
+.card-face .card-text.dense {
+  font-size: 5.95cqw;
+}
+.card-face .card-text.flavor {
+  font: italic 400 7.4cqw/1.06 var(--display);
+}
+.card-face .card-text b,
+.card-face .law-name {
+  color: var(--print-ink, #ffe0b5);
+}
+.card-face .stats,
+.card-face.authored .stats {
+  font: 500 8.2cqw/1 var(--mb-sans);
+  background: #101317ed;
+  box-shadow: 0 1px 4px #09090945;
+  border: none;
+  padding: 2cqw 2.5cqw;
+  border-radius: 9cqw;
+}
+.card-face .stats svg {
+  color: #fff;
+  stroke-width: 2;
+}
+.card-face .payment-seal :is(b, i) {
+  box-shadow: 0 1px 4px #09090945;
+  background: #101317ed;
+  border: 0.8cqw solid #fdf9ee99;
+}
+.card-face .payment-seal b {
+  font: 500 9.7cqw/1 var(--mb-mono);
+}
+.card-face .legend-stamp {
+  background: #141413ee;
+  color: var(--rarity);
+}
+.card-face .rarity {
+  bottom: 3.4cqw;
+  font: 400 5.1cqw/1 var(--mb-mono);
+  letter-spacing: 0;
+}
+.reading .card-face {
+  background: linear-gradient(155deg, var(--press-base, #263139), #101319);
+}
+.reading .card-face .card-frame:before {
+  background: linear-gradient(transparent, #10131955);
+}
+.reading .card-face .card-frame strong {
+  font-size: 10.8cqw;
+}
+.reading .card-face .card-frame .long-name {
+  font-size: 9.6cqw;
+}
+.reading .card-face .card-frame .card-text {
+  font-size: max(14px, 5.65cqw);
+  line-height: 1.22;
+}
+.reading .card-face .card-frame .card-text.flavor {
+  font: italic 400 7cqw/1.15 var(--display);
+}
+.reading .print-mark {
+  color: var(--ink-mark);
+}
+@media (hover: hover) {
+  .draft .option:hover > .card-face,
+  .sealed-spread button:hover > .card-face {
+    box-shadow: 0 8px 20px #03050a31;
+  }
+}
+.option.chosen > .card-face,
+.sealed-spread button:is(:hover, :focus-visible),
+.sealed-spread button:first-child .card-face {
+  box-shadow:
+    0 0 0 2px var(--mb-surface),
+    0 0 0 4px var(--ink-mark);
+}
+.sealed-spread button:first-child .card-face {
+  box-shadow:
+    0 0 0 1px var(--rarity),
+    0 3px 9px #0002;
+}
+.option.chosen > .card-face {
+  outline: 3px solid var(--ink-mark);
+  outline-offset: 2px;
+}
+.build-summary,
+.draft-foot,
+.pick-switch,
+.pick-filters select,
+.pick-pool .build-option .preview {
+  background: var(--mb-surface);
+  border-color: var(--mb-line);
+  box-shadow: none;
+}
+.pick-switch button[aria-pressed='true'],
+.filters button[aria-pressed='true'],
+.modal .id-choices button[aria-pressed='true'],
+.pick-pool .included .check {
+  color: var(--mb-cta-fg);
+  background: var(--mb-cta-bg);
+  box-shadow: none;
+  border-color: transparent;
+}
+.pick-switch button[aria-pressed='true'] b {
+  color: inherit;
+}
+.build-summary h2,
+.pack-progress,
+.pick-switch b,
+.draft .option kbd {
+  font-family: var(--mb-mono);
+}
+.pick-pool .build-option .preview {
+  border: 1px solid var(--rim);
+  color: var(--mb-ink);
+}
+.pick-pool .build-option .preview:hover {
+  background: var(--mb-cta-bg);
+  color: var(--mb-cta-fg);
+}
+.pick-pool .build-option:not(.included) .check {
+  color: #fff;
+  background: #101317e8;
+  border: 1px solid #fffd;
+}
+.pick-pool .build-option.included .check {
+  background: var(--pigment);
+  color: white;
+  border: 1px solid #fffd;
+}
+.pick-pool .build-option.included .card-face {
+  outline: 2px solid var(--ink-mark);
+  outline-offset: 1px;
+}
+.build-summary h2 {
+  font-size: 1.2rem;
+}
+.format-choice button,
+.format-choice button[aria-pressed='true'] {
+  background: var(--mb-surface);
+  color: var(--muted);
+  box-shadow: none;
+  border: 1px solid var(--rim);
+  border-radius: 12px;
+}
+.format-choice button[aria-pressed='true'] {
+  border-color: var(--mb-ink);
+  color: var(--mb-ink);
+  box-shadow: inset 0 0 0 1px var(--mb-ink);
+}
+.format-choice button:hover {
+  background: var(--wash);
+}
+.format-choice button strong,
+.format-choice button[aria-pressed='true'] strong {
+  color: var(--mb-ink);
+  font: 500 1rem var(--mb-sans);
+}
+.format-choice .format-check {
+  color: var(--mb-accent-text);
+}
+.format-choice button span {
+  font-size: 14px;
+}
+.modal .bell-invite,
+.modal .observatory,
+.set-etching {
+  color: #f9f3e8;
+  box-shadow: none;
+  border: 0;
+  background-color: #172328;
+}
+.modal .bell-invite,
+.modal .observatory p {
+  font-size: 1.32rem;
+  line-height: 1.18;
+}
+.new-set .set-etching {
+  background-image: linear-gradient(95deg, #11161bf2, transparent 150%), url('/art/crossing-night.webp');
+}
+.new-set .set-etching :is(p, strong, .set-edition) {
+  color: #f9f3e8;
+}
+.set-write textarea {
+  font-family: var(--mb-sans);
+  font-size: 1rem;
+}
+/* The playmat absorbs ambient light. Life, threat, aim and timing colors
+   are constant because every player has to read the same combat. */
+.bell-board,
+.battle.wm-board {
+  --mat: color-mix(in srgb, var(--press-base, #28353c) 56%, #101318);
+  --gold: var(--print-ink, #fad9b9);
+  --brass: #f2eee32b;
+  --deep: #13171c;
+  color: #ece8de;
+  --ivory: #f6f3ed;
+  --muted: #b6bfcb;
+  --ink: #101318;
+  background: #0e1115;
+}
+.bell-board:before,
+.battle.wm-board:before {
+  content: '';
+  inset: 0;
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(ellipse at 40% 40%, var(--mat), transparent 75%);
+}
+.bell-board .bell-felt,
+.battle.wm-board .wm-field {
+  background: radial-gradient(ellipse at 50% 50%, var(--mat), #14191f 93%);
+  isolation: isolate;
+  position: relative;
+}
+.bell-felt:before,
+.battle .wm-field:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: var(--matrix);
+  color: var(--bright);
+  opacity: 0.12;
+  mask-image: linear-gradient(90deg, #000, transparent 30%, transparent 70%, #000);
+}
+.bell-board .bell-seat {
+  background: #12161bdf;
+  border-color: #f2eee31f;
+}
+.bell-board .bell-seat.lit {
+  background: linear-gradient(95deg, #183933, #131c1d 40%, #13171c);
+}
+.bell-board .bell-desk,
+.bell-board .opening-cards {
+  background: #151a20;
+  border-color: #f2eee326;
+  box-shadow: none;
+}
+.bell-board .opening-inscription {
+  background: radial-gradient(ellipse, #191e247d, #13171cf2);
+  color: #fff;
+}
+.bell-board .opening-inscription span {
+  font: 500 13px var(--mb-mono);
+  letter-spacing: 0.055em;
+}
+.bell-board .opening-inscription h1 {
+  font-size: clamp(2.5rem, 6vw, 6.5rem);
+}
+.bell-board .bell-seat .print-back {
+  align-self: center;
+  flex: none;
+  display: inline-block;
+  width: 13px;
+  height: 18px;
+}
+.wm-counts .print-back {
+  margin-right: 4px;
+}
+.bell-board .bell-desk h2,
+.bell-board .bell-prompt h2 {
+  font-weight: 400;
+  line-height: 1.15;
+  font-size: 1.6rem;
+}
+.bell-board .bell-desk button:not(.bell-option, .primary),
+.battle .wm-commands {
+  border-color: #f2eee32b;
+}
+.bell-board .bell-desk .btn.primary {
+  color: #111418;
+  background: #f2eee4;
+}
+@media (max-width: 760px) {
+  .bell-board .opening-inscription h1 {
+    font-size: clamp(1.65rem, 7.8vw, 2.25rem);
+  }
+  .bell-board .bell-prompt h2,
+  .bell-board .bell-desk h2 {
+    font-size: 1.22rem;
+  }
+  .format-choice button strong,
+  .format-choice button[aria-pressed='true'] strong {
+    font-size: 15px;
+  }
+  .top-manual .home-mark {
+    margin-right: 0;
+  }
+}

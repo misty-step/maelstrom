@@ -4,6 +4,12 @@
 
 A fantasy card game with Draft and Sealed formats for one to eight people. Built as a standalone project with a React and TypeScript client, a public Cloudflare Worker, a private checkout Worker and D1.
 
+## Appearance and illustrated editions
+
+Choose System, Light or Dark from the appearance control. The cover uses Manaburn’s currents field and the woodblock and cyanotype scenes from its atlas. When updating the pinned [Manaburn](https://github.com/misty-step/manaburn) dependency, sync `src/theme-init.js` to `public/theme-init.js` for the first paint under the content security policy. The two bridge prints in `public/art/crossing*.webp` come from `dist/atlas/art/{woodblock,cyanotype}-scene.webp`.
+
+The Game Master chooses a print process and signature ink alongside the world’s art direction. It can revise both before publishing. The saved design directs every Nano Banana sheet and its review, including repaints. The client applies matching type, patterns, wrapping, card backs and reveal motion. Text uses separate light and dark inks so the set palette cannot obscure gameplay costs or color symbols. Earlier sets derive a stable print from the existing art direction and set ID at display time. No backfill or new image requests are needed.
+
 ## One purchase, one set
 
 Each new set costs the signed-in host $15, including the operator’s own player account. Friends join free. Replay solo or with friends as often as you like. Stripe Checkout offers to save a card for next time. Each purchase still needs confirmation. Stripe holds the payment details. Maelstrom associates the Stripe customer ID with a player only after a verified payment. No subscription or player-supplied provider keys. The private service in `wrangler.checkout.jsonc` creates only a fixed-price card checkout and retrieves its status. Deploy it without a public route and provision its `STRIPE_KEY` via Wrangler secrets before deploying the game. Use a restricted key with only Checkout Session read/write access when available. The public Worker only has a service binding. Production uses live payments. Local tests simulate payments and AI.

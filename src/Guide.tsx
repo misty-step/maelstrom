@@ -1,3 +1,4 @@
+import { Appearance } from './Appearance'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -10,7 +11,7 @@ import {
   Swords,
   X,
 } from 'lucide-react'
-import { CardFace, CardContext, Detail, SchoolIcon, Sigil, hues } from './ui'
+import { CardFace, CardContext, Detail, SchoolIcon, Sigil, inkFor } from './ui'
 import { colorName } from './colors'
 import { SCHOOLS } from './world'
 import { bellWorld } from './bellSet'
@@ -237,7 +238,7 @@ const mana = (
     </p>
     <div className="guide-schools">
       {SCHOOLS.map((school) => (
-        <span key={school} style={{ color: hues[school] }}>
+        <span key={school} style={{ color: inkFor(school) }}>
           <SchoolIcon school={school} size={22} />
           {colorName(school)}
         </span>
@@ -923,6 +924,7 @@ export function Guide() {
             <Sigil size={32} />
             Maelstrom
           </a>
+          <Appearance />
           <a href={to}>
             <ArrowLeft size={17} />
             {to === '/' ? 'Back to game' : 'Back to table'}

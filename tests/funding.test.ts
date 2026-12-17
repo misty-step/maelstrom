@@ -73,6 +73,7 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   t.after(() => {
     globalThis.fetch = original
   })
+  const imageBriefs: string[] = []
   const paid: string[] = []
   let order = ''
   const sessions = new Map<string, URLSearchParams>()
@@ -120,6 +121,8 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
     const { event, reward, ...design } = plan
     return tool('design_set', {
       ...design,
+      process: 'cyanotype',
+      spot: '#1a67e9',
       hook: 'Can you fill the reef with music before the tide turns?',
       families: [
         {
@@ -171,6 +174,7 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
       return Response.json({ data: { limit: 10, limit_remaining: balance, limit_reset: null } })
     paid.push(token)
     const body = JSON.parse(String(init?.body))
+    if (body.modalities) imageBriefs.push(JSON.stringify(body.messages))
     const message = body.modalities
       ? { images: [{ image_url: { url: 'data:image/webp;base64,' + image.toString('base64') } }] }
       : designResponse(body)
@@ -306,6 +310,12 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   const world = delivered.view.world
   assert.equal(world.cards.filter((c: any) => c.script).length, 120)
   assert.equal(world.name, plan.name)
+  assert.equal(world.design.process, 'cyanotype')
+  assert.equal(world.design.spot, '#1a67e9')
+  assert.equal(imageBriefs.length, 6)
+  for (const brief of imageBriefs) assert.match(brief, /Contact printing.*#1a67e9/s)
+  const replayed = await host('rooms', { solo: true, worldId: world.id })
+  assert.deepEqual(replayed.view.world.design, world.design)
   assert.equal(world.cards[0].name, 'Conductor')
   assert.equal(world.cards.filter((c: any) => c.invocation).length, 0)
   assert.equal(world.cards.filter((c: any) => c.script.rules.some((r: any) => r.family === 0)).length, 15)

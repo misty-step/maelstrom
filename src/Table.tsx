@@ -38,6 +38,7 @@ import {
   cardRules,
   costLabel,
   hues,
+  inkFor,
 } from './ui'
 import { chime } from './audio'
 import { Coronation, DraftLens } from './DraftNight'
@@ -407,7 +408,7 @@ function Lands({ v, plan, close }: { v: View; plan: Planner; close: () => void }
                   <Art card={land} />
                 </span>
                 <span>
-                  <b style={{ color: hues[s] }}>{colorName(s)}</b>
+                  <b style={{ color: inkFor(s) }}>{colorName(s)}</b>
                   <small>
                     {costs.length} {costs.length === 1 ? 'card' : 'cards'} ·{' '}
                     {costs.reduce((sum, c) => sum + symbolsOf(c, s), 0)} symbols
@@ -910,7 +911,7 @@ export function Draft({ v, act, busy, inspect }: TableProps) {
         >
           {v.pick === 1 && (
             <span className="pack-seal" aria-hidden>
-              <Sigil size={82} />
+              <i className="print-back" />
             </span>
           )}
           {v.pack.map((c, i) => (
@@ -955,7 +956,7 @@ export function Draft({ v, act, busy, inspect }: TableProps) {
               <span className="pick-title">
                 <Eye size={18} />
                 <b>{card.name}</b>
-                <span style={{ color: hues[card.school] }}>
+                <span style={{ color: inkFor(card.school) }}>
                   {modern ? costLabel(card) : card.cost + ' mana'}
                 </span>
               </span>

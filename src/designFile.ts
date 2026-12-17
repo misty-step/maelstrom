@@ -1,3 +1,4 @@
+import { isProcess, validSpot } from './printing'
 import { validFamily, familyKey } from './families'
 import { designKey } from './quality'
 import { color } from './colors'
@@ -44,6 +45,8 @@ export function validatePlan(input: unknown, requireOptions = false): Plan {
     !check(p.lore, 900) ||
     !check(p.decision, 900) ||
     !check(p.style, 480) ||
+    (p.process !== undefined && !isProcess(p.process)) ||
+    (p.spot !== undefined && !validSpot(p.spot)) ||
     !check(p.scout, 20) ||
     !['Flying', 'Vigilance', 'Lifesteal', 'Haste'].includes(p.scout) ||
     !Array.isArray(p.concepts) ||
@@ -176,6 +179,8 @@ export function compileFile(file: FileState, recent: World[] = []) {
       motifs: [...p.motifs],
       factions: [...p.factions],
       style: p.style,
+      ...(p.process && { process: p.process }),
+      ...(p.spot && { spot: p.spot }),
       lanes: p.lanes.map((s, i) => pairs[i] + ' · ' + laneText(s)),
     },
   }

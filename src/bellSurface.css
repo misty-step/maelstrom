@@ -9,8 +9,8 @@
     align-items: center;
     gap: 6px;
     font-size: 0.96rem;
-    background: #03131bad;
-    border: 1px solid #d7b87e70;
+    background: color-mix(in srgb, var(--mb-surface) 68%, transparent);
+    border: 1px solid var(--mb-line);
     border-radius: 7px;
     padding: 7px 12px;
   }
@@ -35,12 +35,11 @@
   max-width: 10%;
 }
 .card-face.authored .card-frame {
-  inset: 40% 0 0;
+  inset: 43% 0 0;
 }
 .card-face.authored:where(:not(.reading *)) .card-text.dense {
   font-size: 6cqw;
-  -webkit-line-clamp: 5;
-  max-height: 33cqw;
+  -webkit-line-clamp: 4;
 }
 .card-face.authored .stats {
   background: #101e26;
@@ -88,7 +87,7 @@
   gap: 10px;
   align-items: center;
   padding: 4px;
-  border-bottom: 1px solid #ebcd8c23;
+  border-bottom: 1px solid var(--mb-line);
 }
 .bell-routes li span {
   display: flex;
@@ -183,11 +182,11 @@
   }
 }
 .opening-cards .card-face.authored .card-text.dense {
-  font-size: max(11px, 6.4cqw);
+  font-size: clamp(6cqw, 11px, 6.6cqw);
   -webkit-line-clamp: 4;
 }
 .opening-cards .card-face .card-text:not(.dense) {
-  font-size: max(11px, 7.2cqw);
+  font-size: clamp(7cqw, 11px, 7.6cqw);
 }
 .bell-seat,
 .bell-divider,
@@ -440,7 +439,7 @@
   font-size: 0.9rem;
 }
 .bell-divider strong {
-  font: 600 0.92rem var(--display);
+  font: 400 0.92rem var(--display);
   padding: 0 14px;
   border-inline: 1px solid var(--brass);
 }
@@ -1481,7 +1480,7 @@
   max-width: 456px;
   margin: 4px auto;
   padding-top: 15px;
-  border-top: 1px solid #ebcd8c35;
+  border-top: 1px solid var(--rim);
 }
 .set-tokens button {
   display: flex;
@@ -1497,10 +1496,8 @@
   width: 58px;
   aspect-ratio: 1;
   border-radius: 50%;
-  border: 2px solid #b7985d;
-  box-shadow:
-    0 0 0 3px #020d15,
-    0 3px 13px #0009;
+  border: 2px solid var(--edge);
+  box-shadow: var(--shadow);
   margin: 4px 0 6px;
   transition: transform 0.16s var(--ease);
 }
@@ -1515,7 +1512,7 @@
 }
 .set-tokens small {
   font-size: 14px;
-  color: #bfd8d6;
+  color: var(--muted);
   line-height: 1.08;
 }
 .duel-law,

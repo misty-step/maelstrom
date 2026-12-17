@@ -108,7 +108,7 @@
 }
 .card-text {
   font:
-    400 7.65cqw/1.1 'Alegreya Sans',
+    400 7.65cqw/1.1 var(--mb-sans),
     sans-serif;
   color: #eef4f1;
   display: block;
@@ -202,7 +202,7 @@
   margin: 0;
   width: 100%;
   min-height: 50px;
-  border-bottom: 1px solid #ffffff1f;
+  border-bottom: 1px solid var(--mb-line);
 }
 .card-row span:nth-child(4) {
   font-family: var(--serif);
@@ -247,7 +247,7 @@
 }
 .curve i {
   display: block;
-  background: linear-gradient(#e7c27f, #765539);
+  background: linear-gradient(var(--gold), var(--danger-wash));
   width: 92%;
   margin: 1px 0 5px;
   border-radius: 2px;
@@ -306,14 +306,14 @@
   margin-top: 6px;
 }
 .pack-meter span {
-  background: #7bb6bb44;
+  background: color-mix(in srgb, var(--good) 27%, transparent);
   border-radius: 3px;
   overflow: hidden;
 }
 .pack-meter i {
   display: block;
   height: 3px;
-  background: linear-gradient(90deg, #c09254, #ffe9a3);
+  background: linear-gradient(90deg, var(--danger), var(--gold));
 }
 .build-title {
   display: flex;
@@ -329,9 +329,9 @@
   min-height: 40px;
   justify-self: end;
   font-size: 16px;
-  color: #a1dfc9;
+  color: var(--good);
   font-variant-numeric: tabular-nums;
-  text-decoration: underline dotted #87c8b380;
+  text-decoration: underline dotted color-mix(in srgb, var(--good) 50%, transparent);
   text-underline-offset: 4px;
   white-space: nowrap;
 }
@@ -342,7 +342,7 @@
   margin: 12px 0 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid #d9bf831f;
+  border-top: 1px solid var(--mb-line);
 }
 .draft-roster li {
   display: flex;
@@ -350,7 +350,7 @@
   justify-content: space-between;
   align-items: center;
   text-align: left;
-  border-bottom: 1px solid #d9bf831f;
+  border-bottom: 1px solid var(--mb-line);
   min-height: 37px;
 }
 .draft-roster b {
@@ -359,7 +359,7 @@
   color: var(--gold);
 }
 .draft-roster .locked b {
-  color: #a1dfc9;
+  color: var(--good);
   display: flex;
   align-items: center;
   gap: 5px;
@@ -374,10 +374,7 @@
   border-radius: 50%;
   color: var(--gold);
   margin: 0 auto;
-  box-shadow:
-    0 0 0 2px #10252b,
-    0 0 0 3px #ecc780,
-    0 0 0 8px #ecc78018;
+  box-shadow: var(--shadow);
 }
 .waiting .locked-choice {
   margin-top: 6px;
@@ -449,19 +446,19 @@ button > .card-face,
   }
 }
 .check {
-  background: #f5d694;
+  background: var(--gold);
   border-radius: 50%;
-  color: #152430;
+  color: var(--mb-surface);
   display: grid;
   place-items: center;
   width: 29px;
   height: 29px;
-  box-shadow: 0 2px 9px #041016;
+  box-shadow: var(--shadow);
   position: absolute;
   top: -6px;
   right: -5px;
   z-index: 4;
-  border: 2px solid #faeac2;
+  border: 2px solid var(--edge);
 }
 .check svg {
   width: 18px;
@@ -476,9 +473,9 @@ button > .card-face,
   position: sticky;
   bottom: 0;
   padding: 14px 20px max(15px, env(safe-area-inset-bottom));
-  border-top: 1px solid #be95555e;
-  box-shadow: 0 -4px 22px #04101a44;
-  background: #06151cf5;
+  border-top: 1px solid var(--mb-line);
+  box-shadow: var(--shadow);
+  background: var(--mb-surface);
   width: 100%;
   z-index: 6;
 }
@@ -486,7 +483,7 @@ button > .card-face,
   min-width: 170px;
 }
 .draft-foot p {
-  color: #cfdbd6;
+  color: var(--ivory);
   font: italic 400 1.1rem var(--serif);
 }
 .chosen-name {
@@ -517,15 +514,15 @@ button > .card-face,
 }
 .build-intro p {
   margin-top: 8px;
-  color: #c6d1cb;
+  color: var(--ivory);
 }
 .build-summary {
   grid-area: 1/2/3/3;
   text-align: center;
   position: sticky;
   top: 10px;
-  background: #071821e8;
-  border: 1px solid #987b4a8f;
+  background: var(--mb-surface);
+  border: 1px solid var(--mb-line);
   padding: 18px;
   border-radius: 6px;
 }
@@ -557,12 +554,12 @@ button > .card-face,
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #d8e7e7;
+  color: var(--ivory);
   border-radius: 5px;
 }
 .filters button[aria-pressed='true'] {
-  background: #eace94;
-  color: #08121b;
+  background: var(--gold);
+  color: var(--mb-surface);
 }
 .deck-cards {
   display: grid;
@@ -581,9 +578,9 @@ button > .card-face,
   opacity: 0.72;
 }
 .build-option:not(.included) .check {
-  background: #15343e;
-  color: #fff;
-  border-color: #738789;
+  background: var(--wash);
+  color: var(--ivory);
+  border-color: var(--rim);
 }
 .build-option .preview {
   display: flex;
@@ -595,8 +592,8 @@ button > .card-face,
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: #071621ed;
-  color: #f3d594;
+  background: var(--mb-surface);
+  color: var(--gold);
   z-index: 5;
 }
 @media (max-width: 930px) {
@@ -644,7 +641,7 @@ button > .card-face,
     align-items: center;
     border-radius: 0;
     border-inline: 0;
-    background: #06151dfa;
+    background: var(--mb-surface);
     padding: 5px 12px max(6px, env(safe-area-inset-bottom));
   }
   .build-summary .chart {
@@ -785,7 +782,7 @@ button > .card-face,
   justify-content: center;
   gap: clamp(9px, 1.3vw, 22px);
   font-size: 16px;
-  color: #e6e6d9;
+  color: var(--ivory);
   line-height: 1.25;
 }
 .draft-schools span {
@@ -806,7 +803,7 @@ button > .card-face,
 .ribbon-rule {
   color: var(--gold);
   font: italic 400 18px/1.25 var(--serif);
-  border-left: 1px solid #b4975b70;
+  border-left: 1px solid var(--mb-line);
   padding-left: 14px;
   max-width: 12rem;
   overflow-wrap: anywhere;
@@ -822,7 +819,7 @@ button > .card-face,
     grid-area: 1/1/2/3;
     justify-content: start;
     padding-block: 4px 7px;
-    border-bottom: 1px solid #e2c27538;
+    border-bottom: 1px solid var(--mb-line);
   }
   .pass-guide {
     padding-block: 8px;
@@ -874,14 +871,14 @@ button > .card-face,
     top: 34%;
     display: grid;
     place-items: center;
-    border: 1px solid #af9664;
-    background: #071823ea;
+    border: 1px solid var(--edge);
+    background: var(--mb-surface);
     border-radius: 4px;
     width: 20px;
     height: 22px;
-    color: #ffedc7;
+    color: var(--gold);
     font:
-      700 13px/1 'Alegreya Sans',
+      700 13px/1 var(--mb-sans),
       sans-serif;
     text-transform: uppercase;
   }
@@ -921,7 +918,7 @@ button > .card-face,
 .pick-ability {
   display: block;
   margin-top: 5px;
-  color: #e1ece6;
+  color: var(--ivory);
 }
 .pick-hint {
   text-align: center;
@@ -971,18 +968,18 @@ button > .card-face,
 .pick-plan {
   gap: 16px;
   padding: 0 0 18px;
-  border-bottom: 1px solid #d9b36e38;
+  border-bottom: 1px solid var(--mb-line);
   margin-bottom: 16px;
 }
 .pick-plan b {
   font: 600 1.19rem/1 var(--serif);
-  color: #fff0c5;
+  color: var(--gold);
 }
 .pick-plan p {
   max-width: 470px;
   margin-top: 5px;
   font-size: 16px;
-  color: #c5d6d6;
+  color: var(--ivory);
 }
 .picks-return {
   position: sticky;
@@ -990,9 +987,9 @@ button > .card-face,
   z-index: 8;
   padding: 10px 0;
   margin: 14px 0 -19px;
-  box-shadow: 0 -9px 14px #0918219e;
-  background: #091a23;
-  border-top: 1px solid #cfac694d;
+  box-shadow: var(--shadow);
+  background: var(--mb-surface);
+  border-top: 1px solid var(--mb-line);
 }
 .pick-tools,
 .pick-filters {
@@ -1002,11 +999,11 @@ button > .card-face,
 }
 .pick-switch {
   display: inline-flex;
-  border: 1px solid #bd9d6561;
+  border: 1px solid var(--mb-line);
   border-radius: 7px;
   padding: 3px;
   gap: 3px;
-  background: #03121baf;
+  background: color-mix(in srgb, var(--mb-surface) 69%, transparent);
 }
 .pick-switch button,
 .pick-sort {
@@ -1023,19 +1020,19 @@ button > .card-face,
 }
 .pick-switch b {
   font-size: 0.9em;
-  color: #9cb8bd;
+  color: var(--muted);
 }
 .pick-switch button:hover {
-  background-color: #28506274;
+  background-color: color-mix(in srgb, var(--rim) 45%, transparent);
 }
 .pick-switch button[aria-pressed='true'] {
-  color: #201b12;
-  background: linear-gradient(#ffecc1, #e0b978);
-  box-shadow: inset 0 0 0 1px #fce9bb9c;
+  color: var(--mb-surface);
+  background: linear-gradient(var(--gold), var(--gold));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 61%, transparent);
   font-weight: 700;
 }
 .pick-switch button[aria-pressed='true'] b {
-  color: #634927;
+  color: var(--danger-wash);
 }
 .pick-filters {
   display: flex;
@@ -1051,10 +1048,10 @@ button > .card-face,
   border-radius: 5px;
   padding: 4px 9px;
   min-width: 0;
-  border: 1px solid #82aba547;
+  border: 1px solid var(--mb-line);
   font: inherit;
-  color: #f7f4df;
-  background: #0b222d;
+  color: var(--ivory);
+  background: var(--mb-surface);
   cursor: pointer;
 }
 .pick-filters select:is(:focus-visible, :hover) {
@@ -1076,8 +1073,8 @@ button > .card-face,
   min-width: 0;
 }
 .pick-row .icon[aria-pressed='true'] {
-  color: #102533;
-  background: #edd098;
+  color: var(--mb-surface);
+  background: var(--gold);
 }
 .pick-row .card-row {
   min-width: 0;
@@ -1094,7 +1091,7 @@ button > .card-face,
   padding-block: 16px 8px;
 }
 .pick-curve section {
-  border-top: 1px solid #b2905745;
+  border-top: 1px solid var(--mb-line);
 }
 .pick-pool .deck-cards {
   padding: 4px 3px;
@@ -1109,11 +1106,11 @@ button > .card-face,
 .pick-pool .build-option .preview {
   top: 31%;
   left: -4px;
-  border: 1px solid #e6cd9170;
-  box-shadow: 0 2px 8px #061921b8;
+  border: 1px solid var(--mb-line);
+  box-shadow: var(--shadow);
 }
 .pick-pool .build-option .preview:is(:hover, :focus-visible) {
-  background: #f5d694;
+  background: var(--gold);
   color: var(--ink);
 }
 .builder .bench {
@@ -1125,7 +1122,7 @@ button > .card-face,
   scrollbar-width: thin;
 }
 .build-summary .mana-summary {
-  border-top: 1px solid #c6aa6a45;
+  border-top: 1px solid var(--mb-line);
   margin-bottom: 12px;
 }
 .build-summary .mana-summary .link {
@@ -1157,7 +1154,7 @@ button > .card-face,
   font-size: 16px;
   line-height: 1.14;
   text-align: left;
-  color: #ffd4a1;
+  color: var(--gold);
   margin-top: 10px;
 }
 .mana-warning svg {
@@ -1172,7 +1169,7 @@ button > .card-face,
 .land-line {
   gap: 8px;
   min-height: 62px;
-  border-top: 1px solid #ddbc752b;
+  border-top: 1px solid var(--mb-line);
 }
 .land-portrait {
   gap: 10px;
@@ -1193,7 +1190,7 @@ button > .card-face,
 .land-tip {
   font-size: 16px;
   margin-top: 10px;
-  color: #e6d4af;
+  color: var(--gold);
 }
 @media (max-width: 1030px) {
   .pick-switch button {
@@ -1236,7 +1233,7 @@ button > .card-face,
   }
   .build-summary .mobile-lands.weak,
   .build-summary .mobile-lands.weak svg {
-    color: #ffbf89;
+    color: var(--danger);
   }
   .builder .build-summary .btn {
     grid-area: 1/2/4/3;

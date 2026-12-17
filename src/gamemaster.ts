@@ -1,3 +1,4 @@
+import { inferProcess } from './printing'
 import { color } from './colors'
 import { screenEdition } from './originality'
 import { bellWorld } from './bellSet'
@@ -530,6 +531,7 @@ export async function commissionWorld(
     source: 'local',
     motifs: setting.motifs,
     style: setting.style,
+    process: inferProcess(setting.style, seed),
     factions: setting.factions,
   }
   designTokens(world, setting.motifs, design, recent)

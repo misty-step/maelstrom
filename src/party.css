@@ -2,13 +2,7 @@
   width: min(965px, 100%);
   display: grid;
   grid-template-columns: 43% minmax(0, 1fr);
-  border: 1px solid #b89a5d;
   border-radius: 16px;
-  box-shadow:
-    0 24px 80px #01080bd9,
-    inset 0 0 0 4px #051820,
-    inset 0 0 0 5px #92723c88;
-  background: radial-gradient(ellipse at top right, #183745, #081923 74%);
   overflow: hidden;
   animation: appear 0.25s var(--ease);
 }
@@ -18,27 +12,13 @@
 .ticket {
   position: relative;
   text-align: center;
-  border-right: 1px solid #c7a46774;
-  background:
-    linear-gradient(#031523c2, #08324b38 24%, #04172bea 73%, #041523),
-    url('/art/observatory.webp') 50% 35% / cover;
+  border-right: 1px solid var(--mb-line);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   align-items: center;
   padding: 38px 20px 30px;
   gap: 72px;
-}
-.ticket:after {
-  content: '';
-  pointer-events: none;
-  position: absolute;
-  inset: 6px;
-  border: 1px solid #ffd4895e;
-  border-radius: 10px 0 0 10px;
-}
-.ticket-heading {
-  text-shadow: 0 2px 12px #021623;
 }
 .ticket-heading h1 {
   margin-top: 10px;
@@ -69,7 +49,7 @@
 }
 .ticket-code {
   display: block;
-  font: 600 2.18rem/1.25 var(--display);
+  font: 400 2.18rem/1.25 var(--display);
   letter-spacing: 0.125em;
   padding-left: 0.125em;
   color: #ffe3a1;
@@ -86,7 +66,7 @@
   font-size: 16px;
 }
 .ticket-caption {
-  color: #c7d5d7;
+  color: var(--ivory);
 }
 .ticket-share .compact {
   padding-inline: 12px;
@@ -121,7 +101,7 @@
 .roster {
   padding: 0;
   margin: 0;
-  border-top: 1px solid #937e513d;
+  border-top: 1px solid var(--mb-line);
   list-style: none;
 }
 .roster li {
@@ -129,7 +109,7 @@
   align-items: center;
   gap: 14px;
   padding: 14px 0;
-  border-bottom: 1px solid #937e513d;
+  border-bottom: 1px solid var(--mb-line);
 }
 .miniature {
   position: relative;
@@ -140,7 +120,7 @@
   display: block;
   width: 50px;
   height: 50px;
-  border: 2px solid #0d2026;
+  border: 2px solid var(--rim);
   border-radius: 50%;
   box-shadow: 0 0 0 1px var(--edge);
 }
@@ -149,14 +129,14 @@
   bottom: 0;
   right: 0;
   display: block;
-  background: #78dcab;
+  background: var(--good);
   border-radius: 50%;
   width: 14px;
   height: 14px;
-  border: 2px solid #091b25;
+  border: 2px solid var(--rim);
 }
 .absent i {
-  background: #a8afb8;
+  background: var(--muted);
 }
 .absent img {
   filter: grayscale(1);
@@ -171,12 +151,12 @@
 }
 .seat-info p {
   font: italic 17px/1.28 var(--serif);
-  color: #cfded9;
+  color: var(--ivory);
   margin-top: 6px;
 }
 .seat-role {
   font-size: 15px;
-  color: #abc3c6;
+  color: var(--muted);
 }
 .seat-role:has(svg),
 .seat-control.link {
@@ -188,8 +168,8 @@
 .seat-control.icon {
   width: 42px;
   min-width: 42px;
-  border-color: #b99c6b47;
-  background: #02132170;
+  border-color: var(--mb-line);
+  background: color-mix(in srgb, var(--mb-surface) 44%, transparent);
 }
 .party-idea {
   margin-top: auto;
@@ -225,7 +205,7 @@
 }
 .party-warning {
   white-space: normal;
-  color: #edc7a8;
+  color: var(--gold);
 }
 .party-warning span {
   display: block;
@@ -244,11 +224,8 @@
     gap: 0;
     background-position: 50% 45%;
     border-right: 0;
-    border-bottom: 1px solid #bea97075;
+    border-bottom: 1px solid var(--mb-line);
     background-image: linear-gradient(#02162280, #021425ce), url('/art/observatory.webp');
-  }
-  .ticket:after {
-    border-radius: 10px 10px 0 0;
   }
   .ticket-heading h1 {
     font-size: 1.1rem;

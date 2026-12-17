@@ -3,8 +3,17 @@
   display: grid;
   align-items: center;
   background:
-    radial-gradient(ellipse at 35% 48%, #0e4c612e, transparent 47%),
-    linear-gradient(100deg, #020e1a77, #02101cd4 64%, #05121a88);
+    radial-gradient(
+      ellipse at 35% 48%,
+      color-mix(in srgb, var(--wash) 18%, transparent),
+      transparent 47%
+    ),
+    linear-gradient(
+      100deg,
+      color-mix(in srgb, var(--mb-surface) 47%, transparent),
+      color-mix(in srgb, var(--mb-surface) 83%, transparent) 64%,
+      color-mix(in srgb, var(--mb-surface) 53%, transparent)
+    );
   overflow: clip;
 }
 .work-inner {
@@ -14,11 +23,8 @@
   text-align: center;
 }
 .work-head h1 {
-  color: #fff0ce;
+  color: var(--ivory);
   font-size: clamp(1.65rem, 4vw, 3.15rem);
-  text-shadow:
-    0 3px 18px #000a,
-    0 0 32px #fac47e33;
   line-height: 1.13;
   overflow-wrap: anywhere;
   margin: 0.2em auto 0.44em;
@@ -41,7 +47,7 @@
   content: '';
   width: 3.7em;
   height: 1px;
-  background: linear-gradient(90deg, #e8be79af, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 69%, transparent), transparent);
 }
 .work-head .work-caption::before {
   transform: scaleX(-1);
@@ -57,7 +63,7 @@
 .work-milestones li {
   flex: 1;
   position: relative;
-  color: #a3b7bc;
+  color: var(--muted);
   font-size: 0.9rem;
 }
 .work-milestones li + li::before {
@@ -67,13 +73,13 @@
   right: calc(50% + 13px);
   width: calc(100% - 26px);
   top: 11px;
-  background: #556269;
+  background: var(--rim);
 }
 .work-milestones li:is([data-complete='true'], [aria-current]) {
   color: var(--gold);
 }
 .work-milestones li:is([data-complete='true'], [aria-current])::before {
-  background: #ae9764;
+  background: var(--gold);
 }
 .work-milestones li span {
   width: 22px;
@@ -83,9 +89,9 @@
   place-items: center;
 }
 .work-milestones li[data-complete='true'] svg {
-  background: #10282f;
+  background: var(--wash);
   border-radius: 50%;
-  outline: 1px solid #d3ac59a8;
+  outline: 1px solid color-mix(in srgb, var(--edge) 66%, transparent);
   outline-offset: 1px;
 }
 .work-milestones li[data-complete='false'] span::before {
@@ -96,10 +102,10 @@
   transform: rotate(45deg);
 }
 .work-milestones li[aria-current] span::before {
-  color: #ffdf97;
-  background: #fff3ce;
-  box-shadow: 0 0 12px 2px #fddb888c;
-  outline: 1px solid #f6c361aa;
+  color: var(--gold);
+  background: var(--ivory);
+  box-shadow: 0 0 12px 2px color-mix(in srgb, var(--gold) 55%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--edge) 67%, transparent);
   outline-offset: 3px;
 }
 .work-milestones p {
@@ -143,8 +149,8 @@
 .work-chart {
   inset: 0;
   width: 100%;
-  color: #efc579;
-  filter: drop-shadow(0 0 5px #fcd06e42);
+  color: var(--gold);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--gold) 26%, transparent));
 }
 .work-stars,
 .work-lens {
@@ -159,22 +165,16 @@
   place-items: center;
   background: radial-gradient(
     ellipse at 50% 70%,
-    color-mix(in srgb, var(--school) 22%, #051425),
-    #051322 80%
+    color-mix(in srgb, var(--school) 22%, var(--mb-surface)),
+    var(--mb-surface) 80%
   );
-  border: 1px solid #b69d70;
-  box-shadow:
-    0 0 0 3px #061520,
-    0 0 0 4px #ad8b51,
-    0 0 23px #0a1726;
+  border: 1px solid var(--edge);
+  box-shadow: var(--shadow);
   transform: rotate(var(--angle)) translateY(-407%) rotate(calc(-1 * var(--angle)));
   transition: box-shadow 0.45s;
 }
 .work-school[data-lit='true'] {
-  box-shadow:
-    0 0 0 3px #061520,
-    0 0 0 4px #ffeeaf,
-    0 0 24px 5px var(--school);
+  box-shadow: var(--shadow);
 }
 .work-school svg {
   width: 65%;
@@ -185,18 +185,27 @@
   place-items: center;
   inset: 23.5%;
   overflow: hidden;
-  color: #ffedbb;
-  box-shadow:
-    0 0 26px var(--mist),
-    0 0 0 3px #081828;
-  background: #061a2e;
+  color: var(--gold);
+  box-shadow: var(--shadow);
+  background: var(--mb-surface);
 }
 .work-vortex {
   inset: 0;
   background:
-    radial-gradient(circle at center, #031629 12%, transparent 60%, #041828c7),
-    repeating-conic-gradient(from 26deg, #041631, var(--mist) 8%, #2c5276 12%, #041631 16.66%);
-  box-shadow: inset 0 0 35px #020d19;
+    radial-gradient(
+      circle at center,
+      var(--mb-surface) 12%,
+      transparent 60%,
+      color-mix(in srgb, var(--mb-surface) 78%, transparent)
+    ),
+    repeating-conic-gradient(
+      from 26deg,
+      var(--mb-surface),
+      var(--mist) 8%,
+      var(--rim) 12%,
+      var(--mb-surface) 16.66%
+    );
+  box-shadow: var(--shadow);
 }
 .work-vortex::before {
   content: '';
@@ -212,7 +221,7 @@
   position: relative;
   width: 57%;
   height: 57%;
-  filter: drop-shadow(0 0 10px #ffc76b85);
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--gold) 52%, transparent));
 }
 /* Each illustrated card arrives as a square tile. Frame the full scene and
    keep its title and caption beside it, clear of the painting. */
@@ -229,12 +238,8 @@
   aspect-ratio: 1;
   --mist: color-mix(in srgb, var(--aura) 28%, transparent);
   color: var(--gold);
-  background: radial-gradient(ellipse, #163945, #061420);
-  box-shadow:
-    0 16px 40px #010711b0,
-    0 0 12px var(--mist),
-    0 0 0 3px #071823,
-    0 0 0 4px #ac885a;
+  background: radial-gradient(ellipse, var(--wash), var(--mb-surface));
+  box-shadow: var(--shadow);
 }
 .work-frame .work-mist {
   z-index: -1;
@@ -245,7 +250,7 @@
   position: absolute;
   inset: -6px;
   pointer-events: none;
-  --edge-line: linear-gradient(#ffe2a9, #ddb575);
+  --edge-line: linear-gradient(var(--gold), var(--gold));
   background:
     var(--edge-line) left top,
     var(--edge-line) right top,
@@ -300,7 +305,7 @@
   color: var(--muted);
   font-weight: 500;
   min-height: 44px;
-  border-bottom: 1px solid #ebcd8c40;
+  border-bottom: 1px solid var(--mb-line);
 }
 .work-switch button:is([aria-pressed='true'], :hover) {
   border-color: currentColor;
@@ -316,22 +321,22 @@
 }
 .work-strip button {
   position: relative;
-  background: #132632;
+  background: var(--wash);
   width: min(17%, 64px);
   aspect-ratio: 1;
   border-radius: 3px;
-  box-shadow: 0 0 0 1px #c4b38f78;
+  box-shadow: var(--shadow);
   opacity: 0.73;
 }
 .work-strip button:is(:hover, :focus-visible, [aria-pressed='true']) {
   box-shadow:
-    0 0 0 2px #10202a,
+    0 0 0 2px var(--mb-surface),
     0 0 0 3px var(--gold);
   opacity: 1;
 }
 .work-activity {
   margin: 3px auto 0;
-  color: #b2cdcf;
+  color: var(--muted);
   font-size: 0.92rem;
   text-wrap: balance;
 }
@@ -353,8 +358,8 @@
 .work-mote {
   width: 3px;
   height: 3px;
-  background: #ffedca;
-  box-shadow: 0 0 6px 1px #edb144;
+  background: var(--gold);
+  box-shadow: var(--shadow);
 }
 
 .work-folio {
@@ -362,7 +367,13 @@
   text-align: left;
   overflow-wrap: anywhere;
   padding: 16px 3% 12px 6%;
-  border-image: linear-gradient(transparent, #edc4729c 36%, #edc4729c 64%, transparent) 1;
+  border-image: linear-gradient(
+      transparent,
+      color-mix(in srgb, var(--edge) 61%, transparent) 36%,
+      color-mix(in srgb, var(--edge) 61%, transparent) 64%,
+      transparent
+    )
+    1;
   border-width: 0 0 0 1px;
   border-style: solid;
 }
@@ -375,7 +386,7 @@
   top: 50%;
   transform: rotate(45deg);
   background: var(--gold);
-  box-shadow: 0 0 12px #eab565a6;
+  box-shadow: var(--shadow);
 }
 .work-copy {
   min-height: 194px;
@@ -385,10 +396,10 @@
 }
 .work-copy h2 {
   font: 600 clamp(1.48rem, 2.8vw, 2.15rem)/1.07 var(--serif);
-  color: #fff1cf;
+  color: var(--ivory);
 }
 .work-copy p {
-  color: #deede7;
+  color: var(--ivory);
   text-wrap: pretty;
   font: 400 clamp(1.04rem, 1.5vw, 1.23rem)/1.41 var(--serif);
 }
@@ -421,13 +432,13 @@
   min-height: 78px;
   padding-top: 16px;
   font-size: 0.97rem;
-  color: #aec2c4;
+  color: var(--muted);
   text-wrap: balance;
-  border-image: linear-gradient(90deg, transparent, #d6bb8159 22%, #d6bb8159 78%, transparent) 1;
+  border-image: linear-gradient(90deg, transparent, var(--mb-line) 22%, var(--mb-line) 78%, transparent) 1;
   border-top: 1px solid;
 }
 .work-alert b {
-  color: #f4e6c5;
+  color: var(--ivory);
 }
 .work-enabled {
   color: var(--gold);

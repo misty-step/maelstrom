@@ -1,8 +1,10 @@
 # Maelstrom
 
-A playable illuminated fantasy book. A bright painterly otherworld in deep blues and leaf greens, warm amber magic, a serif title with custom golden star ornament, dark ink panels with fine brass cut corners and warm ivory UI. The game occupies the window, without a marketing page. One dominant action per scene. Original illustrations fill each card. The card's cost, name, strength and health stay legible at arm's length. Press or tap to inspect. The board faces the player with the opponent across it. Tactile movement, particle trails, and responsive sound celebrate a pick, cast, clash or win. Offer silence and reduced motion. On phones keep the action in reach and let cards scroll or wrap without forcing a landscape orientation.
+Maelstrom is a game of illustrated editions. Manaburn supplies archival paper, deep slate, Instrument Serif, IBM Plex Sans and Mono, vermilion, tactile controls and a living halftone field. Default to the system appearance. Preserve explicit choices. Keep the game in the window with one dominant action and a quiet surface for reading.
 
-The welcome scene pairs a moonlit spirit fox with the single-line wordmark. Frame archived worlds with a painted landscape. Keep the world's rule and draft composition accessible during selection. Cards carry the ability name in play and the full explanation on inspection. Restore the same illustration when a card reappears in a later session.
+Open on a monumental title and a single print. Let ink and the changing weather of the print lead into play. An invitation is a ticket, the archive is an illustrated index and the pack is a spread of actual cards. Use fine rules, breathing room and touchable ink buttons. Give combat a deep playing surface, clear targets and ordered cues. Keep costs, names, strength and health legible at arm’s length. Touch, keyboard, reduced motion and mute all work independently.
+
+Each edition pairs a freely invented art direction with an executable print treatment. Carry that medium through the image brief, title and card details, card back, wrapper, table texture and reveal motion. Leave gameplay colors and symbols consistent. Show the same illustration every time a card returns. Keep the world’s rule and composition accessible during play.
 
 Open on a representative mixture of art, abilities and rarity. Use the same printed rarity, colored costs, rules and italic flavor across drafting, building and inspecting. Make the first tap informative and support keyboard focus. Give life, mana, deck, hand and discard explicit names. Stage moves in order, bring attackers forward, label combat pairs and distinguish exhausted creatures. Keep controls beside the field on wide screens and in reach on phones. Respect reduced motion. Use quiet, textured paper, wood, glass and air sounds for hover, contact, motion and resolution. Honor mute everywhere.
 
@@ -53,7 +55,7 @@ Lead with the free curated editions. Let a signed-in host buy a $15 custom set o
 
 ## Maelstrom identity
 
-Use a single gold Maelstrom wordmark. Lead with full-bleed painting, an inset vertical price rail, a crest for combat stats at the upper edge and centered titling over the ink wash. Use five distinct geometric glyphs for red, blue, green, black and white. Use mana, Exhaust, Ready, Reaction, Ritual, Discard, Void and Deck in play, teaching and generated prose. Separate the host’s one-time price, any available purchase and the free draft choice. Show the outcome of returning from checkout.
+Set the Maelstrom wordmark in Instrument Serif with an ink vortex in vermilion. Lead with full-bleed painting, an inset vertical price rail, a crest for combat stats at the upper edge and centered titling over the ink wash. Use five distinct geometric glyphs for red, blue, green, black and white. Use mana, Exhaust, Ready, Reaction, Ritual, Discard, Void and Deck in play, teaching and generated prose. Separate the host’s one-time price, any available purchase and the free draft choice. Show the outcome of returning from checkout.
 
 ## Finding your way
 

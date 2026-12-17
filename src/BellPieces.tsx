@@ -162,7 +162,7 @@ function Counter({
 }) {
   return (
     <span data-piece={id} title={count + ' ' + label} aria-label={count + ' ' + label}>
-      <Icon size={15} />
+      {id.startsWith('deck-') ? <span className="print-back" aria-hidden="true" /> : <Icon size={15} />}
       {count}
     </span>
   )

@@ -1,3 +1,4 @@
+import { inferProcess, processes } from './printing'
 import { costLabel } from './rules'
 import { session, type ToolName } from './studioTools'
 import { compileFile, validatePlan, type FileState } from './designFile'
@@ -102,6 +103,8 @@ export function applyEdit(s: StudioState, a: Action) {
     )
   }
   for (const k of ['event', 'reward', 'law', 'style', 'lore'] as const) if (a[k]) p[k] = a[k]!
+  if (a.process !== undefined) p.process = a.process
+  if (a.spot !== undefined) p.spot = a.spot
   if (JSON.stringify(p) === JSON.stringify(s.plan) && JSON.stringify(next) === JSON.stringify(s.rows))
     throw Error('Revision contained no change')
   s.plan = validatePlan(p)
@@ -192,6 +195,8 @@ export async function designTurn(
       cards
         ? {
             name: 'prior edition',
+            process: lens.process,
+            spot: lens.spot,
             rule: '',
             cast: [],
             patterns:
@@ -204,6 +209,7 @@ export async function designTurn(
     const input = {
       ...(cards ? inventSet(s.ideas, s.seed) : invent(s.ideas, s.memory, s.seed)),
       session: session(s),
+      printProcesses: processes,
     }
     if (s.error) Object.assign(input, { validation: s.error })
     const pitch = await ask(
@@ -219,6 +225,7 @@ export async function designTurn(
     )
     if (prior.some((w) => w.bellLaw?.event === plan.event && w.bellLaw?.reward === plan.reward))
       throw Error('Invalid rule. Choose a different trigger and reward combination from recent tables.')
+    plan.process ??= inferProcess(plan.style, s.seed)
     s.plan = plan
     delete s.error
     await trace?.step('World chosen', s.plan.decision, 'ok', s.plan.concepts)
@@ -448,6 +455,8 @@ export async function designTurn(
         pick.law ||
         pick.reward ||
         pick.style ||
+        pick.process !== undefined ||
+        pick.spot !== undefined ||
         pick.story ||
         pick.lore
       )
