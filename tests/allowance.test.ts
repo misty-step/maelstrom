@@ -58,16 +58,18 @@ test('Unknown, invalid and unlimited keys never authorize a paid design or paint
       },
     } as unknown as D1Database
     const state: Work = { step: 0 }
-    const w = await advanceWork(
-      { DB, NEON_KEY: 'writer', BELL_STUDIO_KEY: 'artist', IMAGES: {} as ImagesBinding },
-      'room',
-      state,
-      ['Singing clocks'],
+    await assert.rejects(
+      advanceWork(
+        { DB, NEON_KEY: 'writer', BELL_STUDIO_KEY: 'artist', IMAGES: {} as ImagesBinding },
+        'room',
+        state,
+        ['Singing clocks'],
+      ),
+      /Design allowance unavailable/,
     )
-    assert.equal(w?.cards.length, 120)
     assert.equal(state.designer, undefined)
-    assert.equal(state.painting, false)
-    assert.deepEqual(urls, Array(2).fill('https://openrouter.ai/api/v1/key'))
+    assert.equal(state.proof, undefined)
+    assert.deepEqual(urls, ['https://openrouter.ai/api/v1/key'])
   }
   globalThis.fetch = async () => {
     throw new Error('connection error')

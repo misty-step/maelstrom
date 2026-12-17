@@ -44,7 +44,7 @@ export function sheetPrompt(
     const free = 24 - cards.length
     for (let i = 0; i < free; i++) cards.push(pool[Math.floor((i * pool.length) / free)])
   }
-  // Each new take uses a fresh angle even if visual review was unavailable.
+  // Give each requested repaint a fresh angle.
   const shots = new Set<string>()
   const cells = cards.map((c, i) => {
     const n = c.bell!
@@ -63,8 +63,9 @@ export function sheetPrompt(
   // No account data, history, original player messages or private deck info.
   const prompt = [
     'Create one 3:2 landscape atlas. EXACTLY SIX COLUMNS BY FOUR ROWS, 24 different square paintings. Fill a mathematically even grid edge to edge with zero gutters, no labels, no letters, no frames, no logos and no numbers.',
-    'One original fantasy collection. Shared medium and palette: ' + artDirection(world),
-    'Vary scale, placement, light and silhouette. Give each panel a different location and action. Reserve every distinctive landmark for ONE painting. Avoid posed characters in front of scenery. Follow each camera direction. No existing characters. The following are visual descriptions only. Never draw the titles.',
+    'One original fantasy collection. Let different illustrators interpret this shared print direction: ' +
+      artDirection(world),
+    'Vary mark making, color, scale, light and silhouette. Mix intimate daily life and grand drama. Let a gesture read at thumbnail size and reward a second look. Give each panel a different location and action. Reserve every distinctive landmark for ONE painting. Avoid posed characters in front of scenery. Follow each camera direction. No existing characters. The following are visual descriptions only. Never draw the titles.',
     ...Array.from(
       { length: 4 },
       (_, i) => 'Row ' + (i + 1) + ' from left to right: ' + cells.slice(i * 6, (i + 1) * 6).join(' | '),

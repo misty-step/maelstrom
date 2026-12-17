@@ -35,6 +35,8 @@ type LobbyProps = {
   act: (a: Action) => void
   busy: boolean
   studio?: boolean
+  failure?: string
+  creditReleased?: boolean
   sourceTitle?: string
   redraft?: boolean
   online?: string[]
@@ -161,7 +163,17 @@ function Invitation({ code, format }: { code: string; format?: Format }) {
   )
 }
 
-export function Lobby({ v, act, busy, studio, sourceTitle, redraft, online }: LobbyProps) {
+export function Lobby({
+  v,
+  act,
+  busy,
+  studio,
+  failure,
+  creditReleased,
+  sourceTitle,
+  redraft,
+  online,
+}: LobbyProps) {
   const mine = v.players.find((p) => p.id === v.me)!
   const [idea, setIdea] = useState(mine.idea)
   const [confirm, ask] = useState<{
@@ -185,6 +197,13 @@ export function Lobby({ v, act, busy, studio, sourceTitle, redraft, online }: Lo
             <h2>{formatName(v.format)} table</h2>
             <span>{v.players.length} / 8 seats</span>
           </div>
+          {failure && (
+            <div role="alert" className="error">
+              <strong>{failure} failed.</strong> Your ideas are saved. No set was published.
+              {creditReleased && ' Your set credit is available again.'}
+              {host ? ' Review the set to try again.' : ' The host can try again.'}
+            </div>
+          )}
           <ul className="roster" aria-live="polite">
             {v.players.map((p, i) => {
               const absent = !p.bot && away(p.id)
@@ -338,7 +357,9 @@ export function Lobby({ v, act, busy, studio, sourceTitle, redraft, online }: Lo
                     {busy
                       ? 'Preparing…'
                       : studio
-                        ? 'Review set'
+                        ? failure
+                          ? 'Review and retry'
+                          : 'Review set'
                         : v.format === 'sealed'
                           ? 'Start Sealed'
                           : 'Start draft'}

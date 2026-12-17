@@ -1,13 +1,8 @@
+import { CommissionError } from './commissionError'
 import { Trace, type Receipt } from './trace'
-import {
-  commissionWorld,
-  sheetPrompt,
-  SHEET_COUNT,
-  SHEET_CENTS,
-  paintSheet,
-  sheetCards,
-} from './gamemaster'
-import type { World } from './world'
+import { sheetPrompt, SHEET_COUNT, SHEET_CENTS, paintSheet, sheetCards } from './gamemasterArt'
+import { completeEdition } from './editionSlots'
+import { SCHOOLS, type World } from './world'
 import { proofTiles, samples } from './proofArt'
 import { reserve } from './auth'
 import { designMinimum } from './ledger'
@@ -36,23 +31,23 @@ export interface Work {
 const cents = SHEET_COUNT * SHEET_CENTS
 // The provider enforces the money limit. Reserve only outstanding work and
 // briefly cover reporting lag. Completed historical rows remain audit evidence.
-export async function book(db: D1Database, code: string, availableCents: number) {
+export async function book(db: D1Database, code: string, availableCents: number, run = code) {
   if (!Number.isSafeInteger(availableCents) || availableCents < cents) return false
   const now = Date.now()
   await db
     .prepare(
-      `INSERT OR IGNORE INTO commissions(code,reserved_cents,created)
-    SELECT ?,?,? WHERE (SELECT COALESCE(SUM(c.reserved_cents),0)
-      FROM commissions c JOIN rooms r ON r.code=c.code
-      WHERE c.created>=? OR (r.phase='lobby' AND json_extract(r.setup,'$.job') IS NOT NULL)) + ? <= ?`,
+      `INSERT OR IGNORE INTO print_runs(run,code,reserved_cents,created)
+    SELECT ?,?,?,? WHERE (SELECT COALESCE(SUM(c.reserved_cents),0)
+      FROM print_runs c JOIN rooms r ON r.code=c.code
+      WHERE c.created>=? OR (r.phase='lobby' AND json_extract(r.setup,'$.runId')=c.run AND json_extract(r.setup,'$.job') IS NOT NULL)) + ? <= ?`,
     )
-    .bind(code, cents, now, now - 5 * 60_000, cents, availableCents)
+    .bind(run, code, cents, now, now - 5 * 60_000, cents, availableCents)
     .run()
-  return !!(await db.prepare('SELECT 1 FROM commissions WHERE code=?').bind(code).first())
+  return !!(await db.prepare('SELECT 1 FROM print_runs WHERE run=? AND code=?').bind(run, code).first())
 }
 async function illustrate(
   env: StudioEnv,
-  code: string,
+  run: string,
   world: World,
   sheet: number,
   history: string[],
@@ -64,10 +59,10 @@ async function illustrate(
   const db = env.DB
   const lock = await db
     .prepare(
-      `INSERT OR IGNORE INTO paintings(code,sheet,id,created,result)
-    SELECT ?,?,?,?,'started' WHERE EXISTS(SELECT 1 FROM commissions WHERE code=?)`,
+      `INSERT OR IGNORE INTO print_sheets(run,sheet,id,created,result)
+    SELECT ?,?,?,?,'started' WHERE EXISTS(SELECT 1 FROM print_runs WHERE run=?)`,
     )
-    .bind(code, sheet, id, Date.now(), code)
+    .bind(run, sheet, id, Date.now(), run)
     .run()
   let saved: ArrayBuffer | undefined
   if (lock.meta.changes === 1) {
@@ -87,81 +82,65 @@ async function illustrate(
       stage = 'dimensions'
       const info = await env.IMAGES!.info(input())
       if (!('width' in info) || info.width < 1500 || Math.abs(info.width / info.height - 1.5) > 0.035)
-        throw Error('Unexpected grid size')
+        throw new CommissionError('Unexpected grid size')
       stage = 'resize'
       const optimized = await env
         .IMAGES!.input(input())
         .transform({ width: 2304, height: 1536, fit: 'cover' })
         .output({ format: 'image/webp', quality: 82 })
       const data = await optimized.response().arrayBuffer()
-      if (data.byteLength > 1_800_000 || data.byteLength < 1024) throw Error('Unexpected file size')
+      if (data.byteLength > 1_800_000 || data.byteLength < 1024)
+        throw new CommissionError('Unexpected file size')
       stage = 'save'
       saved = data
-      await db.prepare("UPDATE paintings SET result='ready', image=? WHERE id=?").bind(data, id).run()
+      await db.prepare("UPDATE print_sheets SET result='ready', image=? WHERE id=?").bind(data, id).run()
       await receipt?.finish('ok', 'Painting delivered and saved.')
     } catch (error) {
       const status = error instanceof Error && /^Studio unavailable \((\d{3})\)$/.exec(error.message)
       if (status) stage += '-' + status[1]
       else if (error instanceof TypeError) stage += '-type'
       else if (error instanceof Error && error.name === 'TimeoutError') stage += '-timeout'
-      await receipt?.finish('fallback', 'archive art used. Failed at ' + stage + '.')
+      await receipt?.finish('failed', 'Failed at ' + stage + '.')
       console.warn('Sheet unavailable', sheet, stage)
       await db
-        .prepare('UPDATE paintings SET result=? WHERE id=?')
-        .bind('fallback-' + stage, id)
+        .prepare('UPDATE print_sheets SET result=? WHERE id=?')
+        .bind('failed-' + stage, id)
         .run()
     }
   }
   const row = await db
-    .prepare("SELECT id FROM paintings WHERE code=? AND sheet=? AND result='ready'")
-    .bind(code, sheet)
+    .prepare("SELECT id FROM print_sheets WHERE run=? AND sheet=? AND result='ready'")
+    .bind(run, sheet)
     .first<{ id: string }>()
-  if (!row) return
+  if (!row) throw new CommissionError('Sheet was not delivered')
   const cards = sheetCards(world, sheet, retakes)
-  let approved: boolean[] = []
-  if (world.design?.commission) {
-    try {
-      // Resume from the stored sheet if we lost the room revision after saving.
-      const data =
-        saved ??
-        (await db
-          .prepare('SELECT image FROM paintings WHERE id=?')
-          .bind(row.id)
-          .first<ArrayBuffer>('image'))
-      if (data) {
-        const small = await env
-          .IMAGES!.input(new Response(Array.isArray(data) ? new Uint8Array(data) : data).body!)
-          .transform({ width: 60, height: 40, fit: 'cover' })
-          .output({ format: 'rgb' })
-        const tiles = samples(new Uint8Array(await small.response().arrayBuffer()))
-        if (!tiles.length) throw Error('No samples')
-        approved = proofTiles(history, tiles, cards.length)
-      }
-    } catch {
-      // A missing optional thumbnail must never cause a paid retry.
-      console.warn('Sheet comparison unavailable', sheet)
-    }
-  }
-  if (lock.meta.changes === 1) {
-    const repeats = approved.filter((v) => !v).length
-    await trace?.step(
-      'Proof ' + (sheet + 1),
-      approved.length
-        ? cards.length -
-            repeats +
-            ' of ' +
-            cards.length +
-            ' paintings retained. ' +
-            repeats +
-            ' likely repeats replaced.'
-        : 'Comparison unavailable. Kept the saved sheet.',
-      !approved.length || repeats ? 'fallback' : 'ok',
-    )
-  }
+  // A retry of a stale lease reads the saved bytes. Never request another
+  // painting to resolve an uncertain delivery or a processing error.
+  const data =
+    saved ??
+    (await db
+      .prepare('SELECT image FROM sheet_images WHERE id=?')
+      .bind(row.id)
+      .first<ArrayBuffer>('image'))
+  if (!data) throw new CommissionError('Missing saved sheet')
+  const small = await env
+    .IMAGES!.input(new Response(Array.isArray(data) ? new Uint8Array(data) : data).body!)
+    .transform({ width: 60, height: 40, fit: 'cover' })
+    .output({ format: 'rgb' })
+  const tiles = samples(new Uint8Array(await small.response().arrayBuffer()))
+  if (!tiles.length) throw new CommissionError('Invalid proof samples')
+  const approved = proofTiles(history, tiles, cards.length)
+  const repeats = approved.filter((v) => !v).length
+  await trace?.step(
+    'Proof ' + (sheet + 1),
+    cards.length - repeats + ' of ' + cards.length + ' paintings accepted.',
+    repeats ? 'invalid' : 'ok',
+  )
   cards.forEach((card, tile) => {
-    // A repeated tile falls back to the unique library print chosen for this card.
-    if (approved[tile] !== false) card.sheet = { id: row.id, tile }
+    if (approved[tile]) card.sheet = { id: row.id, tile }
+    else delete card.sheet
   })
+  if (sheet === 5 && repeats) throw new CommissionError('Repeated final painting')
 }
 
 export async function comparisonWorlds(db: D1Database, code: string, work: Work) {
@@ -184,6 +163,17 @@ export async function comparisonWorlds(db: D1Database, code: string, work: Work)
   return recent.results.map((row) => JSON.parse(row.data) as World)
 }
 
+export function workStage(work: Work) {
+  if (!work.proof) {
+    if (!work.designer?.plan) return 'Set design'
+    const next = SCHOOLS.findIndex((_, i) => !work.designer!.rows[i * 24])
+    return next === -1 ? 'Playtesting and revision' : SCHOOLS[next] + ' card design'
+  }
+  if (!work.painting) return 'Art reservation'
+  if (work.step === 6 && !work.retakes) return 'Art review'
+  return 'Illustration sheet ' + work.step
+}
+
 // Each committed step can be resumed by any seated client or a scheduled worker.
 // Only the finished manifest ever becomes a draft or appears in the archive.
 export async function advanceWork(
@@ -193,110 +183,65 @@ export async function advanceWork(
   ideas: string[],
   trace?: Trace,
 ) {
+  const run = trace?.run ?? code
   if (!work.proof) {
     const neon = env.NEON_KEY
+    if (!neon) throw new CommissionError('Design provider unavailable')
     const prior = await comparisonWorlds(env.DB, code, work)
-    if (neon && !work.designer) {
+    if (!work.designer) {
       const funds = await allowance(neon)
-      if (funds.status !== 'ready' || funds.left < designMinimum) {
-        await trace?.step(
-          'Design allowance',
-          funds.status === 'ready'
-            ? 'Less than $' + designMinimum.toFixed(2) + ' available for a new design.'
-            : 'Cannot verify a capped design key. Using local writing.',
-          'fallback',
-        )
-      } else if (
-        await reserve(
+      if (funds.status !== 'ready' || funds.left < designMinimum)
+        throw new CommissionError('Design allowance unavailable')
+      if (
+        !(await reserve(
           env.DB,
           env.purchase ? 'order:' + env.purchase : 'neon:' + (env.payer ?? 'local'),
           8,
-        )
-      ) {
-        work.designer = openSet(ideas)
-        await trace?.step(
-          'Game Master',
-          'Gemini 4 Neon · medium effort · ' + prior.length + ' prior editions available.',
-        )
-        // Commit the seed and reservation before making a billable request.
-        delete work.lease
-        return
-      } else
-        await trace?.step('Design allowance', 'Daily limit of eight new designs reached.', 'fallback')
+        ))
+      )
+        throw new CommissionError('Design daily limit reached')
+      work.designer = openSet(ideas)
+      await trace?.step(
+        'Game Master',
+        'Gemini 4 Neon · medium effort · ' + prior.length + ' prior editions available.',
+      )
+      delete work.lease
+      return
     }
     const state = work.designer
-    if (state && neon && !exhausted(state)) {
-      try {
-        work.proof = await designTurn(state, provider(neon, state, trace), prior, trace)
-      } catch (e) {
-        state.error =
-          e instanceof Error &&
-          /^(Invalid|Incomplete|Unknown|Publish|Provider status|Missing|Use |No usable|Empty|Design budget|Revision)/.test(
-            e.message,
-          )
-            ? e.message.slice(0, 112)
-            : 'No usable result'
-        await trace?.step('Design checkpoint', state.error, 'invalid')
-      }
-      if (!work.proof && !exhausted(state)) {
-        delete work.lease
-        return
-      }
-    }
-    const expected = state?.calls ?? 0
+    if (exhausted(state)) throw new CommissionError('Design budget exhausted')
+    work.proof = await designTurn(state, provider(neon, state, trace), prior, trace)
     if (!work.proof) {
-      if (state)
-        await trace?.step(
-          'Design fallback',
-          (state.stopped ? 'Provider status ' + state.stopped + '. ' : '') +
-            'A tested file was unavailable. Preparing an older-format edition.',
-          'fallback',
-        )
-      await trace?.step('Game Master', 'Using local writing and archive art.', 'local')
-      work.proof = await commissionWorld(ideas, undefined, undefined, prior, trace)
+      if (state.declined) throw new CommissionError('Design declined')
+      if (exhausted(state)) throw new CommissionError('Design budget exhausted')
+      delete work.lease
+      return
     }
-    if (state)
-      await trace?.step(
-        'Design handoff',
-        work.proof.name,
-        state.log.at(-1)?.startsWith('publish') ? 'ok' : 'fallback',
-        [],
-        expected,
-      )
-    // Do not spend the host's illustration balance on a failed design.
-    const funds = await allowance(
-      env.IMAGES && (!env.payer || work.proof.cards[0]?.script) ? env.BELL_STUDIO_KEY : undefined,
+    await trace?.step('Design handoff', work.proof.name, 'ok', [], state.calls)
+    const funds = await allowance(env.BELL_STUDIO_KEY)
+    if (
+      !env.IMAGES ||
+      funds.status !== 'ready' ||
+      !(await book(env.DB, code, Math.floor(funds.left * 100), run))
     )
-    work.painting = funds.status === 'ready' && (await book(env.DB, code, Math.floor(funds.left * 100)))
-    await trace?.step(
-      'Art direction',
-      work.painting
-        ? 'Six sheets reserved. Each sheet is claimed once.'
-        : funds.status === 'ready'
-          ? 'Insufficient art allowance after reservations. archive paintings assigned.'
-          : funds.status === 'offline'
-            ? 'Studio offline. archive paintings assigned.'
-            : 'Cannot verify a capped art key. archive paintings assigned.',
-      work.painting ? 'ok' : 'local',
-      [work.proof.design?.style ?? ''],
-    )
-    if (!work.painting) return work.proof
-  } else if (work.painting) {
-    if (!env.BELL_STUDIO_KEY || !env.IMAGES) {
-      await trace?.step(
-        'Art stopped',
-        'Connection unavailable. Kept delivered paintings and archive prints.',
-        'fallback',
-      )
-      return work.proof
-    }
-    if (work.step === 6 && work.designer && work.proof.cards[0].script && !work.retakes) {
+      throw new CommissionError('Art allowance unavailable')
+    work.painting = true
+    await trace?.step('Art direction', 'Six sheets reserved. Each sheet is claimed once.', 'ok', [
+      work.proof.design?.style ?? '',
+    ])
+  } else {
+    if (!work.painting || !env.BELL_STUDIO_KEY || !env.IMAGES)
+      throw new CommissionError('Art provider unavailable')
+    if (!completeEdition(work.proof) || !work.proof.cards.every((c) => c.script))
+      throw new CommissionError('Incomplete commissioned design')
+    if (work.step === SHEET_COUNT && !work.retakes) {
+      if (!work.designer || !env.NEON_KEY) throw new CommissionError('Visual review unavailable')
       const review = await artReview(env, work.proof, work.designer, trace)
       work.retakes = review.slots
       work.retakeDirections = review.directions
       await trace?.step(
         'Illustration handoff',
-        work.retakes.length + ' replacement slots requested.',
+        review.slots.length + ' replacement slots requested.',
         'ok',
         [],
         work.designer.calls,
@@ -306,7 +251,7 @@ export async function advanceWork(
     }
     await illustrate(
       env,
-      code,
+      run,
       work.proof,
       work.step - 1,
       (work.samples ??= []),
@@ -314,14 +259,24 @@ export async function advanceWork(
       work.retakes,
       work.retakeDirections,
     )
-    if (work.step >= SHEET_COUNT) return work.proof
-  } else return work.proof
+    if (work.step === SHEET_COUNT) {
+      const cards = work.proof.cards.concat(work.proof.extras!)
+      if (
+        !cards.every(
+          (c) => c.sheet && Number.isInteger(c.sheet.tile) && c.sheet.tile >= 0 && c.sheet.tile < 24,
+        ) ||
+        new Set(cards.map((c) => c.sheet!.id + ':' + c.sheet!.tile)).size !== cards.length
+      )
+        throw new CommissionError('Incomplete commissioned paintings')
+      return work.proof
+    }
+  }
   work.step++
   delete work.lease
 }
 export async function painting(db: D1Database, id: string) {
   const bytes = await db
-    .prepare("SELECT image FROM paintings WHERE id=? AND result='ready'")
+    .prepare('SELECT image FROM sheet_images WHERE id=?')
     .bind(id)
     .first<ArrayBuffer>('image')
   if (!bytes) return new Response(null, { status: 404 })

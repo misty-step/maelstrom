@@ -39,7 +39,7 @@ export function revenueFixture() {
       ('TRACE5',2,'draft','',2,'archival','{}','{}'),
       ('TRACE6',2,'draft','',2,'released','{}','{"sponsor":{"owner":"private-owner"},"runId":"declined","started":1783900000000,"studio":true}')`,
     `INSERT INTO library VALUES('private-owner','lattice',1785000060000),('private-peer','lattice',1785000080000)`,
-    `INSERT INTO commissions VALUES('TRACE1',84,1785000010000)`,
+    `INSERT INTO print_runs VALUES('first','TRACE1',84,1785000010000)`,
     `INSERT INTO generation_events(run,at,kind,stage,detail) VALUES
        ('first',1785000030000,'step','Published','{"summary":"Signed off","expected":1}'),
        ('former',1784000030000,'step','Published','{"summary":"Signed off","expected":1}'),
@@ -52,7 +52,7 @@ export function revenueFixture() {
     `INSERT INTO generation_events(run,at,kind,stage,service,call_id,detail)
        VALUES('working',1785000010000,'begin','Design','writing','no-receipt','{"summary":"Pending"}')`,
     ...Array.from({ length: 6 }, (_, i) => [
-      `INSERT INTO paintings(code,sheet,id,created,result) VALUES('TRACE1',${i},'print-${i}',1785000010000,'ready')`,
+      `INSERT INTO print_sheets(run,sheet,id,created,result) VALUES('first',${i},'print-${i}',1785000010000,'ready')`,
       receipt('art-' + i, 'first', 80000000, 'art'),
     ]).flat(),
   ].map((sql) => sql.replaceAll('\n', ' ') + ';')

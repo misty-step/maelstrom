@@ -1,3 +1,4 @@
+import { CommissionError } from './commissionError'
 import { isProcess, validSpot } from './printing'
 import { validFamily, familyKey } from './families'
 import { designKey } from './quality'
@@ -33,7 +34,7 @@ function validRule(event: string, reward: string) {
 function distinct(values: string[], what: string) {
   const keys = values.map(designKey)
   if (keys.some((s) => !s) || new Set(keys).size !== keys.length)
-    throw Error('Invalid world. Give each ' + what + ' a distinct value.')
+    throw new CommissionError('Invalid world. Give each ' + what + ' a distinct value.')
 }
 const laneText = (s: string) => s.replace(/^[ETBDA]{2}\s*[:·–-]?\s*/, '')
 export function validatePlan(input: unknown, requireOptions = false): Plan {
@@ -66,7 +67,7 @@ export function validatePlan(input: unknown, requireOptions = false): Plan {
       ? p.event !== 'cards' || p.reward !== 'cards' || !!p.ruleOptions
       : !validRule(p.event, p.reward))
   )
-    throw Error('Invalid world contract')
+    throw new CommissionError('Invalid world contract')
   if (p.families || requireOptions || p.ruleOptions !== undefined) {
     distinct([...p.tokens, ...p.regions], 'token and land name')
     distinct(p.tokenScenes, 'token scene')
@@ -87,7 +88,7 @@ export function validatePlan(input: unknown, requireOptions = false): Plan {
             !validFamily(f),
         )
       )
-        throw Error(
+        throw new CommissionError(
           'Invalid families. Use 1–4 named timings and conditions from vocabulary with short stories and hook.',
         )
       distinct(

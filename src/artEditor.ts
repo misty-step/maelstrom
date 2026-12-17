@@ -1,3 +1,4 @@
+import { CommissionError } from './commissionError'
 import { artDirection } from './printing'
 import { original } from './originality'
 import { retakeCapacity } from './gamemasterArt'
@@ -51,13 +52,13 @@ export async function artReview(
 ) {
   const images: string[] = []
   const layout: unknown[] = []
-  try {
+  {
     const ids = [...new Set(world.cards.flatMap((c) => (c.sheet ? [c.sheet.id] : [])))]
     for (const id of ids) {
-      const bytes = await env.DB.prepare('SELECT image FROM paintings WHERE id=?')
+      const bytes = await env.DB.prepare('SELECT image FROM sheet_images WHERE id=?')
         .bind(id)
         .first<ArrayBuffer>('image')
-      if (!bytes) continue
+      if (!bytes) throw new CommissionError('Missing visual proof')
       const input = new Response(Array.isArray(bytes) ? new Uint8Array(bytes) : bytes)
       const thumb = await env
         .IMAGES!.input(input.body!)
@@ -89,19 +90,27 @@ export async function artReview(
         images,
         ['inspect_proofs'],
       )) as { slots: unknown; changes?: unknown; note: string }
-      if (!Array.isArray(res.slots) || typeof res.note !== 'string') throw Error('Invalid proof response')
+      if (!Array.isArray(res.slots) || typeof res.note !== 'string' || !res.note.trim())
+        throw new CommissionError('Invalid proof response')
       const ids = selectRetakes(world, res.slots)
+      if (
+        res.slots.some((n) => !ids.includes(n)) ||
+        world.cards.some((c) => !c.sheet && !ids.includes(c.bell!))
+      )
+        throw new CommissionError('Invalid repaint selection')
+      const directions = retakeDirections(ids, res.changes)
+      if (
+        new Set(res.slots).size !== res.slots.length ||
+        res.slots.some((n) => !directions[n]) ||
+        !Array.isArray(res.changes) ||
+        res.changes.length !== res.slots.length
+      )
+        throw new CommissionError('Missing or invalid repaint directions')
       await trace?.step('Retouch list', res.note.slice(0, 1200), 'ok', [
         'Sixth sheet replacement slots · ' + ids.join(', '),
       ])
-      return { slots: ids, directions: retakeDirections(ids, res.changes) }
+      return { slots: ids, directions }
     }
-  } catch {
-    await trace?.step(
-      'Visual review unavailable',
-      'Filling spare tiles from missing deliveries.',
-      'fallback',
-    )
   }
-  return { slots: selectRetakes(world, []), directions: {} }
+  throw new CommissionError('Visual review unavailable')
 }

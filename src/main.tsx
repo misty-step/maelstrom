@@ -1066,6 +1066,8 @@ function App() {
               <Lobby
                 {...tableProps}
                 studio={game.studio}
+                failure={game.failure}
+                creditReleased={game.creditReleased}
                 sourceTitle={game.sourceTitle}
                 redraft={game.redraft}
                 online={game.online}
@@ -1383,7 +1385,7 @@ function App() {
               load={(body) => api<Funding>('funding', body, undefined, account.id)}
               begin={
                 page === 'commission'
-                  ? () => (game ? act({ type: 'start' }, { funding: 'redeem' }) : submit('redeem'))
+                  ? (funding) => (game ? act({ type: 'start' }, { funding }) : submit(funding))
                   : undefined
               }
             />

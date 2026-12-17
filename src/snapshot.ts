@@ -6,6 +6,7 @@ import { SCHOOLS, type Card, type World } from './world'
 export type Game = {
   studio?: boolean
   creditReleased?: boolean
+  failure?: string
   making?: import('./procession').Making
   online?: string[]
   version: number

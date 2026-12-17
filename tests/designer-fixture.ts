@@ -34,3 +34,12 @@ export function rows(i: number) {
     ].join('|')
   })
 }
+
+// Distinct RGB samples for all 144 positions across the six sheets.
+export function proofRGB(sheet: number) {
+  return Uint8Array.from({ length: 60 * 40 * 3 }, (_, i) => {
+    const x = Math.floor(i / 30) % 6,
+      y = Math.floor(i / 1800)
+    return [x * 44, y * 60, sheet * 44][i % 3]
+  })
+}

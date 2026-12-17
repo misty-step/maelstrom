@@ -1,7 +1,7 @@
 import { curated } from './publicEditions'
 import { nightReport } from './nightReport'
 import { readEdition } from './originality'
-import { digest, nonce, RequestError, throttle, type Body } from './auth'
+import { digest, sessionKey, nonce, RequestError, throttle, type Body } from './auth'
 import { balances, type StudioKeys } from './allowance'
 import type { Entry, Index, LedgerItem, Stage, Sales, Spend } from './ledger'
 
@@ -22,6 +22,9 @@ const register = `WITH origins AS (
     coalesce(json_extract(setup,'$.job.proof.ruleName'),'In progress'),json_extract(setup,'$.job.proof'),code,1,NULL,
     json_extract(setup,'$.runId'),json_extract(setup,'$.started'),1,1 FROM rooms
     WHERE phase='lobby' AND json_extract(setup,'$.job') IS NOT NULL AND json_extract(setup,'$.runId') IS NOT NULL
+ UNION ALL
+ SELECT run,'Failed commission',stage,json_extract(checkpoint,'$.proof'),NULL,0,NULL,
+    run,opened,1,0 FROM failed_commissions
 )`
 const pageSize = 80
 const indexSQL =
@@ -38,11 +41,11 @@ const indexSQL =
     max(json_extract(detail,'$.expected')) AS expected
  FROM generation_events GROUP BY run
 ), prints AS (
- SELECT code,count(*) AS sheets, sum(result='ready') AS ready FROM paintings GROUP BY code
+ SELECT run,count(*) AS sheets, sum(result='ready') AS ready FROM print_sheets GROUP BY run
 )
 SELECT e.id,e.title,e.ruleName,e.run AS generation,
  sale.amount AS receiptCents,
- CASE WHEN sale.id IS NOT NULL THEN 'paid'
+ f.stage AS failure, CASE WHEN f.run IS NOT NULL THEN f.funding WHEN sale.id IS NOT NULL THEN 'paid'
       WHEN json_extract(origin.setup,'$.sponsor.studio') IS NOT NULL THEN 'studio'
       WHEN json_extract(origin.setup,'$.sponsor.purchase') IS NOT NULL THEN 'unverified'
       WHEN json_extract(origin.setup,'$.sponsor.owner') IS NOT NULL THEN 'released'
@@ -57,8 +60,9 @@ SELECT e.id,e.title,e.ruleName,e.run AS generation,
  coalesce(t.calls,0) AS calls,coalesce(t.neonCalls,0) AS neonCalls,coalesce(t.artCalls,0) AS artCalls,coalesce(t.priced,0) AS priced,t.expected,
  coalesce(t.warnings,0) AS warnings,coalesce(t.writing,0) AS writing,coalesce(t.art,0) AS art,
  coalesce(t.input,0) AS input,coalesce(t.output,0) AS output
-FROM editions e LEFT JOIN events t ON t.run=e.run LEFT JOIN commissions c ON c.code=e.code
- LEFT JOIN prints p ON p.code=e.code
+FROM editions e LEFT JOIN events t ON t.run=e.run LEFT JOIN print_runs c ON c.run=coalesce(e.run,e.code)
+ LEFT JOIN failed_commissions f ON f.run=e.run
+ LEFT JOIN prints p ON p.run=c.run
  LEFT JOIN rooms origin ON origin.code=e.code
  LEFT JOIN purchases sale ON sale.id=json_extract(origin.setup,'$.sponsor.purchase')
    AND sale.owner=json_extract(origin.setup,'$.sponsor.owner') AND sale.paid IS NOT NULL
@@ -100,7 +104,7 @@ const spendSQL = `WITH attempts AS (
     sum(nanodollars) FILTER (WHERE kind='end' AND service='writing') AS writing,
     sum(nanodollars) FILTER (WHERE kind='end' AND service='art') AS art,
     NOT EXISTS(SELECT 1 FROM rooms r WHERE json_extract(r.setup,'$.runId') IS NOT NULL
-      AND json_extract(r.setup,'$.runId')=g.run) AS unlinked
+      AND json_extract(r.setup,'$.runId')=g.run) AND NOT EXISTS(SELECT 1 FROM failed_commissions f WHERE f.run=g.run) AS unlinked
   FROM generation_events g GROUP BY run
 )
 SELECT count(*) FILTER (WHERE unlinked) AS unlinked,
@@ -154,7 +158,9 @@ async function detail(db: D1Database, id: string): Promise<Entry> {
         WHERE b.run=? AND b.kind IN ('begin','step') ORDER BY b.id`,
       )
       .bind(row.run),
-    db.prepare('SELECT sheet,created,result FROM paintings WHERE code=? ORDER BY sheet').bind(row.code),
+    db
+      .prepare('SELECT sheet,created,result FROM print_sheets WHERE run=? ORDER BY sheet')
+      .bind(row.run ?? row.code),
   ])
   const steps = events.results.map((e) => ({
     ...e,
@@ -170,6 +176,35 @@ async function detail(db: D1Database, id: string): Promise<Entry> {
 
 type Respond = (data: unknown, status?: number, cookie?: string) => Response
 const hours = 8 * 60 * 60
+async function operatorTicket(req: Request) {
+  const name = new URL(req.url).protocol === 'https:' ? '__Host-WM-Operator' : 'wm_operator_local'
+  const raw = req.headers
+    .get('cookie')
+    ?.split(';')
+    .map((s) => s.trim())
+    .find((s) => s.startsWith(name + '='))
+    ?.slice(name.length + 1)
+  const ticket = raw && /^[a-f0-9]{64}$/.test(raw) ? await digest(raw) : null
+  return ticket
+}
+
+// Switching players must not transfer spending authority.
+export async function canSponsor(db: D1Database, req: Request) {
+  const ticket = await operatorTicket(req)
+  if (!ticket) return false
+  const player = await sessionKey(req)
+  if (!player) return false
+  const now = Date.now()
+  return !!(await db
+    .prepare(
+      `SELECT 1 FROM studio_sessions s JOIN studio_operators o ON o.digest=s.operator
+     JOIN sessions p ON p.digest=s.player_session JOIN accounts a ON a.id=p.user_id
+     WHERE s.digest=? AND s.expires>? AND p.digest=? AND p.expires>? AND a.password IS NOT NULL`,
+    )
+    .bind(ticket, now, player, now)
+    .first())
+}
+
 export async function admin(
   db: D1Database,
   req: Request,
@@ -193,13 +228,7 @@ export async function admin(
     '; Path=/; HttpOnly; SameSite=Strict; Max-Age=' +
     seconds +
     (secure ? '; Secure' : '')
-  const raw = req.headers
-    .get('cookie')
-    ?.split(';')
-    .map((s) => s.trim())
-    .find((s) => s.startsWith(name + '='))
-    ?.slice(name.length + 1)
-  const ticket = raw && /^[a-f0-9]{64}$/.test(raw) ? await digest(raw) : null
+  const ticket = await operatorTicket(req)
   const now = Date.now()
   const post = req.method === 'POST'
   if (post && route === 'admin/unlock') {
@@ -209,9 +238,9 @@ export async function admin(
     const [issued] = await db.batch([
       db
         .prepare(
-          'INSERT INTO studio_sessions(digest,operator,expires) SELECT ?,digest,? FROM studio_operators WHERE digest=?',
+          'INSERT INTO studio_sessions(digest,operator,expires,player_session) SELECT ?,digest,?,? FROM studio_operators WHERE digest=?',
         )
-        .bind(await digest(token), now + 1000 * hours, await digest(key)),
+        .bind(await digest(token), now + 1000 * hours, await sessionKey(req), await digest(key)),
       db.prepare('DELETE FROM studio_sessions WHERE expires<=?').bind(now),
     ])
     if (!issued.meta.changes) throw new RequestError(401, 'That operator key was not recognized.')

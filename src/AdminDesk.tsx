@@ -123,8 +123,9 @@ function Unlock({ open }: { open: () => void }) {
         </button>
         {error && <p role="alert">{error}</p>}
         <small>
-          <ShieldCheck size={16} /> Read-only access for eight hours
+          <ShieldCheck size={16} /> Operator access for eight hours
         </small>
+        <p>Unlocking while signed in also lets this player session use studio funds for a new set.</p>
         <a href="/">Return to Maelstrom</a>
       </form>
     </div>
@@ -407,7 +408,7 @@ function Totals({ data }: { data: Index }) {
 function Sale({ item }: { item: LedgerItem }) {
   if (!item.receiptCents) {
     const description = {
-      studio: 'Earlier studio run · No Stripe payment',
+      studio: 'Studio funded · No Stripe payment',
       released: 'Purchase released · No payment applied to this set',
       unverified: 'No verified payment for this order',
       none: 'No Stripe payment linked to this set',
@@ -565,7 +566,7 @@ function Hero({
         </div>
         <h2>{item.title}</h2>
         <p>
-          {item.drafting ? 'In progress' : item.ruleName}
+          {item.failure ? item.failure + ' failed' : item.drafting ? 'In progress' : item.ruleName}
           {item.cards ? ' · ' + item.cards + ' designs' : ''} · {item.tables}{' '}
           {item.tables === 1 ? 'table' : 'tables'}
           {item.opened && item.finished ? ' · ' + elapsed(item.finished - item.opened) : ''}
@@ -593,8 +594,7 @@ function Pricing() {
         receipt already includes its prompt and image tokens. A reservation only limits what the studio
         may attempt. Balances come from separate production keys and may lag active calls. New designs
         need ${designMinimum.toFixed(2)} available. Six sheets need ${artMinimum.toFixed(2)} after other
-        reservations. Below those levels, the studio uses backup writing or archive prints. These limits
-        exclude Workers AI.
+        reservations. Below those levels, new commissions stop. These limits exclude Workers AI.
       </p>
       <p>
         For Llama 3.3 70B on Workers AI we estimate costs from stored rates of $0.293 per million input
@@ -635,8 +635,22 @@ function Sheets({ entry }: { entry: Entry }) {
         {entry.sheets.map((s) => (
           <div key={s.sheet} data-ok={s.result === 'ready'}>
             <small>Sheet {s.sheet + 1}</small>
-            <b>{s.result === 'ready' ? 'Saved' : s.result === 'started' ? 'Unconfirmed' : 'Fallback'}</b>
-            <small>{s.result.startsWith('fallback-') ? s.result.slice(9) : clock(s.created)}</small>
+            <b>
+              {s.result === 'ready'
+                ? 'Saved'
+                : s.result === 'started'
+                  ? 'Unconfirmed'
+                  : s.result.startsWith('failed-')
+                    ? 'Failed'
+                    : 'Fallback'}
+            </b>
+            <small>
+              {s.result.startsWith('failed-')
+                ? s.result.slice(7)
+                : s.result.startsWith('fallback-')
+                  ? s.result.slice(9)
+                  : clock(s.created)}
+            </small>
           </div>
         ))}
       </div>
@@ -785,18 +799,21 @@ function Costs({ item, entry, trace }: { item: LedgerItem; entry: Entry; trace: 
           {item.family === 'Studio' ? (
             <>
               <p>
-                {entry.world?.cards.some((c) => c.script) || (item.drafting && !!item.neonCalls)
+                {entry.world?.cards.some((c) => c.script) ||
+                (item.drafting && !!item.neonCalls) ||
+                item.failure
                   ? 'Gemini 4 Neon compares concepts, designs the ten draft plans, writes executable cards and directs their illustrations. The engine compiles the printed abilities and plays seeded eight-seat drafts. The editor can inspect the results, revise cards and replay before publication.'
                   : 'This edition adapts a shared pool of 120 designs. The game engine validates the writer’s suggestions and sets the timing, stats, keywords and costs locally.'}
               </p>
               <p>
                 Five chapters each cover 24 draft cards. Open the trace for the decisions, test results
-                and any fallbacks recorded for this edition.
+                and any failed steps.
               </p>
               <p>
                 When the studio is funded, one call paints 24 scenes at a time. Five sheets cover the
-                draft. The sixth covers five lands, any tokens the set uses and selected repaints. Archive
-                paintings cover gaps. The finished set is saved once for every player.
+                draft. The sixth covers five lands, any tokens the set uses and selected repaints. A
+                failure stops publication and releases any purchase. The finished set is saved once for
+                every player.
               </p>
             </>
           ) : (

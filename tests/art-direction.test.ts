@@ -126,10 +126,23 @@ test('A resumed sixth sheet proofs and stores only assigned crops, keeping a lon
     },
   } as unknown as StudioEnv
   const work: Work = { step: 6, proof: familyEdition(4), painting: true, retakes: [1, 1, 25, 128, 31] }
+  for (const [tile, card] of work.proof!.cards.entries())
+    card.sheet = { id: 'prior' + Math.floor(tile / 24), tile: tile % 24 }
+  const broken = structuredClone(work)
+  const bad = {
+    ...env,
+    IMAGES: {
+      input: () => ({
+        transform: () => ({ output: async () => ({ response: () => new Response('invalid') }) }),
+      }),
+    } as unknown as ImagesBinding,
+  }
+  await assert.rejects(advanceWork(bad, 'ROOM', broken, []), /Invalid proof samples/)
+  assert.ok(broken.proof!.extras!.every((c) => !c.sheet))
   const world = await advanceWork(env, 'ROOM', work, [])
   assert.ok(world)
   assert.equal(work.samples!.length, 8)
-  const assigned = [...world.cards, ...world.extras!].filter((c) => c.sheet)
+  const assigned = [...world.cards, ...world.extras!].filter((c) => c.sheet?.id === 'saved')
   assert.deepEqual(
     assigned.sort((a, b) => a.sheet!.tile - b.sheet!.tile).map((c) => [c.bell, c.sheet!.tile]),
     [25, 50, 75, 100, 125, 128, 1, 31].map((n, i) => [n, i]),

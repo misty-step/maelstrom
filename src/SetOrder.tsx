@@ -121,11 +121,21 @@ export function CreateSet({
   )
 }
 
-function SetCover({ review, paid = false }: { review: boolean; paid?: boolean }) {
+function SetCover({
+  review,
+  paid = false,
+  operator,
+}: {
+  review: boolean
+  paid?: boolean
+  operator?: boolean
+}) {
   return (
     <div className={'set-etching' + (review ? ' review' : '')}>
       <div className="set-edition">120 cards</div>
-      <strong>{paid ? 'Already paid' : priceLabel + ' to generate'}</strong>
+      <strong>
+        {operator ? 'Studio funding available' : paid ? 'Already paid' : 'Standard price · ' + priceLabel}
+      </strong>
       <p>Play Draft or Sealed as often as you like.</p>
     </div>
   )
@@ -143,7 +153,7 @@ export function Commission({
   cancelled,
 }: {
   load: (body?: object) => Promise<Funding>
-  begin?: () => void
+  begin?: (funding: 'operator' | 'redeem') => void
   busy: boolean
   table?: string
   save: () => boolean
@@ -191,7 +201,7 @@ export function Commission({
   const stop = busy || pending || redirecting
   return (
     <section className="new-set">
-      <SetCover review paid={data?.available} />
+      <SetCover review paid={data?.available} operator={data?.operator} />
       {begin && (
         <div className="set-review">
           <div className="row space">
@@ -214,6 +224,21 @@ export function Commission({
         </p>
       )}
       {pending && <p role="status">{data ? 'Opening checkout…' : 'Checking your purchase…'}</p>}
+      {begin && idea && data?.operator && !error && !pending && (
+        <>
+          <p className="set-confirm">
+            Operator access. The studio covers generation. Your purchases stay available.
+          </p>
+          <button
+            type="button"
+            className="btn primary full"
+            disabled={stop}
+            onClick={() => begin('operator')}
+          >
+            <Sparkles size={18} /> Generate with studio funds
+          </button>
+        </>
+      )}
       {data && !error && !pending && (
         <>
           {!begin ? (
@@ -227,7 +252,7 @@ export function Commission({
             <button className="btn full" onClick={edit}>
               Add an idea
             </button>
-          ) : !data.ready ? (
+          ) : data.operator && !data.available ? null : !data.ready ? (
             <p role="status">
               {data.available
                 ? 'Your payment is saved. Please try generating later.'
@@ -239,9 +264,9 @@ export function Commission({
                 <Check size={18} />
                 Payment received. No further charge.
               </div>
-              <button className="btn primary full" disabled={stop} onClick={begin}>
+              <button className="btn primary full" disabled={stop} onClick={() => begin('redeem')}>
                 <Sparkles size={18} />
-                Generate set
+                {data.operator ? 'Use purchased credit' : 'Generate set'}
               </button>
             </>
           ) : (

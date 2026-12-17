@@ -1,3 +1,4 @@
+import { CommissionError } from './commissionError'
 import { processes } from './printing'
 import type { StudioState } from './studioAgent'
 
@@ -154,26 +155,28 @@ function validate(value: unknown, schema: object) {
   const spec = schema as ReturnType<typeof record> & { items: object; enum?: string[] }
   switch (spec.type) {
     case 'array':
-      if (!Array.isArray(value)) throw Error('Invalid list')
+      if (!Array.isArray(value)) throw new CommissionError('Invalid list')
       for (const item of value) validate(item, spec.items)
       break
     case 'object':
-      if (!value || Array.isArray(value) || typeof value !== 'object') throw Error('Invalid arguments')
-      if (spec.required.some((key) => !Object.hasOwn(value, key))) throw Error('Missing field')
+      if (!value || Array.isArray(value) || typeof value !== 'object')
+        throw new CommissionError('Invalid arguments')
+      if (spec.required.some((key) => !Object.hasOwn(value, key)))
+        throw new CommissionError('Missing field')
       for (const [key, item] of Object.entries(value)) {
-        if (!Object.hasOwn(spec.properties, key)) throw Error('Unknown field')
+        if (!Object.hasOwn(spec.properties, key)) throw new CommissionError('Unknown field')
         validate(item, spec.properties[key])
       }
       break
     case 'integer':
-      if (!Number.isSafeInteger(value)) throw Error('Invalid integer')
+      if (!Number.isSafeInteger(value)) throw new CommissionError('Invalid integer')
       break
     case 'string':
       if (typeof value !== 'string' || (spec.enum && !spec.enum.includes(value)))
-        throw Error('Invalid string')
+        throw new CommissionError('Invalid string')
       break
     default:
-      throw Error('Invalid schema')
+      throw new CommissionError('Invalid schema')
   }
 }
 // Do not execute or record partial output, extra calls or tools outside this step.
@@ -186,17 +189,17 @@ export function readCall(allowed: ToolName[], calls?: Call[]) {
     typeof fn.arguments !== 'string' ||
     fn.arguments.length > 50000
   )
-    throw Error('Invalid tool call')
+    throw new CommissionError('Invalid tool call')
   const data = JSON.parse(fn.arguments)
   validate(data, toolkit[fn.name as ToolName].parameters)
   if (
     fn.name === 'write_cards' &&
     (typeof data.note !== 'string' || !data.note.trim() || data.note.length > 900)
   )
-    throw Error('Invalid chapter note')
+    throw new CommissionError('Invalid chapter note')
   if (data.changes !== undefined) {
     const slots = data.changes.map((c: { slot: number }) => c.slot)
-    if (new Set(slots).size !== slots.length) throw Error('Invalid duplicate edit')
+    if (new Set(slots).size !== slots.length) throw new CommissionError('Invalid duplicate edit')
     data.changes = data.changes.map((c: { slot: number; direction?: string; row?: string }) => [
       c.slot,
       fn.name === 'revise' || fn.name === 'refine' ? c.row : c.direction,

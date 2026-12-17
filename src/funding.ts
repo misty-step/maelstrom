@@ -7,10 +7,12 @@ import { price } from './price'
 export interface FundingEnv extends StudioKeys {
   DB: D1Database
   CHECKOUT?: Fetcher
+  operator?: boolean
 }
-// Only stored, pre-cutover rooms can carry a studio sponsor.
-export type Sponsor = { owner: string; purchase?: string; studio?: string }
+// A studio sponsor identifies a server-approved operator run or a pre-cutover room.
+export type Sponsor = { owner: string; purchase?: string; studio?: string; slotLimit?: number }
 export type Funding = {
+  operator?: boolean
   available: boolean
   ready: boolean
   checkout?: string
@@ -42,7 +44,7 @@ export async function cappedKeys(keys: StudioKeys): Promise<StudioKeys> {
 }
 // Count a reservation once throughout checkout, payment and generation.
 // This expression runs inside the checkout INSERT to arbitrate the last slot.
-const held = `(SELECT count(*) FROM purchases p WHERE expired IS NULL AND (paid IS NULL OR (${unspent})))+
+export const held = `(SELECT count(*) FROM purchases p WHERE expired IS NULL AND (paid IS NULL OR (${unspent})))+
  (SELECT count(*) FROM rooms WHERE json_extract(setup,'$.job') IS NOT NULL AND json_extract(setup,'$.sponsor') IS NOT NULL)`
 
 // $2.20 stops new design requests. Leave another $0.80 for calls in flight.
@@ -68,6 +70,12 @@ async function capacity(env: FundingEnv, selling = false) {
 }
 export async function approve(env: FundingEnv, user: User, choice: unknown): Promise<Sponsor> {
   if (user.guest) throw new RequestError(403, 'Sign in to create a custom set.')
+  if (choice === 'operator') {
+    if (!env.operator) throw new RequestError(403, 'Unlock the ledger again while signed in.')
+    const slotLimit = await slots(env)
+    if (!slotLimit) throw new RequestError(409, 'Studio capacity is unavailable. Try again later.')
+    return { owner: user.id, studio: crypto.randomUUID(), slotLimit }
+  }
   const purchase = choice === 'redeem' && (await credit(env.DB, user.id))
   if (!purchase) throw new RequestError(402, 'Complete checkout to create this set.')
   if (!(await capacity(env))) throw new RequestError(409, 'Try again later. Your set is paid for.')
@@ -242,12 +250,14 @@ export async function funding(env: FundingEnv, req: Request, user: User, body: B
         .run()
     }
   }
+  const operator = !buy && env.operator && (await capacity(env, true))
   const available = !!(prior || (await credit(db, user.id)))
   const ready = available
     ? await capacity(env)
     : !!env.CHECKOUT && ((!!o && !o.checkout && !buy) || !!url || (await capacity(env, true)))
   return {
     available,
+    ...(operator && { operator: true }),
     ready,
     pending: !available && !!url,
     ...(buy && !available && url ? { checkout: url } : {}),

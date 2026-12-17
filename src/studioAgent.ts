@@ -1,3 +1,4 @@
+import { CommissionError } from './commissionError'
 import { inferProcess, processes } from './printing'
 import { costLabel } from './rules'
 import { session, type ToolName } from './studioTools'
@@ -62,10 +63,11 @@ export function openSet(ideas: string[], seed?: number): StudioState {
 }
 export function applyEdit(s: StudioState, a: Action) {
   const edits = a.changes ?? []
-  if (!Array.isArray(edits) || edits.length > 120) throw Error('Invalid edits')
+  if (!Array.isArray(edits) || edits.length > 120) throw new CommissionError('Invalid edits')
   const next = s.rows.slice()
   for (const pair of edits) {
-    if (!Array.isArray(pair) || pair.length !== 2) throw Error('Use [slot, row] for each edit')
+    if (!Array.isArray(pair) || pair.length !== 2)
+      throw new CommissionError('Use [slot, row] for each edit')
     const [n, v] = pair
     if (
       !Number.isInteger(n) ||
@@ -76,23 +78,23 @@ export function applyEdit(s: StudioState, a: Action) {
       !v.trim() ||
       v.length > 860
     )
-      throw Error('Unknown slot or row')
+      throw new CommissionError('Unknown slot or row')
     next[n - 1 - Math.floor(n / 25)] = v
   }
   const p = { ...s.plan! }
   if (p.families) {
     if (a.event !== undefined || a.reward !== undefined || a.story !== undefined)
-      throw Error('Invalid world edit. Revise families instead.')
+      throw new CommissionError('Invalid world edit. Revise families instead.')
     if (a.families !== undefined) p.families = a.families
     if (a.hook !== undefined) p.hook = a.hook
     if (a.lanes !== undefined) p.lanes = a.lanes
-  } else if (a.families || a.hook || a.lanes) throw Error('Invalid edit on an older set.')
+  } else if (a.families || a.hook || a.lanes) throw new CommissionError('Invalid edit on an older set.')
   if (p.ruleOptions && (a.story !== undefined || a.event !== undefined || a.reward !== undefined)) {
     if (
       ((a.event && a.event !== p.event) || (a.reward && a.reward !== p.reward)) &&
       (!a.story || !a.lore)
     )
-      throw Error('Missing new story and lore to match changed rule')
+      throw new CommissionError('Missing new story and lore to match changed rule')
     const target =
       p.ruleOptions.find((o) => o.event === a.event) ?? p.ruleOptions.find((o) => o.event === p.event)
     if (a.story) p.decision = a.story
@@ -106,7 +108,7 @@ export function applyEdit(s: StudioState, a: Action) {
   if (a.process !== undefined) p.process = a.process
   if (a.spot !== undefined) p.spot = a.spot
   if (JSON.stringify(p) === JSON.stringify(s.plan) && JSON.stringify(next) === JSON.stringify(s.rows))
-    throw Error('Revision contained no change')
+    throw new CommissionError('Revision contained no change')
   s.plan = validatePlan(p)
   s.rows = next
   s.revised = true
@@ -224,7 +226,9 @@ export async function designTurn(
       true,
     )
     if (prior.some((w) => w.bellLaw?.event === plan.event && w.bellLaw?.reward === plan.reward))
-      throw Error('Invalid rule. Choose a different trigger and reward combination from recent tables.')
+      throw new CommissionError(
+        'Invalid rule. Choose a different trigger and reward combination from recent tables.',
+      )
     plan.process ??= inferProcess(plan.style, s.seed)
     s.plan = plan
     delete s.error
@@ -245,7 +249,7 @@ export async function designTurn(
       out.rows.length !== 24 ||
       !out.rows.every((v) => typeof v === 'string' && !!v.trim() && v.length <= 860)
     )
-      throw Error('Incomplete school')
+      throw new CommissionError('Incomplete school')
     for (const [j, row] of out.rows.entries()) s.rows[i * 24 + j] = row
     delete s.error
     const summary = chapter.color + ' · ' + (out.note || '24 cards written')
@@ -400,15 +404,16 @@ export async function designTurn(
     allowed,
   )) as Action
   if (!pick || typeof pick.note !== 'string' || !pick.note.trim() || pick.note.length > 1800)
-    throw Error('Missing editorial note')
-  if (final && pick.tool !== 'publish' && pick.tool !== 'decline') throw Error('Invalid final decision')
+    throw new CommissionError('Missing editorial note')
+  if (final && pick.tool !== 'publish' && pick.tool !== 'decline')
+    throw new CommissionError('Invalid final decision')
   delete s.error
   delete s.inspection
   s.round++
   let info: string[] = []
   switch (pick.tool) {
     case 'refine': {
-      if (!cards || !pick.lanes) throw Error('Missing verified draft tips')
+      if (!cards || !pick.lanes) throw new CommissionError('Missing verified draft tips')
       const before = {
         plan: s.plan,
         rows: s.rows,
@@ -420,14 +425,14 @@ export async function designTurn(
       break
     }
     case 'restore': {
-      if (!s.previous || !allowed.includes('restore')) throw Error('Invalid restore')
+      if (!s.previous || !allowed.includes('restore')) throw new CommissionError('Invalid restore')
       const { plan, rows, revised, report } = s.previous
       Object.assign(s, { plan, rows, revised, testSeed: report?.seed })
       delete s.previous
       break
     }
     case 'revise':
-      if (cards) throw Error('Use refine for this set')
+      if (cards) throw new CommissionError('Use refine for this set')
       info = ['Updated slots · ' + applyEdit(s, pick).join(', ')]
       break
     case 'inspect':
@@ -435,7 +440,7 @@ export async function designTurn(
         !Array.isArray(pick.slots) ||
         !pick.slots.every((n) => Number.isInteger(n) && n > 0 && n <= 124 && n % 25)
       )
-        throw Error('Inspect valid draft slots')
+        throw new CommissionError('Inspect valid draft slots')
       s.inspection = pick.slots.slice(0, 120)
       break
     case 'playtest':
@@ -460,10 +465,12 @@ export async function designTurn(
         pick.story ||
         pick.lore
       )
-        throw Error('Publish requires successful tests after a revision and no simultaneous edits')
+        throw new CommissionError(
+          'Publish requires successful tests after a revision and no simultaneous edits',
+        )
       break
     default:
-      throw Error('Invalid tool selection')
+      throw new CommissionError('Invalid tool selection')
   }
   if (pick.tool === 'publish') {
     if (cards && world) {

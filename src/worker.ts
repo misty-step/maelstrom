@@ -1,12 +1,13 @@
+import { CommissionError } from './commissionError'
 import { validateIdea } from './ideas'
 import { signInWithKey, manageKeys } from './passkeys'
 import { normalizeRules, readEdition } from './originality'
 import { listed, noonfall } from './catalog'
 import { curated, publishedArt, rating } from './publicEditions'
-import { approve, cappedKeys, funding, hostKeys, settle, type Sponsor } from './funding'
+import { approve, cappedKeys, funding, held, hostKeys, settle, type Sponsor } from './funding'
 import { Trace } from './trace'
 import { projectMaking } from './procession'
-import { admin } from './admin'
+import { admin, canSponsor } from './admin'
 import { measurePace, sendFeedback, type Night } from './nightReport'
 import { compact, cursorHeader, withBellFrames } from './snapshot'
 import type { BellView } from './bell/model'
@@ -19,16 +20,18 @@ import { createWorld } from './generation'
 import { FEATURED_ID, featuredWorld } from './featured'
 import { SCHOOLS, type World } from './world'
 
-import { advanceWork, painting, type Work, type StudioEnv } from './commission'
+import { advanceWork, painting, workStage, type Work, type StudioEnv } from './commission'
 interface Env extends StudioEnv {
   DB: D1Database
   ASSETS: Fetcher
   CHECKOUT?: Fetcher
   local?: boolean
+  operator?: boolean
 }
 interface Setup extends Night {
   sponsor?: Sponsor
   creditReleased?: boolean
+  failure?: string
   runId?: string
   started?: number
   studio?: boolean
@@ -219,6 +222,8 @@ async function start(
     if (!room.players.some((p) => !p.bot && !validateIdea(p.idea)))
       throw new RequestError(400, 'Save an idea before generating your set.')
     setup.sponsor = env.local ? undefined : await approve(env, user, connection)
+    delete setup.creditReleased
+    delete setup.failure
     setup.job = { step: 0 }
     return
   }
@@ -265,6 +270,7 @@ function tableResponse(
     redraft: !!setup.worldId,
     ...(setup.studio && { studio: true }),
     ...(setup.creditReleased && setup.sponsor?.owner === user.id && { creditReleased: true }),
+    ...(setup.failure && { failure: setup.failure }),
     ...(setup.job && { making: projectMaking(setup.job) }),
     ...(online && room.stage === 'lobby' && { online }),
     view: visible,
@@ -375,9 +381,9 @@ async function seated(env: Env, req: Request, code: string, since: number, body?
           send(' ')
           ticker = setInterval(() => send(' '), 10000)
           try {
-            await progress(env, table)
-            send('{"ok":true}')
+            send(JSON.stringify({ ok: (await progress(env, table)) !== false }))
           } catch {
+            console.error('Commission checkpoint could not be saved', table.setup.runId)
             send('{"ok":false}')
           } finally {
             clearInterval(ticker)
@@ -390,8 +396,7 @@ async function seated(env: Env, req: Request, code: string, since: number, body?
       })
       return new Response(body, { headers: { ...responseHeaders, 'content-type': 'application/json' } })
     }
-    if (table.setup.job) await progress(env, table)
-    return json({ ok: true })
+    return json({ ok: table.setup.job ? (await progress(env, table)) !== false : !table.setup.failure })
   }
   if (body && table.setup.job) throw stale()
   return body
@@ -456,6 +461,12 @@ async function persist(
         ),
     )
   }
+  // Arbitrate the last provider slot in the same D1 transaction as a start.
+  // A studio start creates no purchase, so it must honor held credits itself.
+  const limit = setup.sponsor?.slotLimit
+  if (setup.sponsor) delete setup.sponsor.slotLimit
+  const capacity = limit === undefined ? '' : '(' + held + ') < ?'
+  const limits = limit === undefined ? [] : [limit]
   const state = JSON.stringify({ ...room, world: null })
   const fields = [
     now,
@@ -469,16 +480,20 @@ async function persist(
     statements.push(
       db
         .prepare(
-          'INSERT INTO rooms(updated,phase,title,players,world_id,state,code,setup) VALUES(?,?,?,?,?,?,?,?)',
+          'INSERT INTO rooms(updated,phase,title,players,world_id,state,code,setup) SELECT ?,?,?,?,?,?,?,?' +
+            (capacity ? ' WHERE ' + capacity : ''),
         )
-        .bind(...fields, code, JSON.stringify(setup)),
+        .bind(...fields, code, JSON.stringify(setup), ...limits),
     )
   }
   if (addUser) {
     statements.push(
       db
-        .prepare('INSERT INTO seats(code,user_id,last_seen) SELECT ?,?,?' + condition)
-        .bind(code, addUser.id, now, ...guard),
+        .prepare(
+          'INSERT INTO seats(code,user_id,last_seen) SELECT ?,?,?' +
+            (initial && capacity ? ' WHERE EXISTS(SELECT 1 FROM rooms WHERE code=?)' : condition),
+        )
+        .bind(code, addUser.id, now, ...(initial && capacity ? [code] : guard)),
     )
   }
   if (removal) {
@@ -502,9 +517,11 @@ async function persist(
       db
         .prepare(
           `UPDATE rooms SET updated=?,phase=?,title=?,players=?,world_id=?,state=?,setup=?,version=version+1
-       WHERE ` + check,
+       WHERE ` +
+            check +
+            (capacity ? ' AND ' + capacity : ''),
         )
-        .bind(...fields, JSON.stringify(setup), ...guard),
+        .bind(...fields, JSON.stringify(setup), ...guard, ...limits),
     )
   }
   const results = await db.batch(statements).catch((error) => {
@@ -513,6 +530,8 @@ async function persist(
       throw new RequestError(409, 'Wait for your current commission to finish.')
     throw error
   })
+  if (capacity && !results[initial ? 0 : results.length - 1].meta.changes)
+    throw new RequestError(409, 'Studio capacity changed. Review the set again.')
   if (!initial && results[results.length - 1].meta.changes !== 1) return false
   table.version++
   return true
@@ -810,30 +829,69 @@ async function progress(env: Env, table: Table) {
   table.version++
   // The seat or cron advancing a job cannot change who paid for it.
   const sponsor = table.setup.sponsor
-  let scoped = await hostKeys(env, sponsor, room.code)
-  // Recheck the shared provider allowance between checkpoints.
-  if (sponsor && (job.designer || job.painting)) scoped = await cappedKeys(scoped)
-  const world = await advanceWork(
-    { DB: env.DB, IMAGES: env.IMAGES, ...scoped, payer: sponsor?.owner, purchase: sponsor?.purchase },
-    room.code,
-    job,
-    room.players.map((p) => p.idea).filter(Boolean),
-    table.setup.runId ? new Trace(env.DB, table.setup.runId) : undefined,
-  )
-  if (world) {
-    act(room, room.host, { type: 'start' }, world)
-    if (sponsor?.purchase && !world.cards.every((c) => c.script)) {
-      delete sponsor.purchase
-      table.setup.creditReleased = true
-      await new Trace(env.DB, table.setup.runId!).step(
-        'Order',
-        'Design failed. Credit released.',
-        'fallback',
-      )
+  const run = table.setup.runId!
+  const trace = new Trace(env.DB, run)
+  let world: World | undefined
+  try {
+    let scoped = await hostKeys(env, sponsor, room.code)
+    if (sponsor && (job.designer || job.painting)) scoped = await cappedKeys(scoped)
+    world = await advanceWork(
+      { DB: env.DB, IMAGES: env.IMAGES, ...scoped, payer: sponsor?.owner, purchase: sponsor?.purchase },
+      room.code,
+      job,
+      room.players.map((p) => p.idea).filter(Boolean),
+      trace,
+    )
+    if (world) {
+      const next = structuredClone(room)
+      act(next, next.host, { type: 'start' }, world)
+      table.room = next
+      delete table.setup.job
     }
-    delete table.setup.job
+  } catch (err) {
+    const stage = world ? 'Opening packs' : workStage(job)
+    // The public projection contains only a stage. The operator gets a safe
+    // diagnostic, never provider payloads, headers or arbitrary exceptions.
+    const cause = err instanceof CommissionError ? err.message : 'Validation or processing error'
+    const funding = sponsor?.purchase ? 'released' : sponsor?.studio ? 'studio' : 'none'
+    const stopped = Date.now()
+    const failure = {
+      ...table.setup,
+      failure: stage,
+      creditReleased: !!sponsor?.purchase,
+      sponsor: sponsor && { owner: sponsor.owner },
+    }
+    delete failure.job
+    const guard = "code=? AND version=? AND json_extract(setup,'$.runId')=?"
+    const args = [room.code, table.version, run]
+    const result = await env.DB.batch([
+      env.DB.prepare(
+        'INSERT INTO failed_commissions(run,code,opened,stopped,funding,stage,checkpoint) SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM rooms WHERE ' +
+          guard +
+          ')',
+      ).bind(
+        run,
+        room.code,
+        table.setup.started ?? stopped,
+        stopped,
+        funding,
+        stage,
+        JSON.stringify(job),
+        ...args,
+      ),
+      env.DB.prepare('UPDATE rooms SET setup=?,updated=?,version=version+1 WHERE ' + guard).bind(
+        JSON.stringify(failure),
+        stopped,
+        ...args,
+      ),
+    ])
+    if (result[1].meta.changes) {
+      console.error('Commission failed', { run, stage, cause })
+      await trace.step(stage, cause, 'failed')
+    }
+    return false
   }
-  await persist(env.DB, table, null, !!world)
+  return await persist(env.DB, table, null, !!world)
 }
 async function handle(req: Request, env: Env) {
   const url = new URL(req.url)
@@ -901,6 +959,9 @@ async function handle(req: Request, env: Env) {
     }
     return json(await rating(db, route.slice(8), user, post ? { stars: body.stars } : undefined))
   }
+  if ((route === 'funding' && !post) || body.funding === 'operator') {
+    env = { ...env, operator: !!req.headers.get('X-WM-Seat') && (await canSponsor(db, req)) }
+  }
   const match = route.match(/^rooms\/([A-Z2-9]{6})(\/join)?$/i)
   if (match && !match[2]) {
     const since = Number(url.searchParams.get('since'))
@@ -955,9 +1016,12 @@ export default {
     )
       .bind(Date.now() - 30000)
       .all<{ code: string }>()
-    await Promise.allSettled(
+    const outcomes = await Promise.allSettled(
       pending.results.map(async ({ code }) => progress(env, await loadTable(env.DB, code))),
     )
+    for (const outcome of outcomes)
+      if (outcome.status === 'rejected')
+        console.error('Scheduled commission checkpoint could not be saved')
   },
   async fetch(req: Request, env: Env): Promise<Response> {
     try {

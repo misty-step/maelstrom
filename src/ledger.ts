@@ -17,6 +17,7 @@ export type LedgerItem = {
   family: 'Studio' | 'Classic' | 'Published'
   opened: number | null
   finished: number | null
+  failure?: string | null
   drafting: number
   cards: number
   tables: number

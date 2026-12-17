@@ -19,7 +19,8 @@ import {
   type StudioEnv,
   type Work,
 } from '../src/commission'
-import { sheetCards } from '../src/gamemaster'
+import { compileFile } from '../src/designFile'
+import { plan, rows, proofRGB } from './designer-fixture'
 import lines from '../src/bellSheets.json'
 
 test('All printed entries come from the six original design sheets with correct school costs', () => {
@@ -87,31 +88,34 @@ test('A frozen brief survives racing players. Studio reservations and six sheets
   await outsider.call(path + '/join', {}, 409)
   await outsider.call(path, { forge: true }, 404)
   await Promise.all([a, b].map((c) => c.call(path, { forge: true })))
-  const first = await a.table(code),
-    other = await b.table(code)
-  assert.equal(first.view.stage, 'draft')
-  assert.deepEqual(first.view.world, other.view.world)
-  assert.equal(first.view.world?.ideas.length, 2)
-  assert.equal(await DB.prepare('SELECT COUNT(*) n FROM worlds').first('n'), 1)
-  assert.equal(await DB.prepare('SELECT COUNT(*) n FROM library').first('n'), 2)
+  const first = await a.call<Game>(path),
+    other = await b.call<Game>(path)
+  assert.equal(first.view.stage, 'lobby')
+  assert.equal(first.failure, 'Set design')
+  assert.equal(other.failure, first.failure)
+  assert.deepEqual(
+    first.view.players.map((p) => p.idea),
+    ['Singing clocks', 'Sky bridges'],
+  )
+  assert.equal(await DB.prepare('SELECT COUNT(*) n FROM worlds').first('n'), 0)
+  assert.equal(await DB.prepare('SELECT COUNT(*) n FROM library').first('n'), 0)
+  assert.equal(await DB.prepare('SELECT COUNT(*) n FROM failed_commissions').first('n'), 1)
   const running: Work = { step: 0 }
   const ids = (work: Work) => comparisonWorlds(DB, code, work).then((sets) => sets.map((w) => w.id))
-  assert.deepEqual(await ids(running), [first.view.world!.id])
-  // Reuse only a participant's own recent design history. A fresh room
-  // must rotate the rule and the cast even when the same players return.
-  const next = await b.call<Game>('rooms', { studio: true, idea: 'Sky bridges' })
-  await a.call('rooms/' + next.code + '/join', { idea: 'Singing clocks' })
-  await b.act(await b.table(next.code), { type: 'start' })
-  await a.call('rooms/' + next.code, { forge: true })
-  const later = (await a.table(next.code)).view.world!
-  // A different table just finished. A lease retry must see exactly the
-  // earlier history even if the participant now has a new edition.
-  assert.deepEqual(await ids(structuredClone(running)), [first.view.world!.id])
-  assert.deepEqual(new Set(await ids({ step: 0 })), new Set([later.id, first.view.world!.id]))
-  assert.notEqual(later.bellLaw?.event, first.view.world?.bellLaw?.event)
-  const older = first.view.world!.extras!.slice(5).map((c) => c.name)
-  assert.ok(later.extras!.slice(5).every((c) => !older.includes(c.name)))
-  assert.deepEqual((await a.table(code)).view.world, first.view.world)
+  assert.deepEqual(await ids(running), [])
+  const edition = compileFile({
+    id: 'stored',
+    seed: 33,
+    ideas: ['Sky bridges'],
+    plan,
+    rows: [0, 1, 2, 3, 4].flatMap(rows),
+  }).world!
+  await DB.prepare("INSERT INTO worlds VALUES('stored','Archive','','','',?)")
+    .bind(JSON.stringify(edition))
+    .run()
+  await DB.prepare("INSERT INTO library VALUES(?,'stored',1)").bind(first.view.me).run()
+  assert.deepEqual(await ids(structuredClone(running)), [])
+  assert.deepEqual(await ids({ step: 0 }), ['stored'])
   const codes = [code]
   for (let i = 0; i < 10; i++) codes.push((await a.call<Game>('rooms', {})).code)
   assert.equal(await book(DB, code, 83), false)
@@ -119,11 +123,11 @@ test('A frozen brief survives racing players. Studio reservations and six sheets
   const seats = await Promise.all(codes.map((c) => book(DB, c, 840)))
   assert.equal(seats.filter(Boolean).length, 10)
   assert.equal(
-    await DB.prepare('SELECT SUM(reserved_cents) FROM commissions').first('SUM(reserved_cents)'),
+    await DB.prepare('SELECT SUM(reserved_cents) FROM print_runs').first('SUM(reserved_cents)'),
     840,
   )
   // A completed historic commission does not eat into next month's available credit.
-  await DB.prepare('UPDATE commissions SET created=1 WHERE code=?').bind(code).run()
+  await DB.prepare('UPDATE print_runs SET created=1 WHERE code=?').bind(code).run()
   assert.ok(
     await book(
       DB,
@@ -131,17 +135,21 @@ test('A frozen brief survives racing players. Studio reservations and six sheets
       840,
     ),
   )
-  assert.equal(await DB.prepare('SELECT COUNT(*) FROM commissions').first('COUNT(*)'), 11)
+  assert.equal(await DB.prepare('SELECT COUNT(*) FROM print_runs').first('COUNT(*)'), 11)
   let calls = 0
   const image = readFileSync('design/thirteenth-bell/art/001.webp')
-  const work: Work = { step: 1, proof: first.view.world!, painting: true }
+  const work: Work = { step: 1, proof: edition, painting: true }
   const env: StudioEnv = {
     DB,
     BELL_STUDIO_KEY: 'local-only',
     IMAGES: {
       info: async () => ({ width: 3072, height: 2048 }),
       input: () => ({
-        transform: () => ({ output: async () => ({ response: () => new Response(image) }) }),
+        transform: () => ({
+          output: async ({ format }: { format: string }) => ({
+            response: () => new Response(format === 'rgb' ? proofRGB(calls - 1) : image),
+          }),
+        }),
       }),
     } as unknown as ImagesBinding,
   }
@@ -164,33 +172,38 @@ test('A frozen brief survives racing players. Studio reservations and six sheets
       ],
     })
   }) as typeof fetch
-  const trace = new Trace(DB, crypto.randomUUID())
-  let final
-  for (let i = 0; i < 6; i++) {
+  const trace = new Trace(DB, code)
+  for (let i = 0; i < 3; i++) {
     const retry = structuredClone(work)
-    final = await advanceWork(env, code, work, [], trace)
+    await advanceWork(env, code, work, [], trace)
     await advanceWork(env, code, retry, [], trace)
     assert.equal(calls, i + 1)
   }
-  assert.ok(final)
+  for (let attempt = 0; attempt < 2; attempt++)
+    await assert.rejects(advanceWork(env, code, work, [], trace), /Sheet was not delivered/)
+  assert.equal(calls, 4)
+  assert.equal(work.step, 4)
   const usage = await DB.prepare(
     "SELECT count(*) calls,count(nanodollars) priced,sum(nanodollars) charge FROM generation_events WHERE run=? AND kind='end' AND service='art'",
   )
     .bind(trace.run)
     .first()
-  assert.deepEqual(usage, { calls: 6, priced: 5, charge: 415000000 })
-  assert.equal(final.cards.filter((c) => c.sheet).length, 96)
-  assert.equal(sheetCards(final, 3).filter((c) => c.sheet).length, 0)
-  assert.ok(final.extras?.every((c) => c.sheet))
-  assert.equal(new Set(final.cards.filter((c) => c.sheet).map((c) => JSON.stringify(c.sheet))).size, 96)
-  const art = await painting(DB, final.cards[0].sheet!.id)
+  assert.deepEqual(usage, { calls: 4, priced: 3, charge: 249000000 })
+  assert.equal(edition.cards.filter((c) => c.sheet).length, 72)
+  const art = await painting(DB, edition.cards[0].sheet!.id)
   assert.ok(Buffer.from(await art.arrayBuffer()).equals(image))
   const data = {
     ...first,
-    view: { ...first.view, world: final, pack: [final.extras![0], final.cards[5]] },
+    view: { ...first.view, world: edition, pack: [edition.extras![0], edition.cards[5]] },
   }
   const raw = compact(data, cursor(data))
   assert.deepEqual(expand(raw!, data).view.pack, data.view.pack)
+  const newRun = crypto.randomUUID()
+  assert.ok(await book(DB, code, 2000, newRun))
+  assert.equal(
+    await DB.prepare('SELECT count(*) n FROM print_sheets WHERE run=?').bind(newRun).first('n'),
+    0,
+  )
   await t.test(
     'Lost leases restore matching chapters and their charges without another call',
     async () => {

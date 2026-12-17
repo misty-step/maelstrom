@@ -9,7 +9,7 @@ import checkout from '../src/checkout'
 import { hostKeys, settle } from '../src/funding'
 import { SCHOOLS } from '../src/world'
 import { pairs } from '../src/director'
-import { plan, rows } from './designer-fixture'
+import { plan, rows, proofRGB } from './designer-fixture'
 
 // Each chapter contributes different common payoffs to the same mechanic.
 function chapter(i: number) {
@@ -65,7 +65,12 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
     IMAGES: {
       info: async () => ({ width: 2304, height: 1536 }),
       input: () => ({
-        transform: () => ({ output: async () => ({ response: () => new Response(image) }) }),
+        transform: () => ({
+          output: async ({ format }: { format: string }) => ({
+            response: () =>
+              new Response(format === 'rgb' ? proofRGB((imageBriefs.length - 1) % 6) : image),
+          }),
+        }),
       }),
     } as unknown as ImagesBinding,
   }
@@ -199,7 +204,13 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
         body: body && JSON.stringify(body),
       })
       const res = await worker.fetch(req, env)
-      if (res.headers.has('set-cookie')) cookie = res.headers.get('set-cookie')!.split(';')[0]
+      if (res.headers.has('set-cookie')) {
+        const token = res.headers.get('set-cookie')!.split(';')[0]
+        cookie = [
+          ...cookie.split('; ').filter((c) => c && !c.startsWith(token.split('=')[0] + '=')),
+          token,
+        ].join('; ')
+      }
       const result = await res.json<any>()
       assert.equal(res.status, expected, path + ' ' + result.error)
       assert.ok(!JSON.stringify(result).includes(personal))
@@ -300,6 +311,10 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
     await friend(path, { forge: true })
   }
   const delivered = await host(path)
+  assert.ok(
+    delivered.view.world?.cards.every((c: any) => c.sheet),
+    JSON.stringify(delivered.failure),
+  )
   assert.equal('creditReleased' in delivered, false)
   assert.equal(delivered.view.stage, 'build')
   assert.equal(delivered.view.format, 'sealed')
@@ -389,12 +404,20 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   env.NEON_KEY = ''
   await friend(heldPath, { forge: true })
   env.NEON_KEY = savedKey
-  const fallback = await host(heldPath)
-  assert.equal(fallback.creditReleased, true)
-  assert.equal(fallback.view.world.design.source, 'local')
+  const failure = await host(heldPath)
+  assert.equal(failure.creditReleased, true)
+  assert.equal(failure.failure, 'Set design')
+  assert.equal(failure.view.stage, 'lobby')
+  assert.ok(!failure.making && !failure.view.world)
   assert.equal('creditReleased' in (await friend(heldPath)), false)
-  const redraft = await host('rooms', { solo: true, worldId: fallback.view.world.id })
-  assert.equal('creditReleased' in redraft, false)
+  assert.equal((await friend(heldPath, { forge: true })).ok, false)
+  assert.equal(await DB.prepare('SELECT COUNT(*) n FROM failed_commissions').first('n'), 1)
+  assert.equal(
+    await DB.prepare('SELECT COUNT(*) n FROM worlds WHERE id<>? AND id<>?')
+      .bind(world.id, 'bell')
+      .first('n'),
+    0,
+  )
   assert.equal((await host('funding')).available, true)
   assert.equal(paid.length, 15)
   const { code } = await operator('recovery-code', { password })
@@ -433,6 +456,48 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
     ),
     1,
   )
+  await host('rooms', { ...solo, funding: 'operator' }, 403)
+  await friend('rooms', { ...solo, funding: 'operator' }, 403)
+  const key = nonce()
+  await DB.prepare('INSERT INTO studio_operators VALUES(?,0)')
+    .bind(await digest(key))
+    .run()
+  await host('admin/unlock', { key })
+  // Two outstanding commitments already consume the two available slots.
+  assert.equal((await host('funding')).operator, undefined)
+  await host('rooms', { ...solo, funding: 'operator' }, 409)
+  balance = 10
+  assert.equal((await host('funding')).operator, true)
+  const beforeOrders = created
+  const sponsored = await host('rooms', { ...solo, funding: 'operator' })
+  assert.ok(sponsored.making)
+  assert.equal(created, beforeOrders)
+  assert.equal((await host('admin')).items[0].funding, 'studio')
+  await host('rooms', { ...solo, funding: 'operator' }, 409)
+  const writer = env.NEON_KEY
+  env.NEON_KEY = ''
+  await host('rooms/' + sponsored.code, { forge: true })
+  env.NEON_KEY = writer
+  assert.equal((await host('funding')).available, true)
+  assert.equal((await host('rooms/' + sponsored.code)).creditReleased, undefined)
+  const switched = client()
+  await switched('signup', { name: 'OperatorTwo', password })
+  await switched('admin/unlock', { key })
+  assert.equal((await switched('funding')).operator, true)
+  await switched('logout', {})
+  await switched('login', { name: 'OperatorTwo', password })
+  assert.equal((await switched('funding')).operator, undefined)
+  await switched('rooms', { ...solo, funding: 'operator' }, 403)
+  await host('admin/lock', {})
+  await host('rooms', { ...solo, funding: 'operator' }, 403)
+  const retry = await host(heldPath, {
+    action: { type: 'start' },
+    version: failure.version,
+    funding: 'redeem',
+  })
+  assert.ok(retry.making)
+  assert.ok(!retry.failure && !retry.creditReleased)
+  assert.equal(await DB.prepare('SELECT COUNT(*) n FROM failed_commissions').first('n'), 2)
   const evidence = await DB.prepare('SELECT detail FROM generation_events').all()
   assert.ok(!JSON.stringify(evidence).includes('operator-art'))
 })

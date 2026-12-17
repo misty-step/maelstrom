@@ -117,7 +117,7 @@ export class Trace {
     // another copy of a design turn whose result might already be in flight.
     const id = reported ? this.run + '/neon/' + stage : crypto.randomUUID()
     this.calls++
-    // Decline an unrecordable paid request. Normal local fallback still works.
+    // Decline an unrecordable paid request.
     await this.append(
       'begin',
       stage,
