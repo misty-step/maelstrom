@@ -1,3 +1,4 @@
+import { PACK_SIZE, SEALED_PACKS, type Format } from './formats'
 import { assertOriginal } from './originality'
 import type { Card, School, World } from './world'
 import {
@@ -67,6 +68,7 @@ export interface Room {
   code: string
   host: string
   stage: Stage
+  format?: Format
   players: Seat[]
   world: World | null
   round: number
@@ -85,6 +87,7 @@ export interface View {
   code: string
   host: string
   stage: Stage
+  format?: Format
   me: string
   seq: number
   players: (Player & { idea: string; bot: boolean; ready: boolean; eliminated: boolean })[]
@@ -144,8 +147,10 @@ export function createRoom(
   host: Player,
   solo = false,
   seed = crypto.getRandomValues(new Uint32Array(1))[0],
+  format: Format = 'draft',
 ): Room {
   const room: Room = {
+    format,
     edition: 2,
     postcombat: true,
     responses: true,
@@ -168,7 +173,7 @@ export function createRoom(
 
 export function joinRoom(room: Room, p: Player): Room {
   if (room.players.some((s) => s.id === p.id)) return room
-  if (room.stage !== 'lobby') throw Error('This draft has already started.')
+  if (room.stage !== 'lobby') throw Error('This game has already started.')
   if (room.players.length >= 8) throw Error('The table is full.')
   room.players.push(seat(p))
   return room
@@ -260,13 +265,16 @@ function suggestedDeck(room: Room, pool: Card[]) {
   return recommend(pool, rule, room.edition === 2 ? 23 : 20, mechanic)
 }
 
+function beginBuild(room: Room) {
+  room.stage = 'build'
+  for (const p of room.players) if (p.bot) p.deck = suggestedDeck(room, cardsOf(room, p.pool))
+}
+
 function advanceDraft(room: Room) {
   const seats = room.players
-  const size = room.edition === 2 ? 15 : 10
+  const size = room.edition === 2 ? PACK_SIZE : 10
   if (room.pick === size && room.round === 3) {
-    room.stage = 'build'
-    for (const p of seats) if (p.bot) p.deck = suggestedDeck(room, cardsOf(room, p.pool))
-    return
+    return beginBuild(room)
   }
   if (room.pick === 0 || room.pick === size) {
     room.round++
@@ -295,7 +303,7 @@ function submit(room: Room, p: Seat, indices: number[], lands?: School[]) {
     new Set(indices).size !== size ||
     indices.some((i) => !Number.isInteger(i) || i < 0 || i >= p.pool.length)
   )
-    throw Error('Select exactly ' + size + ' drafted cards.')
+    throw Error('Select exactly ' + size + ' cards from your pool.')
   if (room.edition === 2 && lands !== undefined) {
     if (!Array.isArray(lands) || lands.length !== 17 || !lands.every((s) => SCHOOLS.includes(s)))
       throw Error('Select exactly 17 basic lands.')
@@ -462,6 +470,12 @@ function inLobby(room: Room, p: Seat, action: Action, world?: World, presence?: 
   if (action.type !== 'start' || !world) throw Error('Choose a world first.')
   if (room.players.length < 2) throw Error('Invite a friend or add a bot.')
   room.world = world
+  if (room.format === 'sealed') {
+    // Keep the original pack order. Each pool index is a distinct physical copy.
+    for (const seat of room.players)
+      seat.pool = Array.from({ length: SEALED_PACKS }, () => deal(room)).flat()
+    return beginBuild(room)
+  }
   room.stage = 'draft'
   advanceDraft(room)
 }
@@ -558,6 +572,7 @@ export function view(room: Room, userId: string): View {
     pick,
     bracket,
     champion,
+    format: room.format ?? 'draft',
     me: userId,
     seq: p.seq,
     edition: room.edition,

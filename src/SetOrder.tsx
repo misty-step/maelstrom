@@ -1,3 +1,5 @@
+import { FormatChoice } from './Sealed'
+import type { Format } from './formats'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, Dices, RotateCcw, Sparkles, PencilLine } from 'lucide-react'
 import type { Funding } from './funding'
@@ -6,6 +8,8 @@ import { validateIdea } from './ideas'
 import { suggestionDeck } from './inspiration'
 
 export function CreateSet({
+  format,
+  chooseFormat,
   followUp,
   solo,
   idea,
@@ -14,6 +18,8 @@ export function CreateSet({
   busy,
   next,
 }: {
+  format?: Format
+  chooseFormat?: (format: Format) => void
   solo: boolean
   followUp?: string
   idea: string
@@ -97,6 +103,7 @@ export function CreateSet({
         </div>
         {warning && idea.length > 0 && <small role="alert">{warning}</small>}
       </div>
+      {chooseFormat && <FormatChoice value={format} change={chooseFormat} busy={busy} />}
       {!solo && (
         <p className="set-invite">Invite friends to add their ideas before you generate the set.</p>
       )}
@@ -119,7 +126,7 @@ function SetCover({ review, paid = false }: { review: boolean; paid?: boolean })
     <div className={'set-etching' + (review ? ' review' : '')}>
       <div className="set-edition">120 cards</div>
       <strong>{paid ? 'Already paid' : priceLabel + ' to generate'}</strong>
-      <p>Draft it as often as you like, solo or with friends.</p>
+      <p>Play Draft or Sealed as often as you like.</p>
     </div>
   )
 }

@@ -46,7 +46,7 @@ export function Routes({ world, creditReleased }: { world: World; creditReleased
       {creditReleased && (
         <p role="status">
           The Game Master couldn’t finish your custom set. We returned your set credit to your account.
-          You can draft this locally designed set for free.
+          You can play this locally designed set for free.
         </p>
       )}
       <details className="bell-routes">

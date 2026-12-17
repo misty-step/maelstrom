@@ -4,6 +4,7 @@ import type { Room } from './engine'
 // Only the server persists this on the existing room revision. No per-seat
 // clocks, draft choices, identifiers or extra requests on the play path.
 type Pace = {
+  sealed?: true
   start: number
   seats: number
   passes: number
@@ -16,9 +17,15 @@ type Pace = {
 export type Night = { rehearsal?: boolean; pace?: Pace }
 
 export function measurePace(setup: Night, room: Room, starting: boolean, now: number) {
-  if (starting && room.stage === 'draft') {
+  if (starting && (room.stage === 'draft' || room.stage === 'build')) {
     const seats = room.players.filter((p) => !p.bot).length
-    if (seats > 1) setup.pace = { start: now, seats, passes: 0, longestWait: 0 }
+    if (seats > 1) {
+      setup.pace = { start: now, seats, passes: 0, longestWait: 0 }
+      if (room.stage === 'build') {
+        setup.pace.build = now
+        setup.pace.sealed = true
+      }
+    }
     return
   }
   const p = setup.pace
@@ -101,6 +108,7 @@ export async function nightReport(db: D1Database) {
   const tables = recent.results.map((row) => {
     const p = JSON.parse(String(row.pace)) as Pace
     return {
+      ...(p.sealed && { sealed: true }),
       title: String(row.title),
       phase: String(row.phase),
       rehearsal: !!row.rehearsal,
@@ -108,7 +116,7 @@ export async function nightReport(db: D1Database) {
       seats: p.seats,
       passes: p.passes,
       longestWait: p.passes ? p.longestWait : null,
-      draft: p.build ? p.build - p.start : null,
+      draft: !p.sealed && p.build ? p.build - p.start : null,
       build: p.battle && p.build ? p.battle - p.build : null,
       battle: p.end && p.battle ? p.end - p.battle : null,
     }

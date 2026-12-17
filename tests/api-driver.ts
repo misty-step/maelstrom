@@ -6,7 +6,7 @@ import type { User } from '../src/auth'
 
 type Home = {
   user: User | null
-  rooms: { code: string; phase: string }[]
+  rooms: { code: string; phase: string; format: string }[]
   worlds: { id: string; seed: number }[]
 }
 type Snapshot = { code: string; version: number; view: View }

@@ -194,7 +194,7 @@ function DraftNight({ lock, epoch }: { lock: () => void; epoch: number }) {
   return (
     <details className="ld-breakdown ld-overview" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>
-        <b>Draft night</b>
+        <b>Game night</b>
         <span>Table pace &amp; private duel feedback</span>
       </summary>
       {open &&
@@ -207,9 +207,10 @@ function DraftNight({ lock, epoch }: { lock: () => void; epoch: number }) {
             <section>
               <h3>Recent multiplayer tables</h3>
               <p>
-                Longest wait runs from the first pick to the last in a single pass. Times include breaks.
+                Draft wait time runs from the first pick to the last in a pass. Sealed includes opening
+                packs in build time. Times include breaks.
               </p>
-              {!report.tables.length && <p>No measured drafts yet.</p>}
+              {!report.tables.length && <p>No measured tables yet.</p>}
               {report.tables.map((t, i) => (
                 <dl key={i}>
                   <dt>
@@ -217,16 +218,18 @@ function DraftNight({ lock, epoch }: { lock: () => void; epoch: number }) {
                       {t.rehearsal && 'Automated · '}
                       {t.title}
                     </b>{' '}
-                    · {t.seats} players · {t.day} UTC
+                    · {t.sealed ? 'Sealed' : 'Draft'} · {t.seats} players · {t.day} UTC
                   </dt>
+                  {!t.sealed && (
+                    <div>
+                      <dt>Longest wait · {t.passes} passes</dt>
+                      <dd>{t.longestWait === null ? 'Pending' : elapsed(t.longestWait)}</dd>
+                    </div>
+                  )}
                   <div>
-                    <dt>Longest wait · {t.passes} passes</dt>
-                    <dd>{t.longestWait === null ? 'Pending' : elapsed(t.longestWait)}</dd>
-                  </div>
-                  <div>
-                    <dt>Draft · Build · Duels</dt>
+                    <dt>{!t.sealed && 'Draft · '}Build · Duels</dt>
                     <dd>
-                      {[t.draft, t.build, t.battle]
+                      {(t.sealed ? [t.build, t.battle] : [t.draft, t.build, t.battle])
                         .map((ms) => (ms === null ? '—' : elapsed(ms)))
                         .join(' · ')}
                     </dd>

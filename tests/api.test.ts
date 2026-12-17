@@ -58,6 +58,68 @@ test('Maelstrom API with an isolated Workers runtime and real local D1 migration
   }
 
   await t.test(
+    'Sealed survives the D1 lobby, private rejoin, concurrent deck locks, duel and a Draft replay',
+    async () => {
+      const a = new Client(origin),
+        b = new Client(origin),
+        stranger = new Client(origin)
+      for (const c of [a, b, stranger]) await c.call('guest', {})
+      for (const format of ['other', null, [], 17])
+        await a.call('rooms', { worldId: 'bell', format }, 400)
+      const lobby = await a.call<Game>('rooms', { format: 'sealed', worldId: 'bell' })
+      const { code } = lobby
+      assert.equal(lobby.view.format, 'sealed')
+      const join = 'rooms/' + code + '/join'
+      const guest = await b.call<Game>(join, { format: 'draft' })
+      assert.equal(guest.view.format, 'sealed')
+      await b.act(guest, { type: 'start' }, 400)
+      const host = await a.act(await a.table(code), { type: 'start' })
+      const second = await b.table(code)
+      for (const snapshot of [host, second]) {
+        assert.equal(snapshot.view.stage, 'build')
+        assert.equal(snapshot.view.format, 'sealed')
+        assert.equal(snapshot.view.pool.length, 90)
+        assert.equal(snapshot.view.pack.length, 0)
+        assert.ok(snapshot.view.players.every((p) => !('pool' in p || 'deck' in p)))
+      }
+      assert.notDeepEqual(host.view.pool, second.view.pool)
+      assert.deepEqual((await b.call<Game>(join, {})).view.pool, second.view.pool)
+      await stranger.call('rooms/' + code, undefined, 404)
+      await stranger.call(join, {}, 400)
+      await a.act(host, { type: 'pick', index: 0 }, 400)
+      await Promise.all([
+        a.act(host, { type: 'deck', indices: host.view.recommended }),
+        b.act(second, { type: 'deck', indices: second.view.recommended }),
+      ])
+      const duel = await a.table(code)
+      assert.equal(duel.view.stage, 'battle')
+      assert.equal(duel.view.bell?.me.hand, 7)
+      const final = await a.act(duel, { type: 'concede' })
+      assert.equal(final.view.stage, 'complete')
+      assert.equal(final.view.winningDeck?.length, 40)
+      const me = await a.call('me')
+      assert.equal(me.rooms.find((r) => r.code === code)?.format, 'sealed')
+      const replay = await a.call<Game>('rooms', {
+        worldId: host.view.world!.id,
+        solo: true,
+        format: 'draft',
+      })
+      assert.equal(replay.view.world?.id, host.view.world?.id)
+      assert.equal(replay.view.stage, 'draft')
+      assert.equal(replay.view.pack.length, 15)
+      const solo = await b.call<Game>('rooms', {
+        worldId: second.view.world!.id,
+        solo: true,
+        format: 'sealed',
+      })
+      assert.equal(solo.view.stage, 'build')
+      assert.equal(solo.view.pool.length, 90)
+      assert.notDeepEqual(solo.view.pool, second.view.pool)
+      assert.equal(solo.view.players.find((p) => p.bot)?.ready, true)
+    },
+  )
+
+  await t.test(
     'An expected seat survives reloads and rejects another tab’s identity even at the same revision',
     async () => {
       const a = new Client(origin),

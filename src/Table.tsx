@@ -1,3 +1,6 @@
+import { SealedPacks } from './Sealed'
+import { remember, saved } from './briefStore'
+import { PACK_SIZE } from './formats'
 import { color, colorName } from './colors'
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import {
@@ -193,7 +196,7 @@ export function Result({
           </button>
           {done && (
             <button className="btn primary" onClick={redraft}>
-              <Shuffle /> Redraft world
+              <Shuffle /> {v.format === 'sealed' ? 'Play again' : 'Redraft world'}
             </button>
           )}
         </div>
@@ -484,6 +487,7 @@ function Pool({ v, plan }: { v: View; plan: Planner }) {
   const [filter, setFilter] = useState(defaultFilter)
   const [show, inspect] = useState<number | null>(null)
   const { indices, toggle } = plan
+  const sealed = v.format === 'sealed'
   const choices = poolChoices(v.pool, indices, filter)
   const groups: Record<Zone, number> = {
     All: v.pool.length,
@@ -493,7 +497,10 @@ function Pool({ v, plan }: { v: View; plan: Planner }) {
   const layouts = { Gallery: LayoutGrid, List, Curve: ChartColumn }
   const costs = Array.from({ length: 7 }, (_, i) => i + 1)
   function renderChoice({ card, i, inDeck }: (typeof choices)[number]) {
-    const label = (inDeck ? 'Remove ' : 'Add ') + card.name + ' · pick ' + (i + 1)
+    const copy = sealed
+      ? ' · pack ' + (Math.floor(i / PACK_SIZE) + 1) + ' · card ' + ((i % PACK_SIZE) + 1)
+      : ' · pick ' + (i + 1)
+    const label = (inDeck ? 'Remove ' : 'Add ') + card.name + copy
     const toggleProps = {
       'aria-label': label,
       'aria-pressed': inDeck,
@@ -522,11 +529,7 @@ function Pool({ v, plan }: { v: View; plan: Planner }) {
           <CardFace card={card} />
           <span className="check">{icon}</span>
         </button>
-        <button
-          className="preview"
-          onClick={() => inspect(i)}
-          aria-label={'Inspect ' + card.name + ' · pick ' + (i + 1)}
-        >
+        <button className="preview" onClick={() => inspect(i)} aria-label={'Inspect ' + card.name + copy}>
           <Eye size={18} />
         </button>
       </div>
@@ -535,7 +538,7 @@ function Pool({ v, plan }: { v: View; plan: Planner }) {
   return (
     <div className="pick-pool">
       <div className="pick-tools">
-        <div className="pick-switch" role="group" aria-label="Picks to show">
+        <div className="pick-switch" role="group" aria-label={sealed ? 'Cards to show' : 'Picks to show'}>
           {(Object.keys(groups) as Zone[]).map((zone) => (
             <button
               key={zone}
@@ -546,7 +549,7 @@ function Pool({ v, plan }: { v: View; plan: Planner }) {
             </button>
           ))}
         </div>
-        <div className="pick-switch" role="group" aria-label="View picks">
+        <div className="pick-switch" role="group" aria-label={sealed ? 'View cards' : 'View picks'}>
           {(Object.keys(layouts) as Layout[]).map((k) => {
             const Icon = layouts[k]
             return (
@@ -586,17 +589,17 @@ function Pool({ v, plan }: { v: View; plan: Planner }) {
         <label className="pick-sort">
           <ArrowDownWideNarrow size={15} />
           <select
-            aria-label="Sort picks by"
+            aria-label={sealed ? 'Sort cards by' : 'Sort picks by'}
             value={filter.sort}
             onChange={(e) => setFilter({ ...filter, sort: e.target.value as Sort })}
           >
             <option>Cost</option>
             <option value="School">Color</option>
-            <option value="Pick">Pick order</option>
+            <option value="Pick">{sealed ? 'Pack order' : 'Pick order'}</option>
           </select>
         </label>
         <small aria-live="polite">
-          {choices.length} of {v.pool.length} picks
+          {choices.length} of {v.pool.length} {sealed ? 'cards' : 'picks'}
         </small>
       </div>
       {choices.length === 0 ? (
@@ -604,7 +607,7 @@ function Pool({ v, plan }: { v: View; plan: Planner }) {
           <Sigil size={36} />
           <p>No cards match these filters.</p>
           <button className="link" onClick={() => setFilter(defaultFilter)}>
-            Show all picks
+            Show all cards
           </button>
         </div>
       ) : layout === 'Curve' ? (
@@ -1003,7 +1006,16 @@ export function Draft({ v, act, busy, inspect }: TableProps) {
   )
 }
 
-export function Builder({ v, act, busy }: TableProps) {
+export function Builder({ v, act, busy, inspect }: TableProps) {
+  const sealed = v.format === 'sealed'
+  const opened = planKey(v) + ':opened'
+  const [viewing, showPacks] = useState(() => sealed && !saved(opened))
+  function switchView(packs: boolean) {
+    remember(opened, packs ? '' : 'yes')
+    showPacks(packs)
+    window.scrollTo(0, 0)
+    chime(packs ? 'deal' : 'pick')
+  }
   const plan = usePlan(v)
   const { indices, active, modern, target, lands } = plan
   const [editing, edit] = useState(false)
@@ -1017,16 +1029,35 @@ export function Builder({ v, act, busy }: TableProps) {
         <LockedDeck v={v} />
       </Waiting>
     )
+  if (viewing)
+    return (
+      <SealedPacks
+        progressKey={planKey(v) + ':packs'}
+        pool={v.pool}
+        inspect={inspect}
+        build={() => switchView(false)}
+      />
+    )
   return (
     <main className="builder">
       <div className="build-intro">
         <div className="build-title">
           <h1>Build your deck</h1>
+          {sealed && (
+            <button className="link" onClick={() => switchView(true)}>
+              <Layers />
+              Review packs
+            </button>
+          )}
           <ReadyCount v={v} />
         </div>
         <p>
-          {modern ? 'Choose 23 picks and 17 basic lands.' : 'Choose 20 picks.'} Select a card to move it.
-          Use the eye to inspect.
+          {sealed
+            ? 'Sealed · Choose 23 of 90 cards and 17 basic lands.'
+            : modern
+              ? 'Choose 23 picks and 17 basic lands.'
+              : 'Choose 20 picks.'}{' '}
+          Select a card to move it. Use the eye to inspect.
         </p>
       </div>
       <aside className="build-summary">
@@ -1099,7 +1130,7 @@ function LockedDeck({ v }: { v: View }) {
         <Layers /> Review deck
       </button>
       {open && (
-        <Modal title="Your locked picks" close={() => setOpen(false)}>
+        <Modal title="Your locked deck" close={() => setOpen(false)}>
           <Chart cards={cards} />
           <div>
             {cards.map((card, i) => (

@@ -1,3 +1,4 @@
+import { formatName, type Format } from './formats'
 import { validateIdea } from './ideas'
 import { useState } from 'react'
 import {
@@ -61,7 +62,7 @@ export function GuestName({ name, onChange }: { name: string; onChange: (value: 
 }
 
 // Same SVG invite pattern as Parlor’s QRCodeDisplay. The QR contains only the public join URL.
-function Invitation({ code }: { code: string }) {
+function Invitation({ code, format }: { code: string; format?: Format }) {
   const [copied, setCopied] = useState(false)
   const [qr, showQR] = useState(false)
   const [manual, showManual] = useState(false)
@@ -84,7 +85,7 @@ function Invitation({ code }: { code: string }) {
     try {
       await navigator.share({
         title: 'Maelstrom',
-        text: 'Join my draft in Maelstrom · ' + code,
+        text: 'Join my Maelstrom ' + formatName(format) + ' table · ' + code,
         url: invite,
       })
     } catch (error) {
@@ -178,10 +179,10 @@ export function Lobby({ v, act, busy, studio, sourceTitle, redraft, online }: Lo
   return (
     <main className="page-center party-page">
       <div className="party">
-        <Invitation code={v.code} />
+        <Invitation code={v.code} format={v.format} />
         <div className="guestbook">
           <div className="party-heading row space">
-            <h2>At the table</h2>
+            <h2>{formatName(v.format)} table</h2>
             <span>{v.players.length} / 8 seats</span>
           </div>
           <ul className="roster" aria-live="polite">
@@ -229,8 +230,7 @@ export function Lobby({ v, act, busy, studio, sourceTitle, redraft, online }: Lo
                           ask({
                             title: 'Free this seat?',
                             description:
-                              p.name +
-                              ' is away. They can rejoin with the invite until the draft starts.',
+                              p.name + ' is away. They can rejoin with the invite until the game starts.',
                             label: 'Free seat',
                             action: { type: 'dismiss', id: p.id },
                           })
@@ -248,7 +248,7 @@ export function Lobby({ v, act, busy, studio, sourceTitle, redraft, online }: Lo
                             title: 'Pass the crown?',
                             description:
                               p.name +
-                              ' will control the lobby and start the draft. You’ll stay at the table.',
+                              ' will control the lobby and start the game. You’ll stay at the table.',
                             label: 'Make host',
                             action: { type: 'transfer', id: p.id },
                           })
@@ -263,7 +263,8 @@ export function Lobby({ v, act, busy, studio, sourceTitle, redraft, online }: Lo
           </ul>
           {sourceTitle && (
             <p className="party-source">
-              <BookOpen size={17} /> {redraft ? 'Drafting' : 'Remixing'} · {sourceTitle}
+              <BookOpen size={17} /> {!redraft && 'Remixing · '}
+              {sourceTitle}
             </p>
           )}
           {!redraft && (
@@ -297,6 +298,11 @@ export function Lobby({ v, act, busy, studio, sourceTitle, redraft, online }: Lo
               </small>
             </form>
           )}
+          {v.format === 'sealed' && (
+            <p className="sealed-note">
+              Open six private packs each. Keep all 90 cards and build a 40-card deck.
+            </p>
+          )}
           <div className="party-moves">
             {v.shareChampionDeck && (
               <small>After the final duel, everyone at this table can see the champion’s deck.</small>
@@ -329,7 +335,13 @@ export function Lobby({ v, act, busy, studio, sourceTitle, redraft, online }: Lo
                     onClick={() => act({ type: 'start' })}
                   >
                     <Sparkles size={19} />
-                    {busy ? 'Preparing…' : studio ? 'Review set' : 'Start draft'}
+                    {busy
+                      ? 'Preparing…'
+                      : studio
+                        ? 'Review set'
+                        : v.format === 'sealed'
+                          ? 'Start Sealed'
+                          : 'Start draft'}
                   </button>
                 </div>
               </>
@@ -342,7 +354,7 @@ export function Lobby({ v, act, busy, studio, sourceTitle, redraft, online }: Lo
                     title: 'Take over hosting?',
                     description:
                       owner.name +
-                      ' is away. You’ll take the crown and free their seat. They can rejoin before the draft starts.',
+                      ' is away. You’ll take the crown and free their seat. They can rejoin before the game starts.',
                     label: 'Take over',
                     action: { type: 'claim' },
                   })
@@ -353,7 +365,7 @@ export function Lobby({ v, act, busy, studio, sourceTitle, redraft, online }: Lo
               </button>
             ) : (
               <p className="muted">
-                <ShieldCheck size={18} /> Waiting for {owner.name} to start the draft…
+                <ShieldCheck size={18} /> Waiting for {owner.name} to start the game…
               </p>
             )}
           </div>

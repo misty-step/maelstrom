@@ -1,8 +1,8 @@
 # Maelstrom
 
-A private draft night for friends and family, on a phone or desktop. Anyone at the table can bring an idea for the world. Every new world has its own original card pool, illustrations, lore, signature mechanic and strategies. Save sets to each participant's account for future drafts or for combining into a new world. No collection advantage or paid economy.
+A private card night for friends and family, on a phone or desktop. Anyone at the table can bring an idea for the world. Every new world has its own original card pool, illustrations, lore, signature mechanic and strategies. Save sets to each participant's account for future drafts or for combining into a new world. No collection advantage or paid economy.
 
-One person can sit down against a bot. Friends join by link or code. Draft simultaneous packs, pass them around, build a deck, then play automatic, rules-enforced duels. A larger group plays simultaneous elimination rounds with a champion. Aim for a 30–45 minute two-person session and 90–180 minutes for a group. Private information stays private. A player can return after a disconnect.
+One person can sit down against a bot. Friends join by link or code. Choose Draft to pass packs or Sealed to open a private pool, build a deck, then play rules-enforced duels. A larger group plays simultaneous elimination rounds with a champion. Aim for a 30–45 minute two-person session and 90–180 minutes for a group. Private information stays private. A player can return after a disconnect.
 
 Preserve familiar costs, creature combat, tactical blocking and combat tricks. Suggested land mixes, evocative schools and a rotating world rule keep new sets approachable. Stable card definitions govern the text, bot decisions and legal actions. Rules never drift during a game. The world can be strange. Individual plays should be clear.
 
@@ -14,7 +14,7 @@ The storyteller can weave together guest and registered players' suggestions in 
 
 ## Second edition
 
-Give a draft real stakes in school selection. New tables open three packs of fifteen with the rare first. Plan the deck while drafting, then bring 23 picks and 17 basic lands to a duel at 20 life. A land played from hand provides its own school each turn. A double school cost should be hard to splash. Creatures, quick and slow spells, artifacts, enchantments and legends create different decisions in familiar combat. The initial deal should be playable. Opponents, including bots, obey the same rules. Previously started tables retain their pack size, deck requirements and duel rules. Saved worlds retain the same cards, names and art.
+Give a draft real stakes in school selection. New Draft tables open three packs of fifteen with the rare first. Plan the deck while drafting, then bring 23 picks and 17 basic lands to a duel at 20 life. A land played from hand provides its own school each turn. A double school cost should be hard to splash. Creatures, quick and slow spells, artifacts, enchantments and legends create different decisions in familiar combat. The initial deal should be playable. Opponents, including bots, obey the same rules. Previously started tables retain their pack size, deck requirements and duel rules. Saved worlds retain the same cards, names and art.
 
 Show where each resource went, who attacked, who blocked and how a shield, death or trigger changed the outcome. Keep the combat center clear. Each card gets a piece of its world's story and accessible explanations of its terms. A table can inspect the set before the draft. Picks can be arranged by cost while the draft continues.
 
@@ -108,6 +108,12 @@ Show paid revenue, outstanding purchases, generation costs and the difference in
 ## Reading and watching a set
 
 I can understand the cost, every keyword and the world rule from a card, including a card that replaces a reward. Use mana and plain colors throughout, keeping old sets and rules playable. Tie new worlds’ rules to their stories. I can see full paintings while exploring a set or while its illustrations arrive. The table follows actual work, with rotating updates and a reduced-motion option.
+
+## Sealed and Draft
+
+Choose the format when hosting a free, saved or custom set, solo or with friends. Draft remains the default, including for older rooms. A shared world can be played in either format. Each table keeps its choice from invitation through the result.
+
+In Sealed, every seat opens six private packs of fifteen. Keep every card, including copies from different packs. Each player can inspect the packs at their own pace or go straight to building with all 90 cards. Never pass cards or wait on another player to open a pack. Rejoining restores the same pool. Build with 23 cards and 17 basic lands. Bots use their own pool and the same rules. Begin the usual duels and tournament once everyone has locked a deck.
 
 ## Draft night
 

@@ -53,13 +53,21 @@ const opening = (
     <div className="guide-cover">
       <span className="guide-kicker">Player’s guide</span>
       <h1>How to play</h1>
-      <p>Choose one card. Pass the rest. Build a deck that can beat everyone at the table.</p>
+      <p>
+        Pass packs in Draft or keep them all in Sealed. Build a deck that can beat everyone at the table.
+      </p>
     </div>
     <div className="guide-ribbon">
       <a href="#draft">
         <Painting number={1} />
         <span>
           <b>Draft</b>45 picks
+        </span>
+      </a>
+      <a href="#sealed">
+        <Painting number={34} />
+        <span>
+          <b>Sealed</b>90 cards
         </span>
       </a>
       <a href="#deck">
@@ -95,14 +103,14 @@ const opening = (
 const tables = (
   <>
     <p>
-      Choose <b>Play with friends</b>, pick a set and select <b>Create table</b>. Share the invite link or
-      let friends scan your QR code. They can also choose <b>Join by code</b> and enter the six characters
-      on the invitation. Use a separate device or browser profile for each player. Tabs in one profile
-      share a seat.
+      Choose <b>Play with friends</b>, pick a set and format, then select <b>Create table</b>. Share the
+      invite link or let friends scan your QR code. They can also choose <b>Join by code</b> and enter the
+      six characters on the invitation. Use a separate device or browser profile for each player. Tabs in
+      one profile share a seat.
     </p>
     <p>
       A table needs two to eight players. Use <b>Add bot</b> to fill empty seats. Once everyone’s in, the
-      host selects <b>Start draft</b>. The roster closes when the draft begins.
+      host selects <b>Start draft</b> or <b>Start Sealed</b>. The roster closes when play begins.
     </p>
     <h3>Making a custom set</h3>
     <p>
@@ -114,7 +122,7 @@ const tables = (
     <p>
       Save ideas before the host chooses <b>Review set</b>. The Game Master designs cards, strategies and
       artwork. Watch progress at the table, then explore the completed set together. Open <b>My worlds</b>{' '}
-      to draft a saved edition again for free.
+      to play a saved edition in either format for free.
     </p>
   </>
 )
@@ -160,11 +168,32 @@ const draft = (
   </>
 )
 
+const sealed = (
+  <>
+    <p>
+      Choose a set, then <b>Sealed</b>. Everyone gets six private packs of 15 cards from the same set.
+      Each pack has a rare or mythic, three uncommons and eleven commons. Keep all 90 cards. If you open
+      the same card twice, you can play both copies.
+    </p>
+    <p>
+      Select a pack to see its contents and a card to read it up close. You can go straight to
+      <b> Build deck</b> at any time. <b>Review packs</b> takes you back without changing your deck.
+      Rejoining the table brings back the same cards.
+    </p>
+    <h3>Finding your colors</h3>
+    <p>
+      Look for two colors with early creatures, ways to stop a threat and a strong finish. A single
+      powerful rare in a third color might cost you an early turn if you can’t find the right land.
+      Compare your options before you lock in. Duels begin when everyone is ready.
+    </p>
+  </>
+)
+
 const deck = (
   <>
     <p>
-      From your 45 picks, choose <b>23 cards</b>. Add <b>17 basic lands</b> to make a deck of 40. Lands
-      come from a separate supply. You never need to spend a pick on one.
+      From your 45 Draft picks or 90 Sealed cards, choose <b>23 cards</b>. Add <b>17 basic lands</b> to
+      make a deck of 40. Lands come from a separate supply. You never need to spend a pick on one.
     </p>
     <div className="guide-plan">
       <div className="guide-curve" aria-hidden="true">
@@ -551,9 +580,9 @@ const glossary = (
 const tournament = (
   <>
     <p>
-      Everyone drafts together. Once all decks are ready, the table shuffles players into a
-      single-elimination bracket. Some players may get a bye and advance without playing that round. Other
-      duels happen at the same time. Open the crown to check the bracket.
+      Once all decks are ready, the table shuffles players into a single-elimination bracket. Some players
+      may get a bye and advance without playing that round. Other duels happen at the same time. Open the
+      crown to check the bracket.
     </p>
     <p>
       Win and wait for the rest of the round to finish. Lose or concede and you’re out. The last player
@@ -578,8 +607,8 @@ const observatory = (
     <div className="guide-observatory">
       <img loading="lazy" alt="" width="120" height="120" src="/art/observatory.webp" />
       <p>
-        The Drowned Observatory uses an earlier duel format. You still draft 45 cards, bring 23 picks and
-        17 lands, and play at 20 life. Check its mechanics before your first pick.
+        The Drowned Observatory uses an earlier duel format. You still bring 23 cards and 17 lands, and
+        play at 20 life. Check its mechanics before you build.
       </p>
     </div>
     <h3>What changes at this table?</h3>
@@ -658,6 +687,7 @@ const chapters = [
   { id: 'start', title: 'Your first game', body: opening },
   { id: 'tables', title: 'Playing with friends', body: tables },
   { id: 'draft', title: 'Drafting a pack', body: draft },
+  { id: 'sealed', title: 'Playing Sealed', body: sealed },
   { id: 'deck', title: 'Building a deck', body: deck },
   { id: 'mana', title: 'Lands & mana', body: mana },
   { id: 'duels', title: 'Playing a turn', body: duels },

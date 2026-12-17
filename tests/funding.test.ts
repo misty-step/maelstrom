@@ -275,7 +275,7 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   assert.equal((await host('funding', buy)).available, true)
   assert.equal(created, 2)
   assert.equal(paid.length, 0)
-  const lobby = await host('rooms', { studio: true, idea: 'Reef' })
+  const lobby = await host('rooms', { studio: true, idea: 'Reef', format: 'sealed' })
   const path = 'rooms/' + lobby.code
   await friend(path + '/join', { idea: 'Conductor' })
   const move = async (c: ReturnType<typeof client>, action: object, expect = 200) => {
@@ -297,6 +297,12 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   }
   const delivered = await host(path)
   assert.equal('creditReleased' in delivered, false)
+  assert.equal(delivered.view.stage, 'build')
+  assert.equal(delivered.view.format, 'sealed')
+  assert.equal(delivered.view.pool.length, 90)
+  const guestPool = (await friend(path)).view.pool
+  assert.equal(guestPool.length, 90)
+  assert.notDeepEqual(guestPool, delivered.view.pool)
   const world = delivered.view.world
   assert.equal(world.cards.filter((c: any) => c.script).length, 120)
   assert.equal(world.name, plan.name)

@@ -31,7 +31,7 @@ export async function rating(db: D1Database, id: string, user: User | null, chan
       .first())
   if (change) {
     if (!eligible || !user)
-      throw new RequestError(403, 'Finish a draft with your account before rating it.')
+      throw new RequestError(403, 'Finish a game with your account before rating this set.')
     const value = change.stars
     if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 5)
       throw new RequestError(400, 'Choose one to five stars.')

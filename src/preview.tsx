@@ -151,6 +151,7 @@ export function CardPreview() {
       })
     })
     forget = intent.remove
+    const needsMotion = '[data-pace], .sealed-spread'
     function move(e: PointerEvent | FocusEvent) {
       if ('pointerType' in e && (e.pointerType !== 'mouse' || e.buttons)) return
       const slot = e.target instanceof Element && e.target.closest('button')
@@ -161,9 +162,9 @@ export function CardPreview() {
       )
         return
       // Pointer capture ends over the drop destination. A stationary
-      // pointer can also acquire a new card during combat. Require actual
-      // mouse movement over duel cards before obscuring the board.
-      if (e.type === 'pointerover' && slot.closest('[data-pace]')) return
+      // pointer can also acquire a new card during combat or when a pack
+      // opens. Wait for movement before obscuring the new cards.
+      if (e.type === 'pointerover' && slot.closest(needsMotion)) return
       if (e.type === 'pointerout' || e.type === 'focusout') return intent.leave(slot)
       if (e.type === 'focusin' && !slot.matches(':focus-visible')) return
       if (!slot.disabled) intent.enter(slot, e.type === 'focusin')
@@ -179,7 +180,7 @@ export function CardPreview() {
           !e.buttons &&
           e.pointerType === 'mouse' &&
           e.target instanceof Element &&
-          e.target.closest('[data-pace]')
+          e.target.closest(needsMotion)
         )
           move(e)
       },

@@ -72,6 +72,10 @@ On hover or focus in a collection, open a large illuminated card with the entire
 
 In a newly commissioned set, lead from a concrete event in the world to its playable rule. Use a creature the designer deliberately wrote for that choice as the example.
 
+## Choosing a format
+
+Show Draft and Sealed together at setup, with the difference in one line each. Carry the chosen format into invitations and saved games. A Sealed opening is a private spread of six illustrated packs. Let players move between packs, inspect any card and jump to their complete pool at any time. Keep deck building one action away, including on phones. Returning to the packs preserves deck edits. Reserve pick and passing controls for Draft.
+
 ## A night at the table
 
 Unseal each new pack with a brief cascade of illustrated cards. Keep the next pick available throughout. Pair the live mana curve with concrete interactions from the player's picks. Ground combat lines in the cards' positions. Let each edition's music and lighting carry through to a celebratory tournament result. Honor mute and reduced motion. Show off the art on a permanent public collection page with clear solo and group actions. A private feedback request never stands between a player and their next round.

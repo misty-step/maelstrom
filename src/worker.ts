@@ -108,7 +108,8 @@ async function home(db: D1Database, user: User | null, cookie?: string) {
   const [rooms, worlds] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
-        `SELECT r.code,r.phase,r.title,r.updated,r.players
+        `SELECT r.code,r.phase,r.title,r.updated,r.players,
+          coalesce(json_extract(r.state,'$.format'),'draft') AS format
                 FROM seats s JOIN rooms r ON r.code=s.code WHERE s.user_id=?
                 ORDER BY r.updated DESC`,
       )
@@ -550,6 +551,7 @@ async function newTable(env: Env, user: User, body: Body, presence: boolean) {
       throw new RequestError(402, 'Choose an edition or commission a custom set.')
     if (user.guest) throw new RequestError(403, 'Sign in to host a custom set.')
   }
+  if (body.format !== undefined && body.format !== 'draft' && body.format !== 'sealed') throw invalid()
   if (body.solo != null && typeof body.solo !== 'boolean') throw invalid()
   const { setup, parents } = await sources(env.DB, user.id, body)
   if (body.rehearsal === true) setup.rehearsal = true
@@ -557,7 +559,13 @@ async function newTable(env: Env, user: User, body: Body, presence: boolean) {
     const error = validateIdea(body.idea)
     if (error) throw new RequestError(400, error)
   }
-  const room = createRoom(inviteCode(), tablePlayer(user, body.nickname), !!body.solo)
+  const room = createRoom(
+    inviteCode(),
+    tablePlayer(user, body.nickname),
+    !!body.solo,
+    undefined,
+    body.format,
+  )
   idea(room, user, body.idea)
   if (body.solo) await start(env, user, room, setup, parents, body.funding)
   const table = { room, setup, version: 0 }

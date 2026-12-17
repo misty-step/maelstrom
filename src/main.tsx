@@ -1,3 +1,5 @@
+import { FormatChoice } from './Sealed'
+import { formatName, type Format } from './formats'
 import { ruleLabel } from './bell/words'
 import { colorName } from './colors'
 import { AccountForm, Passkeys, authenticateKey } from './Identity'
@@ -66,6 +68,7 @@ import { BellTable } from './BellTable'
 import './bellSurface.css'
 import './cardDrag.css'
 import './draftNight.css'
+import './sealed.css'
 import './publicSets.css'
 import { Battle } from './Battle'
 import { listenForAudio, chime, soundOn, toggleAudio, scoreTable } from './audio'
@@ -77,7 +80,14 @@ import type { Funding } from './funding'
 import type { User } from './auth'
 type Account = {
   user: User | null
-  rooms: { code: string; title: string; phase: string; players: number; updated: number }[]
+  rooms: {
+    format?: Format
+    code: string
+    title: string
+    phase: string
+    players: number
+    updated: number
+  }[]
   worlds: {
     id: string
     seed: number
@@ -108,7 +118,7 @@ type Page =
   | 'menu'
   | 'depart'
   | null
-type Plan = { solo: boolean; studio?: boolean; worldId?: string }
+type Plan = { format?: Format; solo: boolean; studio?: boolean; worldId?: string }
 const empty: Account = { user: null, rooms: [], worlds: [] }
 const query = (key: string) => new URL(location.href).searchParams.get(key)?.toUpperCase() || ''
 const saw = (code: string) => {
@@ -255,7 +265,8 @@ function Inspirations({ world }: { world: World }) {
           {world.ruleName}. Find them in the gallery’s type filter.
         </p>
         <p className="muted">
-          Paintings are matched from the Maelstrom collection. A redraft keeps the original illustrations.
+          Paintings are matched from the Maelstrom collection. Replaying a set keeps the original
+          illustrations.
         </p>
       </details>
     )
@@ -567,7 +578,11 @@ function App() {
           const left = next.view.players.find(
             (player) => player.bot && base.view.players.some((p) => p.id === player.id && !p.bot),
           )
-          if (base.view.stage === 'lobby' && next.view.stage === 'draft' && next.view.world) {
+          if (
+            base.view.stage === 'lobby' &&
+            (next.view.stage === 'draft' || next.view.stage === 'build') &&
+            next.view.world
+          ) {
             const title = next.view.world.name + ' is ready'
             msg(title)
             if (
@@ -577,7 +592,12 @@ function App() {
             ) {
               try {
                 new Notification(title, {
-                  body: 'Return to table ' + base.code + ' for your first pack.',
+                  body:
+                    'Return to table ' +
+                    base.code +
+                    (next.view.format === 'sealed'
+                      ? ' to open your six packs.'
+                      : ' for your first pack.'),
                   tag: base.code,
                 })
               } catch {}
@@ -707,14 +727,15 @@ function App() {
     source?: string,
   ) {
     const mode = solo ? 'solo' : 'friends'
-    setup({ solo, studio: true })
     if (!user || user.guest) {
+      setup({ solo, studio: true })
       afterSignIn.current = 'custom'
       history.replaceState(null, '', '/sign-in?create=' + mode + (source ? '&from=' + source : ''))
       open('login')
       return
     }
     const key = briefKey(user.id, solo)
+    setup({ solo, studio: true, format: saved(key + '-format') === 'sealed' ? 'sealed' : 'draft' })
     const prior = saved(key)
     const text = prior || seed
     if (!prior && seed) remember(key, seed)
@@ -746,6 +767,7 @@ function App() {
       )
       if (plan.studio) {
         remember(briefKey(user.id, plan.solo), '')
+        remember(briefKey(user.id, plan.solo) + '-format', '')
         remember(checkoutKey(user.id), '')
         setCancelled(false)
       }
@@ -1000,7 +1022,7 @@ function App() {
               <h1 className="wordmark">
                 <span>Maelstrom</span>
               </h1>
-              <p className="subtitle">A new world in every draft.</p>
+              <p className="subtitle">Draft or Sealed. A world of your own.</p>
               <div className="start-actions">
                 {current.length > 0 && (
                   <button className="btn resume" onClick={() => open('games')}>
@@ -1117,7 +1139,7 @@ function App() {
             ) : v.stage === 'draft' ? (
               <Draft {...tableProps} />
             ) : v.stage === 'build' ? (
-              <Builder {...tableProps} />
+              <Builder key={v.code + '-' + v.me} {...tableProps} />
             ) : playingBell ? (
               <BellTable
                 key={bellKey}
@@ -1149,7 +1171,7 @@ function App() {
                 guest={guest}
                 save={sign}
                 home={home}
-                redraft={() => start({ solo: !friends, worldId: world?.id })}
+                redraft={() => start({ solo: !friends, worldId: world?.id, format: v.format })}
               />
             )}
           </div>
@@ -1190,7 +1212,7 @@ function App() {
           >
             <p>
               {v.stage === 'lobby'
-                ? 'Your seat will open for someone else. You can rejoin until the draft starts.'
+                ? 'Your seat will open for someone else. You can rejoin until the game starts.'
                 : 'A bot will finish the game with your cards. You can’t take the seat back. To keep your seat, use Save and return to menu instead.'}
             </p>
             {error}
@@ -1503,6 +1525,11 @@ function App() {
           <Modal title="Create custom set" close={close} dismissOutside={false}>
             {error}
             <CreateSet
+              format={plan.format}
+              chooseFormat={(format) => {
+                setup({ ...plan, format })
+                remember(briefKey(account.id, plan.solo) + '-format', format)
+              }}
               followUp={alternative}
               solo={plan.solo}
               idea={idea}
@@ -1523,16 +1550,7 @@ function App() {
           </Modal>
         )}
         {page === 'play' && !plan.studio && (
-          <Modal
-            title={
-              base
-                ? (listed(plan.worldId) ? 'Draft ' : 'Redraft ') + base
-                : plan.solo
-                  ? 'Solo draft'
-                  : 'Play with friends'
-            }
-            close={close}
-          >
+          <Modal title={base ? base : plan.solo ? 'Play solo' : 'Play with friends'} close={close}>
             <form
               className="auth"
               onSubmit={(e) => {
@@ -1631,13 +1649,22 @@ function App() {
               )}
               {base && (
                 <>
+                  <FormatChoice
+                    value={plan.format}
+                    change={(format) => setup({ ...plan, format })}
+                    busy={busy}
+                  />
                   {!plan.solo && (!account || guest) && (
                     <GuestName name={nickname} onChange={setNickname} />
                   )}
                   {error}
                   <button className="btn primary full" disabled={busy}>
                     <Sparkles />
-                    {plan.solo ? 'Start draft' : 'Create table'}
+                    {plan.solo
+                      ? plan.format === 'sealed'
+                        ? 'Start Sealed'
+                        : 'Start draft'
+                      : 'Create table'}
                   </button>
                 </>
               )}
@@ -1658,7 +1685,10 @@ function App() {
                 <span>
                   {g.title}
                   <small>
-                    {stageLabels[g.phase]} · {g.players} players · {g.code}
+                    {g.phase === 'draft'
+                      ? 'Drafting'
+                      : formatName(g.format) + ' · ' + stageLabels[g.phase]}{' '}
+                    · {g.players} players · {g.code}
                   </small>
                 </span>
                 <ChevronRight />
@@ -1672,7 +1702,7 @@ function App() {
             {!me.worlds.length ? (
               <div className="empty">
                 <Sigil size={60} />
-                <p>Your first world will appear here when the draft begins.</p>
+                <p>Your first world will appear here when the game begins.</p>
                 <button className="btn primary" onClick={() => start({ solo: true })}>
                   Play solo
                 </button>
@@ -1681,7 +1711,7 @@ function App() {
               <>
                 {me.rooms.some((g) => g.phase === 'complete') && (
                   <details className="past-games">
-                    <summary>Draft history</summary>
+                    <summary>Game history</summary>
                     {me.rooms
                       .filter((g) => g.phase === 'complete')
                       .map((g) => (
@@ -1690,7 +1720,8 @@ function App() {
                           <span>
                             {g.title}
                             <small>
-                              {new Date(g.updated).toLocaleDateString()} · {g.players} players · {g.code}
+                              {formatName(g.format)} · {new Date(g.updated).toLocaleDateString()} ·{' '}
+                              {g.players} players · {g.code}
                             </small>
                           </span>
                           <ChevronRight />
@@ -1698,7 +1729,7 @@ function App() {
                       ))}
                   </details>
                 )}
-                <p className="muted">Open a saved set to redraft it for free.</p>
+                <p className="muted">Open a saved set to play it again for free.</p>
                 {me.worlds.map((w) => (
                   <div className="row" key={w.id}>
                     <button className="entry" onClick={() => viewWorld(w.id)}>
@@ -1745,7 +1776,7 @@ function App() {
             </details>
             <div className="row wrap center">
               <button className="btn primary" onClick={() => start({ worldId: book.id, solo: true })}>
-                {fromPortal ? 'Play solo' : 'Redraft'}
+                {fromPortal ? 'Play solo' : 'Play again'}
               </button>
               <button className="btn" onClick={() => start({ worldId: book.id, solo: false })}>
                 Play with friends
