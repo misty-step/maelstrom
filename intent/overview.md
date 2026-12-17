@@ -10,7 +10,7 @@ Guests can start immediately. A guest can keep their seat and library by registe
 
 An illustrated featured world can be played immediately, saved alongside the player's own worlds and remixed. New worlds use seed-stable original Nano Banana 3 paintings, with an opt-in publishing step for fully bespoke art. Starting a table never initiates a paid image request.
 
-The storyteller can weave together guest and registered players' suggestions in a set purchased by the host. Show the table how its suggestions informed the new world, even when a model is unavailable. Local play and redrafts are independent of hosted inference.
+The storyteller can weave together guest and registered players' suggestions in a set purchased by the host. Show the table how its suggestions informed the new world. Local play and redrafts are independent of hosted inference.
 
 ## An illustrated edition on every table
 
@@ -42,9 +42,11 @@ Tide rewards a focused draft with Undertow. At tables with responses, its common
 
 ## A set born from the table
 
-A fresh world should be recognizable from its cards without reading its title. Give each contribution concrete subjects, factions and events across all five schools, including legendary creatures and story text. Invite the storyteller to design a named mechanic by composing supported timing, conditions and rewards, with a related family of cards that interact with it. The server validates and executes the design. When inference is unavailable or declines, use the same design vocabulary to build from the table’s imagery locally. Keep a record of how each set was designed. Replace the rotating world bonus only on newly authored worlds. Preserve the published Observatory, redrafts, and games in progress.
+A fresh world should be recognizable from its cards without reading its title. Give each contribution concrete subjects, factions and events across all five schools, including legendary creatures and story text. Invite the storyteller to design a named mechanic by composing supported timing, conditions and rewards, with a related family of cards that interact with it. The server validates and executes the design. If the Game Master cannot finish, stop the commission and explain the failed step. Keep a record of how each set was designed. Replace the rotating world bonus only on newly authored worlds. Preserve the published Observatory, redrafts, and games in progress.
 
 Every distinct card in a set has a distinct illustration. Favor relevant scenes across the library, avoid recently seen paintings when possible and give legendary creatures special attention. Save selections with the world. Keep drafting fast and free of per-player image charges. Price fully bespoke and selective illustration options separately.
+
+Judge cohesion across a pack. Let a few specific names, places and events establish the world. Give a card room to earn its place through elegant play alone. Use a single word or a short phrase when it says enough. Give illustrators distinct voices, from everyday tenderness and dry humor to terror and spectacle. At card size, a gesture or silhouette should carry the picture. Reward a second look.
 
 ## Playing with friends
 
@@ -70,19 +72,19 @@ I can follow the opponent’s turn one play at a time, including which attackers
 
 ## A different game at each table
 
-The Thirteenth Bell is one authored set. A commissioned set gets its own cast, tokens, token abilities and strategic choices, even if the storyteller is offline. The set rule should change which cards I draft and give me a real decision during play. Show what triggers it, the normal reward, and a specific card that lets me take a different reward. Preserve the same rules and illustrations across seats and redrafts. Keep earlier worlds intact.
+The Thirteenth Bell is one authored set. A commissioned set gets its own cast, tokens, token abilities and strategic choices. The set rule should change which cards I draft and give me a real decision during play. Show what triggers it, the normal reward, and a specific card that lets me take a different reward. Preserve the same rules and illustrations across seats and redrafts. Keep earlier worlds intact.
 
-Illustrate the consequences of the players’ ideas. In one set, two creatures should never share a staged backdrop with just the animal swapped. Vary the action, scale, point of view, setting and silhouette across the full collection. Keep production design and illustration spending within explicit provider limits. Check remaining funds before starting paid work. Preserve the fallback draft and clearly identify library art when a commission is unavailable.
+Illustrate the consequences of the players’ ideas. In one set, two creatures should never share a staged backdrop with just the animal swapped. Vary the action, scale, point of view, setting and silhouette across the full collection. Keep production design and illustration spending within explicit provider limits. Check remaining funds before starting paid work. Publish only a tested, approved design with a complete set of commissioned paintings. If design, art, validation or visual review fails, stop before dealing or adding a world to anyone’s library. Return the table to its lobby with the ideas intact, tell every seat what failed and restore the payer’s credit exactly once. Keep completed work and diagnostics private for investigation. A host can explicitly retry at the same table. A new attempt must never reuse a failed attempt’s claims or art.
 
 ## Running the Game Master
 
-As the operator I can open a private, read-only index of every saved set. I can distinguish the original creation from later redrafts, find editions still being made, and follow a set from the players’ ideas through writing, rules, school strategies, illustrations and publication. I can compare sets for repeated rules, cast and paintings. Show where model suggestions were used or fell back to local writing and what those choices mean in play.
+As the operator I can open a private, read-only index of every saved set. I can distinguish the original creation from later redrafts, find editions still being made, and follow a set from the players’ ideas through writing, rules, school strategies, illustrations and publication. I can compare sets for repeated rules, cast and paintings. Show failed attempts, the precise stage, safe cause and incurred costs even after another attempt succeeds.
 
 Account for each inference and art call including failures. Keep provider-reported charges, text costs at published rates, incomplete usage and artwork reservations distinct. Show the operator each production key’s available balance, cap and reset policy without revealing credentials. Keep historical evidence intact. Never invent missing charges, replay a generation for diagnostics, or expose traces to player accounts. Only generation inputs and decisions belong here. Exclude identities, invite codes, credentials, private match data and hidden model reasoning.
 
 ## A Game Master for a whole draft night
 
-Let the players' ideas drive an autonomous designer. Give Gemini 4 Neon room to compare worlds, build a playable file, inspect simulations, change cards, art direct and publish. Carry forward a memory of recent designs without disclosing other players' suggestions. The engine enforces legal actions and produces rules text from the same executable primitives. A new ability must change what happens in a game. Preserve saved games and keep generation costs bounded. Make the provenance of work, revisions, test results and any fallback explicit. Measure both the resulting play environment and the maker, including failures and repeats across editions. Optimize for draft nights people want to play again.
+Let the players' ideas drive an autonomous designer. Give Gemini 4 Neon room to compare worlds, build a playable file, inspect simulations, change cards, art direct and publish. Carry forward a memory of recent designs without disclosing other players' suggestions. The engine enforces legal actions and produces rules text from the same executable primitives. A new ability must change what happens in a game. Preserve saved games and keep generation costs bounded. Make the provenance of work, revisions, test results and failures explicit. Measure both the resulting play environment and the maker, including failures and repeats across editions. Optimize for draft nights people want to play again.
 
 One Game Master owns the entire commission. Each tool call continues from one saved design, including the players’ brief, previous chapters, test evidence, revisions and art direction. The model can direct work but only the game can validate it and release it.
 
@@ -90,7 +92,7 @@ New commissions compare different playable rules rooted in the table’s ideas. 
 
 ## Host-funded drafts
 
-Everyone can host, join and replay the curated editions or replay an existing saved set for free. Guests can contribute to a custom table. Every new generation requires a signed-in host redeeming one $15 Stripe purchase. Preserve work already funded before cutover. No user-supplied keys, subscriptions or automatic purchases. Keep costs and provider secrets private. Fail closed on unverified allowances. Keep old tables playable.
+Everyone can host, join and replay the curated editions or replay an existing saved set for free. Guests can contribute to a custom table. A signed-in host redeems one $15 Stripe purchase. An owner or operator who unlocks the private ledger while signed in can explicitly use studio funding during that same player and operator session. Verify access again on start. Keep provider limits, reservations, playtests, delivery checks and cost records. Leave purchases untouched and count no sale. Preserve work already funded before cutover. No user-supplied keys, subscriptions or automatic purchases. Keep costs and provider secrets private. Fail closed on unverified allowances. Keep old tables playable.
 
 ## Maelstrom
 
@@ -106,7 +108,7 @@ Teach the game at a permanent, linkable address. Lead with the current draft and
 
 ## Creating a world
 
-Give solo and multiplayer hosts one clear creation path. Sign in, supply a required idea or choose a suggestion, review it and pay $15 for one set through Stripe. Allow a returning customer to reuse a saved card with explicit approval. Preserve ideas across accidental dismissal, reloads and checkout. Players can return to any completed set and draft it again with friends for free. Give the whole table a live, resumable look at the ideas, decisions and cards the Game Master has actually finished. Show only player-safe details.
+Give solo and multiplayer hosts one clear creation path. Sign in, supply a required idea or choose a suggestion, review it and pay $15 for one set through Stripe or explicitly choose authorized studio funding. Allow a returning customer to reuse a saved card with explicit approval. Preserve ideas across accidental dismissal, reloads and checkout. Players can return to any completed set and draft it again with friends for free. Give the whole table a live, resumable look at the ideas, decisions and cards the Game Master has actually finished. Show only player-safe details.
 
 Show paid revenue, outstanding purchases, generation costs and the difference in the private ledger. Keep incomplete costs explicit. Scale inference capacity with paid demand, bounded by the work each purchased generation can do. Never let a player's privilege, a return URL or a repeated request create another paid set.
 
