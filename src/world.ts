@@ -71,6 +71,7 @@ export interface World {
     ruleStory?: string
     motifs: string[]
     style?: string
+    illustrators?: string[]
     process?: import('./printing').Process
     spot?: string
     lanes?: string[]

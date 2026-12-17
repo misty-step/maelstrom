@@ -328,7 +328,12 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   assert.equal(world.design.process, 'cyanotype')
   assert.equal(world.design.spot, '#1a67e9')
   assert.equal(imageBriefs.length, 6)
-  for (const brief of imageBriefs) assert.match(brief, /Contact printing.*#1a67e9/s)
+  assert.match(imageBriefs[0], /Contact printing.*#1a67e9/s)
+  assert.equal(new Set(world.design.illustrators).size, 6)
+  for (const [i, brief] of imageBriefs.entries()) {
+    assert.ok(brief.includes(world.design.illustrators[i]))
+    assert.match(brief, /#1a67e9/)
+  }
   const replayed = await host('rooms', { solo: true, worldId: world.id })
   assert.deepEqual(replayed.view.world.design, world.design)
   assert.equal(world.cards[0].name, 'Conductor')

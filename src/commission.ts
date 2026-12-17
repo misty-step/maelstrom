@@ -74,7 +74,11 @@ async function illustrate(
           summary:
             sheet === 5
               ? 'Five lands · ' + (world.extras!.length - 5) + ' tokens.'
-              : 'Illustrate designs ' + (24 * sheet + 1) + '–' + (24 * sheet + 24) + '.',
+              : 'Illustrate slots ' +
+                sheetCards(world, sheet)
+                  .map((c) => c.bell)
+                  .join(', ') +
+                '.',
           prompt: sheetPrompt(world, sheet, retakes, directions),
         })
       const { bytes } = await paintSheet(world, sheet, env.BELL_STUDIO_KEY!, receipt, retakes, directions)

@@ -190,7 +190,7 @@ test('A frozen brief survives racing players. Studio reservations and six sheets
     .first()
   assert.deepEqual(usage, { calls: 4, priced: 3, charge: 249000000 })
   assert.equal(edition.cards.filter((c) => c.sheet).length, 72)
-  const art = await painting(DB, edition.cards[0].sheet!.id)
+  const art = await painting(DB, edition.cards.find((c) => c.sheet)!.sheet!.id)
   assert.ok(Buffer.from(await art.arrayBuffer()).equals(image))
   const data = {
     ...first,

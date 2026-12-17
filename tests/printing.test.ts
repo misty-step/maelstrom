@@ -37,7 +37,8 @@ test('Every print is available to the Game Master through revisions, previews, i
     assert.equal(remember(proof).spot, edit.spot)
     for (let sheet = 0; sheet < SHEET_COUNT; sheet++) {
       const prompt = sheetPrompt(proof, sheet, [1])
-      assert.ok(prompt.includes(brief))
+      assert.equal(prompt.includes(brief), sheet === 0)
+      assert.ok(prompt.includes(proof.design!.illustrators![sheet]))
       assert.ok(prompt.includes(edit.spot))
     }
   }

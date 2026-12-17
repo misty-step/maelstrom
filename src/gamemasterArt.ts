@@ -1,6 +1,6 @@
 import { artDirection } from './printing'
-import { assertOriginal } from './originality'
-import { composition } from './gamemasterScenes'
+import { assertOriginal, screenEdition } from './originality'
+import { composition, viewIndex } from './gamemasterScenes'
 import { completeEdition } from './editionSlots'
 import type { World } from './world'
 
@@ -15,7 +15,15 @@ export function sheetCards(world: World, sheet: number, retakes: number[] = []) 
   if (!Number.isInteger(sheet) || sheet < 0 || sheet >= SHEET_COUNT) throw Error('Unknown art sheet')
   if (!completeEdition(world)) throw Error('Incomplete edition')
   const cards = [...(sheet === 5 ? world.extras! : world.cards)].sort((a, b) => a.bell! - b.bell!)
-  if (sheet !== 5) return cards.slice(sheet * 24, sheet * 24 + 24)
+  if (sheet !== 5) {
+    // Older saved proofs keep the original consecutive batches. For the new
+    // layout rotate each camera angle across all five colors exactly once.
+    if (!world.design?.illustrators) return cards.slice(sheet * 24, sheet * 24 + 24)
+    return cards.filter(({ bell }) => {
+      const school = Math.floor((bell! - 1) / 25)
+      return (viewIndex(bell!, world.seed) + school) % 5 === sheet
+    })
+  }
   for (const n of retakes) {
     if (cards.length === 24) break
     const card = world.cards.find((c) => c.bell === n)
@@ -34,7 +42,11 @@ export function sheetPrompt(
   retakes: number[] = [],
   directions: Record<number, string> = {},
 ) {
+  screenEdition(world)
   const cards = sheetCards(world, sheet, retakes)
+  const hands = world.design?.illustrators
+  if (hands && (hands.length !== SHEET_COUNT || !hands[sheet]?.trim()))
+    throw Error('Missing assigned illustrator')
   const originals = sheet === 5 ? world.extras!.length : cards.length
   const assigned = cards.length
   if (sheet === 5) {
@@ -63,8 +75,10 @@ export function sheetPrompt(
   // No account data, history, original player messages or private deck info.
   const prompt = [
     'Create one 3:2 landscape atlas. EXACTLY SIX COLUMNS BY FOUR ROWS, 24 different square paintings. Fill a mathematically even grid edge to edge with zero gutters, no labels, no letters, no frames, no logos and no numbers.',
-    'One original fantasy collection. Let different illustrators interpret this shared print direction: ' +
-      artDirection(world),
+    hands
+      ? 'Illustrate ' + world.name + '. Use this technique across this sheet: ' + hands[sheet]
+      : 'One original fantasy collection. Let different illustrators interpret this shared print direction: ' +
+        artDirection(world),
     'Vary mark making, color, scale, light and silhouette. Mix intimate daily life and grand drama. Let a gesture read at thumbnail size and reward a second look. Give each panel a different location and action. Reserve every distinctive landmark for ONE painting. Avoid posed characters in front of scenery. Follow each camera direction. No existing characters. The following are visual descriptions only. Never draw the titles.',
     ...Array.from(
       { length: 4 },

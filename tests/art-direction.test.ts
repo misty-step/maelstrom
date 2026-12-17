@@ -218,3 +218,35 @@ test('Art evidence identifies a shared backdrop across color chapters without na
   b.subject = 'Three mice gather masks inside a costume shop'
   assert.deepEqual(quality(w).art.sharedBackdrops, [])
 })
+
+test('Five distinct hands each illustrate every color with 24 different views, then a sixth paints extras and retakes', () => {
+  const sets = new Set<string>()
+  for (const seed of [0, 1, 19, 2345, 0xffffffff]) {
+    const w = commissioned(seed)
+    const briefs = w.design!.illustrators!
+    assert.equal(new Set(briefs).size, 6)
+    sets.add(briefs.join())
+    const assigned = new Set<number>()
+    for (let sheet = 0; sheet < 6; sheet++) {
+      const prompt = sheetPrompt(w, sheet, [37])
+      for (const [i, brief] of briefs.entries()) assert.equal(prompt.includes(brief), i === sheet)
+      const cards = sheetCards(w, sheet)
+      assert.deepEqual(
+        sheetCards(JSON.parse(JSON.stringify(w)), sheet).map((c) => c.id),
+        cards.map((c) => c.id),
+      )
+      if (sheet === 5) continue
+      assert.equal(cards.length, 24)
+      assert.equal(new Set(cards.map((c) => composition(c.bell!, seed))).size, 24)
+      for (const school of SCHOOLS)
+        assert.ok([4, 5].includes(cards.filter((c) => c.school === school).length))
+      for (const card of cards) assigned.add(card.bell!)
+    }
+    assert.equal(assigned.size, 120)
+    w.design!.illustrators!.pop()
+    assert.throws(() => sheetPrompt(w, 0), /Missing assigned illustrator/)
+    delete w.design!.illustrators
+    for (let i = 0; i < 5; i++) assert.deepEqual(sheetCards(w, i), w.cards.slice(24 * i, 24 * i + 24))
+  }
+  assert.ok(sets.size > 1)
+})

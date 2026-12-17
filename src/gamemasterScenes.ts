@@ -167,9 +167,15 @@ export function composition(n: number, seed: number) {
       'Below the horizon',
       'Distant layered ridgelines',
     ][school]
+  return views[viewIndex(n, seed)]
+}
+
+// The 24 views are a permutation within each school.
+export function viewIndex(n: number, seed: number) {
+  const school = Math.floor((n - 1) / 25)
   const slot = (n - 1) % 25
   const step = [1, 5, 7, 11, 13, 17, 19, 23][hash(seed, 'angle' + school) % 8]
-  return views[(step * slot + (seed % 24) + 5 * school) % 24]
+  return (step * slot + (seed % 24) + 5 * school) % 24
 }
 export function localScene(c: Card, feature: string) {
   const action = stages[c.bell! - 1]

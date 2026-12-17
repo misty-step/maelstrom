@@ -1,7 +1,7 @@
 import { CommissionError } from './commissionError'
 import { artDirection } from './printing'
 import { original } from './originality'
-import { retakeCapacity } from './gamemasterArt'
+import { retakeCapacity, sheetCards } from './gamemasterArt'
 import type { StudioState } from './studioAgent'
 import { session } from './studioTools'
 import { provider } from './director'
@@ -53,8 +53,8 @@ export async function artReview(
   const images: string[] = []
   const layout: unknown[] = []
   {
-    const ids = [...new Set(world.cards.flatMap((c) => (c.sheet ? [c.sheet.id] : [])))]
-    for (const id of ids) {
+    const sheetIds = [...new Set(world.cards.flatMap((c) => (c.sheet ? [c.sheet.id] : [])))]
+    for (const id of sheetIds) {
       const bytes = await env.DB.prepare('SELECT image FROM sheet_images WHERE id=?')
         .bind(id)
         .first<ArrayBuffer>('image')
@@ -76,15 +76,27 @@ export async function artReview(
       )
     }
     if (images.length && env.NEON_KEY) {
+      // Paid review replay matches the entire original request, byte for byte.
+      const guidance = world.design?.illustrators
+        ? 'Each sheet has its own illustrator. Protect differences in medium, palette and mark making across sheets. Find repeated compositions, identical settings, broken crops, unreadable grids and mismatched subjects.'
+        : 'Find repeated compositions, same backgrounds, broken crops, illegible grid mismatched subjects or drift from the chosen print process.'
       const res = (await provider(env.NEON_KEY, meter, trace)(
         'Visual review',
         {
           tool: 'inspect_proofs',
           session: session(meter),
           set: meter.plan,
-          style: artDirection(world),
+          style: world.design?.illustrators
+            ? sheetIds.map((id) => {
+                const sheet = [0, 1, 2, 3, 4].find((i) =>
+                  sheetCards(world, i).some((c) => c.sheet?.id === id),
+                )
+                if (sheet === undefined) throw new CommissionError('Unassigned proof sheet')
+                return world.design!.illustrators![sheet]
+              })
+            : artDirection(world),
           layout,
-          task: `Inspect the actual paintings. Each image is a six-column four-row sheet. Entries are [tile position from one, card number, title, brief]. Find repeated compositions, same backgrounds, broken crops, illegible grid mismatched subjects or drift from the chosen print process. Pick up to ${retakeCapacity(world)} card numbers most deserving a repaint. For each repaint give a fresh setting and focal point in 6–14 words, retaining the subject and action. Describe only the desired scene. Give specific visible findings in your note. Empty arrays if sound.`,
+          task: `Inspect the actual paintings. Each image is a six-column four-row sheet. Entries are [tile position from one, card number, title, brief]. ${guidance} Pick up to ${retakeCapacity(world)} card numbers most deserving a repaint. For each repaint give a fresh setting and focal point in 6–14 words, retaining the subject and action. Describe only the desired scene. Give specific visible findings in your note. Empty arrays if sound.`,
         },
         9000,
         images,

@@ -1,4 +1,5 @@
 import { CommissionError } from './commissionError'
+import { illustrators } from './illustrators'
 import { isProcess, validSpot } from './printing'
 import { validFamily, familyKey } from './families'
 import { designKey } from './quality'
@@ -185,6 +186,7 @@ export function compileFile(file: FileState, recent: World[] = []) {
       lanes: p.lanes.map((s, i) => pairs[i] + ' · ' + laneText(s)),
     },
   }
+  world.design!.illustrators = illustrators(world)
   for (const [i, c] of extras.entries()) {
     c.id = seed.toString(36) + '-' + c.bell
     if (i < 5) {
