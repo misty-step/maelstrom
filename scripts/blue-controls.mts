@@ -10,7 +10,12 @@ import { stream } from '../src/simulation'
 import { replays } from './blue-replays.mts'
 import { SCHOOLS, type World, type Card } from '../src/world'
 
-const [file, audit] = process.argv.slice(2)
+const [file, audit, mode, ...extra] = process.argv.slice(2)
+assert(
+  file && audit && (!mode || mode === '--printed-mix') && !extra.length,
+  'Use world.json audit.json [--printed-mix]',
+)
+const printed = mode === '--printed-mix'
 const world: World = JSON.parse(readFileSync(file, 'utf8'))
 const data = JSON.parse(readFileSync(audit, 'utf8'))
 const { seed, world: name } = data
@@ -96,20 +101,32 @@ for (const { index, pod, blue, other, game, base } of replays(world, data)) {
   })
 }
 // A second population, with no drafting, bots picking cards, or rares.
-// Eight creatures and four noncreatures per school. Leave out a random
-// noncreature across the pair. Each blue pair faces all six non-blue pairs.
+// Keep the historical eight-creature control by default. Explicitly opt in
+// to a set's printed mix to measure colors with different spell counts.
+// Each blue pair faces all six non-blue pairs, cutting a random spell.
 const combinations = SCHOOLS.flatMap((s, i) => SCHOOLS.slice(i + 1).map((t) => [s, t]))
 function seat(schools: (typeof combinations)[number], id: string, random: () => number) {
   const commons = world.cards.filter((c) => schools.includes(c.school) && c.rarity === 'common')
   assert.equal(commons.length, 24)
   const spells = commons.filter((c) => c.kind === 'spell')
-  assert.equal(spells.length, 8)
+  assert(spells.length > 0, 'Cannot cut a spell from this pair')
+  if (!printed)
+    assert.equal(
+      spells.length,
+      8,
+      'Expected eight spells in this pair. For asymmetric sets use --printed-mix.',
+    )
   const skip = spells[Math.floor(random() * spells.length)]
   const picks = commons.filter((c) => c !== skip)
   const deck = picks.concat(autoLands(picks).map((s) => basic(world, s)))
   assert.equal(deck.length, 40)
   return { id, name: id, deck }
 }
+const mix = SCHOOLS.map((school) => {
+  const commons = world.cards.filter((c) => c.school === school && c.rarity === 'common')
+  assert.equal(commons.length, 12)
+  return { school, spells: commons.filter((c) => c.kind === 'spell').length }
+})
 const pairs = []
 const rand = stream(seed ^ 0x4a8a1bfc)
 for (let round = 0; round < 16; round++)
@@ -128,4 +145,15 @@ for (let round = 0; round < 16; round++)
         pairs.push({ round, x: x.join('/'), y: y.join('/'), reverse, won: r.won })
       }
     }
-console.log(JSON.stringify({ name, seed, affected: affected.map((c) => c.name), trace, repeats, pairs }))
+console.log(
+  JSON.stringify({
+    name,
+    seed,
+    printed,
+    mix,
+    affected: affected.map((c) => c.name),
+    trace,
+    repeats,
+    pairs,
+  }),
+)

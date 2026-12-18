@@ -10,6 +10,7 @@
     "start": "wrangler dev --local --port 8787 --infer-origin-from-routes=false",
     "dev": "vite",
     "deploy": "npm run build && wrangler deploy",
+    "studio": "node --import tsx scripts/studio.mts",
     "playtest": "node --import tsx tests/playthrough.mts"
   },
   "dependencies": {

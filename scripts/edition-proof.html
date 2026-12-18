@@ -442,7 +442,7 @@
     </footer>
   </dialog>
   <script>
-    const { cards, pack, studies, hands, name: editionName, intro } = EDITION_DATA
+    const { cards, pack, studies, hands, incomplete, name: editionName, intro } = EDITION_DATA
     const find = (q) => document.querySelector(q),
       grid = find('#grid'),
       search = find('input'),
@@ -456,7 +456,10 @@
     }
     document.title = editionName + ' · Maelstrom'
     find('h1').textContent = editionName
-    find('.lead').textContent = intro
+    find('.lead').textContent =
+      (incomplete
+        ? 'Unpublished study · Visual review failed. The 120 draft paintings are available. No opening pack, lands or tokens. '
+        : '') + intro
     const colors = { R: 'Red', U: 'Blue', G: 'Green', B: 'Black', W: 'White' }
     function pip(s) {
       return el('b', 'pip ' + s, s)
@@ -476,14 +479,14 @@
     }
     const count = Object.keys(studies).length
     const studyTab = count + ' studies'
-    let selected = 'Opening pack',
+    let selected = incomplete ? 'All cards' : 'Opening pack',
       visible = [],
       index = 0
     for (const label of [
-      'Opening pack',
+      ...(incomplete ? [] : ['Opening pack']),
       'All cards',
       ...Object.values(colors),
-      'Lands & tokens',
+      ...(incomplete ? [] : ['Lands & tokens']),
       ...(count ? [studyTab] : []),
     ]) {
       const tab = el('button', '', label)
