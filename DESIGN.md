@@ -83,3 +83,7 @@ Show Draft and Sealed together at setup, with the difference in one line each. C
 Unseal each new pack with a brief cascade of illustrated cards. Keep the next pick available throughout. Pair the live mana curve with concrete interactions from the player's picks. Ground combat lines in the cards' positions. Let each edition's music and lighting carry through to a celebratory tournament result. Honor mute and reduced motion. Show off the art on a permanent public collection page with clear solo and group actions. A private feedback request never stands between a player and their next round.
 
 Teach new sets through the decisions on their cards. Introduce each shared ability by its name and actual condition. Keep the card’s effect with it and show only the tokens the set uses. A card-specific mechanic has no shared ready indicator. A global rule applies on its own and should never look like it requires an example creature. Let the opening illustrations introduce several sides of the world.
+
+## Private trial review
+
+An offline studio report opens with the actual edition and the table’s premise. Give the reviewer a direct path to the opening pack, color matchups, mechanics, paintings, individual card records and the Game Master’s decisions. Keep names and printed costs legible beside evidence. Let a reader compare pictures at card size, then inspect the specific prompt, tool or revision behind a decision. Keep this private working document separate from the shareable illustrated edition.
