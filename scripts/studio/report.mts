@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+import { sheetCards } from '../../src/gamemasterArt'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Entry } from '../../src/ledger'
@@ -85,10 +87,31 @@ export function render(dir: string, proof: Proof, entry: Entry, review: Review) 
   const label = incomplete ? 'Unpublished card study' : 'Illustrated edition'
   const sims = s.batches.map((b) => b.sim)
   const card = (n: number) => cards.find((c) => c.n === n)!
+  const figure = (c: (typeof cards)[number], caption: string) => {
+    const pos = `${(c.tile % 6) * 20}% ${(Math.floor(c.tile / 6) * 100) / 3}%`
+    return `<figure><span role="img" aria-label="${h(c.name)}" title="${h(c.name)}" class="art art${c.image}" style="background-position:${pos}"></span>${caption ? `<figcaption>${h(caption)}</figcaption>` : ''}</figure>`
+  }
   const image = (n: number, caption = true) => {
     const c = card(n)
-    const pos = `${(c.tile % 6) * 20}% ${(Math.floor(c.tile / 6) * 100) / 3}%`
-    return `<figure><span role="img" aria-label="${h(c.name)}" title="${h(c.name)}" class="art art${c.image}" style="background-position:${pos}"></span>${caption ? `<figcaption>${h(c.name)} <small>${h(c.signs?.join(''))}</small></figcaption>` : ''}</figure>`
+    return figure(c, caption ? [c.name, c.signs?.join('')].join(' · ') : '')
+  }
+  const repaints = () => {
+    if (incomplete) return ''
+    const saved = entry.steps.find((t) => t.stage === 'Visual review' && t.result?.status === 'ok')
+      ?.result?.selected?.[0]
+    assert(saved, 'No saved visual decision')
+    const { changes }: { changes: [number, string][] } = JSON.parse(saved)
+    const originals = new Map<number, { image: number; tile: number }>()
+    for (let sheet = 0; sheet < 5; sheet++)
+      sheetCards(proof.world, sheet).forEach((c, tile) => originals.set(c.bell!, { image: sheet, tile }))
+    const rows = changes.map(([slot, request]) => {
+      const c = card(slot)
+      const original = originals.get(slot)
+      assert(original && c?.image === 5, 'Repaint does not match delivered sheet')
+      return `<article class="retake"><div class="grid" style="--n:2">${figure({ ...c, ...original }, 'Original')}${figure(c, 'Repaint')}</div><div><h3>${h(c.name)}</h3><p>${h(c.subject)}</p><p><strong>Direction</strong> · ${h(request)}</p></div></article>`
+    })
+    if (!rows.length) return '<p>The reviewer requested no repaints.</p>'
+    return `<h3 id="repaints">Did the repaints work?</h3><p>Compare the first painting and the delivered replacement with the brief and the reviewer’s direction. The reviewer saw only the first painting.</p>${details('Inspect all ' + rows.length + ' repaints', rows.join(''))}`
   }
   const rateTable = (rows: Study['colors']) =>
     table(
@@ -189,6 +212,7 @@ export function render(dir: string, proof: Proof, entry: Entry, review: Review) 
  ${details('Two-color draft plans', text(proof.world.design?.lanes))}</section>
  ${title('art', '03', 'Illustration', incomplete ? 'Five draft sheets' : 'Six hands, one set')}
  <p>${incomplete ? '' : 'The opening pack includes ' + art.packStyles + ' art directions. '}Of all 120 cards, ${pct(art.same)} have their closest color match on the same sheet. Random pairing would give ${pct(art.chance)}.${prior ? ' ' + h(prior.world) + ' measured ' + pct(prior.art.same) + ' against ' + pct(prior.art.chance) + ' by chance.' : ''}</p>
+ ${repaints()}
  <p>These four pairs have the closest color distributions across different sheets. Look for shared lighting, poses and scale. Similar colors alone can also connect very different compositions.</p>
  <div class="grid" style="--n:4">${art.similar.map((r) => image(r.a) + image(r.b)).join('')}</div>
  ${art.counts
