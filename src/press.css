@@ -260,48 +260,11 @@ textarea {
   opacity: 0.12;
   mask-image: linear-gradient(155deg, #000, transparent 32%, transparent 74%, #000);
 }
-/* Two impressions of the same crossing, with a quiet margin for the title. */
 .on-title {
   position: relative;
   overflow: clip;
   display: flex;
   flex-direction: column;
-}
-.living-cover,
-.currents,
-.currents canvas,
-.crossing {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.living-cover {
-  z-index: -1;
-}
-.currents {
-  opacity: 0.36;
-  mask-image:
-    linear-gradient(100deg, #000 10%, #0008 45%, transparent 70%),
-    linear-gradient(transparent 2%, #000 21%);
-  mask-composite: intersect;
-}
-.crossing {
-  left: auto;
-  width: 65%;
-  background-image: url('/art/crossing.webp');
-  background-size: cover;
-  background-position: 51% center;
-  mask-image: radial-gradient(ellipse 95% 86% at 94% 50%, #000 49%, #000d 62%, transparent 97%);
-}
-:root[data-mb-theme='dark'] .crossing {
-  background-image: url('/art/crossing-night.webp');
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-mb-theme='light']) .crossing {
-    background-image: url('/art/crossing-night.webp');
-  }
 }
 .title-page {
   width: 100%;
@@ -533,17 +496,6 @@ textarea {
   .on-title .bar {
     height: 62px;
     background: var(--mb-canvas);
-  }
-  .crossing {
-    top: 62px;
-    width: 100%;
-    height: clamp(215px, 38svh, 425px);
-    mask-image: linear-gradient(#000 66%, transparent 100%);
-    background-position: center 52%;
-  }
-  .currents {
-    mask-image: linear-gradient(transparent 30%, #000);
-    opacity: 0.29;
   }
   .title-page {
     align-items: center;

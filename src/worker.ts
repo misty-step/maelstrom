@@ -1,3 +1,4 @@
+import { support } from './support'
 import { CommissionError } from './commissionError'
 import { validateIdea } from './ideas'
 import { signInWithKey, manageKeys } from './passkeys'
@@ -29,6 +30,7 @@ interface Env extends StudioEnv {
   operator?: boolean
 }
 interface Setup extends Night {
+  playthrough?: string
   sponsor?: Sponsor
   creditReleased?: boolean
   failure?: string
@@ -532,7 +534,9 @@ async function persist(
   })
   if (capacity && !results[initial ? 0 : results.length - 1].meta.changes)
     throw new RequestError(409, 'Studio capacity changed. Review the set again.')
-  if (!initial && results[results.length - 1].meta.changes !== 1) return false
+  // The primary key and version guard match at most one room. D1 also
+  // counts the phase event written by its trigger on a successful move.
+  if (!initial && !results[results.length - 1].meta.changes) return false
   table.version++
   return true
 }
@@ -574,6 +578,7 @@ async function newTable(env: Env, user: User, body: Body, presence: boolean) {
   if (body.solo != null && typeof body.solo !== 'boolean') throw invalid()
   const { setup, parents } = await sources(env.DB, user.id, body)
   if (body.rehearsal === true) setup.rehearsal = true
+  else setup.playthrough = crypto.randomUUID()
   if (setup.studio) {
     const error = validateIdea(body.idea)
     if (error) throw new RequestError(400, error)
@@ -922,7 +927,7 @@ async function handle(req: Request, env: Env) {
     headers.set('cache-control', 'private, no-store')
     return new Response(page.body, { status: page.status, headers })
   }
-  if (/^\/(how-to-play|sign-in)\/?$/.test(url.pathname)) {
+  if (/^\/(how-to-play|sign-in|settings)\/?$/.test(url.pathname)) {
     return env.ASSETS.fetch(new Request(new URL('/', url), req))
   }
   if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req)
@@ -976,6 +981,10 @@ async function handle(req: Request, env: Env) {
   const user = await currentUser(db, req)
   if (!post && route === 'me') return home(db, user)
   if (!user) throw new RequestError(401, 'Sign in to continue.')
+  if (route === 'support') {
+    if (!checkSeat(req, user.id)) throw new RequestError(401, 'Reopen Settings for this account.')
+    return json(await support(db, req, user, body))
+  }
   if (route === 'passkeys' || route.startsWith('passkeys/'))
     return json(await manageKeys(db, req, user, route, body))
   if (route === 'funding') {

@@ -238,7 +238,13 @@ async function register(db: D1Database, body: Body, guest: User | null) {
     : db
         .prepare('INSERT OR IGNORE INTO accounts(id,name,password,created) VALUES(?,?,?,?)')
         .bind(id, name, stored, Date.now())
-  if ((await write.run()).meta.changes !== 1) {
+  const [saved] = await db.batch([
+    write,
+    db
+      .prepare('INSERT INTO product_events(event) SELECT ? FROM accounts WHERE id=? AND password=?')
+      .bind(guest ? 'guest_saved' : 'account_created', id, stored),
+  ])
+  if (saved.meta.changes !== 1) {
     throw new RequestError(409, 'That name is taken. Try a different name.')
   }
   return { user: { id, name, guest: false, hasRecovery: false }, stored }

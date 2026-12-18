@@ -1,3 +1,4 @@
+import { inbox } from './support'
 import { curated } from './publicEditions'
 import { nightReport } from './nightReport'
 import { readEdition } from './originality'
@@ -259,6 +260,7 @@ export async function admin(
       .bind(ticket, now)
       .first<number>('expires'))
   if (!expires) throw new RequestError(401, 'Unlock the generation ledger.')
+  if (route === 'admin/support') return json(await inbox(db, req, body))
   if (post) throw new RequestError(405, 'The ledger is read-only.')
   if (route === 'admin/draft-night') return json(await nightReport(db))
   if (route === 'admin') {

@@ -18,6 +18,7 @@ test('Upgrading keeps paintings, uncertain claims, legacy reservations and ledge
  INSERT INTO generation_events(run,at,kind,stage,nanodollars,detail) VALUES('before',2,'end','art',123456,'{}');`)
   const prior = db.prepare('SELECT * FROM generation_events').all()
   migrate('0011_commission_attempts.sql')
+  migrate('0012_product.sql')
   db.exec(`INSERT INTO print_runs VALUES('after','ACTIVE',84,4);
  INSERT INTO print_sheets VALUES ('after',0,'art3',4,'ready',x'070809');`)
   assert.deepEqual(

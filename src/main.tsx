@@ -1,3 +1,4 @@
+import { Settings } from './Settings'
 import { FormatChoice } from './Sealed'
 import { formatName, type Format } from './formats'
 import { ruleLabel } from './bell/words'
@@ -27,7 +28,8 @@ import {
   Copy,
 } from 'lucide-react'
 import '@misty-step/manaburn/manaburn.css'
-import { Appearance, LivingCover, useEdition } from './Appearance'
+import { OpeningPrint } from './CoverStudio'
+import { Appearance, useEdition } from './Appearance'
 import './style.css'
 import './cards.css'
 import './folio.css'
@@ -253,9 +255,12 @@ function Inspirations({ world }: { world: World }) {
     </details>
   )
 }
+const isSettings = () => /^\/settings\/?$/.test(location.pathname)
 const isSignIn = () => /^\/sign-in\/?$/.test(location.pathname)
 function App() {
-  const afterSignIn = useRef<'join' | 'custom' | 'worlds' | null>(query('join') ? 'join' : null)
+  const afterSignIn = useRef<'join' | 'custom' | 'worlds' | 'account' | null>(
+    query('join') ? 'join' : null,
+  )
   const [me, setMe] = useState<Account>(empty),
     [game, setGame] = useState<Game | null>(null),
     [page, setPage] = useState<Page>(query('join') ? 'join' : null)
@@ -387,12 +392,21 @@ function App() {
       here.pathname = '/'
       history.replaceState(null, '', here)
     }
+    if (p === 'account' && location.pathname === '/' && !game && !location.search)
+      history.pushState(null, '', '/settings')
+    if (
+      isSettings() &&
+      !['login', 'signup', 'recover', 'account', 'recovery-code', 'passkeys'].includes(p ?? '')
+    )
+      history.replaceState(null, '', '/')
     setPage(p)
   }
   function close() {
     if (!busy) open(null)
   }
-  const [nowhere, notFound] = useState(!browsing && location.pathname !== '/' && !isSignIn())
+  const [nowhere, notFound] = useState(
+    !browsing && location.pathname !== '/' && !isSignIn() && !isSettings(),
+  )
   useEffect(() => {
     if (notice) {
       const t = setTimeout(() => msg(''), 5000)
@@ -435,7 +449,8 @@ function App() {
             source?.id,
           )
           return
-        } else if (isSignIn()) {
+        } else if (isSignIn() || isSettings()) {
+          if (isSettings() && (!a.user || a.user.guest)) afterSignIn.current = 'account'
           open(a.user && !a.user.guest ? 'account' : 'login')
           return
         }
@@ -892,6 +907,56 @@ function App() {
   return (
     <CardContext.Provider value={context}>
       <CardPreview />
+      {page === 'account' && account && !guest && (
+        <Settings
+          name={account.name}
+          id={account.id}
+          table={!!game}
+          api={api}
+          back={close}
+          access={
+            <>
+              <button className="btn full" onClick={() => open('passkeys')}>
+                <Fingerprint /> Passkeys
+              </button>
+              <button className="btn full" onClick={() => open('recovery-code')}>
+                <KeyRound />
+                {account.hasRecovery ? 'Replace recovery code' : 'Create recovery code'}
+              </button>
+            </>
+          }
+          signOut={
+            <button
+              className="link full"
+              disabled={busy}
+              onClick={() =>
+                void task(async () => {
+                  await api('logout', {})
+                  setMe(empty)
+                  setGame(null)
+                  open(null)
+                  history.replaceState(null, '', '/')
+                })
+              }
+            >
+              <LogOut />
+              Sign out
+            </button>
+          }
+        >
+          {error}
+          <button className="btn full" onClick={archive}>
+            <LibraryBig />
+            My worlds
+          </button>
+          {!game && (
+            <button className="btn full" onClick={() => startCustom(true)}>
+              <Sparkles />
+              Create custom set
+            </button>
+          )}
+        </Settings>
+      )}
       <div
         className={
           'shell ' +
@@ -904,7 +969,7 @@ function App() {
                 : 'on-title')
         }
       >
-        {!game && !browsing ? <LivingCover /> : <div className="scenery" aria-hidden="true" />}
+        {!game && !browsing ? <OpeningPrint /> : <div className="scenery" aria-hidden="true" />}
         <header className="bar">
           {v ? (
             <>
@@ -986,7 +1051,7 @@ function App() {
           />
         ) : !v ? (
           <main className="title-page">
-            <div className="title-body" data-calm="">
+            <div className="title-body">
               <div className="cover-index">
                 Draft <i /> Sealed <i /> 1–8 players
               </div>
@@ -1037,7 +1102,6 @@ function App() {
               </div>
             </div>
             <button
-              data-calm=""
               className="portal-book"
               aria-label="Explore The Thirteenth Bell"
               disabled={busy || !loaded}
@@ -1272,13 +1336,13 @@ function App() {
           </Modal>
         )}
         {page === 'passkeys' && account && !guest && (
-          <Modal title="Passkeys" close={close}>
+          <Modal title="Passkeys" close={() => open('account')}>
             {error}
             <Passkeys user={account} api={api} task={task} busy={busy} back={() => open('account')} />
           </Modal>
         )}
         {page === 'recovery-code' && account && (
-          <Modal title="Recovery code" close={close}>
+          <Modal title="Recovery code" close={() => open('account')}>
             {error}
             <Recovery
               account={account}
@@ -1397,47 +1461,6 @@ function App() {
                 }
               />
             )}
-          </Modal>
-        )}
-        {page === 'account' && account && (
-          <Modal title={account.name} close={close}>
-            <p>
-              Signed in as <b>{account.name}</b>. Your games and worlds are saved here.
-            </p>
-            {error}
-            <button className="btn full" onClick={archive}>
-              <LibraryBig />
-              My worlds
-            </button>
-            {!game && (
-              <button className="btn full" onClick={() => startCustom(true)}>
-                <Sparkles />
-                Create custom set
-              </button>
-            )}
-            <button className="btn full" onClick={() => open('passkeys')}>
-              <Fingerprint /> Passkeys
-            </button>
-            <button className="btn full" onClick={() => open('recovery-code')}>
-              <KeyRound />
-              {account.hasRecovery ? 'Replace recovery code' : 'Create recovery code'}
-            </button>
-            <button
-              className="link full"
-              disabled={busy}
-              onClick={() =>
-                void task(async () => {
-                  await api('logout', {})
-                  setMe(empty)
-                  setGame(null)
-                  open(null)
-                  history.replaceState(null, '', '/')
-                })
-              }
-            >
-              <LogOut />
-              Sign out
-            </button>
           </Modal>
         )}
         {page === 'join' && (

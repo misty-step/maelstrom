@@ -60,7 +60,7 @@ export function useEdition(
   }, [process, cut, spot])
 }
 
-export function LivingCover() {
+export function LivingCover({ form }: { form: string }) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -70,7 +70,7 @@ export function LivingCover() {
       .then(({ mountField }) => {
         if (closed || !theme || !box.current || !canvas.current) return
         const field = mountField(box.current, canvas.current, theme.resolved)
-        field.setForm('currents')
+        field.setForm(form)
         field.tune({ speed: 0.36, dot: 0.62, cell: 4 })
         const off = theme.subscribe(() => field.setTheme(theme.resolved))
         detach = () => {
@@ -78,20 +78,15 @@ export function LivingCover() {
           field.destroy()
         }
       })
-      .catch(() => {
-        /* The static print is complete without motion. */
-      })
+      .catch((error) => console.error('Cover field failed to mount', error))
     return () => {
       closed = true
       detach?.()
     }
-  }, [])
+  }, [form])
   return (
-    <div className="living-cover" aria-hidden="true">
-      <div ref={box} className="currents">
-        <canvas ref={canvas} />
-      </div>
-      <div className="crossing" />
+    <div ref={box} className="currents">
+      <canvas ref={canvas} />
     </div>
   )
 }

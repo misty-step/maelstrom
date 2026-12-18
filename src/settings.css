@@ -1,0 +1,127 @@
+.settings-page {
+  background: var(--mb-canvas);
+  color: var(--mb-ink);
+  min-height: 100svh;
+  text-align: left;
+}
+.settings-page + .shell {
+  display: none;
+}
+.settings-page main {
+  max-width: 1040px;
+  margin: auto;
+  padding: clamp(32px, 7vh, 80px) 6vw 80px;
+  box-sizing: content-box;
+}
+.settings-page h1 {
+  font: 400 clamp(65px, 7vw, 112px)/1 var(--display);
+  letter-spacing: -0.035em;
+  margin: 10px 0 42px;
+  outline: none;
+}
+.settings-page h2 {
+  font: 400 34px/1.1 var(--display);
+  margin: 0 0 16px;
+}
+.settings-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.12fr;
+  gap: 9%;
+  align-items: start;
+}
+.settings-grid section {
+  border-top: 1px solid var(--rim);
+  padding: 24px 0 34px;
+}
+.settings-grid section > .btn,
+.settings-grid .link {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  color: var(--mb-ink);
+  border-bottom: 1px solid var(--mb-line);
+  width: 100%;
+  padding: 14px 6px;
+  min-height: 52px;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 14px;
+  font-size: 16px;
+}
+.settings-grid .btn:not(.primary):hover,
+.settings-grid .link:hover {
+  background: var(--wash);
+}
+.settings-grid .link {
+  color: var(--danger);
+}
+.settings-grid section > .btn svg {
+  width: 19px;
+  color: var(--mb-accent-text);
+}
+.settings-grid p {
+  margin: 8px 0 16px;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.settings-grid form,
+.settings-grid label {
+  display: grid;
+  justify-items: start;
+  gap: 7px;
+}
+.settings-grid form {
+  gap: 14px;
+}
+.settings-grid label {
+  width: 100%;
+  font: 500 14px var(--mb-sans);
+}
+.settings-grid :is(select, textarea) {
+  padding: 11px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--mb-surface);
+  color: var(--mb-ink);
+  width: 100%;
+  font: 400 16px/1.4 var(--mb-sans);
+}
+.settings-grid small {
+  color: var(--muted);
+  font-size: 14px;
+}
+.settings-grid [role='alert'] {
+  color: var(--danger);
+}
+.mail-list {
+  margin-top: 24px;
+}
+.mail-list summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  border-top: 1px solid var(--mb-line);
+  padding: 14px 0;
+  font-size: 15px;
+}
+.mail-list details[open] svg {
+  transform: rotate(90deg);
+}
+.mail-list p {
+  white-space: pre-wrap;
+}
+@media (max-width: 740px) {
+  .settings-grid {
+    grid-template-columns: 1fr;
+    gap: 35px;
+  }
+  .settings-page main {
+    padding-inline: 24px;
+  }
+  .settings-page h1 {
+    margin-bottom: 24px;
+  }
+}
