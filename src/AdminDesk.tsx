@@ -110,6 +110,7 @@ function Unlock({ open }: { open: () => void }) {
         <Sigil size={68} />
         <div className="ld-label">Maelstrom · Private archive</div>
         <h1>Generation ledger</h1>
+        <a className="owner-login" href="/settings">Sign in with an authorized account</a>
         <label>
           Operator key
           <input
@@ -129,7 +130,6 @@ function Unlock({ open }: { open: () => void }) {
           <ShieldCheck size={16} /> Operator access for eight hours
         </small>
         <p>Unlocking while signed in also lets this player session use studio funds for a new set.</p>
-        <a href="/settings">Sign in with an authorized account</a>
         <a href="/">Return to Maelstrom</a>
       </form>
     </div>

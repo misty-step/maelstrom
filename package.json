@@ -14,7 +14,7 @@
     "playtest": "node --import tsx tests/playthrough.mts"
   },
   "dependencies": {
-    "@misty-step/manaburn": "https://codeload.github.com/misty-step/manaburn/tar.gz/16e111e13e4e9456a7c47ebe455a023aaa6cafd5",
+    "@misty-step/manaburn": "https://codeload.github.com/misty-step/manaburn/tar.gz/9a163582d9b6b66538405de7a644e8f73d4c98aa",
     "@simplewebauthn/browser": "^14.2.0",
     "@simplewebauthn/server": "^14.2.1",
     "lucide-react": "^1.91.0",

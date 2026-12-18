@@ -658,7 +658,14 @@
   gap: 6px;
 }
 .wm-unlock a {
+  display: block;
+  padding: 10px 0;
   font-size: 16px;
+}
+.wm-unlock .owner-login {
+  margin: -12px auto 18px;
+  color: var(--brass);
+  font-weight: 600;
 }
 .wm-unlock [role='alert'] {
   margin: 12px 0;

@@ -112,6 +112,7 @@ export function artPath(card: Card) {
 }
 export function thumbnail(card: Card) {
   const full = artPath(card)
+  if (full.startsWith('/art/covers/')) return full.replace('.webp', '-thumb.webp')
   return import.meta.env?.PROD ? full.replace('/art/', '/art/mini/') : full
 }
 

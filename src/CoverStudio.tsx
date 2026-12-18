@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Copy, SlidersHorizontal, RotateCcw } from 'lucide-react'
 import { LivingCover } from './Appearance'
+import { CardContext, CardFace, Modal } from './ui'
+import type { Card } from './world'
 import './coverStudio.css'
 
 const prints = {
   vortex: 'The Turn of the Tide',
   orbit: 'Celestial Draft',
-  gate: 'The Fox Pass',
   ferry: 'The Ferryman',
+  gate: 'The Fox Pass',
   owl: 'Night Orchard',
   pass: 'White Crossing',
   pilot: 'The Harbor Pilot',
@@ -31,7 +33,6 @@ const cuts = { wash: 'Full bleed', round: 'Medallion', plate: 'Bookplate' }
 const effects = {
   currents: 'Currents',
   cinders: 'Cinders',
-  flock: 'Flock',
   caustics: 'Caustics',
   still: 'Still',
 }
@@ -58,6 +59,41 @@ function image(id: Study['print'], thumb = false) {
     : '/art/covers/' + id + (thumb ? '-thumb' : '') + '.webp'
 }
 
+// The gallery can try a painting in the real frame without editing a published set.
+const studies: Card[] = [
+  {
+    name: prints.hound,
+    id: 'study-hound',
+    illustration: 'covers/hound',
+    art: 0,
+    bell: 1,
+    kind: 'creature',
+    subtype: 'Hound',
+    school: 'Dawn',
+    rarity: 'uncommon',
+    cost: 3,
+    power: 2,
+    health: 4,
+    keyword: 'Vigilance',
+    text: 'Vigilance',
+  },
+  {
+    name: prints.fire,
+    id: 'study-fire',
+    illustration: 'covers/fire',
+    art: 0,
+    bell: 2,
+    kind: 'spell',
+    school: 'Ember',
+    rarity: 'common',
+    cost: 2,
+    power: 0,
+    health: 0,
+    effect: 'burn',
+    amount: 3,
+    text: 'Deal 3 damage to a creature.',
+  },
+]
 export function OpeningPrint() {
   const gallery =
     location.pathname === '/' && new URLSearchParams(location.search).get('gallery') === 'hero'
@@ -68,6 +104,7 @@ export function OpeningPrint() {
       return e as Error
     }
   })
+  const [cards, showCards] = useState(false)
   const [folded, fold] = useState(false)
   const [status, announce] = useState('')
   const [failed, fail] = useState('')
@@ -130,6 +167,18 @@ export function OpeningPrint() {
           </button>
         </p>
       )}
+      {gallery && cards && (
+        <Modal title="Card studies" close={() => showCards(false)} wide>
+          <p>Vigil and Ignition in the game frame. These studies are outside the playable sets.</p>
+          <div className="study-cards">
+            <CardContext.Provider value={{ modern: true }}>
+              {studies.map((card) => (
+                <CardFace card={card} key={card.id} full />
+              ))}
+            </CardContext.Provider>
+          </div>
+        </Modal>
+      )}
       {gallery &&
         (folded ? (
           <button className="btn study-toggle" onClick={() => fold(false)}>
@@ -141,10 +190,17 @@ export function OpeningPrint() {
               <div className="study-name" aria-live="polite">
                 <small>
                   {String(index + 1).padStart(2, '0')} / {ids.length} ·{' '}
-                  {index < 3 ? 'Nano Banana' : print === 'crossing' ? 'Manaburn' : 'Midjourney'}
+                  {['vortex', 'orbit', 'gate'].includes(print)
+                    ? 'Nano Banana'
+                    : print === 'crossing'
+                      ? 'Manaburn'
+                      : 'Midjourney'}
                 </small>
                 <strong>{prints[print]}</strong>
               </div>
+              <button className="link study-frames" onClick={() => showCards(true)}>
+                Card studies
+              </button>
               <label>
                 Layout
                 <select value={cut} onChange={(e) => update({ cut: e.target.value as Study['cut'] })}>
