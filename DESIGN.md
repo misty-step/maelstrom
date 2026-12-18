@@ -87,3 +87,9 @@ Teach new sets through the decisions on their cards. Introduce each shared abili
 ## Private trial review
 
 An offline studio report opens with the actual edition and the table’s premise. Give the reviewer a direct path to the opening pack, color matchups, mechanics, paintings, individual card records and the Game Master’s decisions. Keep names and printed costs legible beside evidence. Let a reader compare pictures at card size, then inspect the specific prompt, tool or revision behind a decision. Keep this private working document separate from the shareable illustrated edition.
+
+## Opening print and settings
+
+Keep the wordmark and guide. Allow a fine moving current to cross the painting and paper, with a local soft reserve of quiet behind the lettering. Respect reduced motion. At phone widths the artwork leads into the title. An unlisted design gallery uses the live cover, with named thumbnails and independent controls for composition and movement. Selected controls and keyboard focus must be legible in both themes.
+
+The signed-in name leads to a dedicated, left-aligned settings view. Group library, security and private help by task, with a clear way back to the same game. Keep sensitive details and the support queue in the protected desk. Mark missing data and failed deliveries explicitly.

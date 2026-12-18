@@ -142,3 +142,13 @@ During design, measure exposure in packs, choices in real decks and effects in p
 Give the studio a repeatable way to commission one original set on the real table, see the Game Master’s actual requests, configuration, tool choices, revisions, time and cost, and critique the finished edition. Make payment explicit and keep the receipts and creative inputs private. A failed or uncertain attempt must be visible and must never silently start another generation.
 
 Re-evaluate saved sets without a new commission. Compare the same draft seeds across iterations, show where each color pair and mechanic succeeds or fails, and let a human inspect the real opening pack, card file and delivered paintings together. Preserve evidence for editorial judgment and changes over time. Do not collapse a draft night into a single quality score.
+
+## Illustration and opening experience
+
+An illustrator decides what to show, where to stand, how to draw bodies and space, and what to omit. A pack should contain recognizably different imaginations even with the color removed. Let the studio judge that difference in the actual pictures. Keep saved editions and paid work in progress reproducible.
+
+Players can reach a readable account settings page and send a private question or feedback without losing a table. Let the studio compare the real landing page across art, layout, theme and motion, share a particular treatment, and return to the public default without changing it for others.
+
+## Product operations
+
+Give operators a private view of play and purchase outcomes, failures, service health and support requests. Signal anomalous gains and losses as well as outages. Keep card ideas, account details, table codes and support text out of analytics and error reporting. Distinguish missing or broken integrations from a quiet service.
