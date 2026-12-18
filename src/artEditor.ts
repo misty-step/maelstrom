@@ -77,9 +77,11 @@ export async function artReview(
     }
     if (images.length && env.NEON_KEY) {
       // Paid review replay matches the entire original request, byte for byte.
-      const guidance = world.design?.illustrators
-        ? 'Each sheet has its own illustrator. Protect differences in medium, palette and mark making across sheets. Find repeated compositions, identical settings, broken crops, unreadable grids and mismatched subjects.'
-        : 'Find repeated compositions, same backgrounds, broken crops, illegible grid mismatched subjects or drift from the chosen print process.'
+      const guidance = world.design?.independentArt
+        ? 'Look at the five sheets together at card size. Which pictures blend into one another? Use the sixth illustrator to break up visual repetition. Prioritize broken crops and mismatched subjects.'
+        : world.design?.illustrators
+          ? 'Each sheet has its own illustrator. Protect differences in medium, palette and mark making across sheets. Find repeated compositions, identical settings, broken crops, unreadable grids and mismatched subjects.'
+          : 'Find repeated compositions, same backgrounds, broken crops, illegible grid mismatched subjects or drift from the chosen print process.'
       const res = (await provider(env.NEON_KEY, meter, trace)(
         'Visual review',
         {

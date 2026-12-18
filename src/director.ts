@@ -41,6 +41,7 @@ export type Plan = {
   lore: string
   motifs: string[]
   style: string
+  illustrators?: string[]
   process?: Process
   spot?: string
   factions: string[]
@@ -113,19 +114,21 @@ export function invent(ideas: string[], history: Lens[], seed: number) {
       'No bottle + hour or muster + summon. Each pitch must lead to different picks. Choose a rule all colors can enable with common cards. Do not repeat an event and reward combination from history. Avoid previous tokens and backdrops. All array entries except ruleOptions are strings.',
   }
 }
-const format = (storage: boolean) => `Each row is exactly one pipe-separated string:
-name|total mana cost|type|stats|script|scene|flavor|pair
-Cost 1..8. Type is a short species (optionally Legendary) for creatures, otherwise exactly Reaction, Ritual, Artifact or Enchantment. Stats e.g. 2/3 or - for noncreature. Pair is one of ET EB ED EA TB TD TA BD BA DA containing this color. Pair marks deck fit. Aim 13–16 creatures and useful early plays, interaction, removal and finishers. Rows 1–12 common, 13–18 uncommon, 19–21 rare, 22 mythic, 23–24 two distinct two-color uncommon signposts with cost at least 2. Scripts:
+const priceGuide =
+  'Mana value 1..8. Write the exact price with an optional generic number then R red, U blue, G green, B black, W white. 3 is fully generic. 2R, 1RR and RRR each cost three. Choose how hard a card is to splash. Ordinary slots may use generic mana and their own color only. Signposts must require both colors of their pair and no others, e.g. ET costs RU or 1RRU. Pair codes ETBDA correspond to mana letters RUGBW.'
+const format = (storage: boolean, authored = false) => `Each row is exactly one pipe-separated string:
+name|${authored ? 'mana price' : 'total mana cost'}|type|stats|script|scene|flavor|pair
+${authored ? priceGuide : 'Cost 1..8.'} Type is a short species (optionally Legendary) for creatures, otherwise exactly Reaction, Ritual, Artifact or Enchantment. Stats e.g. 2/3 or - for noncreature. Pair is one of ET EB ED EA TB TD TA BD BA DA containing this color. Pair marks deck fit. Aim 13–16 creatures and useful early plays, interaction, removal and finishers. Rows 1–12 common, 13–18 uncommon, 19–21 rare, 22 mythic, 23–24 two distinct two-color uncommon signposts with cost at least 2. Scripts:
 ${scriptGuide(storage)}. Price repeatable card advantage and removal carefully. No other syntax. Art scene in 9–15 words showing a specific action or striking detail. Flavor can be a voice, a joke, a small truth. Use | only as separator.`
 export const grammar = format(true)
-export function inventSet(ideas: string[], seed: number) {
+export function inventSet(ideas: string[], seed: number, authored = false) {
   return {
     ideas,
     seed,
     game: table,
     effects:
       'Available effects include draw, heal, drain, mill either deck, make 1/1 or 2/2 creatures, reduce a spell cost, damage, grow, boost, freeze, return a creature to hand, destroy, recover a creature from discard or cancel a spell. Only promise actions the cards can perform.',
-    tool: 'design_set',
+    tool: authored ? 'design_edition' : 'design_set',
     brief:
       'Start with what these people do and what it costs them. Imagine competing worlds in which the same ordinary pick changes value for different reasons. For each, describe a turn a player will remember and what an opponent can do about it. Choose the richest replayable conflict. Make it legible in the art and in play even with the proper names removed.',
     contract: {
@@ -145,10 +148,20 @@ export function inventSet(ideas: string[], seed: number) {
       factions: 'five names in ETBDA order',
       regions: 'five basic land names in ETBDA order',
       motifs: 'eight concrete nouns',
-      spot: 'One #RRGGBB ink that ties your paintings to the game table. Choose a chromatic highlight from your palette.',
+      spot: authored
+        ? 'A #RRGGBB ink for the wrapper and table only.'
+        : 'One #RRGGBB ink that ties your paintings to the game table. Choose a chromatic highlight from your palette.',
       process:
         'Choose the print process that tells this story. Compare recent processes and seek a different visual experience. Let the player ideas lead.',
-      style: 'one art direction sentence with a distinctive medium, light and palette',
+      style: authored
+        ? 'One sentence on the graphic design of the wrapper.'
+        : 'one art direction sentence with a distinctive medium, light and palette',
+      ...(authored
+        ? {
+            illustrators:
+              'Invent six independent illustrators for this world. One short visual brief each (360 characters max). Start with a short medium label followed by a period. Make the six unmistakable at card size, even in silhouette. Give each a different palette, composition and way of making marks. Let the story connect them. No names.',
+          }
+        : {}),
       tokens:
         'Two short names for potential 1/1 and 2/2 creature tokens. Only used tokens are printed. Only if the brief calls for storing mana until next turn, prepend a third name for the store.',
       tokenScenes: 'one distinct illustration per token in matching order',
@@ -157,7 +170,7 @@ export function inventSet(ideas: string[], seed: number) {
     vocabulary,
   }
 }
-function cardBrief(plan: Plan) {
+function cardBrief(plan: Plan, authored = false) {
   const storage = plan.tokens.length === 3
   return {
     game:
@@ -166,7 +179,7 @@ function cardBrief(plan: Plan) {
       (storage
         ? ' Bottle creates a token that breaks for one colorless mana at your next first main phase, usable only that phase.'
         : ''),
-    syntax: format(storage),
+    syntax: format(storage, authored),
     timings: Object.fromEntries(
       plan.families!.map((f, i) => [
         'm' + (i + 1),
@@ -203,12 +216,18 @@ function offers(plan: Plan) {
       'Make it possible to trigger the rule at common in every color. Tag at least one common for each of your four pair plans. The signpost should reward play the commons actually enable.',
   }
 }
-export function writeFile(plan: Plan, index: number, context: string[] = [], sceneDirection?: 'subject') {
+export function writeFile(
+  plan: Plan,
+  index: number,
+  context: string[] = [],
+  sceneDirection?: 'subject',
+  authored = false,
+) {
   // A lead palette repeated in all 120 scenes overrides the guest illustrators.
   // Keep old requests byte-stable for paid chapter replay after a lost lease.
-  const { style, process, spot, tokenScenes, ...setting } = plan
+  const { style, process, spot, tokenScenes, illustrators, ...setting } = plan
   const code = 'ETBDA'[index]
-  const brief = plan.families ? cardBrief(plan) : undefined
+  const brief = plan.families ? cardBrief(plan, authored) : undefined
   return {
     set: sceneDirection ? setting : plan,
     ...(brief ? { timings: brief.timings, support: brief.support } : offers(plan)),
@@ -219,6 +238,7 @@ export function writeFile(plan: Plan, index: number, context: string[] = [], sce
     school: SCHOOLS[index],
     color: color(SCHOOLS[index]),
     code,
+    ...(authored ? { manaLetter: 'RUGBW'[index] } : {}),
     faction: plan.factions[index],
     contract: brief?.syntax ?? grammar,
     signposts: [
@@ -227,7 +247,9 @@ export function writeFile(plan: Plan, index: number, context: string[] = [], sce
     ],
     used: context,
     return:
-      'Write exactly 24 rows. Use the two signpost pairs specified in order for the final two rows. Every other row costs only your color. Start some commons from a useful effect and give them the plain word or phrase a player would call out. Think Calamity, Excommunicate, Terror. Let those cards work in many worlds. Save faction and place names for cards that need them. Try saying every title aloud. Strip off decorative modifiers and forced compounds. Vary the scenes.' +
+      'Write exactly 24 rows. Use the two signpost pairs specified in order for the final two rows. ' +
+      (authored ? '' : 'Every other row costs only your color. ') +
+      'Start some commons from a useful effect and give them the plain word or phrase a player would call out. Think Calamity, Excommunicate, Terror. Let those cards work in many worlds. Save faction and place names for cards that need them. Try saying every title aloud. Strip off decorative modifiers and forced compounds. Vary the scenes.' +
       (sceneDirection
         ? ' Describe what happens. Leave medium, light and palette to each illustrator.'
         : ''),
@@ -366,11 +388,18 @@ export type Action = {
   hook?: string
   lanes?: string[]
 }
-export function review(plan: Plan, rows: string[], feedback: object, log: string[], round: number) {
+export function review(
+  plan: Plan,
+  rows: string[],
+  feedback: object,
+  log: string[],
+  round: number,
+  authored = false,
+) {
   if (plan.families)
     return {
       plan,
-      ...cardBrief(plan),
+      ...cardBrief(plan, authored),
       feedback,
       log,
       round,

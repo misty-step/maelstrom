@@ -67,7 +67,8 @@ export function basic(world: World, school: School) {
 }
 export function minimumSources(cards: Card[], school?: School) {
   if (!cards.length) return 0
-  if (cards.some((c) => (school ? symbolsOf(c, school) : pips(c)) >= 2)) return 6
+  const most = Math.max(...cards.map((c) => (school ? symbolsOf(c, school) : pips(c))))
+  if (most >= 2) return Math.max(6, most)
   return cards.some((c) => c.cost <= 2) ? 4 : 3
 }
 
@@ -77,12 +78,14 @@ export function autoLands(cards: Card[]): School[] {
     group.reduce((sum, c) => sum + symbolsOf(c, SCHOOLS[i]) * (c.cost <= 2 ? 1.25 : 1), 0),
   )
   const floors = groups.map((group, i) => minimumSources(group, SCHOOLS[i]))
-  const counts = groups.map((group, i) => Math.max(0, ...group.map((c) => symbolsOf(c, SCHOOLS[i]))))
-  while (counts.reduce((a, b) => a + b, 0) < 17) {
-    // Cover the printed costs first. Spread shortages fairly if a manual
-    // deck needs more than 17 sources, then allocate spare lands by demand.
-    const demand = counts.some((n, i) => n < floors[i]) ? floors : weights
-    const ranks = demand.map((w, i) => w / (counts[i] + 0.5))
+  const required = groups.map((group, i) => Math.max(0, ...group.map((c) => symbolsOf(c, SCHOOLS[i]))))
+  // Allocate exactly 17, even for an impossible five-color pool. Cover the
+  // printed costs first, then support floors, then relative demand. A shortage
+  // remains visible to manaWarning and to the designer's simulation.
+  const counts = SCHOOLS.map(() => 0)
+  for (let land = 0; land < 17; land++) {
+    const unmet = [required, floors].find((target) => counts.some((n, i) => n < target[i]))
+    const ranks = (unmet ?? weights).map((w, i) => (unmet && counts[i] >= w ? -1 : w / (counts[i] + 0.5)))
     counts[ranks.indexOf(Math.max(...ranks))]++
   }
   return SCHOOLS.flatMap((s, i) => Array<School>(counts[i]).fill(s))

@@ -9,11 +9,12 @@ import { readCall } from '../src/studioTools'
 import { inventSet, review, writeFile, type Action } from '../src/director'
 import { quality } from '../src/quality'
 import { SCHOOLS } from '../src/world'
-import { rows, plan } from './designer-fixture'
+import { pricedRows, printBriefs, rows, plan } from './designer-fixture'
 
 const { event, reward, ...rest } = plan
 const pitch = {
   ...rest,
+  illustrators: printBriefs,
   hook: 'How much can a lone singer carry?',
   tokens: plan.tokens.slice(1),
   tokenScenes: plan.tokenScenes.slice(1),
@@ -37,7 +38,7 @@ function file() {
     ...openSet(['Radio choirs under moving ice'], 1404),
     plan: { ...structuredClone(pitch), event: 'cards', reward: 'cards' },
     rows: SCHOOLS.flatMap((_, i) =>
-      rows(i).map((row, k) => {
+      pricedRows(i).map((row, k) => {
         const fields = row.split('|')
         fields[4] = ['m1:heal', 'm1:drain', 'Haste;m2:heal', 'Haste;m2:drain'][k % 4]
         return fields.join('|')
@@ -51,7 +52,7 @@ test('Fresh design, writing and review have no inherited store, creature offer q
   await designTurn(
     s,
     async (_, data, m, i, allowed) => {
-      assert.deepEqual(allowed, ['design_set'])
+      assert.deepEqual(allowed, ['design_edition'])
       assert.doesNotMatch(
         JSON.stringify(data),
         /Refrain|Radio choirs|Broken Chords|Deep Pearl|bottle|offer:/i,
@@ -62,7 +63,13 @@ test('Fresh design, writing and review have no inherited store, creature offer q
     [prior],
   )
   const p = s.plan!
-  const prompts = [inventSet(s.ideas, s.seed), writeFile(p, 0), review(p, [], {}, [], 0)]
+  const prompts = [
+    inventSet(s.ideas, s.seed, true),
+    writeFile(p, 0, [], 'subject', true),
+    review(p, [], {}, [], 0, true),
+  ]
+  assert.match(JSON.stringify(prompts[1]), /2R, 1RR and RRR/)
+  assert.match(JSON.stringify(prompts[2]), /2R, 1RR and RRR/)
   assert.doesNotMatch(JSON.stringify(prompts), /bottle|offer:|design_world|hour token/i)
   const { world, issues } = compileFile(file())
   assert.deepEqual(issues, [])
@@ -192,8 +199,12 @@ test('Scene writers get the story without the lead palette, while saved chapter 
   for (const legacy of [true, false]) {
     const s = file()
     const plan = s.plan
+    if (legacy) {
+      s.format = 'cards'
+      delete s.sceneDirection
+      Reflect.deleteProperty(plan, 'illustrators')
+    }
     const before = structuredClone(plan)
-    if (legacy) delete s.sceneDirection
     s.rows = []
     await designTurn(
       s,
@@ -210,14 +221,107 @@ test('Scene writers get the story without the lead palette, while saved chapter 
           assert.equal(request.set.lore, plan.lore)
           assert.deepEqual(request.set.tokens, plan.tokens)
           assert.deepEqual(request.set.motifs, plan.motifs)
-          for (const key of ['style', 'process', 'spot', 'tokenScenes']) assert.ok(!(key in request.set))
+          for (const key of ['style', 'process', 'spot', 'tokenScenes', 'illustrators'])
+            assert.ok(!(key in request.set))
           assert.match(request.return, /Leave medium, light and palette/)
         }
-        return { rows: rows(0), note: 'First color complete.' }
+        return { rows: legacy ? rows(0) : pricedRows(0), note: 'First color complete.' }
       },
       [],
     )
     assert.equal(s.rows.length, 24)
     assert.deepEqual(s.plan, before)
+  }
+})
+
+test('A new file owns every colored requirement, including repeated symbols and fully generic prices', () => {
+  const f = file()
+  const change = (j: number, price: string) => {
+    const fields = f.rows[j].split('|')
+    fields[1] = price
+    f.rows[j] = fields.join('|')
+  }
+  const costs = ['3', '2R', '1RR', 'RRR', '8', 'RRRRRRRR']
+  costs.forEach((s, j) => change(j, s))
+  change(22, '1RRU')
+  change(23, 'RGG')
+  change(72, 'BB')
+  const { world: w, issues } = compileFile(f)
+  assert.deepEqual(issues, [])
+  assert.deepEqual(
+    w!.cards.slice(0, 4).map((c) => [c.cost, c.symbols]),
+    [
+      [3, []],
+      [3, ['Ember']],
+      [3, ['Ember', 'Ember']],
+      [3, ['Ember', 'Ember', 'Ember']],
+    ],
+  )
+  assert.deepEqual(w!.cards[22].symbols, ['Ember', 'Ember', 'Tide'])
+  assert.equal(w!.cards[22].cost, 4)
+  assert.deepEqual(w!.cards[23].symbols, ['Ember', 'Bloom', 'Bloom'])
+  assert.deepEqual(w!.cards[72].symbols, ['Dusk', 'Dusk'])
+  assert.equal(w!.cards[5].symbols!.length, 8)
+  const bad = [
+    '',
+    '0',
+    '00',
+    '0R',
+    '01R',
+    'R2',
+    '1 R',
+    '2r',
+    'B',
+    '1RU',
+    '1E',
+    '+1',
+    '2.0',
+    '8R',
+    'RRRRRRRRR',
+    '1e0',
+  ]
+  bad.forEach((s, j) => change(j, s))
+  change(22, 'RR')
+  change(23, 'RGB')
+  change(46, '4')
+  const broken = compileFile(f)
+  assert.equal(broken.world, undefined)
+  assert.deepEqual(
+    broken.issues.map((x) => x.slot),
+    [...bad.map((_, i) => i + 1), 23, 24, 48],
+  )
+})
+
+test('Paid numeric chapters keep old cost semantics across resumes and edits', () => {
+  const f = file()
+  f.format = 'cards'
+  Reflect.deleteProperty(f.plan, 'illustrators')
+  f.rows = f.rows.map((r) => r.replace(/\|[1RUGBW]+\|/, '|3|'))
+  f.rows[1] = f.rows[1].replace('|3|', '|5|')
+  for (const s of [f, JSON.parse(JSON.stringify(f))]) {
+    const { world: w, issues } = compileFile(s)
+    assert.deepEqual(issues, [])
+    assert.deepEqual(w!.cards[0].symbols, ['Ember'])
+    assert.deepEqual(w!.cards[1].symbols, ['Ember', 'Ember'])
+    assert.deepEqual(w!.cards[22].symbols, ['Ember', 'Tide'])
+    assert.equal(w!.cards[22].cost, 3)
+    assert.equal(w!.design!.independentArt, undefined)
+  }
+})
+
+test('New art direction must be complete, original and distinct before commissioning', () => {
+  const f = file()
+  for (const bad of [
+    undefined,
+    [],
+    printBriefs.slice(0, 5),
+    Array(6).fill('Collage.'),
+    [...printBriefs.slice(1), 'in the style of a painter'],
+    [...printBriefs.slice(1), '  '],
+  ]) {
+    assert.throws(
+      () => compileFile({ ...f, plan: { ...f.plan, illustrators: bad } }),
+      /illustration brief/,
+    )
   }
 })

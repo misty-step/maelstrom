@@ -61,7 +61,11 @@ test('The auto-builder covers real mixed pools and keeps each viable two-school 
 
 test('Auto lands support late, early and double-symbol splashes even with a lopsided pool', () => {
   const main = Array<Card>(22).fill(creature('Ember', 3, 2))
-  for (const [cost, sources] of [[4, 3], [2, 4], [5, 6]]) {
+  for (const [cost, sources] of [
+    [4, 3],
+    [2, 4],
+    [5, 6],
+  ]) {
     const cards = [...main, creature('Tide', 4, cost, sources === 6)]
     const lands = autoLands(cards)
     assert.equal(lands.length, 17)
@@ -78,4 +82,17 @@ test('A partial pool may need five schools. Impossible mana requirements still y
   assert.equal(lands.length, 17)
   for (const s of SCHOOLS) assert.ok(lands.filter((l) => l === s).length >= 3)
   assert.match(manaWarning(deck, lands), /Low on/)
+})
+
+test('Authored commitments can exceed the land budget. Auto lands always gives 17 and warns on impossible prices', () => {
+  const pile = SCHOOLS.map((s) => ({ ...creature(s, 8, 8), symbols: Array<School>(8).fill(s) }))
+  const lands = autoLands(pile)
+  assert.equal(lands.length, 17)
+  assert.ok(SCHOOLS.every((s) => lands.filter((l) => l === s).length >= 3))
+  assert.match(manaWarning(pile, lands), /need 8 red mana/)
+  const possible = pile.slice(0, 2)
+  const pair = autoLands(possible)
+  assert.equal(pair.length, 17)
+  assert.equal(manaWarning(possible, pair), '')
+  assert.equal(autoLands([{ ...creature('Ember', 2), symbols: [] }]).length, 17)
 })

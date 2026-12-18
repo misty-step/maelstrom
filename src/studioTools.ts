@@ -40,27 +40,36 @@ const printing = {
   spot: { type: 'string', description: 'One signature ink in six-digit hex including #.' },
 }
 const families = list(record({ name: string, when: string, condition: string, story: string }))
+const setFields = {
+  name: string,
+  lore: string,
+  concepts: strings,
+  decision: string,
+  hook: string,
+  law: string,
+  families,
+  motifs: strings,
+  ...printing,
+  style: string,
+  factions: strings,
+  regions: strings,
+  tokens: strings,
+  tokenScenes: strings,
+  scout: string,
+  lanes: strings,
+}
 export const toolkit = {
+  design_edition: operation(
+    'Choose a world, its mechanics and six independent illustration briefs.',
+    record({
+      ...setFields,
+      process: { type: 'string', enum: Object.keys(processes), description: 'Wrapper and table only.' },
+      illustrators: strings,
+    }),
+  ),
   design_set: operation(
     'Choose a world after comparing the decisions its players would make. Define shared abilities on cards.',
-    record({
-      name: string,
-      lore: string,
-      concepts: strings,
-      decision: string,
-      hook: string,
-      law: string,
-      families,
-      motifs: strings,
-      ...printing,
-      style: string,
-      factions: strings,
-      regions: strings,
-      tokens: strings,
-      tokenScenes: strings,
-      scout: string,
-      lanes: strings,
-    }),
+    record(setFields),
   ),
   design_world: operation(
     'Commit the chosen world, compared rules, cast, strategies and art direction for this table.',

@@ -43,3 +43,21 @@ export function proofRGB(sheet: number) {
     return [x * 44, y * 60, sheet * 44][i % 3]
   })
 }
+
+// These are authored by the test provider, not assigned by the compiler.
+export const printBriefs = [
+  'Lithography. Apricot fields and granular charcoal shadows.',
+  'Linoleum. Angular figures in ivory and red.',
+  'Egg tempera. Saffron drybrush over gold.',
+  'Silverpoint. Bare whispers of graphite on pale blue.',
+  'Glass. Pools of translucent emerald enamel.',
+  'Quilting. Big pieced silhouettes in violet and moss.',
+]
+
+export function pricedRows(i: number) {
+  return rows(i).map((row, k) => {
+    const f = row.split('|')
+    f[1] = k < 22 ? '1' + 'RUGBW'[i] : [...f[7]].map((c) => 'RUGBW'['ETBDA'.indexOf(c)]).join('')
+    return f.join('|')
+  })
+}

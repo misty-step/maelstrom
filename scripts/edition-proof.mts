@@ -8,9 +8,8 @@ import { completeEdition } from '../src/editionSlots'
 import { sheetCards } from '../src/gamemasterArt'
 import { processOf } from '../src/printing'
 import { costLabel } from '../src/rules'
-import type { Card, School, World } from '../src/world'
-
-const letters: Record<School, string> = { Ember: 'R', Tide: 'U', Bloom: 'G', Dusk: 'B', Dawn: 'W' }
+import { manaLetter as letters } from '../src/manaCost'
+import type { Card, World } from '../src/world'
 
 export function proofCost(c: Card) {
   const { cost, symbols } = c
@@ -62,7 +61,7 @@ export function buildProof(path: string, intro: string, notes = '') {
   const techniques = world.design?.illustrators
   if (techniques) assert.equal(techniques.length, 6)
   const hands = techniques?.map((brief, i) => ({
-    label: i === 0 ? 'Lead · ' + processOf(world) : brief.split('.')[0],
+    label: i === 0 && !world.design?.independentArt ? 'Lead · ' + processOf(world) : brief.split('.')[0],
     brief,
   }))
   const cards = art.map((c) => {

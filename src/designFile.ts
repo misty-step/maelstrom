@@ -1,4 +1,5 @@
 import { CommissionError } from './commissionError'
+import { authoredPrice } from './manaCost'
 import { illustrators } from './illustrators'
 import { isProcess, validSpot } from './printing'
 import { validFamily, familyKey } from './families'
@@ -38,7 +39,7 @@ function distinct(values: string[], what: string) {
     throw new CommissionError('Invalid world. Give each ' + what + ' a distinct value.')
 }
 const laneText = (s: string) => s.replace(/^[ETBDA]{2}\s*[:·–-]?\s*/, '')
-export function validatePlan(input: unknown, requireOptions = false): Plan {
+export function validatePlan(input: unknown, requireOptions = false, authored = false): Plan {
   const p = input as Plan
   if (
     !p ||
@@ -69,6 +70,11 @@ export function validatePlan(input: unknown, requireOptions = false): Plan {
       : !validRule(p.event, p.reward))
   )
     throw new CommissionError('Invalid world contract')
+  if (authored || p.illustrators !== undefined) {
+    if (!group(p.illustrators, 6, 360))
+      throw new CommissionError('Provide six illustration briefs of at most 360 characters each.')
+    distinct(p.illustrators!, 'illustration brief')
+  }
   if (p.families || requireOptions || p.ruleOptions !== undefined) {
     distinct([...p.tokens, ...p.regions], 'token and land name')
     distinct(p.tokenScenes, 'token scene')
@@ -121,16 +127,29 @@ export function signposts(i: number) {
   )
 }
 export interface FileState {
+  format?: 'cards' | 'authored'
   id: string
   seed: number
   ideas: string[]
   plan: Plan
   rows: string[]
 }
+// Saved numeric files predate explicit prices. A fresh file never guesses
+// a pip from its chapter, even when the author supplied a bare number.
+function historicalPrice(
+  mana: string,
+  school: (typeof SCHOOLS)[number],
+  pair?: (typeof SCHOOLS)[number][],
+) {
+  const cost = Number(mana)
+  if (!Number.isInteger(cost) || cost < (pair ? 2 : 1) || cost > 8) throw Error('Invalid cost')
+  return { cost, symbols: pair ?? (cost >= 5 ? [school, school] : [school]) }
+}
 export type Issue = { slot: number; problem: string }
 export function compileFile(file: FileState, recent: World[] = []) {
   const { id, seed, ideas, rows, plan: p } = file
-  validatePlan(p)
+  const authored = file.format === 'authored'
+  validatePlan(p, false, authored)
   // Share the basic lands and token vocabulary with saved duels. None of the
   // 120 spells, creatures, costs, abilities or draft strategies come from Bell.
   const tokens = p.tokens.length === 2 ? ['', ...p.tokens] : p.tokens
@@ -186,7 +205,10 @@ export function compileFile(file: FileState, recent: World[] = []) {
       lanes: p.lanes.map((s, i) => pairs[i] + ' · ' + laneText(s)),
     },
   }
-  world.design!.illustrators = illustrators(world)
+  if (authored) {
+    world.design!.independentArt = true
+    world.design!.illustrators = [...p.illustrators!]
+  } else world.design!.illustrators = illustrators(world)
   for (const [i, c] of extras.entries()) {
     c.id = seed.toString(36) + '-' + c.bell
     if (i < 5) {
@@ -230,8 +252,6 @@ export function compileFile(file: FileState, recent: World[] = []) {
       )
         throw Error('Require eight fields and concise original prose')
       if (used.has(designKey(name))) throw Error('Duplicate card name')
-      const cost = Number(mana)
-      if (!Number.isInteger(cost) || cost < (k >= 22 ? 2 : 1) || cost > 8) throw Error('Invalid cost')
       const permanent = !['Sorcery', 'Instant', 'Enchantment', 'Artifact'].includes(subtype)
       const body = /^([0-9]|1[0-2])\s*\/\s*([1-9]|1[0-2])$/.exec(stats)
       if (permanent ? !body || subtype.includes('Basic land') : stats !== '-')
@@ -243,6 +263,10 @@ export function compileFile(file: FileState, recent: World[] = []) {
       if (!lane || ![lane, [...lane].reverse().join('')].includes(pair))
         throw Error('Invalid pair for school' + (lane ? ' · expected ' + lane : ''))
       const school = SCHOOLS[i]
+      const requiredPair = k >= 22 ? [...lane].map((ch) => SCHOOLS[letters.indexOf(ch)]) : undefined
+      const { cost, symbols } = authored
+        ? authoredPrice(mana, school, requiredPair)
+        : historicalPrice(mana, school, requiredPair)
       const card: Card = {
         id: seed.toString(36) + '-' + bell,
         bell,
@@ -254,12 +278,7 @@ export function compileFile(file: FileState, recent: World[] = []) {
         subject,
         flavor,
         lanes: [lane],
-        symbols:
-          k >= 22
-            ? [...lane].map((ch) => SCHOOLS[letters.indexOf(ch)])
-            : cost >= 5
-              ? [school, school]
-              : [school],
+        symbols,
         power: body ? +body[1] : 0,
         health: body ? +body[2] : 0,
         rarity: k < 12 ? 'common' : k === 21 ? 'mythic' : k >= 18 && k <= 20 ? 'rare' : 'uncommon',

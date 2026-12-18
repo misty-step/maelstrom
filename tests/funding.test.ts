@@ -9,12 +9,12 @@ import checkout from '../src/checkout'
 import { hostKeys, settle } from '../src/funding'
 import { SCHOOLS } from '../src/world'
 import { pairs } from '../src/director'
-import { plan, rows, proofRGB } from './designer-fixture'
+import { plan, pricedRows, printBriefs, proofRGB } from './designer-fixture'
 
 // Each chapter contributes different common payoffs to the same mechanic.
 function chapter(i: number) {
   const partners = pairs.filter((pair) => pair.includes('ETBDA'[i]))
-  return rows(i).map((row, k) => {
+  return pricedRows(i).map((row, k) => {
     const fields = row.split('|')
     if (k < 12) fields[7] = partners[k % partners.length]
     if (k < 3) fields[4] = 'm1:' + ['heal', 'drain', 'summon'][k]
@@ -119,13 +119,14 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
       return ++editor === 1
         ? tool('refine', {
             lanes: plan.lanes,
-            changes: [{ slot: 1, row: chapter(0)[0].replace('Shrimp 1', 'Conductor') }],
+            changes: [{ slot: 1, row: chapter(0)[0].replace('Shrimp 1|1R', 'Conductor|RR') }],
             note: 'Bring the conductor to the front.',
           })
         : tool('publish', { note: 'Playtested the revised file.' })
     const { event, reward, ...design } = plan
-    return tool('design_set', {
+    return tool('design_edition', {
       ...design,
+      illustrators: printBriefs,
       process: 'cyanotype',
       spot: '#1a67e9',
       hook: 'Can you fill the reef with music before the tide turns?',
@@ -328,11 +329,16 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   assert.equal(world.design.process, 'cyanotype')
   assert.equal(world.design.spot, '#1a67e9')
   assert.equal(imageBriefs.length, 6)
-  assert.match(imageBriefs[0], /Contact printing.*#1a67e9/s)
+  assert.deepEqual(world.design.illustrators, printBriefs)
+  assert.deepEqual(world.cards[0].symbols, ['Ember', 'Ember'])
+  assert.deepEqual(world.cards[1].symbols, ['Ember'])
+  assert.equal(world.cards[0].cost, 2)
+  assert.equal(world.cards[1].cost, 2)
   assert.equal(new Set(world.design.illustrators).size, 6)
   for (const [i, brief] of imageBriefs.entries()) {
     assert.ok(brief.includes(world.design.illustrators[i]))
-    assert.match(brief, /#1a67e9/)
+    assert.doesNotMatch(brief, /#1a67e9|Copperplate in grey|Follow each camera direction/)
+    for (const [j, b] of printBriefs.entries()) assert.equal(brief.includes(b), i === j)
   }
   const replayed = await host('rooms', { solo: true, worldId: world.id })
   assert.deepEqual(replayed.view.world.design, world.design)
@@ -341,7 +347,7 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   assert.equal(world.cards.filter((c: any) => c.script.rules.some((r: any) => r.family === 0)).length, 15)
   assert.deepEqual(
     calls.map((c) => c.name),
-    ['design_set', ...SCHOOLS.map(() => 'write_cards'), 'refine', 'publish', 'inspect_proofs'],
+    ['design_edition', ...SCHOOLS.map(() => 'write_cards'), 'refine', 'publish', 'inspect_proofs'],
   )
   assert.ok(calls[0].id)
   assert.ok(calls.every((c) => c.id === calls[0].id && c.tools.includes(c.name)))

@@ -72,6 +72,7 @@ export interface World {
     motifs: string[]
     style?: string
     illustrators?: string[]
+    independentArt?: true
     process?: import('./printing').Process
     spot?: string
     lanes?: string[]

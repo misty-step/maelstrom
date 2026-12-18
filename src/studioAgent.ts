@@ -25,7 +25,7 @@ export interface StudioState extends Meter {
   id: string
   seed: number
   ideas: string[]
-  format?: 'cards'
+  format?: FileState['format']
   sceneDirection?: 'subject'
   testSeed?: number
   previous?: { plan: Plan; rows: string[]; revised: boolean; report?: ReturnType<typeof snapshot> }
@@ -61,7 +61,7 @@ export function openStudio(
 }
 // The absence of a version on a saved job selects its original tool contract.
 export function openSet(ideas: string[], seed?: number): StudioState {
-  return { ...openStudio(ideas, seed), format: 'cards', sceneDirection: 'subject' }
+  return { ...openStudio(ideas, seed), format: 'authored', sceneDirection: 'subject' }
 }
 export function applyEdit(s: StudioState, a: Action) {
   const edits = a.changes ?? []
@@ -111,7 +111,7 @@ export function applyEdit(s: StudioState, a: Action) {
   if (a.spot !== undefined) p.spot = a.spot
   if (JSON.stringify(p) === JSON.stringify(s.plan) && JSON.stringify(next) === JSON.stringify(s.rows))
     throw new CommissionError('Revision contained no change')
-  s.plan = validatePlan(p)
+  s.plan = validatePlan(p, false, s.format === 'authored')
   s.rows = next
   s.revised = true
   return edits.map(([n]) => n)
@@ -191,7 +191,8 @@ export async function designTurn(
 ) {
   const round = s.round
   s.turn++
-  const cards = s.format === 'cards'
+  const authored = s.format === 'authored'
+  const cards = authored || s.format === 'cards'
   s.memory ??= prior
     .slice(0, 2)
     .map(remember)
@@ -211,7 +212,7 @@ export async function designTurn(
     )
   if (!s.plan) {
     const input = {
-      ...(cards ? inventSet(s.ideas, s.seed) : invent(s.ideas, s.memory, s.seed)),
+      ...(cards ? inventSet(s.ideas, s.seed, authored) : invent(s.ideas, s.memory, s.seed)),
       session: session(s),
       printProcesses: processes,
     }
@@ -221,11 +222,12 @@ export async function designTurn(
       input,
       14000,
       [],
-      [cards ? 'design_set' : 'design_world'],
+      [authored ? 'design_edition' : cards ? 'design_set' : 'design_world'],
     )
     const plan = validatePlan(
       cards ? { ...(pitch as object), event: 'cards', reward: 'cards' } : pitch,
       true,
+      authored,
     )
     if (prior.some((w) => w.bellLaw?.event === plan.event && w.bellLaw?.reward === plan.reward))
       throw new CommissionError(
@@ -242,7 +244,7 @@ export async function designTurn(
   const i = SCHOOLS.findIndex((_, i) => !s.rows[i * 24])
   if (i !== -1) {
     const chapter = {
-      ...writeFile(s.plan, i, s.rows.filter(Boolean), s.sceneDirection),
+      ...writeFile(s.plan, i, s.rows.filter(Boolean), s.sceneDirection, authored),
       session: session(s),
     }
     const out = (await ask(
@@ -398,6 +400,7 @@ export async function designTurn(
     },
     s.log,
     round,
+    authored,
   )
   const allowed: ToolName[] = final
     ? ['publish', 'decline']
