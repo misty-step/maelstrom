@@ -169,9 +169,11 @@ test('A saved experiment can revise whole mechanics, compare like seeds, undo, a
       async (_, data: any, m, i, allowed) => {
         assert.ok(allowed?.includes(a.tool))
         assert.equal(data.feedback.simulation.openingPack.length, 15)
+        assert.equal(data.feedback.simulation.colorsWithoutMirrors.length, 5)
         if (a.tool === 'restore') {
           assert.equal(data.feedback.beforeRevision.seed, data.feedback.simulation.seed)
           assert.ok(data.feedback.beforeRevision.mechanisms[0].slots > 1)
+          assert.equal(data.feedback.beforeRevision.colorsWithoutMirrors.length, 5)
         }
         return a
       },

@@ -36,7 +36,7 @@ class Results {
   pods = new Map<number, { wins: number; games: number }>()
   games = 0
   wins = 0
-  add(pod: number, won: boolean) {
+  add(pod: number, won: boolean | 0.5) {
     const cluster = this.pods.get(pod) ?? { wins: 0, games: 0 }
     this.games++
     cluster.games++
@@ -229,7 +229,30 @@ function replayDeal(a: Seat, b: Seat, seed: number, reverse: boolean) {
   }
 }
 
-export function simulate(world: World, games: number, seed: number) {
+// Optional offline observations. Keep the verbose individual deals and
+// card records out of the live editor's context and the player's room.
+export type TrialGame = {
+  pod: number
+  draftSeed: number
+  gameSeed: number
+  first: string
+  second: string
+  winner: 'first' | 'second' | 'draw'
+}
+export type TrialCard = {
+  slot: number
+  picked: number
+  decks: number
+  casts: number
+  games: number
+  wins: number
+}
+export function simulate(
+  world: World,
+  games: number,
+  seed: number,
+  trial?: { games: TrialGame[]; cards: TrialCard[] },
+) {
   if (!Number.isInteger(games) || games < 1 || games > 10000) throw Error('Choose 1 to 10000 games')
   if (!Number.isSafeInteger(seed)) throw Error('Use an integer seed')
   if (!completeEdition(world)) throw Error('Simulation needs an authored edition with 120 distinct slots')
@@ -266,6 +289,9 @@ export function simulate(world: World, games: number, seed: number) {
   )
   const evidence = new DraftEvidence(world)
   const first = new Results()
+  // Pair records can conceal a color that struggles across several partners.
+  // Only count matchups where one deck has that color among its two main lands.
+  const colors = SCHOOLS.map((school) => ({ school, code: letter(school), record: new Results() }))
   const random = stream(seed)
   const nextSeed = () => Math.floor(random() * 2 ** 32)
   const law = {
@@ -341,6 +367,20 @@ export function simulate(world: World, games: number, seed: number) {
         const d = g.d
         const winner = g.play()
         evidence.played(g.familyHits, a, b, replayDeal(a, b, deals[match], reverse))
+        for (const { code, record } of colors) {
+          const inA = a.lane.includes(code)
+          if (inA === b.lane.includes(code)) continue
+          record.add(start, winner === 'draw' ? 0.5 : winner === (inA ? a.id : b.id))
+        }
+        if (trial)
+          trial.games.push({
+            pod: start / perDraft,
+            draftSeed,
+            gameSeed: deals[match],
+            first: reverse ? b.lane : a.lane,
+            second: reverse ? a.lane : b.lane,
+            winner: winner === 'draw' ? 'draw' : d.sides[0].id === winner ? 'first' : 'second',
+          })
         first.add(start, d.sides[0].id === winner)
         draws += Number(winner === 'draw')
         turns.push(d.turn)
@@ -421,6 +461,7 @@ export function simulate(world: World, games: number, seed: number) {
   peaks.sort((a, b) => a - b)
   const quantile = (q: number) => turns[Math.ceil(completed * q) - 1] ?? null
   const rows = Array.from(cards.values())
+  trial?.cards.push(...rows)
   const branches = world.cards.flatMap(
     (c) =>
       c.script?.rules.flatMap((r, i) =>
@@ -558,6 +599,10 @@ export function simulate(world: World, games: number, seed: number) {
     decks,
     monoDecks: mono,
     pairs: stats,
+    colorsWithoutMirrors: colors.map(({ school, record }) => {
+      const { wins: points, ...stats } = record.report()
+      return { school, points, ...stats }
+    }),
     pairSpread: rates.length < 2 ? null : round(Math.max(...rates) - Math.min(...rates)),
     cards: {
       drafted: rows.filter((c) => c.picked).length,

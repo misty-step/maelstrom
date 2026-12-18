@@ -124,6 +124,7 @@ function snapshot(sim: ReturnType<typeof simulate>) {
     games: sim.completed,
     failed: sim.failed,
     turns: sim.turns.median,
+    colorsWithoutMirrors: sim.colorsWithoutMirrors,
     mechanisms: sim.families.map((f) => ({
       name: f.name,
       games: f.games,
