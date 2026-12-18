@@ -13,7 +13,7 @@ import { SCHOOLS, type World } from './world'
 // each pairing twice with the play/draw seats reversed and the same opening
 // decks. Use a fresh PRNG per stream so longer games don't shift later trials.
 const perDraft = 16
-function stream(seed: number) {
+export function stream(seed: number) {
   seed >>>= 0
   return () => {
     // SplitMix32 output, never the raw state. Seeding each matchup from
@@ -56,7 +56,7 @@ class Results {
   }
 }
 
-function draft(world: World, seed: number, evidence: DraftEvidence) {
+export function draft(world: World, seed: number, evidence: DraftEvidence) {
   const player = (i: number) => ({ id: String(i), name: 'Seat ' + i })
   const byId = new Map(world.cards.map((c) => [c.id, c]))
   const room = createRoom('TEST', player(0), false, seed)
@@ -211,7 +211,7 @@ class Match extends Game {
 }
 
 type Seat = ReturnType<typeof draft>[number]
-function deal(world: World, a: Seat, b: Seat, seed: number, reverse: boolean) {
+export function deal(world: World, a: Seat, b: Seat, seed: number, reverse: boolean) {
   const d = beginBell(a, b, world, stream(seed))
   if (reverse) {
     d.sides.reverse()
