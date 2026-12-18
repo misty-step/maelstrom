@@ -1,6 +1,6 @@
 import { artDirection } from './printing'
 import { assertOriginal, screenEdition } from './originality'
-import { composition, viewIndex } from './gamemasterScenes'
+import { composition, assignedHand } from './gamemasterScenes'
 import { completeEdition } from './editionSlots'
 import type { World } from './world'
 
@@ -19,10 +19,7 @@ export function sheetCards(world: World, sheet: number, retakes: number[] = []) 
     // Older saved proofs keep the original consecutive batches. For the new
     // layout rotate each camera angle across all five colors exactly once.
     if (!world.design?.illustrators) return cards.slice(sheet * 24, sheet * 24 + 24)
-    return cards.filter(({ bell }) => {
-      const school = Math.floor((bell! - 1) / 25)
-      return (viewIndex(bell!, world.seed) + school) % 5 === sheet
-    })
+    return cards.filter(({ bell }) => assignedHand(bell!, world.seed) === sheet)
   }
   for (const n of retakes) {
     if (cards.length === 24) break
@@ -45,8 +42,9 @@ export function sheetPrompt(
   screenEdition(world)
   const cards = sheetCards(world, sheet, retakes)
   const hands = world.design?.illustrators
+  const directed = world.design?.artVersion === 2
   const independent = world.design?.independentArt
-  if (independent && !hands) throw Error('Missing assigned illustrator')
+  if ((independent || directed) && !hands) throw Error('Missing assigned illustrator')
   if (hands && (hands.length !== SHEET_COUNT || !hands[sheet]?.trim()))
     throw Error('Missing assigned illustrator')
   const originals = sheet === 5 ? world.extras!.length : cards.length
@@ -63,6 +61,11 @@ export function sheetPrompt(
   const cells = cards.map((c, i) => {
     const n = c.bell!
     const change = i >= originals && i < assigned ? directions[n] : undefined
+    if (directed) {
+      if (i >= originals && i < assigned && !change) throw Error('Missing repaint direction')
+      if (!change && !c.subject?.trim()) throw Error('Missing picture brief')
+      return change ?? c.subject!
+    }
     const subject = c.name + ' — ' + c.subject + (change ? '. Restage this action: ' + change : '')
     if (independent) return subject
     let shot = composition(n, world.seed)
@@ -79,13 +82,17 @@ export function sheetPrompt(
   // No account data, history, original player messages or private deck info.
   const prompt = [
     'Create one 3:2 landscape atlas. EXACTLY SIX COLUMNS BY FOUR ROWS, 24 different square paintings. Fill a mathematically even grid edge to edge with zero gutters, no labels, no letters, no frames, no logos and no numbers.',
-    hands
-      ? 'Illustrate ' + world.name + '. Use this technique across this sheet: ' + hands[sheet]
-      : 'One original fantasy collection. Let different illustrators interpret this shared print direction: ' +
-        artDirection(world),
-    independent
-      ? 'Use your own palette and composition. Make each scene distinct at card size. Original subjects only. Never draw the titles.'
-      : 'Vary mark making, color, scale, light and silhouette. Mix intimate daily life and grand drama. Let a gesture read at thumbnail size and reward a second look. Give each panel a different location and action. Reserve every distinctive landmark for ONE painting. Avoid posed characters in front of scenery. Follow each camera direction. No existing characters. The following are visual descriptions only. Never draw the titles.',
+    directed
+      ? 'You are the sole author of these images. ' + hands![sheet]
+      : hands
+        ? 'Illustrate ' + world.name + '. Use this technique across this sheet: ' + hands[sheet]
+        : 'One original fantasy collection. Let different illustrators interpret this shared print direction: ' +
+          artDirection(world),
+    directed
+      ? 'Interpret each idea through your own way of seeing. You decide the moment, viewpoint, proportions and what stays outside the frame. Let the shapes change from square to square. Original imagery only.'
+      : independent
+        ? 'Use your own palette and composition. Make each scene distinct at card size. Original subjects only. Never draw the titles.'
+        : 'Vary mark making, color, scale, light and silhouette. Mix intimate daily life and grand drama. Let a gesture read at thumbnail size and reward a second look. Give each panel a different location and action. Reserve every distinctive landmark for ONE painting. Avoid posed characters in front of scenery. Follow each camera direction. No existing characters. The following are visual descriptions only. Never draw the titles.',
     ...Array.from(
       { length: 4 },
       (_, i) => 'Row ' + (i + 1) + ' from left to right: ' + cells.slice(i * 6, (i + 1) * 6).join(' | '),

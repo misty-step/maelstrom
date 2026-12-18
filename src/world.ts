@@ -73,6 +73,7 @@ export interface World {
     style?: string
     illustrators?: string[]
     independentArt?: true
+    artVersion?: 2
     process?: import('./printing').Process
     spot?: string
     lanes?: string[]

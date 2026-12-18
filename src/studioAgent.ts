@@ -27,6 +27,7 @@ export interface StudioState extends Meter {
   ideas: string[]
   format?: FileState['format']
   sceneDirection?: 'subject'
+  artVersion?: 2
   testSeed?: number
   previous?: { plan: Plan; rows: string[]; revised: boolean; report?: ReturnType<typeof snapshot> }
   memory?: Lens[]
@@ -61,7 +62,7 @@ export function openStudio(
 }
 // The absence of a version on a saved job selects its original tool contract.
 export function openSet(ideas: string[], seed?: number): StudioState {
-  return { ...openStudio(ideas, seed), format: 'authored', sceneDirection: 'subject' }
+  return { ...openStudio(ideas, seed), format: 'authored', sceneDirection: 'subject', artVersion: 2 }
 }
 export function applyEdit(s: StudioState, a: Action) {
   const edits = a.changes ?? []
@@ -213,7 +214,7 @@ export async function designTurn(
     )
   if (!s.plan) {
     const input = {
-      ...(cards ? inventSet(s.ideas, s.seed, authored) : invent(s.ideas, s.memory, s.seed)),
+      ...(cards ? inventSet(s.ideas, s.seed, authored, s.artVersion) : invent(s.ideas, s.memory, s.seed)),
       session: session(s),
       printProcesses: processes,
     }
@@ -245,7 +246,14 @@ export async function designTurn(
   const i = SCHOOLS.findIndex((_, i) => !s.rows[i * 24])
   if (i !== -1) {
     const chapter = {
-      ...writeFile(s.plan, i, s.rows.filter(Boolean), s.sceneDirection, authored),
+      ...writeFile(
+        s.plan,
+        i,
+        s.rows.filter(Boolean),
+        s.sceneDirection,
+        authored,
+        authored && s.artVersion === 2 ? s.seed : undefined,
+      ),
       session: session(s),
     }
     const out = (await ask(

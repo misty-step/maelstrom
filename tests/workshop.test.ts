@@ -327,3 +327,40 @@ test('New art direction must be complete, original and distinct before commissio
     )
   }
 })
+
+test('Each chapter writes for the hand that paints each of its 24 rows. Earlier leases keep the old request.', async () => {
+  const { sheetCards, sheetPrompt } = await import('../src/gamemasterArt')
+  for (const seed of [0, 11, 1404, 0xffffffff]) {
+    const f = { ...file(), seed }
+    const w = compileFile(f).world!
+    assert.equal(w.design?.artVersion, 2)
+    for (const [i] of SCHOOLS.entries()) {
+      const chapter = writeFile(f.plan, i, [], 'subject', true, seed)
+      const assignments = chapter.artAssignments!
+      assert.equal(assignments.length, 5)
+      for (const [j, assignment] of assignments.entries()) {
+        assert.equal(assignment.hand, printBriefs[j])
+        assert.deepEqual(
+          assignment.rows,
+          sheetCards(w, j)
+            .filter((c) => Math.floor((c.bell! - 1) / 25) === i)
+            .map((c) => c.bell! - 25 * i),
+        )
+      }
+    }
+    const prompt = sheetPrompt(w, 0)
+    assert.ok(prompt.includes(sheetCards(w, 0)[0].subject!))
+    assert.ok(!prompt.includes(w.name))
+    const direction = 'A single mitten reaching out from under the avalanche'
+    w.cards[0].subject = 'Three reckless couriers advancing through a snowstorm'
+    const n = w.cards[0].bell!
+    assert.throws(() => sheetPrompt(w, 5, [n]), /Missing repaint/)
+    const reshoot = sheetPrompt(w, 5, [n], { [n]: direction })
+    assert.ok(reshoot.includes(direction))
+    assert.ok(!reshoot.includes(w.cards[0].subject!))
+    delete f.artVersion
+    const old = compileFile(f).world!
+    assert.ok(sheetPrompt(old, 0).includes('Illustrate ' + old.name))
+    assert.equal(writeFile(f.plan, 0, [], 'subject', true).artAssignments, undefined)
+  }
+})

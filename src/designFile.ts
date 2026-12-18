@@ -128,6 +128,7 @@ export function signposts(i: number) {
 }
 export interface FileState {
   format?: 'cards' | 'authored'
+  artVersion?: 2
   id: string
   seed: number
   ideas: string[]
@@ -207,6 +208,7 @@ export function compileFile(file: FileState, recent: World[] = []) {
   }
   if (authored) {
     world.design!.independentArt = true
+    if (file.artVersion === 2) world.design!.artVersion = 2
     world.design!.illustrators = [...p.illustrators!]
   } else world.design!.illustrators = illustrators(world)
   for (const [i, c] of extras.entries()) {

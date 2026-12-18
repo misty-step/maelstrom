@@ -77,11 +77,15 @@ export async function artReview(
     }
     if (images.length && env.NEON_KEY) {
       // Paid review replay matches the entire original request, byte for byte.
-      const guidance = world.design?.independentArt
-        ? 'Look at the five sheets together at card size. Which pictures blend into one another? Use the sixth illustrator to break up visual repetition. Prioritize broken crops and mismatched subjects.'
-        : world.design?.illustrators
-          ? 'Each sheet has its own illustrator. Protect differences in medium, palette and mark making across sheets. Find repeated compositions, identical settings, broken crops, unreadable grids and mismatched subjects.'
-          : 'Find repeated compositions, same backgrounds, broken crops, illegible grid mismatched subjects or drift from the chosen print process.'
+      const directed = world.design?.artVersion === 2
+      const guidance = directed
+        ? 'Compare sheets as if reduced to black silhouettes. Which share an eye for the same pose, scale, anatomy, horizon or moment despite different paint? Cite specific pairs by card number. Prioritize crop and subject failures, then break those repetitions with the sixth illustrator. Their brief: ' +
+          world.design!.illustrators![5]
+        : world.design?.independentArt
+          ? 'Look at the five sheets together at card size. Which pictures blend into one another? Use the sixth illustrator to break up visual repetition. Prioritize broken crops and mismatched subjects.'
+          : world.design?.illustrators
+            ? 'Each sheet has its own illustrator. Protect differences in medium, palette and mark making across sheets. Find repeated compositions, identical settings, broken crops, unreadable grids and mismatched subjects.'
+            : 'Find repeated compositions, same backgrounds, broken crops, illegible grid mismatched subjects or drift from the chosen print process.'
       const res = (await provider(env.NEON_KEY, meter, trace)(
         'Visual review',
         {
@@ -98,7 +102,7 @@ export async function artReview(
               })
             : artDirection(world),
           layout,
-          task: `Inspect the actual paintings. Each image is a six-column four-row sheet. Entries are [tile position from one, card number, title, brief]. ${guidance} Pick up to ${retakeCapacity(world)} card numbers most deserving a repaint. For each repaint give a fresh setting and focal point in 6–14 words, retaining the subject and action. Describe only the desired scene. Give specific visible findings in your note. Empty arrays if sound.`,
+          task: `Inspect the actual paintings. Each image is a six-column four-row sheet. Entries are [tile position from one, card number, title, brief]. ${guidance} Pick up to ${retakeCapacity(world)} card numbers most deserving a repaint. ${directed ? 'Each repaint replaces the whole scene. Write a stand-alone visual brief retaining the card’s idea. Change the staging, focal subject or moment decisively. Maximum 150 characters.' : 'For each repaint give a fresh setting and focal point in 6–14 words, retaining the subject and action.'} Describe only the desired scene. Give specific visible findings in your note. Empty arrays if sound.`,
         },
         // The output allowance also covers reasoning over all 120 pictures.
         world.design?.independentArt ? 18000 : 9000,

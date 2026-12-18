@@ -177,6 +177,10 @@ export function viewIndex(n: number, seed: number) {
   const step = [1, 5, 7, 11, 13, 17, 19, 23][hash(seed, 'angle' + school) % 8]
   return (step * slot + (seed % 24) + 5 * school) % 24
 }
+// A draft row must belong to the same hand at writing, rendering and review.
+export function assignedHand(bell: number, seed: number) {
+  return (viewIndex(bell, seed) + Math.floor((bell - 1) / 25)) % 5
+}
 export function localScene(c: Card, feature: string) {
   const action = stages[c.bell! - 1]
     .replace('%', feature.toLowerCase())
