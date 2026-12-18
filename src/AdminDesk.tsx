@@ -94,6 +94,7 @@ function Unlock({ open }: { open: () => void }) {
     show('')
     try {
       await api('/unlock', { key })
+      history.replaceState(null, '', '/admin')
       form.reset()
       open()
     } catch (e) {
@@ -128,6 +129,7 @@ function Unlock({ open }: { open: () => void }) {
           <ShieldCheck size={16} /> Operator access for eight hours
         </small>
         <p>Unlocking while signed in also lets this player session use studio funds for a new set.</p>
+        <a href="/settings">Sign in with an authorized account</a>
         <a href="/">Return to Maelstrom</a>
       </form>
     </div>
@@ -1508,7 +1510,9 @@ export function AdminDesk() {
     }
   }, [lock])
   useEffect(() => {
-    void read()
+    const requestingKey = () => new URLSearchParams(location.search).has('unlock')
+    if (requestingKey()) lock()
+    else void read()
     function restore(e: PageTransitionEvent) {
       if (e.persisted) {
         lock()
@@ -1516,11 +1520,14 @@ export function AdminDesk() {
       }
     }
     function check() {
-      if (!document.hidden) void read()
+      if (!document.hidden && !requestingKey()) void read()
     }
     if ('BroadcastChannel' in window) {
       channel.current = new BroadcastChannel('wm-ledger-session')
-      channel.current.onmessage = lock
+      channel.current.onmessage = (e) => {
+        lock()
+        if (e.data === 'player-out') void read()
+      }
     }
     window.addEventListener('focus', check)
     window.addEventListener('pageshow', restore)
@@ -1534,6 +1541,8 @@ export function AdminDesk() {
   }, [lock, read])
   useEffect(() => {
     if (!data) return
+    // Account sessions can exceed the browser's signed 32-bit timeout.
+    if (data.sessionMs > 2_147_483_647) return
     const timer = setTimeout(lock, data.sessionMs)
     return () => clearTimeout(timer)
   }, [data, lock])
@@ -1588,10 +1597,16 @@ export function AdminDesk() {
                 <RefreshCw size={17} />
                 <span>Refresh</span>
               </button>
-              {data && (
-                <button onClick={logout}>
-                  <LockKeyhole size={16} /> Lock
+              {data?.access === 'account' ? (
+                <button aria-label="Back to Settings" onClick={() => location.assign('/settings')}>
+                  <ArrowLeft size={16} /> <span>Settings</span>
                 </button>
+              ) : (
+                data && (
+                  <button onClick={logout}>
+                    <LockKeyhole size={16} /> Lock
+                  </button>
+                )
               )}
             </div>
           </header>

@@ -61,6 +61,7 @@ export interface Index {
   items: LedgerItem[]
   more: boolean
   balances?: { design: Allowance; art: Allowance }
+  access?: 'key' | 'account'
   sessionMs: number
   unlinked: number
   unlinkedNano: number

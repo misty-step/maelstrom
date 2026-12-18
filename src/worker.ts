@@ -111,7 +111,7 @@ async function readBody(req: Request, limit = 8192): Promise<Body> {
 
 async function home(db: D1Database, user: User | null, cookie?: string) {
   if (!user) return json({ user, rooms: [], worlds: [] }, 200, cookie)
-  const [rooms, worlds] = await db.batch<Record<string, unknown>>([
+  const [rooms, worlds, access] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
         `SELECT r.code,r.phase,r.title,r.updated,r.players,
@@ -128,10 +128,12 @@ async function home(db: D1Database, user: User | null, cookie?: string) {
                 ORDER BY l.created DESC`,
       )
       .bind(user.id),
+    db.prepare('SELECT 1 FROM dashboard_access WHERE user_id=?').bind(user.id),
   ])
   return json(
     {
       user,
+      ...(!user.guest && access.results.length ? { dashboard: true } : {}),
       rooms: rooms.results,
       worlds: worlds.results.map((w) => ({ ...w, ruleText: normalizeRules(String(w.ruleText)) })),
     },

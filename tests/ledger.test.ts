@@ -224,3 +224,76 @@ test('Operator isolation, incomplete receipts, live work and one edition across 
   await desk.call('admin', undefined, 401)
   await host.call('admin', undefined, 401)
 })
+
+test('Dashboard membership follows the signed-in owner only and never issues spending authority', async (t) => {
+  const harness = createTestHarness({
+    workers: [
+      {
+        config: {
+          name: 'desk-access',
+          main: 'src/worker.ts',
+          compatibility_date: '2026-10-05',
+          d1_databases: [
+            {
+              binding: 'DB',
+              database_name: 'desk',
+              database_id: '00000000-0000-4000-9000-000000000000',
+              migrations_dir: 'migrations',
+            },
+          ],
+        },
+      },
+    ],
+  })
+  t.after(() => harness.close())
+  const {
+    url: { origin },
+  } = await harness.listen()
+  const w = harness.getWorker<{ DB: D1Database }>()
+  await w.applyD1Migrations('DB')
+  const { DB } = await w.getEnv()
+  const owner = new Client(origin),
+    other = new Client(origin)
+  const profile = { name: 'Curator', password: nonce() }
+  const saved = await owner.call('signup', profile)
+  const uid = saved.user!.id
+  const paths = ['admin', 'admin/support', 'admin/signals', 'admin/draft-night', 'admin/sets/missing']
+  const reject = async (client: Client) => {
+    for (const path of paths) await client.call(path, undefined, 401)
+    assert.equal((await client.call<{ dashboard?: boolean }>('me')).dashboard, undefined)
+  }
+  await DB.prepare('INSERT INTO studio_hosts(user_id,alias_digest) VALUES(?,?)').bind(uid, nonce()).run()
+  await reject(owner)
+  const grant = () => DB.prepare('INSERT INTO dashboard_access VALUES(?)').bind(uid).run()
+  await grant()
+  await other.call('signup', { name: 'Owner', password: nonce(), dashboard: true })
+  await reject(other)
+  assert.equal((await owner.call<{ dashboard: boolean }>('me')).dashboard, true)
+  const desk = await owner.call<Index>('admin')
+  assert.equal(desk.access, 'account')
+  assert.ok(desk.sessionMs > 2147483647)
+  await owner.call('admin/sets/missing', undefined, 404)
+  await owner.call('admin/signals')
+  await owner.call('admin/draft-night')
+  assert.deepEqual(await owner.call('admin/support'), [])
+  const crossOrigin = await fetch(origin + '/api/admin', {
+    headers: { cookie: owner.cookie, 'Sec-Fetch-Site': 'cross-site' },
+  })
+  assert.equal(crossOrigin.status, 403)
+  const status = await fetch(origin + '/api/funding', {
+    headers: { cookie: owner.cookie, 'X-WM-Seat': uid },
+  })
+  assert.equal(status.status, 200)
+  assert.ok(!((await status.json()) as { operator?: boolean }).operator)
+  assert.equal(await DB.prepare('SELECT count(*) n FROM studio_sessions').first('n'), 0)
+  await DB.prepare('DELETE FROM dashboard_access').run()
+  await reject(owner)
+  await grant()
+  const prior = new Client(origin)
+  prior.cookie = owner.cookie
+  await owner.call('logout', {})
+  await reject(prior)
+  assert.equal((await owner.call<{ dashboard: boolean }>('login', profile)).dashboard, true)
+  await DB.prepare('UPDATE sessions SET expires=0 WHERE user_id=?').bind(uid).run()
+  await reject(owner)
+})

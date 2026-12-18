@@ -252,7 +252,7 @@ export async function admin(
     await db.prepare('DELETE FROM studio_sessions WHERE digest=?').bind(ticket).run()
     return json({ ok: true }, 200, cookie('', 0))
   }
-  const expires =
+  const keyExpiry =
     ticket &&
     (await db
       .prepare(
@@ -260,6 +260,19 @@ export async function admin(
       )
       .bind(ticket, now)
       .first<number>('expires'))
+  // The player cookie only grants the desk. Never mint a studio ticket for it.
+  const player = keyExpiry ? null : await sessionKey(req)
+  const expires =
+    keyExpiry ||
+    (player &&
+      (await db
+        .prepare(
+          `SELECT p.expires FROM sessions p JOIN dashboard_access d ON d.user_id=p.user_id
+       JOIN accounts a ON a.id=d.user_id
+       WHERE p.digest=? AND p.expires>? AND a.password IS NOT NULL`,
+        )
+        .bind(player, now)
+        .first<number>('expires')))
   if (!expires) throw new RequestError(401, 'Unlock the generation ledger.')
   if (route === 'admin/support') return json(await inbox(db, req, body))
   if (post) throw new RequestError(405, 'The ledger is read-only.')
@@ -272,7 +285,7 @@ export async function admin(
       index(db, offset, expires),
       offset === 0 ? balances(keys) : undefined,
     ])
-    return json({ ...page, balances: limits })
+    return json({ ...page, balances: limits, access: keyExpiry ? 'key' : 'account' })
   }
   const match = route.match(/^admin\/sets\/([\w-]{1,64})$/)
   if (!match) throw new RequestError(404, 'Set unavailable.')

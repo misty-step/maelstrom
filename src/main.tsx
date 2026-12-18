@@ -19,6 +19,7 @@ import {
   ChevronRight,
   UserRound,
   LibraryBig,
+  ShieldCheck,
   Sparkles,
   Fingerprint,
   HelpCircle,
@@ -71,6 +72,7 @@ import { Commission, CreateSet } from './SetOrder'
 import type { Funding } from './funding'
 import type { User } from './auth'
 type Account = {
+  dashboard?: boolean
   user: User | null
   rooms: {
     format?: Format
@@ -917,6 +919,11 @@ function App() {
           back={close}
           access={
             <>
+              {me.dashboard && (
+                <a className="btn full" href="/admin">
+                  <ShieldCheck /> Operator dashboard
+                </a>
+              )}
               <button className="btn full" onClick={() => open('passkeys')}>
                 <Fingerprint /> Passkeys
               </button>
@@ -933,6 +940,11 @@ function App() {
               onClick={() =>
                 void task(async () => {
                   await api('logout', {})
+                  if ('BroadcastChannel' in window) {
+                    const channel = new BroadcastChannel('wm-ledger-session')
+                    channel.postMessage('player-out')
+                    channel.close()
+                  }
                   setMe(empty)
                   setGame(null)
                   open(null)
