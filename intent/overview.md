@@ -80,7 +80,7 @@ Illustrate the consequences of the players’ ideas. In one set, two creatures s
 
 As the operator I can open a private, read-only index of every saved set. I can distinguish the original creation from later redrafts, find editions still being made, and follow a set from the players’ ideas through writing, rules, school strategies, illustrations and publication. I can compare sets for repeated rules, cast and paintings. Show failed attempts, the precise stage, safe cause and incurred costs even after another attempt succeeds.
 
-Account for each inference and art call including failures. Keep provider-reported charges, text costs at published rates, incomplete usage and artwork reservations distinct. Show the operator each production key’s available balance, cap and reset policy without revealing credentials. Keep historical evidence intact. Never invent missing charges, replay a generation for diagnostics, or expose traces to player accounts. Only generation inputs and decisions belong here. Exclude identities, invite codes, credentials, private match data and hidden model reasoning.
+Account for each inference and art call including failures. Keep provider-reported charges, text costs at published rates, incomplete usage and artwork reservations distinct. Show the operator each production key’s available balance, cap and reset policy without revealing credentials. Keep historical evidence intact. Never invent missing charges, replay a generation for diagnostics, or expose traces to ordinary player accounts. The owner can reach the dashboard and answer support requests through their saved account. Check a specific grant against the current signed-in account on every request. Keep spending authority separate. Only generation inputs and decisions belong here. Exclude identities, invite codes, credentials, private match data and hidden model reasoning.
 
 ## A Game Master for a whole draft night
 
@@ -145,9 +145,9 @@ Re-evaluate saved sets without a new commission. Compare the same draft seeds ac
 
 ## Illustration and opening experience
 
-An illustrator decides what to show, where to stand, how to draw bodies and space, and what to omit. A pack should contain recognizably different imaginations even with the color removed. Let the studio judge that difference in the actual pictures. Keep saved editions and paid work in progress reproducible.
+Anchor new card paintings in classic fantasy and science fiction trading card illustration. Exclude textile and craft treatments, including wool appliqué. An illustrator decides what to show, where to stand, how to draw bodies and space, and what to omit. A pack should contain recognizably different imaginations even with the color removed. Let the studio judge that difference in the actual pictures. Keep saved editions and paid work in progress reproducible.
 
-Players can reach a readable account settings page and send a private question or feedback without losing a table. Let the studio compare the real landing page across art, layout, theme and motion, share a particular treatment, and return to the public default without changing it for others.
+Start with The Turn of the Tide, full bleed and Currents. Blend square paintings into the paper without a visible edge and retire the Flock motion. Players can reach a readable account settings page and send a private question or feedback without losing a table. Let the studio compare the real landing page across art, layout, theme and motion, share a particular treatment, and return to the public default without changing it for others.
 
 ## Product operations
 
