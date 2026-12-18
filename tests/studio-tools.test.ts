@@ -77,7 +77,8 @@ test('Provider preserves creative material verbatim and meters truncated actions
   }
   const s = openStudio(data.ideas)
   const ask = provider('synthetic', s)
-  for (finish_reason of ['length', 'content_filter', 'error'])
+  await assert.rejects(ask('Test', data, 400, [], ['publish']), /Output token limit reached \(400\)/)
+  for (finish_reason of ['content_filter', 'error'])
     await assert.rejects(ask('Test', data, 400, [], ['publish']))
   assert.equal(s.nano, 150000000)
   assert.equal(s.unknown, 0)

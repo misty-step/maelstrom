@@ -108,8 +108,14 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
         ],
       }
     }
-    if (Array.isArray(input))
+    if (Array.isArray(input)) {
+      assert.equal(body.max_tokens, 18000)
+      assert.deepEqual(body.reasoning, { effort: 'medium', exclude: true })
+      assert.equal(prompt.set, undefined)
+      assert.equal(prompt.layout.flat().length, 120)
+      assert.equal(prompt.style.length, 5)
       return tool('inspect_proofs', { slots: [], changes: [], note: 'Each illustration is distinct.' })
+    }
     if (prompt.school)
       return tool('write_cards', {
         rows: chapter(SCHOOLS.indexOf(prompt.school)),

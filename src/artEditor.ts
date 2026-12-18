@@ -87,7 +87,7 @@ export async function artReview(
         {
           tool: 'inspect_proofs',
           session: session(meter),
-          set: meter.plan,
+          ...(world.design?.independentArt ? {} : { set: meter.plan }),
           style: world.design?.illustrators
             ? sheetIds.map((id) => {
                 const sheet = [0, 1, 2, 3, 4].find((i) =>
@@ -100,7 +100,8 @@ export async function artReview(
           layout,
           task: `Inspect the actual paintings. Each image is a six-column four-row sheet. Entries are [tile position from one, card number, title, brief]. ${guidance} Pick up to ${retakeCapacity(world)} card numbers most deserving a repaint. For each repaint give a fresh setting and focal point in 6–14 words, retaining the subject and action. Describe only the desired scene. Give specific visible findings in your note. Empty arrays if sound.`,
         },
-        9000,
+        // The output allowance also covers reasoning over all 120 pictures.
+        world.design?.independentArt ? 18000 : 9000,
         images,
         ['inspect_proofs'],
       )) as { slots: unknown; changes?: unknown; note: string }

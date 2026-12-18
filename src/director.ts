@@ -339,6 +339,7 @@ export function provider(
       price = body.usage?.cost
       if (typeof price === 'number') meter.nano += Math.round(1e9 * price)
       const finish = body.choices?.[0]?.finish_reason
+      if (finish === 'length') throw new CommissionError('Output token limit reached (' + max + ')')
       if (finish && finish !== 'stop' && finish !== 'tool_calls')
         throw new CommissionError('Incomplete response')
       const message = body.choices?.[0]?.message
