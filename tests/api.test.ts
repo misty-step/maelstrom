@@ -96,6 +96,17 @@ test('Maelstrom API with an isolated Workers runtime and real local D1 migration
       assert.equal(duel.view.bell?.me.hand, 7)
       const final = await a.act(duel, { type: 'concede' })
       assert.equal(final.view.stage, 'complete')
+      const milestones = (
+        await DB.prepare(
+          "SELECT event,series FROM product_events WHERE mode='sealed' ORDER BY rowid",
+        ).all()
+      ).results
+      assert.deepEqual(
+        milestones.map((r) => r.event),
+        ['table_opened', 'game_build', 'game_battle', 'game_complete'],
+      )
+      assert.equal(new Set(milestones.map((r) => r.series)).size, 1)
+      assert(!JSON.stringify(milestones).includes(code))
       assert.equal(final.view.winningDeck?.length, 40)
       const me = await a.call('me')
       assert.equal(me.rooms.find((r) => r.code === code)?.format, 'sealed')

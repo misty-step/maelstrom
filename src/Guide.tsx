@@ -115,7 +115,7 @@ const tables = (
     </p>
     <h3>Making a custom set</h3>
     <p>
-      The three featured sets are free. For an original set, a <a href="#accounts">signed-in host</a> pays{' '}
+      All featured sets are free. For an original set, a <a href="#accounts">signed-in host</a> pays{' '}
       {priceLabel} once for the whole table. Start with an idea or try <b>Suggest an idea</b>. Friends can
       add theirs in the lobby. Tell the Game Master what you want to discover, such as a maze that grows
       every time someone tells a lie.

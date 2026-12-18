@@ -1,3 +1,4 @@
+import { signals, type Destinations } from './signals'
 import { inbox } from './support'
 import { curated } from './publicEditions'
 import { nightReport } from './nightReport'
@@ -212,7 +213,7 @@ export async function admin(
   route: string,
   body: Body,
   json: Respond,
-  keys: StudioKeys,
+  keys: StudioKeys & Destinations,
 ) {
   const url = new URL(req.url)
   const secure = url.protocol === 'https:'
@@ -262,6 +263,7 @@ export async function admin(
   if (!expires) throw new RequestError(401, 'Unlock the generation ledger.')
   if (route === 'admin/support') return json(await inbox(db, req, body))
   if (post) throw new RequestError(405, 'The ledger is read-only.')
+  if (route === 'admin/signals') return json(await signals(db, keys))
   if (route === 'admin/draft-night') return json(await nightReport(db))
   if (route === 'admin') {
     const offset = Number(url.searchParams.get('offset'))

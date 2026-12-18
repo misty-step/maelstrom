@@ -1,3 +1,5 @@
+import type { Overview } from './signals'
+import type { Ticket } from './support'
 import { Appearance } from './Appearance'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
@@ -1309,6 +1311,159 @@ function Book({
   )
 }
 
+function Pulse({ epoch, lock }: { epoch: number; lock: () => void }) {
+  const [revision, bump] = useState(0)
+  const [status, show] = useState<Overview>(),
+    [failure, fail] = useState(''),
+    [inbox, view] = useState(false)
+  useEffect(() => {
+    let live = true
+    async function read() {
+      try {
+        const next = await api<Overview>('/signals')
+        if (live) {
+          show(next)
+          fail('')
+        }
+      } catch (e) {
+        if (live) {
+          if (e instanceof Locked) lock()
+          else fail(message(e))
+        }
+      }
+    }
+    void read()
+    const t = setInterval(read, 60000)
+    return () => {
+      live = false
+      clearInterval(t)
+    }
+  }, [lock, epoch, revision])
+  return (
+    <section className="studio-pulse">
+      <header>
+        <h2>Last 24 hours</h2>
+        <button onClick={() => view(!inbox)} aria-expanded={inbox}>
+          Support inbox {status?.waiting ?? ''}
+        </button>
+      </header>
+      {failure ? (
+        <p role="alert">{failure}</p>
+      ) : (
+        status && (
+          <>
+            <p role="status">
+              <strong>{status.alerts.map((alert) => alert.replaceAll('_', ' ')).join(' · ')}</strong>
+            </p>
+            <div className="pulse-checks">
+              <div>
+                Stripe receipts <b>{dollars(fromCents(status.paid))}</b>
+              </div>
+              <div>
+                Background jobs{' '}
+                <b>{status.last ? new Date(status.last).toLocaleTimeString() : 'Awaiting heartbeat'}</b>
+              </div>
+              {status.links.map(({ name, status: state, checked }) => (
+                <div key={name}>
+                  {name}
+                  <b>
+                    {state} {checked && new Date(checked).toLocaleTimeString()}
+                  </b>
+                </div>
+              ))}
+            </div>
+            <details>
+              <summary>
+                Activity · {status.unsent} events and {status.errors} error reports unexported
+              </summary>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Event</th>
+                    <th>Last 24h</th>
+                    <th>Previous 24h</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {status.rows.map((row) => (
+                    <tr key={row.event}>
+                      <td>{row.event.replaceAll('_', ' ')}</td>
+                      <td>{row.recent}</td>
+                      <td>{status.baseline ? row.previous : 'Partial'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!status.rows.length && <p>No recorded activity.</p>}
+            </details>
+          </>
+        )
+      )}
+      {inbox && <Requests lock={lock} refresh={() => bump((n) => n + 1)} />}
+    </section>
+  )
+}
+
+function Requests({ lock, refresh }: { lock: () => void; refresh: () => void }) {
+  const [tickets, load] = useState<Ticket[]>(),
+    [error, fail] = useState(''),
+    [pending, wait] = useState(false)
+  useEffect(() => {
+    let live = true
+    void api<Ticket[]>('/support')
+      .then((rows) => {
+        if (live) load(rows)
+      })
+      .catch((e) => {
+        if (live) {
+          if (e instanceof Locked) lock()
+          else fail(message(e))
+        }
+      })
+    return () => {
+      live = false
+    }
+  }, [lock])
+  return (
+    <div className="pulse-inbox">
+      {error && <p role="alert">{error}</p>}
+      {tickets?.length === 0 && <p>No open requests.</p>}
+      {tickets?.map((t) => (
+        <details key={t.id}>
+          <summary>
+            {date(t.created)} · {t.topic} · {t.id.slice(0, 8)}
+          </summary>
+          <p>{t.message}</p>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault()
+              if (pending) return
+              const reply = String(new FormData(e.currentTarget).get('reply'))
+              wait(true)
+              fail('')
+              try {
+                load(await api<Ticket[]>('/support', { id: t.id, reply }))
+                refresh()
+              } catch (err) {
+                if (err instanceof Locked) lock()
+                else fail(message(err))
+              } finally {
+                wait(false)
+              }
+            }}
+          >
+            <label>
+              Private reply in the player’s Settings
+              <textarea name="reply" required maxLength={2000} />
+            </label>
+            <button disabled={pending}>Send reply and close</button>
+          </form>
+        </details>
+      ))}
+    </div>
+  )
+}
+
 export function AdminDesk() {
   const [data, set] = useState<Index | null>(),
     [error, fail] = useState('')
@@ -1448,6 +1603,7 @@ export function AdminDesk() {
           {data ? (
             <>
               <Totals data={data} />
+              <Pulse epoch={epoch} lock={lock} />
               <DraftNight epoch={epoch} lock={lock} />
               <div className="ld-layout">
                 <Register active={item?.id} data={data} pick={choose} />

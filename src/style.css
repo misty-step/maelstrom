@@ -612,7 +612,5 @@ textarea::placeholder {
   flex: none;
   border-radius: 6px;
   border: 1px solid color-mix(in srgb, var(--edge) 61%, transparent);
-  background:
-    url('/api/paintings/dbeaaf54-3bd1-453f-92f1-91cdc9a25913') left top / 600% 400% no-repeat,
-    #153846 url('/art/dawn0-2.webp') center / cover;
+  background: url('/editions/noonfall.webp') center / cover;
 }

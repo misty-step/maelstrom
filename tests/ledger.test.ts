@@ -79,6 +79,40 @@ test('Operator isolation, incomplete receipts, live work and one edition across 
   desk.cookie = cookie.split(';')[0]
   assert.equal((await desk.call('me')).user, null)
   assert.equal((await desk.call<Index>('admin')).items.length, 0)
+  await host.call('admin/signals', undefined, 401)
+  await host.call('admin/support', undefined, 401)
+  const ticket = { id: crypto.randomUUID(), message: 'Private help needed with drafting.', topic: 'help' }
+  const support = async (client: Client, id: string, body?: unknown) => {
+    const response = await fetch(origin + '/api/support', {
+      method: body ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json', origin, cookie: client.cookie, 'X-WM-Seat': id },
+      body: body ? JSON.stringify(body) : undefined,
+    })
+    return {
+      status: response.status,
+      data: (await response.json()) as { message: string; reply: string }[],
+    }
+  }
+  const me = player.user!.id
+  const other = new Client(origin)
+  const visitor = (await other.call('signup', { name: 'Observer', password: nonce() })).user!.id
+  assert.equal((await support(host, visitor, ticket)).status, 401)
+  assert.equal((await support(host, me, ticket)).status, 200)
+  assert.equal((await support(host, me, ticket)).status, 200)
+  assert.equal((await support(other, visitor, ticket)).status, 409)
+  assert.deepEqual((await support(other, visitor)).data, [])
+  const queue = await desk.call<{ message: string }[]>('admin/support')
+  assert.equal(queue.length, 1)
+  assert.equal(queue[0].message, ticket.message)
+  const pulse = await desk.call<{ waiting: number }>('admin/signals')
+  assert.equal(pulse.waiting, 1)
+  assert(!JSON.stringify(pulse).includes('Private help'))
+  const answer = { id: ticket.id, reply: 'Please open the guide.' }
+  assert.deepEqual(await desk.call('admin/support', answer), [])
+  await desk.call('admin/support', answer, 409)
+  assert.equal((await support(host, me)).data[0].reply, answer.reply)
+  assert.deepEqual((await support(other, visitor)).data, [])
+  await desk.call('visit', { event: 'purchase_paid' }, 400)
   await desk.call('admin?offset=-2', undefined, 400)
   await desk.call('admin', {}, 405)
   const make = () => host.call<Game>('rooms', { solo: true, studio: true, idea: 'Timekeeping otters' })

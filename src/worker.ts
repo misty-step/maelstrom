@@ -1,3 +1,4 @@
+import { capture, report, type Destinations } from './signals'
 import { support } from './support'
 import { CommissionError } from './commissionError'
 import { validateIdea } from './ideas'
@@ -22,7 +23,7 @@ import { FEATURED_ID, featuredWorld } from './featured'
 import { SCHOOLS, type World } from './world'
 
 import { advanceWork, painting, workStage, type Work, type StudioEnv } from './commission'
-interface Env extends StudioEnv {
+interface Env extends StudioEnv, Destinations {
   DB: D1Database
   ASSETS: Fetcher
   CHECKOUT?: Fetcher
@@ -944,6 +945,17 @@ async function handle(req: Request, env: Env) {
     return env.ASSETS.fetch(new Request(new URL('/editions/' + art[1] + '.webp', url), req))
   if (art && !post) return painting(db, art[1])
   const body = post ? await readBody(req, route === 'passkeys/enroll/finish' ? 32768 : 8192) : {}
+  if (post && route === 'visit') {
+    const name = body.event
+    if (
+      typeof name !== 'string' ||
+      !['home_opened', 'sets_opened', 'guide_opened', 'settings_opened', 'browser_error'].includes(name)
+    )
+      throw invalid()
+    await throttle(db, req, 'visit', 100)
+    await capture(db, name)
+    return json({ ok: true })
+  }
   if (route === 'admin' || route.startsWith('admin/')) return admin(db, req, route, body, json, env)
   if (post && (route === 'passkeys/login/start' || route === 'passkeys/login/finish')) {
     const result = await signInWithKey(db, req, body, route.endsWith('/finish'))
@@ -1017,7 +1029,10 @@ async function handle(req: Request, env: Env) {
 
 export default {
   async scheduled(_event: ScheduledController, env: Env) {
-    await settle(env).catch(() => console.error('Checkout reconciliation deferred'))
+    await settle(env).catch(async () => {
+      console.error('Checkout reconciliation deferred')
+      await capture(env.DB, 'reconciliation_error')
+    })
     // Finish abandoned tabs too. Active tables normally progress via POST.
     const pending = await env.DB.prepare(
       `SELECT code FROM rooms WHERE phase='lobby'
@@ -1029,8 +1044,11 @@ export default {
       pending.results.map(async ({ code }) => progress(env, await loadTable(env.DB, code))),
     )
     for (const outcome of outcomes)
-      if (outcome.status === 'rejected')
+      if (outcome.status === 'rejected') {
         console.error('Scheduled commission checkpoint could not be saved')
+        await capture(env.DB, 'checkpoint_error')
+      }
+    await report(env.DB, env)
   },
   async fetch(req: Request, env: Env): Promise<Response> {
     try {
@@ -1041,6 +1059,7 @@ export default {
         'Maelstrom request failed',
         err instanceof Error ? err.name + ': ' + err.message.slice(0, 160) : 'Error',
       )
+      await capture(env.DB, 'worker_error').catch(() => console.error('Could not record worker error'))
       return json({ error: 'The table is unavailable. Please try again.' }, 500)
     }
   },

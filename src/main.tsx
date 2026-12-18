@@ -399,6 +399,7 @@ function App() {
       !['login', 'signup', 'recover', 'account', 'recovery-code', 'passkeys'].includes(p ?? '')
     )
       history.replaceState(null, '', '/')
+    if (p === 'account') visit('settings_opened')
     setPage(p)
   }
   function close() {
@@ -1816,6 +1817,38 @@ function App() {
       </div>
     </CardContext.Provider>
   )
+}
+// Observe public page entries only. No URL, identity, stack, form or route parameters.
+function visit(event: string) {
+  void fetch('/api/visit', {
+    method: 'POST',
+    credentials: 'omit',
+    redirect: 'error',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ event }),
+  })
+    .then((r) => {
+      if (!r.ok) throw Error('Rejected product measurement')
+    })
+    .catch(() => console.error('Could not record product measurement'))
+}
+if (!query('gallery') && !query('table') && !location.pathname.startsWith('/admin')) {
+  const key = location.pathname.replace(/\/$/, '')
+  const name = new Map([
+    ['', 'home_opened'],
+    ['/sets', 'sets_opened'],
+    ['/how-to-play', 'guide_opened'],
+  ]).get(key)
+  if (name) visit(name)
+  let reported = false
+  const error = () => {
+    if (!reported) {
+      reported = true
+      visit('browser_error')
+    }
+  }
+  window.addEventListener('error', error)
+  window.addEventListener('unhandledrejection', error)
 }
 const root = createRoot(document.getElementById('root')!)
 if (/^\/admin\/?$/.test(location.pathname)) {
