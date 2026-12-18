@@ -136,3 +136,9 @@ I can follow a permanent link to a curated public world, explore the collection 
 The Game Master can express the world through several families of cards. Each family has a recognizable action, a condition the player can influence, and different payoffs. A world can play without a universal reward or any stored mana. Ordinary cards must carry the promise without a particular showpiece. A common can do different jobs for different decks. Keep the art and fiction connected to consequences that the game actually resolves.
 
 During design, measure exposure in packs, choices in real decks and effects in play. Check whether the set survives losing its most important card. Compare the underlying patterns to recent sets, give the Game Master specific evidence it can act on and retest revisions. Keep existing games and in-progress designs readable and playable. Show players how to recognize the mechanics across the set without implying they need one special card.
+
+## Studio trials
+
+Give the studio a repeatable way to commission one original set on the real table, see the Game Master’s actual requests, configuration, tool choices, revisions, time and cost, and critique the finished edition. Make payment explicit and keep the receipts and creative inputs private. A failed or uncertain attempt must be visible and must never silently start another generation.
+
+Re-evaluate saved sets without a new commission. Compare the same draft seeds across iterations, show where each color pair and mechanic succeeds or fails, and let a human inspect the real opening pack, card file and delivered paintings together. Preserve evidence for editorial judgment and changes over time. Do not collapse a draft night into a single quality score.
