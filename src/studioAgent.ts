@@ -27,7 +27,7 @@ export interface StudioState extends Meter {
   ideas: string[]
   format?: FileState['format']
   sceneDirection?: 'subject'
-  artVersion?: 2
+  artVersion?: 2 | 3
   testSeed?: number
   previous?: { plan: Plan; rows: string[]; revised: boolean; report?: ReturnType<typeof snapshot> }
   memory?: Lens[]
@@ -62,7 +62,7 @@ export function openStudio(
 }
 // The absence of a version on a saved job selects its original tool contract.
 export function openSet(ideas: string[], seed?: number): StudioState {
-  return { ...openStudio(ideas, seed), format: 'authored', sceneDirection: 'subject', artVersion: 2 }
+  return { ...openStudio(ideas, seed), format: 'authored', sceneDirection: 'subject', artVersion: 3 }
 }
 export function applyEdit(s: StudioState, a: Action) {
   const edits = a.changes ?? []
@@ -252,7 +252,8 @@ export async function designTurn(
         s.rows.filter(Boolean),
         s.sceneDirection,
         authored,
-        authored && s.artVersion === 2 ? s.seed : undefined,
+        authored && s.artVersion ? s.seed : undefined,
+        s.artVersion,
       ),
       session: session(s),
     }

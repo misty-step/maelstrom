@@ -333,9 +333,24 @@ test('Each chapter writes for the hand that paints each of its 24 rows. Earlier 
   for (const seed of [0, 11, 1404, 0xffffffff]) {
     const f = { ...file(), seed }
     const w = compileFile(f).world!
-    assert.equal(w.design?.artVersion, 2)
+    assert.equal(w.design?.artVersion, 3)
+    const instruction = inventSet(f.ideas, seed, true, f.artVersion).contract.illustrators!
+    assert.match(instruction, /Classic fantasy and science fiction trading card/)
+    assert.match(instruction, /No textile/)
+    assert.match(instruction, /charcoal/)
+    const prior = compileFile({ ...f, artVersion: 2 }).world!
+    assert.doesNotMatch(sheetPrompt(prior, 0), /Classic fantasy/)
+    assert.match(sheetPrompt(prior, 0), /sole author/)
+    for (let sheet = 0; sheet < 6; sheet++) {
+      const text = sheetPrompt(w, sheet)
+      assert.match(text, /Classic fantasy and science fiction trading card/)
+      assert.match(text, /No textile/)
+      assert.ok(text.includes(printBriefs[sheet]))
+    }
     for (const [i] of SCHOOLS.entries()) {
-      const chapter = writeFile(f.plan, i, [], 'subject', true, seed)
+      const chapter = writeFile(f.plan, i, [], 'subject', true, seed, f.artVersion)
+      assert.match(chapter.artTask!, /classic fantasy/)
+      assert.match(chapter.artTask!, /unexpected witness/)
       const assignments = chapter.artAssignments!
       assert.equal(assignments.length, 5)
       for (const [j, assignment] of assignments.entries()) {

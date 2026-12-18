@@ -1,6 +1,6 @@
 import { artDirection } from './printing'
 import { assertOriginal, screenEdition } from './originality'
-import { composition, assignedHand } from './gamemasterScenes'
+import { cardPainting, composition, assignedHand } from './gamemasterScenes'
 import { completeEdition } from './editionSlots'
 import type { World } from './world'
 
@@ -42,7 +42,7 @@ export function sheetPrompt(
   screenEdition(world)
   const cards = sheetCards(world, sheet, retakes)
   const hands = world.design?.illustrators
-  const directed = world.design?.artVersion === 2
+  const directed = !!world.design?.artVersion
   const independent = world.design?.independentArt
   if ((independent || directed) && !hands) throw Error('Missing assigned illustrator')
   if (hands && (hands.length !== SHEET_COUNT || !hands[sheet]?.trim()))
@@ -83,7 +83,9 @@ export function sheetPrompt(
   const prompt = [
     'Create one 3:2 landscape atlas. EXACTLY SIX COLUMNS BY FOUR ROWS, 24 different square paintings. Fill a mathematically even grid edge to edge with zero gutters, no labels, no letters, no frames, no logos and no numbers.',
     directed
-      ? 'You are the sole author of these images. ' + hands![sheet]
+      ? 'You are the sole author of these images. ' +
+        hands![sheet] +
+        (world.design?.artVersion === 3 ? ' ' + cardPainting : '')
       : hands
         ? 'Illustrate ' + world.name + '. Use this technique across this sheet: ' + hands[sheet]
         : 'One original fantasy collection. Let different illustrators interpret this shared print direction: ' +

@@ -1,3 +1,4 @@
+import { cardPainting } from './gamemasterScenes'
 import { CommissionError } from './commissionError'
 import { artDirection } from './printing'
 import { original } from './originality'
@@ -77,9 +78,12 @@ export async function artReview(
     }
     if (images.length && env.NEON_KEY) {
       // Paid review replay matches the entire original request, byte for byte.
-      const directed = world.design?.artVersion === 2
+      const directed = !!world.design?.artVersion
       const guidance = directed
-        ? 'Compare sheets as if reduced to black silhouettes. Which share an eye for the same pose, scale, anatomy, horizon or moment despite different paint? Cite specific pairs by card number. Prioritize crop and subject failures, then break those repetitions with the sixth illustrator. Their brief: ' +
+        ? (world.design?.artVersion === 3
+            ? cardPainting + ' Flag craft treatments and repeated background motifs for repaint. '
+            : '') +
+          'Compare sheets as if reduced to black silhouettes. Which share an eye for the same pose, scale, anatomy, horizon or moment despite different paint? Cite specific pairs by card number. Prioritize crop and subject failures, then break those repetitions with the sixth illustrator. Their brief: ' +
           world.design!.illustrators![5]
         : world.design?.independentArt
           ? 'Look at the five sheets together at card size. Which pictures blend into one another? Use the sixth illustrator to break up visual repetition. Prioritize broken crops and mismatched subjects.'

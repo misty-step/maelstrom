@@ -1,4 +1,4 @@
-import { assignedHand } from './gamemasterScenes'
+import { cardPainting, assignedHand } from './gamemasterScenes'
 import { CommissionError } from './commissionError'
 import { processOf, validSpot, type Process } from './printing'
 import { creatureOnly, familyKey, familyText, vocabulary, type Family } from './families'
@@ -122,7 +122,7 @@ name|${authored ? 'mana price' : 'total mana cost'}|type|stats|script|scene|flav
 ${authored ? priceGuide : 'Cost 1..8.'} Type is a short species (optionally Legendary) for creatures, otherwise exactly Reaction, Ritual, Artifact or Enchantment. Stats e.g. 2/3 or - for noncreature. Pair is one of ET EB ED EA TB TD TA BD BA DA containing this color. Pair marks deck fit. Aim 13–16 creatures and useful early plays, interaction, removal and finishers. Rows 1–12 common, 13–18 uncommon, 19–21 rare, 22 mythic, 23–24 two distinct two-color uncommon signposts with cost at least 2. Scripts:
 ${scriptGuide(storage)}. Price repeatable card advantage and removal carefully. No other syntax. Art scene in 9–15 words showing a specific action or striking detail. Flavor can be a voice, a joke, a small truth. Use | only as separator.`
 export const grammar = format(true)
-export function inventSet(ideas: string[], seed: number, authored = false, artVersion?: 2) {
+export function inventSet(ideas: string[], seed: number, authored = false, artVersion?: 2 | 3) {
   return {
     ideas,
     seed,
@@ -160,9 +160,12 @@ export function inventSet(ideas: string[], seed: number, authored = false, artVe
       ...(authored
         ? {
             illustrators:
-              artVersion === 2
-                ? 'Invent six illustrators. Imagine all six drew the same event in charcoal. Could we tell who drew each without color or texture? Make their choices irreconcilable. Each cares about different things, invents bodies, depth and empty space differently, chooses a different moment and leaves something out. Write six personal briefs, each starting with a short medium label and a period, 360 characters max. No names. The sixth also paints the lands and tokens.'
-                : 'Invent six independent illustrators for this world. One short visual brief each (360 characters max). Start with a short medium label followed by a period. Make the six unmistakable at card size, even in silhouette. Give each a different palette, composition and way of making marks. Let the story connect them. No names.',
+              artVersion === 3
+                ? cardPainting +
+                  ' Invent six illustrators within that tradition. Give each a medium such as oils, watercolor, gouache, ink or acrylic. Imagine all six drew the same event in charcoal. Who chooses the long view? Who gets close? Whose anatomy, shapes and treatment of space would you recognize? Let them disagree about the moment worth painting. Six briefs, each beginning with its medium and a period, 360 characters max. No names. The sixth also paints lands and tokens.'
+                : artVersion === 2
+                  ? 'Invent six illustrators. Imagine all six drew the same event in charcoal. Could we tell who drew each without color or texture? Make their choices irreconcilable. Each cares about different things, invents bodies, depth and empty space differently, chooses a different moment and leaves something out. Write six personal briefs, each starting with a short medium label and a period, 360 characters max. No names. The sixth also paints the lands and tokens.'
+                  : 'Invent six independent illustrators for this world. One short visual brief each (360 characters max). Start with a short medium label followed by a period. Make the six unmistakable at card size, even in silhouette. Give each a different palette, composition and way of making marks. Let the story connect them. No names.',
           }
         : {}),
       tokens:
@@ -226,6 +229,7 @@ export function writeFile(
   sceneDirection?: 'subject',
   authored = false,
   assignmentSeed?: number,
+  artVersion?: 2 | 3,
 ) {
   // A lead palette repeated in all 120 scenes overrides the guest illustrators.
   // Keep old requests byte-stable for paid chapter replay after a lost lease.
@@ -255,6 +259,9 @@ export function writeFile(
             ),
           })),
           artTask:
+            (artVersion === 3
+              ? 'Stage these as classic fantasy or science fiction card paintings. Invent a moment specific to the artist, from an unexpected witness or angle. Show what happened, not just the named object. Use a striking motif once. '
+              : '') +
             'Write each scene through its assigned hand (row numbers start at 1 in this chapter). What would only this person notice? Describe the actual picture, including scale and arrangement. Choose freely between a moment, a fragment, an aftermath or a metaphor. Vary the frame even within a hand. Ignore earlier scenes as templates. Leave medium, light and palette to the illustrator.',
         }),
     faction: plan.factions[index],
