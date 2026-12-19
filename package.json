@@ -38,5 +38,5 @@
     "wrangler": "^4.173.1",
     "@anomaly/tear": "^0.4.0"
   },
-  "version": "0.1.0"
+  "version": "0.2.0"
 }
