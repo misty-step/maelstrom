@@ -1,40 +1,89 @@
 .settings-page {
   background: var(--mb-canvas);
   color: var(--mb-ink);
-  min-height: 100svh;
+  min-height: 100dvh;
   text-align: left;
 }
 .settings-page + .shell {
   display: none;
 }
 .settings-page main {
-  max-width: 1040px;
+  max-width: 1080px;
   margin: auto;
-  padding: clamp(32px, 7vh, 80px) 6vw 80px;
-  box-sizing: content-box;
+  padding: clamp(28px, 6vh, 68px) 6vw 80px;
 }
 .settings-page h1 {
-  font: 400 clamp(65px, 7vw, 112px)/1 var(--display);
+  font: 400 clamp(54px, 7vw, 96px) / 1 var(--display);
   letter-spacing: -0.035em;
-  margin: 10px 0 42px;
+  margin: 0 0 18px;
   outline: none;
 }
 .settings-page h2 {
-  font: 400 34px/1.1 var(--display);
-  margin: 0 0 16px;
+  font: 400 32px / 1.12 var(--display);
+  margin: 0 0 14px;
+}
+.settings-page h3 {
+  font: 600 15px / 1.3 var(--mb-sans);
+  color: var(--mb-ink);
+  margin: 0 0 8px;
+}
+.settings-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 28px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--mb-line);
+}
+.settings-identity > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.settings-player-name {
+  font: 600 19px / 1.2 var(--mb-sans);
+  color: var(--mb-ink);
+  overflow-wrap: anywhere;
+}
+.settings-account-sub {
+  font-size: 15px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.settings-banner {
+  margin: 0 0 24px;
+  padding: 13px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--mb-line);
+  background: var(--mb-surface);
+  color: var(--mb-ink);
+  font-size: 15px;
+}
+.settings-status {
+  color: var(--good);
+  font-size: 15px;
+  font-weight: 500;
+  margin-bottom: 16px;
+}
+.settings-alert {
+  color: var(--danger);
+  font-size: 15px;
+  font-weight: 500;
 }
 .settings-grid {
   display: grid;
-  grid-template-columns: 1fr 1.12fr;
-  gap: 9%;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: clamp(32px, 6vw, 72px);
   align-items: start;
 }
 .settings-grid section {
   border-top: 1px solid var(--rim);
-  padding: 24px 0 34px;
+  padding: 24px 0 32px;
 }
 .settings-grid section > .btn,
-.settings-grid .link {
+.settings-grid section > a.btn {
   border: none;
   border-radius: 0;
   box-shadow: none;
@@ -43,60 +92,232 @@
   border-bottom: 1px solid var(--mb-line);
   width: 100%;
   padding: 14px 6px;
-  min-height: 52px;
+  min-height: 50px;
   justify-content: flex-start;
   text-align: left;
   gap: 14px;
   font-size: 16px;
 }
-.settings-grid .btn:not(.primary):hover,
-.settings-grid .link:hover {
+.settings-grid .signout-btn {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  color: var(--danger);
+  border-top: 1px solid var(--mb-line);
+  border-bottom: 1px solid var(--mb-line);
+  width: 100%;
+  padding: 14px 6px;
+  min-height: 50px;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 14px;
+  font-size: 16px;
+}
+.settings-grid section > .btn:not(.primary):hover,
+.settings-grid section > a.btn:hover,
+.settings-grid .signout-btn:hover {
   background: var(--wash);
 }
-.settings-grid .link {
-  color: var(--danger);
-}
-.settings-grid section > .btn svg {
+.settings-grid section > .btn svg,
+.settings-grid section > a.btn svg {
   width: 19px;
   color: var(--mb-accent-text);
 }
 .settings-grid p {
-  margin: 8px 0 16px;
-  font-size: 16px;
+  margin: 8px 0 14px;
+  font-size: 15.5px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-.settings-grid form,
-.settings-grid label {
+.settings-subsection {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--mb-line);
+}
+.settings-inline-form,
+.settings-grid form {
   display: grid;
   justify-items: start;
-  gap: 7px;
+  gap: 12px;
+  max-width: 100%;
 }
-.settings-grid form {
-  gap: 14px;
+.settings-inline-form {
+  margin: 12px 0 18px;
 }
-.settings-grid label {
+.settings-page main label {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
   width: 100%;
   font: 500 14px var(--mb-sans);
 }
-.settings-grid :is(select, textarea) {
-  padding: 11px;
+.settings-page main :is(input[type='text'], input[type='email'], select, textarea) {
+  padding: 10px 12px;
   border: 1px solid var(--edge);
-  border-radius: 6px;
+  border-radius: 7px;
   background: var(--mb-surface);
   color: var(--mb-ink);
   width: 100%;
-  font: 400 16px/1.4 var(--mb-sans);
+  min-height: 44px;
+  font: 400 16px / 1.4 var(--mb-sans);
 }
-.settings-grid small {
+.settings-page main small {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13.5px;
 }
 .settings-grid [role='alert'] {
   color: var(--danger);
 }
+.settings-email-sent,
+.key-reveal {
+  padding: 15px 16px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: var(--wash);
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 18px;
+}
+.inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--mb-accent-text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.inline-link:hover {
+  color: var(--mb-ink);
+}
+.api-keys {
+  display: grid;
+  gap: 18px;
+}
+.key-reveal-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mb-ink);
+}
+.key-secret {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--rim);
+  background: var(--mb-surface);
+  color: var(--mb-ink);
+  font: 500 13.5px / 1.45 var(--mb-mono);
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  user-select: all;
+}
+.key-reveal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.key-list,
+.passkey-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.key-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--mb-line);
+}
+.key-meta {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+.key-meta strong {
+  font-size: 15.5px;
+  overflow-wrap: anywhere;
+}
+.key-meta code {
+  font: 500 13px var(--mb-mono);
+  color: var(--mb-ink);
+}
+.key-scopes {
+  font: 400 13.5px / 1.4 var(--mb-sans);
+  color: var(--muted);
+  margin-top: 2px;
+}
+.revoke-btn {
+  flex: none;
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  padding: 8px 13px;
+  min-height: 44px;
+  font-size: 14px;
+}
+.revoke-btn:hover:enabled {
+  background: var(--danger-wash);
+  border-color: var(--danger);
+}
+.scope-fieldset {
+  border: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  gap: 0;
+}
+.scope-fieldset legend {
+  font: 500 14px var(--mb-sans);
+  color: var(--mb-ink);
+  margin-bottom: 6px;
+}
+.scope-check {
+  display: flex !important;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--mb-line);
+  cursor: pointer;
+}
+.scope-check input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--mb-accent-text);
+  flex: none;
+}
+.scope-check span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.scope-check b {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--mb-ink);
+}
+.passkey-panel {
+  display: grid;
+  gap: 12px;
+}
+.passkey-add-form {
+  margin-top: 4px;
+}
+.id-key-confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
 .mail-list {
-  margin-top: 24px;
+  margin-top: 22px;
 }
 .mail-list summary {
   display: flex;
@@ -113,15 +334,22 @@
 .mail-list p {
   white-space: pre-wrap;
 }
-@media (max-width: 740px) {
+@media (max-width: 780px) {
   .settings-grid {
-    grid-template-columns: 1fr;
-    gap: 35px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
   }
   .settings-page main {
-    padding-inline: 24px;
+    padding: 24px 20px 64px;
   }
   .settings-page h1 {
-    margin-bottom: 24px;
+    margin-bottom: 14px;
+  }
+  .key-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .revoke-btn {
+    align-self: flex-start;
   }
 }

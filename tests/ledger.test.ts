@@ -8,6 +8,7 @@ import { measure, Trace } from '../src/trace'
 import { coverage, total, type Index, type Entry } from '../src/ledger'
 import type { Game } from '../src/snapshot'
 import { Client } from './api-driver'
+import { seedLegacyAccount } from './test-auth'
 
 test('Charge only returned art cost, estimate text from both counts, distinguish zero and missing', () => {
   assert.equal(
@@ -54,7 +55,9 @@ test('Operator isolation, incomplete receipts, live work and one edition across 
   await desk.call('admin', undefined, 401)
   await host.call('guest', {})
   await host.call('admin', undefined, 401)
-  const player = await host.call('signup', { name: 'Administrator', password: nonce() })
+  const adminCreds = { name: 'Administrator', password: nonce() }
+  await seedLegacyAccount(DB, adminCreds)
+  const player = await host.call('login', adminCreds)
   await host.call('admin/sets/bell', undefined, 401)
   const key = nonce()
   await DB.prepare('INSERT INTO studio_operators VALUES(?,0)')
@@ -95,7 +98,9 @@ test('Operator isolation, incomplete receipts, live work and one edition across 
   }
   const me = player.user!.id
   const other = new Client(origin)
-  const visitor = (await other.call('signup', { name: 'Observer', password: nonce() })).user!.id
+  const observerCreds = { name: 'Observer', password: nonce() }
+  await seedLegacyAccount(DB, observerCreds)
+  const visitor = (await other.call('login', observerCreds)).user!.id
   assert.equal((await support(host, visitor, ticket)).status, 401)
   assert.equal((await support(host, me, ticket)).status, 200)
   assert.equal((await support(host, me, ticket)).status, 200)
@@ -255,7 +260,8 @@ test('Dashboard membership follows the signed-in owner only and never issues spe
   const owner = new Client(origin),
     other = new Client(origin)
   const profile = { name: 'Curator', password: nonce() }
-  const saved = await owner.call('signup', profile)
+  await seedLegacyAccount(DB, profile)
+  const saved = await owner.call('login', profile)
   const uid = saved.user!.id
   const paths = ['admin', 'admin/support', 'admin/signals', 'admin/draft-night', 'admin/sets/missing']
   const reject = async (client: Client) => {
@@ -266,7 +272,9 @@ test('Dashboard membership follows the signed-in owner only and never issues spe
   await reject(owner)
   const grant = () => DB.prepare('INSERT INTO dashboard_access VALUES(?)').bind(uid).run()
   await grant()
-  await other.call('signup', { name: 'Owner', password: nonce(), dashboard: true })
+  const otherCreds = { name: 'Owner', password: nonce() }
+  await seedLegacyAccount(DB, otherCreds)
+  await other.call('login', { ...otherCreds, dashboard: true })
   await reject(other)
   assert.equal((await owner.call<{ dashboard: boolean }>('me')).dashboard, true)
   const desk = await owner.call<Index>('admin')
@@ -295,5 +303,6 @@ test('Dashboard membership follows the signed-in owner only and never issues spe
   await reject(prior)
   assert.equal((await owner.call<{ dashboard: boolean }>('login', profile)).dashboard, true)
   await DB.prepare('UPDATE sessions SET expires=0 WHERE user_id=?').bind(uid).run()
+  await DB.prepare('UPDATE "session" SET expiresAt=0 WHERE userId=?').bind(uid).run()
   await reject(owner)
 })

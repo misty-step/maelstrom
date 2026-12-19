@@ -1,6 +1,24 @@
+import {
+  authFor,
+  clearBetterCookies,
+  issueBetterSession,
+  realEmail,
+  signInStatus,
+  type AuthEnv,
+} from './betterAuth'
+import { claimGuestIntoAccount, ensureBetterUserForLegacyAccount, resolveSession } from './continuity'
+
 type NativeCrypto = SubtleCrypto & { timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean }
 
-export type User = { id: string; name: string; guest: boolean; hasRecovery: boolean }
+export type User = {
+  id: string
+  name: string
+  guest: boolean
+  hasRecovery: boolean
+  email?: string | null
+  hasPassword?: boolean
+  authUserId?: string | null
+}
 export type Body = Record<string, unknown>
 export class RequestError extends Error {
   constructor(
@@ -72,22 +90,54 @@ export async function sessionKey(req: Request) {
   return value && /^[a-f0-9]{64}$/.test(value) ? digest(value) : null
 }
 
-export async function currentUser(db: D1Database, req: Request): Promise<User | null> {
+/** Legacy D1 session lookup (used directly only for legacy fallback helpers). */
+export async function legacyCurrentUser(db: D1Database, req: Request): Promise<User | null> {
   const key = await sessionKey(req)
   if (!key) return null
   const row = await db
     .prepare(
-      `SELECT a.id, a.name, a.password IS NULL AS guest, a.recovery_digest IS NOT NULL AS hasRecovery
-     FROM sessions s JOIN accounts a ON s.user_id=a.id WHERE s.digest=? AND s.expires>?`,
+      `SELECT a.id, a.name,
+              (a.password IS NULL AND a.auth_user_id IS NULL) AS guest,
+              a.password IS NOT NULL AS hasPassword,
+              a.recovery_digest IS NOT NULL AS hasRecovery,
+              a.auth_user_id,
+              u.email AS authEmail
+       FROM sessions s
+       JOIN accounts a ON s.user_id=a.id
+       LEFT JOIN "user" u ON u.id=a.auth_user_id
+       WHERE s.digest=? AND s.expires>?`,
     )
     .bind(key, Date.now())
-    .first<{ id: string; name: string; guest: number; hasRecovery: number }>()
-  return row ? { ...row, guest: !!row.guest, hasRecovery: !!row.hasRecovery } : null
+    .first<{
+      id: string
+      name: string
+      guest: number
+      hasPassword: number
+      hasRecovery: number
+      auth_user_id: string | null
+      authEmail: string | null
+    }>()
+  return row
+    ? {
+        id: row.id,
+        name: row.name,
+        guest: !!row.guest,
+        hasRecovery: !!row.hasRecovery,
+        hasPassword: !!row.hasPassword,
+        email: realEmail(row.authEmail),
+        authUserId: row.auth_user_id,
+      }
+    : null
+}
+
+export async function currentUser(env: AuthEnv, req: Request): Promise<User | null> {
+  const resolved = await resolveSession(env, req)
+  return resolved?.user ?? null
 }
 
 // Workers Web Crypto caps a single PBKDF2 operation at 100k iterations.
 // Include the version in each record to allow future upgrades on sign-in.
-async function credential(password: string, salt: string) {
+export async function credential(password: string, salt: string) {
   let material: BufferSource = enc.encode(password)
   for (let pass = 0; pass < 3; pass++) {
     const key = await crypto.subtle.importKey('raw', material, 'PBKDF2', false, ['deriveBits'])
@@ -105,11 +155,16 @@ async function credential(password: string, salt: string) {
   return 'v1:' + salt + ':' + hex(material as ArrayBuffer)
 }
 
-function validate(body: Body) {
-  const name = typeof body.name === 'string' ? body.name.trim().replace(/ +/g, ' ') : ''
+function validateName(raw: unknown) {
+  const name = typeof raw === 'string' ? raw.trim().replace(/ +/g, ' ') : ''
   if (!/^[a-zA-Z0-9 _-]{3,24}$/.test(name) || !/[a-zA-Z0-9]/.test(name)) {
     throw new RequestError(400, 'Use 3–24 letters, numbers, spaces, underscores or dashes for your name.')
   }
+  return name
+}
+
+function validate(body: Body) {
+  const name = validateName(body.name)
   if (typeof body.password !== 'string' || body.password.length < 8 || body.password.length > 128) {
     throw new RequestError(400, 'Use 8–128 characters for your password.')
   }
@@ -136,10 +191,23 @@ export async function verifyPassword(db: D1Database, body: Body, reauth = false)
   }
   const row = await db
     .prepare(
-      'SELECT id,name,password,recovery_digest IS NOT NULL AS hasRecovery FROM accounts WHERE name=?',
+      `SELECT a.id, a.name, a.password, a.created, a.auth_user_id,
+              a.recovery_digest IS NOT NULL AS hasRecovery,
+              u.email AS authEmail
+       FROM accounts a
+       LEFT JOIN "user" u ON u.id = a.auth_user_id
+       WHERE a.name=?`,
     )
     .bind(name)
-    .first<{ id: string; name: string; password: string | null; hasRecovery: number }>()
+    .first<{
+      id: string
+      name: string
+      password: string | null
+      created: number
+      auth_user_id: string | null
+      hasRecovery: number
+      authEmail: string | null
+    }>()
   // Do the expensive work for an unknown player too.
   const stored = row?.password || ''
   const candidate = await credential(password, stored.split(':')[1] || nonce())
@@ -151,150 +219,268 @@ export async function verifyPassword(db: D1Database, body: Body, reauth = false)
   ) {
     throw new RequestError(reauth ? 403 : 401, 'That name and password do not match.')
   }
-  return { user: { id: row.id, name: row.name, guest: false, hasRecovery: !!row.hasRecovery }, stored }
+  return {
+    user: {
+      id: row.id,
+      name: row.name,
+      guest: false,
+      hasRecovery: !!row.hasRecovery,
+      hasPassword: true,
+      email: realEmail(row.authEmail),
+      authUserId: row.auth_user_id,
+    } as User,
+    stored,
+    created: row.created,
+  }
 }
 
 export async function recoveryCode(db: D1Database, req: Request, body: Body, user: User) {
   if (user.guest) throw new RequestError(403, 'Save your account before creating a recovery code.')
+  if (!user.hasPassword) {
+    throw new RequestError(
+      410,
+      'Passwordless accounts use email links and passkeys instead of recovery codes.',
+    )
+  }
   await throttle(db, req, 'auth', 45)
   const { stored } = await verifyPassword(db, { name: user.name, password: body.password }, true)
   // 150 random bits, grouped for transcription. Each new issue replaces the previous digest.
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
   const code = Array.from(crypto.getRandomValues(new Uint8Array(30)), (b) => alphabet[b % 32]).join('')
   const result = await db
-    .prepare(
-      `UPDATE accounts SET recovery_digest=? WHERE id=? AND password=?
-     AND EXISTS (SELECT 1 FROM sessions WHERE user_id=accounts.id AND digest=? AND expires>?)`,
-    )
-    .bind(await digest(code), user.id, stored, await sessionKey(req), Date.now())
+    .prepare('UPDATE accounts SET recovery_digest=? WHERE id=? AND password=?')
+    .bind(await digest(code), user.id, stored)
     .run()
   if (result.meta.changes !== 1) throw new RequestError(401, 'Please sign in again.')
   return { code: code.match(/.{5}/g)!.join('-') }
 }
 
-async function recover(db: D1Database, req: Request, body: Body, old: string | null) {
-  const { name, password } = validate(body)
+/** Zero-lockout recovery for existing legacy accounts that saved a one-time
+ * recovery code. Supports passwordless recovery (no new password needed) as
+ * well as legacy password replacement for backward compatibility. */
+async function recover(env: AuthEnv, req: Request, body: Body, old: string | null) {
+  const db = env.DB
+  const name = validateName(body.name)
+  const hasNewPassword = typeof body.password === 'string' && body.password.length > 0
+  const newPassword = hasNewPassword ? validate(body).password : null
   const failed = () => new RequestError(401, 'That name and recovery code do not match.')
   const code = typeof body.code === 'string' ? body.code.toUpperCase().replace(/[\s-]/g, '') : ''
   if (!/^[A-HJ-NP-Z2-9]{30}$/.test(code)) throw failed()
   if (!(await reserve(db, 'recover:' + name.toLowerCase(), 10, 300_000))) {
     throw new RequestError(429, 'Too many attempts. Wait a few minutes, then try again.')
   }
-  const stored = await credential(password, nonce())
+  const codeHash = await digest(code)
+  const stored = newPassword ? await credential(newPassword, nonce()) : null
   const raw = nonce()
-  // The freshly salted password identifies only this successful update. A competing
-  // redemption cannot invalidate the winning session or obtain a second one.
-  const [changed] = await db.batch<{ id: string; name: string }>([
+
+  // Atomically consume the one-time recovery code. When recovering passwordlessly,
+  // clear both recovery_digest and legacy password only if auth_user_id is already set;
+  // otherwise keep password cleared after ensuring auth_user_id.
+  const pre = await db
+    .prepare('SELECT id, name, created, auth_user_id FROM accounts WHERE name=? AND recovery_digest=?')
+    .bind(name, codeHash)
+    .first<{ id: string; name: string; created: number; auth_user_id: string | null }>()
+  if (!pre) throw failed()
+
+  const authUserId = await ensureBetterUserForLegacyAccount(db, pre)
+  const useBetter = signInStatus(env).on
+
+  const statements: D1PreparedStatement[] = [
     db
       .prepare(
-        `UPDATE accounts SET password=?,recovery_digest=NULL
-      WHERE name=? AND recovery_digest=? RETURNING id,name`,
+        `UPDATE accounts SET password=?, recovery_digest=NULL, auth_user_id=?
+         WHERE id=? AND recovery_digest=? RETURNING id, name`,
       )
-      .bind(stored, name, await digest(code)),
+      .bind(stored, authUserId, pre.id, codeHash),
     db
       .prepare(
-        `DELETE FROM sessions WHERE (digest=? OR user_id=(SELECT id FROM accounts WHERE name=?))
-      AND EXISTS (SELECT 1 FROM accounts WHERE name=? AND password=?)`,
+        `DELETE FROM sessions WHERE (digest=? OR user_id=?)
+         AND EXISTS (SELECT 1 FROM accounts WHERE id=? AND recovery_digest IS NULL)`,
       )
-      .bind(old, name, name, stored),
+      .bind(old, pre.id, pre.id),
     db
       .prepare(
-        `INSERT INTO sessions(digest,user_id,expires)
-      SELECT ?,id,? FROM accounts WHERE name=? AND password=?`,
+        `DELETE FROM "session" WHERE "userId"=?
+         AND EXISTS (SELECT 1 FROM accounts WHERE id=? AND recovery_digest IS NULL)`,
       )
-      .bind(await digest(raw), Date.now() + 30 * day, name, stored),
+      .bind(authUserId, pre.id),
     db
       .prepare(
-        `UPDATE studio_hosts SET connection=NULL WHERE user_id IN
-      (SELECT id FROM accounts WHERE name=? AND password=?)`,
+        `UPDATE studio_hosts SET connection=NULL WHERE user_id=?
+         AND EXISTS (SELECT 1 FROM accounts WHERE id=? AND recovery_digest IS NULL)`,
       )
-      .bind(name, stored),
-    db
-      .prepare('DELETE FROM passkeys WHERE user_id=(SELECT id FROM accounts WHERE name=? AND password=?)')
-      .bind(name, stored),
+      .bind(pre.id, pre.id),
     db
       .prepare(
-        'DELETE FROM passkey_challenges WHERE owner=(SELECT id FROM accounts WHERE name=? AND password=?)',
+        `DELETE FROM passkeys WHERE user_id=?
+         AND EXISTS (SELECT 1 FROM accounts WHERE id=? AND recovery_digest IS NULL)`,
       )
-      .bind(name, stored),
-  ])
+      .bind(pre.id, pre.id),
+    db
+      .prepare(
+        `DELETE FROM "passkey" WHERE "userId"=?
+         AND EXISTS (SELECT 1 FROM accounts WHERE id=? AND recovery_digest IS NULL)`,
+      )
+      .bind(authUserId, pre.id),
+    db
+      .prepare(
+        `DELETE FROM passkey_challenges WHERE owner=?
+         AND EXISTS (SELECT 1 FROM accounts WHERE id=? AND recovery_digest IS NULL)`,
+      )
+      .bind(pre.id, pre.id),
+  ]
+
+  if (!useBetter) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO sessions(digest, user_id, expires)
+           SELECT ?, id, ? FROM accounts WHERE id=? AND recovery_digest IS NULL`,
+        )
+        .bind(await digest(raw), Date.now() + 30 * day, pre.id),
+    )
+  }
+
+  const [changed] = await db.batch<{ id: string; name: string }>(statements)
   const row = changed.results[0]
   if (!row) throw failed()
+
+  const userRow = await db
+    .prepare('SELECT email FROM "user" WHERE id=?')
+    .bind(authUserId)
+    .first<{ email: string }>()
+  const cookies: string[] = []
+  if (useBetter) {
+    cookies.push(await issueBetterSession(authFor(req, env), authUserId))
+    if (old) cookies.push(sessionCookie(req, '', 0))
+  } else {
+    cookies.push(sessionCookie(req, raw))
+  }
   return {
-    user: { id: row.id, name: row.name, guest: false, hasRecovery: false },
-    cookie: sessionCookie(req, raw),
+    user: {
+      id: row.id,
+      name: row.name,
+      guest: false,
+      hasRecovery: false,
+      hasPassword: !!stored,
+      email: realEmail(userRow?.email),
+      authUserId,
+    } as User,
+    cookies,
   }
 }
 
-async function register(db: D1Database, body: Body, guest: User | null) {
-  if (guest && !guest.guest) throw new RequestError(409, 'Sign out to create another account.')
-  const { name, password } = validate(body)
-  const stored = await credential(password, nonce())
-  const id = guest?.id ?? crypto.randomUUID()
-  const write = guest
-    ? db
-        .prepare('UPDATE OR IGNORE accounts SET name=?,password=? WHERE id=? AND password IS NULL')
-        .bind(name, stored, id)
-    : db
-        .prepare('INSERT OR IGNORE INTO accounts(id,name,password,created) VALUES(?,?,?,?)')
-        .bind(id, name, stored, Date.now())
-  const [saved] = await db.batch([
-    write,
-    db
-      .prepare('INSERT INTO product_events(event) SELECT ? FROM accounts WHERE id=? AND password=?')
-      .bind(guest ? 'guest_saved' : 'account_created', id, stored),
-  ])
-  if (saved.meta.changes !== 1) {
-    throw new RequestError(409, 'That name is taken. Try a different name.')
-  }
-  return { user: { id, name, guest: false, hasRecovery: false }, stored }
-}
-
-export async function authenticate(db: D1Database, req: Request, route: string, body: Body) {
+export async function authenticate(env: AuthEnv, req: Request, route: string, body: Body) {
+  const db = env.DB
   const old = await sessionKey(req)
   if (route === 'logout') {
+    const cookies: string[] = [sessionCookie(req, '', 0)]
     if (old) await db.prepare('DELETE FROM sessions WHERE digest=?').bind(old).run()
-    return { user: null, cookie: sessionCookie(req, '', 0) }
+    if (signInStatus(env).on) {
+      const better = authFor(req, env)
+      const out = await better.api
+        .signOut({ headers: req.headers, asResponse: true })
+        .catch(() => null)
+      if (out) {
+        const set = out.headers.getSetCookie()
+        if (set.length) cookies.push(...set)
+        else cookies.push(...clearBetterCookies(req))
+      } else {
+        cookies.push(...clearBetterCookies(req))
+      }
+    }
+    return { user: null as User | null, cookies }
+  }
+  if (route === 'signup') {
+    throw new RequestError(
+      410,
+      'Password signup has been replaced by one-tap email links and passkeys.',
+    )
   }
   if (route === 'recover') {
     await throttle(db, req, 'auth', 45)
-    return recover(db, req, body, old)
+    return recover(env, req, body, old)
   }
-  const current = await currentUser(db, req)
-  if (route === 'guest' && current) return { user: current }
+  const resolved = await resolveSession(env, req)
+  const current = resolved?.user ?? null
+  if (route === 'guest' && current) {
+    return { user: current, cookies: resolved?.setCookies ?? [] }
+  }
   await throttle(db, req, 'auth', 45)
-  let user: User
-  let stored: string | null = null
+
   if (route === 'guest') {
-    user = {
+    const user: User = {
       id: crypto.randomUUID(),
       name: 'Mage #' + nonce().slice(0, 8).toUpperCase(),
       guest: true,
       hasRecovery: false,
+      hasPassword: false,
+      email: null,
+      authUserId: null,
     }
     await db
       .prepare('INSERT INTO accounts(id,name,created) VALUES(?,?,?)')
       .bind(user.id, user.name, Date.now())
       .run()
-  } else {
-    const result = route === 'signup' ? await register(db, body, current) : await verifyPassword(db, body)
-    user = result.user
-    stored = result.stored
+    const raw = nonce()
+    const now = Date.now()
+    await db.batch([
+      db.prepare('DELETE FROM sessions WHERE digest=? OR expires<=?').bind(old, now),
+      db.prepare('DELETE FROM budgets WHERE expires<=?').bind(now),
+      db
+        .prepare('INSERT INTO sessions(digest,user_id,expires) VALUES(?,?,?)')
+        .bind(await digest(raw), user.id, now + 30 * day),
+    ])
+    return { user, cookies: [sessionCookie(req, raw)] }
   }
 
-  const raw = nonce()
+  // Legacy password sign-in (`route === 'login'`) for existing account holders.
+  const { user, stored, created } = await verifyPassword(db, body)
+
+  // If the browser currently holds a guest seat, claim its seats & saved worlds!
+  if (current?.guest && current.id !== user.id) {
+    await claimGuestIntoAccount(db, current.id, user.id, user.name)
+  }
+
   const now = Date.now()
+  if (signInStatus(env).on) {
+    // Re-verify password didn't change concurrently while linking Better Auth.
+    const stillValid = await db
+      .prepare('SELECT 1 FROM accounts WHERE id=? AND password=?')
+      .bind(user.id, stored)
+      .first()
+    if (!stillValid) throw new RequestError(401, 'Your credentials changed. Please sign in again.')
+
+    const authUserId = await ensureBetterUserForLegacyAccount(db, {
+      id: user.id,
+      name: user.name,
+      created,
+      auth_user_id: user.authUserId,
+    })
+    user.authUserId = authUserId
+    await db.batch([
+      db.prepare('DELETE FROM sessions WHERE digest=? OR expires<=?').bind(old, now),
+      db.prepare('DELETE FROM budgets WHERE expires<=?').bind(now),
+    ])
+    const betterCookie = await issueBetterSession(authFor(req, env), authUserId)
+    const cookies = [betterCookie]
+    if (old) cookies.push(sessionCookie(req, '', 0))
+    return { user, cookies }
+  }
+
+  // Fallback when BETTER_AUTH_SECRET is absent (legacy test harnesses).
+  const raw = nonce()
   const [, , issued] = await db.batch([
     db.prepare('DELETE FROM sessions WHERE digest=? OR expires<=?').bind(old, now),
     db.prepare('DELETE FROM budgets WHERE expires<=?').bind(now),
-    // A password reset may have finished while this login was verifying the old password.
     db
       .prepare(
         'INSERT INTO sessions(digest,user_id,expires) SELECT ?,id,? FROM accounts WHERE id=? AND password IS ?',
       )
       .bind(await digest(raw), now + 30 * day, user.id, stored),
   ])
-  if (issued.meta.changes !== 1)
+  if (issued.meta.changes !== 1) {
     throw new RequestError(401, 'Your credentials changed. Please sign in again.')
-  return { user, cookie: sessionCookie(req, raw) }
+  }
+  return { user, cookies: [sessionCookie(req, raw)] }
 }

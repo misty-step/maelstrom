@@ -660,26 +660,36 @@ const observatory = (
 
 const accounts = (
   <>
-    <h3>Keep a guest seat</h3>
+    <h3>Play right away, save anytime</h3>
     <p>
-      Stay in the same browser profile. On the home screen choose <b>Sign in</b>, then{' '}
-      <b>Save progress</b>. At a table, select the player icon in the upper right. Create an account with
-      a player name and password to keep your seat and saved sets. A guest nickname alone can’t recover
-      them on a different device.
+      Start drafting or playing Sealed immediately as a guest with no sign-up wall. To keep your
+      seats and saved worlds across phones and laptops, open <a href="/sign-in">Sign in</a> (or the
+      player icon at a table) and request a one-tap email link or save a passkey. Your guest seats
+      and saved worlds come with you automatically.
     </p>
-    <h3>Return to your account</h3>
+    <h3>Email links &amp; passkeys</h3>
     <p>
-      Open <a href="/sign-in">Sign in</a> with your player name and password. Use an email only if it’s
-      already linked to your account. Once signed in, select the player icon in the upper right and choose
-      <b> Passkeys</b>. Confirm your password, select <b>Add passkey</b> and follow the device prompt.
-      Next time you can use your passkey directly.
+      Maelstrom uses passwordless sign-in. Enter your email to get a one-time link valid for ten
+      minutes, or use Touch ID, Face ID, or a device PIN. Once signed in, open{' '}
+      <a href="/settings">Settings</a> to add or remove passkeys, attach an email address, or update
+      your player name.
     </p>
-    <h3>Forgot your password?</h3>
+    <h3>Earlier password accounts</h3>
     <p>
-      Choose <b>Create recovery code</b> in your account while you still know your password. Keep the code
-      somewhere private. To reset your password, open <a href="/sign-in">Sign in</a>, choose{' '}
-      <b>Forgot password?</b> and enter your player name, recovery code and new password. This signs out
-      other sessions and revokes old passkeys. Create a fresh code after using one.
+      If you created an account earlier with a player name and password, select{' '}
+      <b>Older password account?</b> on <a href="/sign-in">Sign in</a> to enter your password or
+      saved one-time recovery code. Previously registered passkeys also work directly with{' '}
+      <b>Sign in with a passkey</b>. Your seats and saved worlds remain untouched.
+    </p>
+    <h3>Personal API keys for AI assistants</h3>
+    <p>
+      Signed-in players can create scoped, read-only personal API keys under{' '}
+      <a href="/settings">Settings</a> so a personal AI assistant can read saved worlds, card pools,
+      drafts, and match history. Keys are shown once and can be revoked at any time. See the{' '}
+      <a href="/agents.md" target="_blank" rel="noopener">
+        plain-text agent guide
+      </a>{' '}
+      for endpoint details.
     </p>
   </>
 )
@@ -697,7 +707,7 @@ const chapters = [
   { id: 'keywords', title: 'Keywords & effects', body: glossary },
   { id: 'tournament', title: 'The tournament', body: tournament },
   { id: 'observatory', title: 'The Drowned Observatory', body: observatory },
-  { id: 'accounts', title: 'Accounts & recovery', body: accounts },
+  { id: 'accounts', title: 'Accounts & agent access', body: accounts },
 ].map((chapter, i) => ({ ...chapter, number: String(i + 1).padStart(2, '0') }))
 
 function termId(term: string) {

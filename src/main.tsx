@@ -3,7 +3,7 @@ import { FormatChoice } from './Sealed'
 import { formatName, type Format } from './formats'
 import { ruleLabel } from './bell/words'
 import { colorName } from './colors'
-import { AccountForm, Passkeys, authenticateKey } from './Identity'
+import { AccountForm } from './Identity'
 import { listed, noonfall, premieres } from './catalog'
 import { PublicBook, SetIndex, Cover, findEdition } from './PublicSets'
 import { DuelFeedback } from './DuelFeedback'
@@ -21,12 +21,10 @@ import {
   LibraryBig,
   ShieldCheck,
   Sparkles,
-  Fingerprint,
   HelpCircle,
   LogOut,
   Play,
   KeyRound,
-  Copy,
 } from 'lucide-react'
 import '@misty-step/manaburn/manaburn.css'
 import { OpeningPrint } from './CoverStudio'
@@ -73,7 +71,8 @@ import type { Funding } from './funding'
 import type { User } from './auth'
 type Account = {
   dashboard?: boolean
-  user: User | null
+  signIn?: { on: boolean; email: boolean }
+  user: (User & { passkeys?: number }) | null
   rooms: {
     format?: Format
     code: string
@@ -93,16 +92,12 @@ type Account = {
   }[]
 }
 type Page =
-  | 'recovery-code'
-  | 'recover'
   | 'login'
-  | 'signup'
   | 'account'
   | 'funding'
   | 'commission'
   | 'play'
   | 'join'
-  | 'passkeys'
   | 'games'
   | 'worlds'
   | 'world'
@@ -129,15 +124,23 @@ const stageLabels: Record<string, string> = {
   battle: 'Duel',
   complete: 'Finished',
 }
-async function api<T>(path: string, body?: unknown, base?: Game, seat = base?.view.me): Promise<T> {
+async function api<T>(
+  path: string,
+  body?: unknown,
+  base?: Game,
+  seat = base?.view.me,
+  method?: 'GET' | 'POST' | 'DELETE',
+): Promise<T> {
+  const verb = method ?? (body === undefined ? 'GET' : 'POST')
   const r = await fetch('/api/' + path, {
     redirect: 'error',
+    method: verb,
     headers: {
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       ...(seat ? { 'X-WM-Seat': seat } : {}),
       ...(base?.view.world ? { [cursorHeader]: cursor(base) } : {}),
     },
-    ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     // Allow a studio turn to finish within its 330-second lease. Response
     // heartbeats keep the connection open but do not reset AbortSignal.
     signal: AbortSignal.timeout((body as { forge?: boolean })?.forge ? 365_000 : 18_000),
@@ -157,68 +160,6 @@ async function api<T>(path: string, body?: unknown, base?: Game, seat = base?.vi
       status: r.status,
     })
   return data
-}
-function Recovery({
-  account,
-  issue,
-  busy,
-  done,
-}: {
-  account: User
-  issue: (password: string, display: (code: string) => void) => void
-  busy: boolean
-  done: () => void
-}) {
-  const [code, saved] = useState(''),
-    [copied, copiedTo] = useState(false)
-  if (code)
-    return (
-      <>
-        <p>
-          Save this code with your player name, <b>{account.name}</b>. It will only appear once. Anyone
-          with the code can reset your password.
-        </p>
-        <div className="recovery-code">{code}</div>
-        <button
-          className="btn full"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(code)
-              copiedTo(true)
-            } catch {
-              window.prompt('Copy your recovery code', code)
-            }
-          }}
-        >
-          <Copy size={18} />
-          {copied ? 'Copied' : 'Copy code'}
-        </button>
-        <button className="btn primary full" onClick={done}>
-          I’ve saved it
-        </button>
-      </>
-    )
-  return (
-    <form
-      className="auth"
-      onSubmit={(e) => {
-        e.preventDefault()
-        issue(String(new FormData(e.currentTarget).get('password')), saved)
-      }}
-    >
-      <p>
-        A one-time recovery code lets you get back into your account if you forget your password.{' '}
-        {account.hasRecovery && 'Creating a new code will cancel your old one.'}
-      </p>
-      <label>
-        Current password
-        <input name="password" type="password" required autoComplete="current-password" />
-      </label>
-      <button className="btn primary full" disabled={busy}>
-        {account.hasRecovery ? 'Replace code' : 'Create code'}
-      </button>
-    </form>
-  )
 }
 function Inspirations({ world }: { world: World }) {
   if (world.bell) return <Routes world={world} />
@@ -384,24 +325,23 @@ function App() {
     }
   }, [isReveal, v?.pack])
   const [err, setErr] = useState('')
+  const [settingsBanner, setSettingsBanner] = useState('')
   function open(p: Page) {
     setErr('')
-    if (query('create') && !['login', 'signup', 'recover', 'play', 'commission'].includes(p ?? '')) {
+    if (query('create') && !['login', 'play', 'commission'].includes(p ?? '')) {
       history.replaceState(null, '', '/')
     }
-    if (isSignIn() && p !== 'login' && p !== 'signup' && p !== 'recover') {
+    if (isSignIn() && p !== 'login') {
       const here = new URL(location.href)
       here.pathname = '/'
       history.replaceState(null, '', here)
     }
     if (p === 'account' && location.pathname === '/' && !game && !location.search)
       history.pushState(null, '', '/settings')
-    if (
-      isSettings() &&
-      !['login', 'signup', 'recover', 'account', 'recovery-code', 'passkeys'].includes(p ?? '')
-    )
+    if (isSettings() && !['login', 'account'].includes(p ?? ''))
       history.replaceState(null, '', '/')
     if (p === 'account') visit('settings_opened')
+    else setSettingsBanner('')
     setPage(p)
   }
   function close() {
@@ -425,9 +365,42 @@ function App() {
     const load = async () => {
       try {
         let id = query('table')
+        const params = new URLSearchParams(location.search)
+        const justSignedIn = params.has('signed-in')
+        const justLinkedEmail = params.has('email-linked')
+        const signInError = params.get('sign-in-error')
+        if (justSignedIn || justLinkedEmail || signInError) {
+          params.delete('signed-in')
+          params.delete('email-linked')
+          params.delete('sign-in-error')
+          const clean = location.pathname + (params.toString() ? '?' + params.toString() : '')
+          history.replaceState(null, '', clean)
+        }
         const a = await api<Account>('me')
         if (!live) return
         setMe(a)
+        if (justLinkedEmail && a.user && !a.user.guest) {
+          setSettingsBanner('Email confirmed and linked to your account.')
+          open('account')
+          return
+        }
+        if (signInError) {
+          const message =
+            signInError === 'taken'
+              ? 'That email is already linked to another Maelstrom account.'
+              : 'That sign-in link expired or was already used. Request a fresh link below.'
+          if (a.user && !a.user.guest && isSettings()) {
+            open('account')
+            setErr(message)
+          } else {
+            open('login')
+            setErr(message)
+          }
+          return
+        }
+        if (justSignedIn && a.user && !a.user.guest) {
+          msg('Signed in as ' + a.user.name + '. Your seats and saved worlds are ready.')
+        }
         const purchaseReturn = !!query('purchase')
         const compose = query('create')
         if (query('purchase') && a.user && !a.user.guest) {
@@ -766,7 +739,7 @@ function App() {
     if (!game) return
     if (action.type === 'start' && game.studio && !approval) {
       if (!account || guest) {
-        open('signup')
+        open('login')
         return
       }
       setCancelled(false)
@@ -820,13 +793,18 @@ function App() {
   function sign() {
     afterSignIn.current =
       page === 'join' ? 'join' : page === 'play' ? 'custom' : page === 'worlds' ? 'worlds' : null
-    open(account && !guest ? 'account' : guest && (game || page === 'worlds') ? 'signup' : 'login')
+    open(account && !guest ? 'account' : 'login')
   }
-  function signedIn(a: Account, message = 'Signed in as ' + a.user!.name + '.') {
+  async function signedIn(a: Account, message = 'Signed in as ' + a.user!.name + '.') {
     setMe(a)
-    if (game && a.user?.id !== v?.me) {
-      setGame(null)
-      history.replaceState(null, '', '/')
+    if (game && a.user && a.user.id !== v?.me) {
+      try {
+        const claimed = await api<Game>('rooms/' + game.code, undefined, undefined, a.user.id)
+        setGame(claimed)
+      } catch {
+        setGame(null)
+        history.replaceState(null, '', '/')
+      }
     }
     const next = afterSignIn.current
     afterSignIn.current = null
@@ -912,30 +890,29 @@ function App() {
       <CardPreview />
       {page === 'account' && account && !guest && (
         <Settings
-          name={account.name}
-          id={account.id}
+          user={account}
+          signIn={me.signIn ?? { on: false, email: false }}
+          banner={settingsBanner}
           table={!!game}
           api={api}
           back={close}
-          access={
-            <>
-              {me.dashboard && (
-                <a className="btn full" href="/admin">
-                  <ShieldCheck /> Operator dashboard
-                </a>
-              )}
-              <button className="btn full" onClick={() => open('passkeys')}>
-                <Fingerprint /> Passkeys
-              </button>
-              <button className="btn full" onClick={() => open('recovery-code')}>
-                <KeyRound />
-                {account.hasRecovery ? 'Replace recovery code' : 'Create recovery code'}
-              </button>
-            </>
+          onRefresh={() => {
+            void api<Account>('me').then(setMe).catch(() => {})
+          }}
+          onRename={async (nextName) => {
+            const updated = await api<Account>('account/name', { name: nextName }, undefined, account.id)
+            setMe(updated)
+          }}
+          dashboardLink={
+            me.dashboard ? (
+              <a className="btn full" href="/admin">
+                <ShieldCheck /> Operator dashboard
+              </a>
+            ) : undefined
           }
           signOut={
             <button
-              className="link full"
+              className="btn signout-btn full"
               disabled={busy}
               onClick={() =>
                 void task(async () => {
@@ -945,7 +922,7 @@ function App() {
                     channel.postMessage('player-out')
                     channel.close()
                   }
-                  setMe(empty)
+                  setMe({ ...empty, signIn: me.signIn })
                   setGame(null)
                   open(null)
                   history.replaceState(null, '', '/')
@@ -1304,28 +1281,30 @@ function App() {
             <SetLibrary world={world} inspect={see} />
           </Modal>
         )}
-        {(page === 'login' || page === 'signup') && (
+        {page === 'login' && (
           <Modal
-            title={
-              page === 'signup'
-                ? guest
-                  ? 'Keep your games'
-                  : 'Create an account'
-                : 'Sign in to Maelstrom'
-            }
+            title={guest ? 'Save progress or sign in' : 'Sign in to Maelstrom'}
             close={close}
           >
             {error}
             {afterSignIn.current === 'custom' && (
               <p className="custom-invitation">
-                Sign in or create an account to make a custom set. It’ll be saved in My worlds.
+                Sign in to create a custom set. It will be saved in My worlds.
               </p>
             )}
             <AccountForm
-              mode={page}
-              switchTo={open}
               guest={guest}
               busy={busy}
+              signIn={me.signIn ?? { on: false, email: false }}
+              callbackURL={
+                game
+                  ? '/?table=' + encodeURIComponent(game.code) + '&signed-in=1'
+                  : afterSignIn.current === 'custom'
+                    ? '/?create=' + (plan.solo ? 'solo' : 'friends') + '&signed-in=1'
+                    : afterSignIn.current === 'account'
+                      ? '/settings?signed-in=1'
+                      : '/?signed-in=1'
+              }
               skip={() => {
                 const next = afterSignIn.current
                 afterSignIn.current = null
@@ -1333,106 +1312,34 @@ function App() {
                 else if (game || guest) close()
                 else start({ solo: next === 'custom' ? plan.solo : true })
               }}
-              submit={(name, password) =>
+              onBetterSignedIn={async (message) => {
+                const a = await api<Account>('me')
+                if (!a.user || a.user.guest) {
+                  throw Object.assign(new Error('Sign-in did not finish. Try again.'), { status: 401 })
+                }
+                await signedIn(a, message)
+              }}
+              onLegacyLogin={(name, password) =>
                 void task(async () => {
-                  const a = await api<Account>(page, { name, password })
-                  signedIn(
+                  const a = await api<Account>('login', { name, password })
+                  await signedIn(
                     a,
-                    page === 'signup'
-                      ? 'Account saved. Select the player icon to add a passkey.'
-                      : undefined,
+                    'Signed in as ' +
+                      a.user!.name +
+                      '. Open Settings to add an email or passkey.',
                   )
                 })
               }
-              passkey={() => void task(async () => signedIn(await authenticateKey<Account>(api)))}
-            />
-          </Modal>
-        )}
-        {page === 'passkeys' && account && !guest && (
-          <Modal title="Passkeys" close={() => open('account')}>
-            {error}
-            <Passkeys user={account} api={api} task={task} busy={busy} back={() => open('account')} />
-          </Modal>
-        )}
-        {page === 'recovery-code' && account && (
-          <Modal title="Recovery code" close={() => open('account')}>
-            {error}
-            <Recovery
-              account={account}
-              busy={busy}
-              done={() => open('account')}
-              issue={(password, display) =>
+              onLegacyRecover={(name, code) =>
                 void task(async () => {
-                  const { code } = await api<{ code: string }>('recovery-code', { password })
-                  setMe((m) => ({ ...m, user: { ...account, hasRecovery: true } }))
-                  display(code)
+                  const recovered = await api<Account>('recover', { name, code })
+                  await signedIn(
+                    recovered,
+                    'Account recovered. Open Settings to add an email or passkey.',
+                  )
                 })
               }
             />
-          </Modal>
-        )}
-        {page === 'recover' && (
-          <Modal title="Reset password" close={close}>
-            {error}
-            <form
-              className="auth"
-              onSubmit={(e) => {
-                e.preventDefault()
-                const fields = new FormData(e.currentTarget)
-                void task(async () => {
-                  const recovered = await api<Account>('recover', Object.fromEntries(fields))
-                  signedIn(recovered, 'Password changed. Save a new recovery code from your account.')
-                })
-              }}
-            >
-              <p>
-                Use the one-time code you saved in Account. Resetting your password signs out other
-                devices and removes your passkeys.
-              </p>
-              <p className="muted">
-                No code? Try your passkey or check your password manager for Maelstrom. There’s no reset
-                by email.
-              </p>
-              <label>
-                Player name
-                <input
-                  name="name"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  required
-                  minLength={3}
-                  maxLength={24}
-                />
-              </label>
-              <label>
-                Recovery code
-                <input
-                  name="code"
-                  autoComplete="off"
-                  required
-                  minLength={30}
-                  maxLength={64}
-                  spellCheck={false}
-                />
-              </label>
-              <label>
-                New password
-                <input
-                  name="password"
-                  type="password"
-                  required
-                  autoComplete="new-password"
-                  minLength={8}
-                  maxLength={128}
-                />
-              </label>
-              <button className="btn primary" disabled={busy}>
-                Reset and sign in
-              </button>
-              <button type="button" className="link" onClick={() => open('login')}>
-                Back to sign in
-              </button>
-            </form>
           </Modal>
         )}
         {(page === 'commission' || page === 'funding') && account && !guest && (

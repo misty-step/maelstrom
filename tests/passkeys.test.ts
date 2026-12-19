@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
-import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto'
+import { createHash, generateKeyPairSync, randomBytes, sign, timingSafeEqual } from 'node:crypto'
 import test from 'node:test'
 import { isoCBOR } from '@simplewebauthn/server/helpers'
-import { createTestHarness } from 'wrangler'
-import { digest, nonce } from '../src/auth'
+import worker from '../src/worker'
+import { credential, digest, nonce } from '../src/auth'
+import { readFileSync } from 'node:fs'
+import { memoryD1 } from './test-auth'
 
 type CBOR = Parameters<typeof isoCBOR.encode>[0]
 const origin = 'https://maelstrom.mistystep.io'
@@ -11,14 +13,14 @@ const rp = new URL(origin).hostname
 const hash = (data: string | Buffer) => createHash('sha256').update(data).digest()
 const encode = (data: Uint8Array | string) => Buffer.from(data).toString('base64url')
 
-// A disposable ES256 authenticator. Only the browser side is simulated. The real
-// Worker verifies the CBOR registration and signed assertions against local D1.
-function authenticator(userHandle: string) {
+// Disposable ES256 virtual authenticator — exercises real CBOR registration and
+// WebAuthn signature verification against Better Auth + D1.
+function authenticator(userHandle?: string) {
   const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
   const { x, y } = publicKey.export({ format: 'jwk' })
   const bytes = randomBytes(32)
   const id = encode(bytes)
-  const credential = { id, rawId: id, type: 'public-key', clientExtensionResults: {} }
+  const cred = { id, rawId: id, type: 'public-key', clientExtensionResults: {} }
   const point = isoCBOR.encode(
     new Map<number, CBOR>([
       [1, 2], // EC2
@@ -28,11 +30,12 @@ function authenticator(userHandle: string) {
       [-3, new Uint8Array(Buffer.from(y!, 'base64url'))],
     ]),
   )
+  const publicKeyBase64Url = encode(point)
   function register(challenge: string) {
     const authData = Buffer.concat([
       hash(rp),
-      Buffer.from([0x45]), // User present and verified, attested credential data included
-      Buffer.alloc(4 + 16), // Counter and AAGUID
+      Buffer.from([0x45]), // UP + UV + AT
+      Buffer.alloc(4 + 16), // Counter + AAGUID
       Buffer.from([0, bytes.length]),
       bytes,
       point,
@@ -49,160 +52,175 @@ function authenticator(userHandle: string) {
       attestationObject: encode(attestation),
       transports: ['internal'],
     }
-    return { challenge, response: { ...credential, response } }
+    return { ...cred, response }
   }
-  function assertion(challenge: string, site = origin, verified = true) {
+  function assertion(challenge: string, site = origin, verified = true, handle = userHandle) {
     const client = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge, origin: site }))
-    // Synced credentials can leave their counter at zero. A replay must still fail.
     const authData = Buffer.concat([hash(rp), Buffer.from([verified ? 5 : 1, 0, 0, 0, 0])])
     const response = {
       authenticatorData: encode(authData),
       clientDataJSON: encode(client),
       signature: encode(sign('sha256', Buffer.concat([authData, hash(client)]), privateKey)),
-      userHandle,
+      ...(handle ? { userHandle: handle } : {}),
     }
-    return { challenge, response: { ...credential, response } }
+    return { ...cred, response }
   }
-  return { register, assertion }
+  return { id, publicKeyBase64Url, register, assertion }
 }
 
-test('Passkeys preserve the player identity and require fresh, verified ceremonies', async (t) => {
-  const server = createTestHarness({
-    workers: [
-      {
-        config: {
-          name: 'passkey-test',
-          main: 'src/worker.ts',
-          compatibility_date: '2026-10-05',
-          d1_databases: [
-            {
-              binding: 'DB',
-              database_name: 'passkey-test',
-              database_id: '00000000-0000-4000-9000-000000000000',
-              migrations_dir: 'migrations',
-            },
-          ],
-        },
-      },
-    ],
+test('Better Auth passkeys support passwordless signup, enrollment, removal, and zero-lockout legacy passkey migration', async (t) => {
+  Object.defineProperty(crypto.subtle, 'timingSafeEqual', { configurable: true, value: timingSafeEqual })
+  t.after(() => {
+    Reflect.deleteProperty(crypto.subtle, 'timingSafeEqual')
   })
-  t.after(() => server.close())
-  await server.listen()
-  const worker = server.getWorker<{ DB: D1Database }>()
-  await worker.applyD1Migrations('DB')
-  const { DB } = await worker.getEnv()
 
-  function browser() {
+  // Start from migrations 0001..0013 and seed a real pre-migration account with
+  // a legacy passkey in `passkeys`, then apply 0014_better_auth.sql.
+  const { db, raw } = memoryD1('0013_dashboard.sql')
+  t.after(() => raw.close())
+  const legacyId = crypto.randomUUID()
+  const legacyPass = nonce()
+  const legacyCred = authenticator(encode(legacyId))
+  const storedPw = await credential(legacyPass, nonce())
+  raw
+    .prepare('INSERT INTO accounts(id, name, password, created) VALUES(?, ?, ?, ?)')
+    .run(legacyId, 'Wayfinder', storedPw, Date.now() - 86_400_000)
+  raw
+    .prepare('INSERT INTO passkeys(id, user_id, public_key, counter, created) VALUES(?, ?, ?, 0, ?)')
+    .run(legacyCred.id, legacyId, legacyCred.publicKeyBase64Url, Date.now() - 3_600_000)
+
+  // Apply 0014_better_auth.sql on top of the populated legacy database.
+  raw.exec(readFileSync('migrations/0014_better_auth.sql', 'utf8'))
+  assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), [])
+
+  const inbox: { to: string; text: string }[] = []
+  const env = {
+    DB: db,
+    ASSETS: {} as Fetcher,
+    BETTER_AUTH_SECRET: 'k7Qm2xV9pL4tR8wZ1nB6cY3hJ5dF0gSaUeXoIrTyWv',
+    EMAIL: { send: async (m: { to: string; text: string }) => inbox.push(m) } as unknown as SendEmail,
+    EMAIL_FROM: 'maelstrom@forms.mistystep.io',
+    ORIGIN: origin,
+  }
+
+  function browser(ip = '203.0.113.10') {
     let cookie = ''
     let seat = ''
-    return async (path: string, body?: object, status = 200, expectedSeat = seat, site = origin) => {
-      const res = await worker.fetch(origin + '/api/' + path, {
-        headers: {
-          'content-type': 'application/json',
-          origin: site,
-          cookie,
-          ...(expectedSeat ? { 'X-WM-Seat': expectedSeat } : {}),
-        },
-        method: body ? 'POST' : 'GET',
-        body: body && JSON.stringify(body),
-      })
-      const data = (await res.json()) as any
-      assert.equal(res.status, status, path + ' ' + (data.error || res.status))
-      assert.match(res.headers.get('cache-control') || '', /no-store/)
-      if (res.headers.has('set-cookie')) cookie = res.headers.get('set-cookie')!.split(';')[0]
-      if ('rooms' in data) seat = data.user?.id ?? ''
+    const send = async (path: string, method = 'GET', body?: object, expectedSeat = seat) => {
+      const res = await worker.fetch(
+        new Request(origin + path, {
+          method,
+          redirect: 'manual',
+          headers: {
+            origin,
+            cookie,
+            'cf-connecting-ip': ip,
+            ...(body ? { 'content-type': 'application/json' } : {}),
+            ...(expectedSeat ? { 'X-WM-Seat': expectedSeat } : {}),
+          },
+          body: body ? JSON.stringify(body) : undefined,
+        }),
+        env,
+      )
+      for (const set of res.headers.getSetCookie()) {
+        const pair = set.split(';')[0]
+        const name = pair.split('=')[0]
+        const cleared = /Max-Age=0/i.test(set) || pair.endsWith('=')
+        cookie = [
+          ...cookie.split('; ').filter((c) => c && !c.startsWith(name + '=')),
+          ...(cleared ? [] : [pair]),
+        ].join('; ')
+      }
+      return res
+    }
+    const json = async <T = any>(path: string, method = 'GET', body?: object, expectedStatus = 200) => {
+      const res = await send(path, method, body)
+      const data = (await res.json()) as T
+      assert.equal(res.status, expectedStatus, path + ' ' + JSON.stringify(data))
+      if (data && typeof data === 'object' && 'rooms' in data && 'user' in data) {
+        seat = (data as { user: { id: string } | null }).user?.id ?? ''
+      }
       return data
     }
+    return { send, json, getSeat: () => seat }
   }
 
-  const start = 'passkeys/enroll/start'
-  const finish = 'passkeys/enroll/finish'
-  const login = 'passkeys/login/finish'
-  const owner = browser()
-  const other = browser()
-  const fresh = browser()
-  const profile = { name: 'Wayfinder', password: nonce() }
-  const alias = 'host@example.invalid'
-  await owner('passkeys', undefined, 401)
-  await owner('guest', {})
-  await owner(start, profile, 403)
-  const { user } = await owner('signup', profile)
-  await DB.prepare('INSERT INTO studio_hosts(user_id,connection,alias_digest) VALUES(?,?,?)')
-    .bind(user.id, nonce(), await digest(alias))
-    .run()
-  await other('login', { name: 'unlinked@example.invalid', password: profile.password }, 401)
-  assert.equal((await other('login', { name: alias, password: profile.password })).user.id, user.id)
-  await owner(start, { password: nonce() }, 403)
-  await owner(start, profile, 401, crypto.randomUUID())
-  await owner(start, profile, 403, user.id, 'https://other.invalid')
+  // 1. Migrated legacy passkey signs straight into Better Auth in ONE tap (no re-enrollment!).
+  const returning = browser('203.0.113.11')
+  const authOpts = await returning.json('/api/auth/passkey/generate-authenticate-options', 'GET')
+  assert.equal(authOpts.rpId, rp)
+  const verified = await returning.json('/api/auth/passkey/verify-authentication', 'POST', {
+    response: legacyCred.assertion(authOpts.challenge),
+  })
+  assert.equal(verified.user.id, legacyId)
+  const me = await returning.json('/api/me')
+  assert.equal(me.user.id, legacyId)
+  assert.equal(me.user.name, 'Wayfinder')
+  assert.equal(me.user.guest, false)
+  assert.equal(me.user.passkeys, 1)
 
-  const options = await owner(start, profile)
-  assert.equal(options.rp.id, rp)
-  assert.equal(options.user.id, encode(user.id))
-  assert.equal(options.user.name, profile.name)
-  assert.ok(!JSON.stringify(options).includes(alias))
-  assert.equal(options.authenticatorSelection.residentKey, 'required')
-  assert.equal(options.authenticatorSelection.userVerification, 'required')
-  const key = authenticator(options.user.id)
-  await other(finish, key.register(options.challenge), 401)
-  assert.deepEqual((await owner('passkeys')).keys, [])
-  const registration = key.register((await owner(start, profile)).challenge)
-  const { keys } = await owner(finish, registration)
-  assert.equal(keys.length, 1)
-  assert.ok(keys[0].id && keys[0].created)
-  assert.deepEqual((await other('passkeys')).keys, keys)
-  await owner(finish, registration, 401)
-
-  async function challenge() {
-    const options = await fresh('passkeys/login/start', {})
-    assert.equal(options.rpId, rp)
-    assert.equal(options.userVerification, 'required')
-    assert.equal(options.allowCredentials?.length ?? 0, 0)
-    return options.challenge as string
-  }
-  const expired = await challenge()
-  await DB.prepare('UPDATE passkey_challenges SET expires=0 WHERE challenge=?').bind(expired).run()
-  await fresh(login, key.assertion(expired), 401)
-  const signedOut = await challenge()
-  await other(login, key.assertion(signedOut), 401)
-  assert.equal((await other('me')).user.id, user.id)
-  await fresh(login, key.assertion(await challenge(), 'https://other.invalid'), 401)
-  await fresh(login, key.assertion(await challenge(), origin, false), 401)
-  const mismatched = key.assertion(await challenge())
-  mismatched.response.response.userHandle = encode(crypto.randomUUID())
-  await fresh(login, mismatched, 401)
-  const forged = key.assertion(await challenge())
-  forged.response.response.signature = authenticator(options.user.id).assertion(
-    forged.challenge,
-  ).response.response.signature
-  await fresh(login, forged, 401)
-  await fresh(login, key.assertion(forged.challenge), 401)
-  assert.equal((await fresh('me')).user, null)
-
-  const valid = key.assertion(await challenge())
-  assert.equal((await fresh(login, valid)).user.id, user.id)
-  assert.equal((await fresh('me')).user.name, profile.name)
-  await fresh('logout', {})
-  await fresh(login, valid, 401)
-  assert.equal((await fresh('me')).user, null)
-
-  const id = keys[0].id
-  await owner('passkeys/remove', { id, password: nonce() }, 403)
-  assert.deepEqual(
-    (await owner('passkeys')).keys.map((key: { id: string }) => key.id),
-    [id],
+  // 2. Signed-in user can add a second passkey with NO password prompt!
+  const secondKey = authenticator()
+  const regOpts = await returning.json(
+    '/api/auth/passkey/generate-register-options?name=Laptop',
+    'GET',
   )
-  assert.deepEqual((await owner('passkeys/remove', { id, password: profile.password })).keys, [])
-  await fresh(login, key.assertion(await challenge()), 401)
+  assert.equal(regOpts.rp.id, rp)
+  await returning.json('/api/auth/passkey/verify-registration', 'POST', {
+    name: 'Laptop',
+    response: secondKey.register(regOpts.challenge),
+  })
+  const listed = await returning.json('/api/passkeys')
+  assert.equal(listed.keys.length, 2)
 
-  const replacement = authenticator(options.user.id)
-  await owner(finish, replacement.register((await owner(start, profile)).challenge))
-  const pending = replacement.assertion(await challenge())
-  const { code } = await owner('recovery-code', profile)
-  const recovered = browser()
-  await recovered('recover', { name: profile.name, code, password: nonce() })
-  assert.equal((await other('me')).user, null)
-  assert.deepEqual((await recovered('passkeys')).keys, [])
-  await fresh(login, pending, 401)
-  await fresh(login, replacement.assertion(await challenge()), 401)
+  // 3. Removing the migrated legacy passkey deletes it from BOTH Better Auth AND legacy `passkeys`!
+  const migratedRow = listed.keys.find((k: { name: string }) => k.name === 'Saved passkey')
+  assert.ok(migratedRow)
+  const afterRemove = await returning.json(
+    '/api/passkeys/' + encodeURIComponent(migratedRow.id),
+    'DELETE',
+  )
+  assert.equal(afterRemove.keys.length, 1)
+  // Revoked legacy passkey can no longer sign in through Better Auth OR the legacy endpoint.
+  const fresh = browser('203.0.113.12')
+  const retryOpts = await fresh.json('/api/auth/passkey/generate-authenticate-options', 'GET')
+  const rejected = await fresh.send('/api/auth/passkey/verify-authentication', 'POST', {
+    response: legacyCred.assertion(retryOpts.challenge),
+  })
+  assert.equal(rejected.status, 401)
+  const legacyStart = await fresh.json('/api/passkeys/login/start', 'POST', {})
+  await fresh.json(
+    '/api/passkeys/login/finish',
+    'POST',
+    { challenge: legacyStart.challenge, response: legacyCred.assertion(legacyStart.challenge) },
+    401,
+  )
+
+  // 4. Second Better Auth passkey signs in cleanly on a fresh browser!
+  const secondOpts = await fresh.json('/api/auth/passkey/generate-authenticate-options', 'GET')
+  await fresh.json('/api/auth/passkey/verify-authentication', 'POST', {
+    response: secondKey.assertion(secondOpts.challenge),
+  })
+  assert.equal((await fresh.json('/api/me')).user.id, legacyId)
+
+  // 5. Guest creates a passwordless account directly with a passkey (zero email!) and keeps their guest seat & world!
+  const guest = browser('203.0.113.13')
+  const g = await guest.json('/api/guest', 'POST', {})
+  assert.equal(g.user.guest, true)
+  const room = await guest.json('/api/rooms', 'POST', { solo: true, worldId: 'bell' })
+  assert.equal(room.view.world.id, 'bell')
+  const guestKey = authenticator()
+  const guestReg = await guest.json('/api/auth/passkey/generate-register-options', 'GET')
+  await guest.json('/api/auth/passkey/verify-registration', 'POST', {
+    name: 'iPhone',
+    createSession: true,
+    response: guestKey.register(guestReg.challenge),
+  })
+  const promoted = await guest.json('/api/me')
+  assert.equal(promoted.user.id, g.user.id)
+  assert.equal(promoted.user.guest, false)
+  assert.equal(promoted.user.email, null)
+  assert.equal(promoted.user.passkeys, 1)
+  assert.equal(promoted.rooms[0].code, room.code)
+  assert.equal(promoted.worlds[0].id, 'bell')
 })

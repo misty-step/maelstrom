@@ -22,15 +22,20 @@ export class Client {
       redirect: 'error',
       signal: AbortSignal.timeout(15_000),
     })
-    const set = response.headers.get('set-cookie')
-    if (set) {
+    const setHeaders = response.headers.getSetCookie()
+    for (const set of setHeaders) {
       assert.match(set, /HttpOnly/i)
       assert.match(set, /SameSite=Lax/i)
       if (this.origin.startsWith('https:')) {
         assert.match(set, /; Secure/i)
-        assert.ok(set.startsWith('__Host-'))
       }
-      this.cookie = set.split(';')[0]
+      const pair = set.split(';')[0]
+      const name = pair.split('=')[0]
+      const cleared = /Max-Age=0/i.test(set) || pair.endsWith('=')
+      this.cookie = [
+        ...this.cookie.split('; ').filter((c) => c && !c.startsWith(name + '=')),
+        ...(cleared ? [] : [pair]),
+      ].join('; ')
     }
     assert.match(response.headers.get('cache-control') || '', /no-store/)
     const data = (await response.json()) as { error?: string }
@@ -57,26 +62,17 @@ export class Client {
 
 export async function checkAccounts(origin: string) {
   const a = new Client(origin)
-  const profile = { name: 'Tester-' + crypto.randomUUID().slice(0, 12), password: crypto.randomUUID() }
   const guest = await a.call('guest', {})
   assert.equal(guest.user?.guest, true)
   const old = new Client(origin)
   old.cookie = a.cookie
   const trial = await a.call<Snapshot>('rooms', { solo: true })
-  const account = await a.call('signup', profile)
-  assert.equal(account.user?.id, guest.user?.id)
-  assert.equal(account.user?.guest, false)
-  assert.equal(account.worlds[0].id, trial.view.world!.id)
-  assert.equal(account.worlds[0].seed, trial.view.world!.seed)
-  assert.equal((await old.call('me')).user, null)
-  old.cookie = a.cookie
+  assert.equal((await a.call('me')).worlds[0].id, trial.view.world!.id)
+  assert.equal((await a.call('me')).worlds[0].seed, trial.view.world!.seed)
+  // Password signup is retired in favor of passwordless email links and passkeys.
+  await a.call('signup', { name: 'RetiredSignup', password: crypto.randomUUID() }, 410)
   await a.call('logout', {})
   assert.equal((await old.call('me')).user, null)
-  await a.call('login', { ...profile, password: crypto.randomUUID() }, 401)
-  const login = await a.call('login', { ...profile, name: profile.name.toUpperCase() })
-  assert.equal(login.user?.id, guest.user?.id)
-  assert.equal((await a.table(trial.code)).view.world!.id, trial.view.world!.id)
-  await a.call('logout', {})
 }
 
 export async function playthrough(origin: string) {

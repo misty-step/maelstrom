@@ -1,156 +1,335 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Eye, EyeOff, Fingerprint, Plus } from 'lucide-react'
-import type {
-  PublicKeyCredentialCreationOptionsJSON,
-  PublicKeyCredentialRequestOptionsJSON,
-} from '@simplewebauthn/browser'
+import {
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  Fingerprint,
+  KeyRound,
+  Mail,
+  Plus,
+  Trash2,
+} from 'lucide-react'
+import {
+  createAccountWithPasskey,
+  passkeysSupported,
+  registerPasskey,
+  sendSignInLink,
+  signInWithPasskey,
+} from './authClient'
 import type { User } from './auth'
+import type { PasskeySummary } from './passkeys'
 import './identity.css'
 
-type Api = <T>(path: string, body?: unknown, base?: undefined, seat?: string) => Promise<T>
+type Api = <T>(
+  path: string,
+  body?: unknown,
+  base?: undefined,
+  seat?: string,
+  method?: 'GET' | 'POST' | 'DELETE',
+) => Promise<T>
 type Task = (fn: () => Promise<void>) => void
-type Method = 'login' | 'signup'
-
-const supported =
-  window.isSecureContext && !!window.PublicKeyCredential && location.hostname !== 'wildmagic.mistystep.io'
-function promptError(e: unknown): never {
-  const duplicate = e instanceof Error && e.name === 'InvalidStateError'
-  throw Object.assign(
-    new Error(
-      duplicate
-        ? 'This device already has a passkey for this account.'
-        : 'Passkey request closed. Try again or use your password.',
-    ),
-    { status: 400 },
-  )
-}
-
-export async function authenticateKey<T>(api: Api) {
-  const [{ startAuthentication }, optionsJSON] = await Promise.all([
-    import('@simplewebauthn/browser'),
-    api<PublicKeyCredentialRequestOptionsJSON>('passkeys/login/start', {}),
-  ])
-  const response = await startAuthentication({ optionsJSON }).catch(promptError)
-  return api<T>('passkeys/login/finish', { challenge: optionsJSON.challenge, response })
-}
-
-function Password({ signup = false, confirm = false }: { signup?: boolean; confirm?: boolean }) {
-  const [visible, setVisible] = useState(false)
-  return (
-    <div className="id-password">
-      <label htmlFor="id-secret">{confirm ? 'Confirm your password' : 'Password'}</label>
-      <input
-        id="id-secret"
-        type={visible ? 'text' : 'password'}
-        name="password"
-        autoComplete={signup ? 'new-password' : 'current-password'}
-        minLength={8}
-        maxLength={128}
-        required
-        placeholder={signup ? '8 or more characters' : undefined}
-      />
-      <button
-        type="button"
-        aria-label={visible ? 'Hide password' : 'Show password'}
-        onClick={() => setVisible(!visible)}
-      >
-        {visible ? <EyeOff size={19} /> : <Eye size={19} />}
-      </button>
-    </div>
-  )
-}
 
 export function AccountForm({
-  mode,
   guest,
   busy,
-  switchTo,
-  submit,
-  passkey,
+  signIn,
+  callbackURL = '/?signed-in=1',
+  onBetterSignedIn,
+  onLegacyLogin,
+  onLegacyRecover,
   skip,
 }: {
-  mode: Method
   guest: boolean
   busy: boolean
-  switchTo: (mode: Method | 'recover') => void
-  submit: (name: string, password: string) => void
-  passkey: () => void
+  signIn: { on: boolean; email: boolean }
+  callbackURL?: string
+  onBetterSignedIn: (message?: string) => Promise<void>
+  onLegacyLogin: (name: string, password: string) => void
+  onLegacyRecover: (name: string, code: string) => void
   skip: () => void
 }) {
-  const signup = mode === 'signup'
+  const [email, setEmail] = useState('')
+  const [sentTo, setSentTo] = useState('')
+  const [localBusy, setLocalBusy] = useState(false)
+  const [localErr, setLocalErr] = useState('')
+  const [legacyMode, setLegacyMode] = useState<null | 'password' | 'recover'>(null)
+  const [showPass, setShowPass] = useState(false)
+
+  const disabled = busy || localBusy
+
+  async function run(fn: () => Promise<void>) {
+    if (disabled) return
+    setLocalBusy(true)
+    setLocalErr('')
+    try {
+      await fn()
+    } catch (e) {
+      setLocalErr((e as Error).message || 'Could not complete sign-in. Try again.')
+    } finally {
+      setLocalBusy(false)
+    }
+  }
+
+  if (legacyMode) {
+    const recovering = legacyMode === 'recover'
+    return (
+      <div className="identity">
+        <div className="id-choices" role="group" aria-label="Older account sign-in method">
+          <button
+            type="button"
+            disabled={disabled}
+            aria-pressed={!recovering}
+            onClick={() => {
+              setLocalErr('')
+              setLegacyMode('password')
+            }}
+          >
+            Password
+          </button>
+          <button
+            type="button"
+            disabled={disabled}
+            aria-pressed={recovering}
+            onClick={() => {
+              setLocalErr('')
+              setLegacyMode('recover')
+            }}
+          >
+            Recovery code
+          </button>
+        </div>
+
+        <p className="muted">
+          {recovering
+            ? 'Enter your player name and saved one-time recovery code. You will sign straight in and can add an email or passkey in Settings.'
+            : 'Sign in with your earlier Maelstrom player name and password. Your seats and saved worlds stay intact.'}
+        </p>
+
+        {localErr && (
+          <p role="alert" className="error">
+            {localErr}
+          </p>
+        )}
+
+        <form
+          key={legacyMode}
+          className="auth id-form"
+          method="post"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const fields = new FormData(e.currentTarget)
+            const name = String(fields.get('name') ?? '')
+            if (recovering) {
+              onLegacyRecover(name, String(fields.get('code') ?? ''))
+            } else {
+              onLegacyLogin(name, String(fields.get('password') ?? ''))
+            }
+          }}
+        >
+          <div>
+            <label htmlFor="id-legacy-player">
+              {recovering ? 'Player name' : 'Player name or linked email'}
+            </label>
+            <input
+              id="id-legacy-player"
+              name="name"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              minLength={3}
+              maxLength={recovering ? 24 : 254}
+              required
+            />
+          </div>
+
+          {recovering ? (
+            <div>
+              <label htmlFor="id-recovery-code">One-time recovery code</label>
+              <input
+                id="id-recovery-code"
+                name="code"
+                autoComplete="off"
+                spellCheck={false}
+                minLength={30}
+                maxLength={64}
+                required
+                placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+              />
+            </div>
+          ) : (
+            <div className="id-password">
+              <label htmlFor="id-secret">Password</label>
+              <input
+                id="id-secret"
+                type={showPass ? 'text' : 'password'}
+                name="password"
+                autoComplete="current-password"
+                minLength={8}
+                maxLength={128}
+                required
+              />
+              <button
+                type="button"
+                aria-label={showPass ? 'Hide password' : 'Show password'}
+                onClick={() => setShowPass(!showPass)}
+              >
+                {showPass ? <EyeOff size={19} /> : <Eye size={19} />}
+              </button>
+            </div>
+          )}
+
+          <button disabled={disabled} className="btn primary full">
+            {disabled ? 'One moment…' : recovering ? 'Recover account' : 'Sign in'}
+          </button>
+        </form>
+
+        <div className="id-footer">
+          <button
+            type="button"
+            className="link"
+            disabled={disabled}
+            onClick={() => {
+              setLocalErr('')
+              setLegacyMode(null)
+            }}
+          >
+            <ArrowLeft size={16} /> Back to email &amp; passkey sign-in
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="identity">
-      <div className="id-choices" role="group" aria-label="Choose an account action">
-        <button
-          type="button"
-          disabled={busy}
-          aria-pressed={!signup}
-          aria-label="Sign in to an existing account"
-          onClick={() => switchTo('login')}
-        >
-          Sign in
-        </button>
-        <button type="button" disabled={busy} aria-pressed={signup} onClick={() => switchTo('signup')}>
-          {guest ? 'Save progress' : 'Create account'}
-        </button>
-      </div>
-      {guest && !signup && (
+      {guest && (
         <p className="id-caution">
-          Signing in leaves your guest games behind. Choose Save progress to keep them in a new account.
+          Your guest seats and saved worlds come with you automatically when you sign in.
         </p>
       )}
-      <form
-        key={mode}
-        className="auth id-form"
-        method="post"
-        onSubmit={(e) => {
-          e.preventDefault()
-          const fields = new FormData(e.currentTarget)
-          submit(String(fields.get('name')), String(fields.get('password')))
-        }}
-      >
-        <div>
-          <label htmlFor="id-player">
-            {signup ? 'Choose a player name' : 'Player name or linked email'}
-          </label>
-          <input
-            id="id-player"
-            name="name"
-            autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-            minLength={3}
-            maxLength={signup ? 24 : 254}
-            required
-            aria-describedby="id-hint"
-          />
-          <p id="id-hint">
-            {signup
-              ? 'This is your sign-in name and the name other players see. Use 3–24 letters, numbers, spaces, dashes or underscores.'
-              : 'Use your account name. Guest nicknames only work at the table where you chose them.'}
+
+      {localErr && (
+        <p role="alert" className="error">
+          {localErr}
+        </p>
+      )}
+
+      {!signIn.on ? (
+        <p className="muted">Passwordless sign-in is not configured on this server.</p>
+      ) : sentTo ? (
+        <div className="id-sent" role="status">
+          <strong>Check your email</strong>
+          <p>
+            A one-tap sign-in link is on its way to <b>{sentTo}</b>. It works once for ten minutes.
+            {guest ? ' Open it on this device to claim your guest seats and saved worlds.' : ''}
           </p>
-        </div>
-        <Password signup={signup} />
-        <button disabled={busy} className="btn primary full">
-          {busy ? 'One moment…' : signup ? (guest ? 'Save my games' : 'Create account') : 'Sign in'}
-        </button>
-      </form>
-      {!signup && supported && (
-        <>
-          <div className="id-divider">or</div>
-          <button disabled={busy} type="button" className="btn full" onClick={passkey}>
-            <Fingerprint size={21} />
-            Sign in with a passkey
+          <button
+            type="button"
+            className="btn full"
+            onClick={() => {
+              setSentTo('')
+              setLocalErr('')
+            }}
+          >
+            Use a different email
           </button>
+        </div>
+      ) : (
+        <>
+          {signIn.email && (
+            <form
+              className="auth id-form"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const addr = email.trim()
+                if (!addr) return
+                void run(async () => {
+                  await sendSignInLink(addr, callbackURL)
+                  setSentTo(addr)
+                })
+              }}
+            >
+              <div>
+                <label htmlFor="id-email">Email address</label>
+                <input
+                  id="id-email"
+                  name="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder="you@example.com"
+                  required
+                  aria-describedby="id-hint"
+                />
+                <p id="id-hint">
+                  No password needed. New players get an account automatically on the first link.
+                </p>
+              </div>
+              <button disabled={disabled} className="btn primary full">
+                <Mail size={18} aria-hidden="true" />
+                {disabled ? 'Sending link…' : 'Email me a sign-in link'}
+              </button>
+            </form>
+          )}
+
+          {passkeysSupported && (
+            <>
+              {signIn.email && <div className="id-divider">or</div>}
+              <div className="id-passkey-actions">
+                <button
+                  disabled={disabled}
+                  type="button"
+                  className="btn full"
+                  onClick={() =>
+                    void run(async () => {
+                      await signInWithPasskey()
+                      await onBetterSignedIn()
+                    })
+                  }
+                >
+                  <Fingerprint size={20} aria-hidden="true" />
+                  Sign in with a passkey
+                </button>
+                <button
+                  disabled={disabled}
+                  type="button"
+                  className="link id-passkey-new"
+                  onClick={() =>
+                    void run(async () => {
+                      await createAccountWithPasskey('Maelstrom')
+                      await onBetterSignedIn(
+                        guest
+                          ? 'Passkey saved. Your guest seats and worlds are now in your account.'
+                          : 'Account created with your passkey.',
+                      )
+                    })
+                  }
+                >
+                  <KeyRound size={16} aria-hidden="true" />
+                  {guest ? 'Save progress with a passkey' : 'Create account with a passkey'}
+                </button>
+              </div>
+            </>
+          )}
         </>
       )}
+
       <div className="id-footer">
-        {!signup && (
-          <button disabled={busy} type="button" className="link" onClick={() => switchTo('recover')}>
-            Forgot password?
-          </button>
-        )}
-        <button disabled={busy} type="button" className="link" onClick={skip}>
+        <button
+          disabled={disabled}
+          type="button"
+          className="link"
+          onClick={() => {
+            setLocalErr('')
+            setLegacyMode('password')
+          }}
+        >
+          Older password account?
+        </button>
+        <button disabled={disabled} type="button" className="link" onClick={skip}>
           {guest ? 'Keep playing as guest' : 'Play as guest'}
         </button>
       </div>
@@ -158,154 +337,180 @@ export function AccountForm({
   )
 }
 
-type Entry = { id: string; created: number; last_used: number | null }
-type Keys = { keys: Entry[] }
 const date = (ms: number) =>
-  new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-export function Passkeys({
+  ms
+    ? new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+    : 'Saved earlier'
+
+export function PasskeyList({
   user,
   api,
-  task,
-  busy,
-  back,
+  onChanged,
 }: {
   user: User
   api: Api
-  task: Task
-  busy: boolean
-  back: () => void
+  onChanged?: () => void
 }) {
-  const [keys, setKeys] = useState<Entry[]>()
-  const [remove, choose] = useState<Entry>()
+  const [keys, setKeys] = useState<PasskeySummary[] | null>(null)
+  const [label, setLabel] = useState('')
+  const [removing, setRemoving] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   const [note, setNote] = useState('')
-  const [added, setAdded] = useState(false)
-  const request = <T,>(path: string, body?: unknown) =>
-    api<T>('passkeys' + path, body, undefined, user.id)
+
   useEffect(() => {
     let live = true
-    void api<Keys>('passkeys', undefined, undefined, user.id)
-      .then((data) => {
-        if (live) setKeys(data.keys)
+    void api<{ keys: PasskeySummary[] }>('passkeys', undefined, undefined, user.id)
+      .then((res) => {
+        if (live) setKeys(res.keys)
       })
       .catch(() => {
-        if (live) setNote('Could not load your passkeys. Reopen your account to try again.')
+        if (live) setError('Could not load your passkeys. Reload Settings to try again.')
       })
     return () => {
       live = false
     }
   }, [api, user.id])
 
+  async function refresh() {
+    const res = await api<{ keys: PasskeySummary[] }>('passkeys', undefined, undefined, user.id)
+    setKeys(res.keys)
+    onChanged?.()
+  }
+
   return (
-    <div className="identity">
+    <div className="passkey-panel">
       <p>
-        Sign in as <b>{user.name}</b> with your fingerprint, face, device PIN or password manager. Your
-        password still works.
+        Sign in with Touch ID, Face ID, or your device PIN — no email or password needed next time.
       </p>
-      {keys?.map((key) => (
-        <div className="id-key" key={key.id}>
-          <Fingerprint size={24} />
-          <div>
-            <b>Added {date(key.created)}</b>
-            <br />
-            {key.last_used ? 'Last used ' + date(key.last_used) : 'Ready to use'}
-          </div>
-          <button
-            disabled={busy}
-            className="link"
-            onClick={() => {
-              choose(key)
-              setNote('')
-            }}
-          >
-            Remove
-          </button>
-        </div>
-      ))}
-      {note && (
-        <p className="id-caution" role="status">
+
+      {error && (
+        <p role="alert" className="settings-alert">
+          {error}
+        </p>
+      )}
+      {note && !error && (
+        <p role="status" className="settings-status">
           {note}
         </p>
       )}
-      {!keys && !note && <p role="status">Checking for passkeys…</p>}
-      {!supported && (
+
+      {keys === null ? (
+        <p className="muted">Checking passkeys…</p>
+      ) : keys.length === 0 ? (
+        <p className="muted">No passkeys saved on this account yet.</p>
+      ) : (
+        <ul className="passkey-list">
+          {keys.map((key) => (
+            <li className="id-key" key={key.id}>
+              <Fingerprint size={20} aria-hidden="true" />
+              <div>
+                <b>{key.name || 'Device passkey'}</b>
+                <small>
+                  Added {date(key.created)} · {key.backedUp ? 'Synced passkey' : 'This device'}
+                </small>
+              </div>
+              {removing === key.id ? (
+                <div className="id-key-confirm">
+                  <button
+                    type="button"
+                    className="btn revoke-btn"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true)
+                      setError('')
+                      setNote('')
+                      try {
+                        const res = await api<{ keys: PasskeySummary[] }>(
+                          'passkeys/' + encodeURIComponent(key.id),
+                          undefined,
+                          undefined,
+                          user.id,
+                          'DELETE',
+                        )
+                        setKeys(res.keys)
+                        setRemoving(null)
+                        setNote('Passkey removed from this account.')
+                        onChanged?.()
+                      } catch (e) {
+                        setError((e as Error).message)
+                      } finally {
+                        setBusy(false)
+                      }
+                    }}
+                  >
+                    Confirm
+                  </button>
+                  <button
+                    type="button"
+                    className="link"
+                    disabled={busy}
+                    onClick={() => setRemoving(null)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="btn revoke-btn"
+                  aria-label={'Remove ' + (key.name || 'passkey')}
+                  disabled={busy}
+                  onClick={() => {
+                    setRemoving(key.id)
+                    setError('')
+                    setNote('')
+                  }}
+                >
+                  <Trash2 size={15} aria-hidden="true" />
+                  Remove
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {passkeysSupported ? (
+        <form
+          className="passkey-add-form"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            if (busy) return
+            setBusy(true)
+            setError('')
+            setNote('')
+            try {
+              await registerPasskey(label.trim() || 'Maelstrom')
+              setLabel('')
+              await refresh()
+              setNote('Passkey added. Use it next time you sign in.')
+            } catch (err) {
+              setError((err as Error).message)
+            } finally {
+              setBusy(false)
+            }
+          }}
+        >
+          <label>
+            Passkey label (optional)
+            <input
+              type="text"
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              maxLength={32}
+              autoComplete="off"
+              placeholder="e.g. MacBook or iPhone"
+            />
+          </label>
+          <button type="submit" className="btn primary" disabled={busy}>
+            <Plus size={16} aria-hidden="true" />
+            {busy ? 'Waiting for device…' : 'Add a passkey'}
+          </button>
+        </form>
+      ) : (
         <p className="muted">Open Maelstrom in a browser that supports passkeys to add one.</p>
       )}
-      {added && !remove && (
-        <button
-          type="button"
-          className="link"
-          onClick={() => {
-            setAdded(false)
-            setNote('')
-          }}
-        >
-          <Plus size={19} />
-          Add another passkey
-        </button>
-      )}
-      {keys && (supported || remove) && (!added || remove) && (
-        <form
-          className="auth id-form"
-          method="post"
-          key={remove?.id ?? 'new'}
-          onSubmit={(e) => {
-            e.preventDefault()
-            const form = e.currentTarget
-            const password = String(new FormData(form).get('password'))
-            setNote('')
-            task(async () => {
-              let result: Keys
-              if (remove) {
-                result = await request<Keys>('/remove', { id: remove.id, password })
-              } else {
-                const [{ startRegistration }, optionsJSON] = await Promise.all([
-                  import('@simplewebauthn/browser'),
-                  request<PublicKeyCredentialCreationOptionsJSON>('/enroll/start', { password }),
-                ])
-                const response = await startRegistration({ optionsJSON }).catch(promptError)
-                result = await request<Keys>('/enroll/finish', {
-                  challenge: optionsJSON.challenge,
-                  response,
-                })
-              }
-              form.reset()
-              setAdded(!remove)
-              setKeys(result.keys)
-              setNote(
-                remove
-                  ? 'Passkey removed. You can delete its entry in your password manager.'
-                  : 'Passkey added. Use it next time you sign in.',
-              )
-              choose(undefined)
-            })
-          }}
-        >
-          {remove && <p>Remove the passkey added {date(remove.created)} from this account?</p>}
-          <input type="hidden" autoComplete="username" name="username" readOnly value={user.name} />
-          <Password confirm />
-          <button disabled={busy} className="btn primary full">
-            {busy ? (
-              'One moment…'
-            ) : remove ? (
-              'Remove passkey'
-            ) : (
-              <>
-                <Plus size={19} />
-                Add passkey
-              </>
-            )}
-          </button>
-          {remove && (
-            <button className="link" type="button" disabled={busy} onClick={() => choose(undefined)}>
-              Cancel removal
-            </button>
-          )}
-        </form>
-      )}
-      <button className="link full" type="button" disabled={busy} onClick={back}>
-        <ArrowLeft />
-        Back to account
-      </button>
     </div>
   )
 }

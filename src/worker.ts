@@ -2,7 +2,10 @@ import { capture, report, type Destinations } from './signals'
 import { support } from './support'
 import { CommissionError } from './commissionError'
 import { validateIdea } from './ideas'
-import { signInWithKey, manageKeys } from './passkeys'
+import { signInWithKey, listPasskeys, removePasskey } from './passkeys'
+import { manageApiKeys, handlePersonalApi } from './personalApi'
+import { authFor, signInStatus, type AuthEnv } from './betterAuth'
+import { resolveSession, startLinkEmail, updateDisplayName, verifyLinkEmail } from './continuity'
 import { normalizeRules, readEdition } from './originality'
 import { listed, noonfall } from './catalog'
 import { curated, publishedArt, rating } from './publicEditions'
@@ -13,7 +16,7 @@ import { admin, canSponsor } from './admin'
 import { measurePace, sendFeedback, type Night } from './nightReport'
 import { compact, cursorHeader, withBellFrames } from './snapshot'
 import type { BellView } from './bell/model'
-import { authenticate, sessionKey, currentUser, recoveryCode, RequestError, throttle } from './auth'
+import { authenticate, currentUser, recoveryCode, RequestError, throttle } from './auth'
 import type { Body, User } from './auth'
 import { bellWorld } from './bellSet'
 import { act, createRoom, duelsOf, joinRoom, view } from './engine'
@@ -23,7 +26,7 @@ import { FEATURED_ID, featuredWorld } from './featured'
 import { SCHOOLS, type World } from './world'
 
 import { advanceWork, painting, workStage, type Work, type StudioEnv } from './commission'
-interface Env extends StudioEnv, Destinations {
+interface Env extends StudioEnv, Destinations, AuthEnv {
   DB: D1Database
   ASSETS: Fetcher
   CHECKOUT?: Fetcher
@@ -66,21 +69,30 @@ function checkSeat(req: Request, userId: string) {
 }
 const responseHeaders = { 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' }
 
-function json(data: unknown, status = 200, cookie?: string) {
+function json(data: unknown, status = 200, cookies?: string | string[]) {
   const headers = new Headers(responseHeaders)
-  if (cookie) headers.set('set-cookie', cookie)
+  if (typeof cookies === 'string') headers.append('set-cookie', cookies)
+  else if (Array.isArray(cookies)) {
+    for (const c of cookies) if (c) headers.append('set-cookie', c)
+  }
   return Response.json(data, { status, headers })
 }
 
-async function readBody(req: Request, limit = 8192): Promise<Body> {
+function checkSameOrigin(req: Request, env?: AuthEnv) {
   const origin = req.headers.get('origin')
   const site = req.headers.get('sec-fetch-site')
+  const expected = new URL(req.url).origin
+  const allowed = env?.ORIGIN ? [expected, env.ORIGIN] : [expected]
   if (
-    (origin && origin !== new URL(req.url).origin) ||
+    (origin && !allowed.includes(origin)) ||
     (site && !['same-origin', 'none'].includes(site))
   ) {
     throw new RequestError(403, 'Open Maelstrom directly to play.')
   }
+}
+
+async function readBody(req: Request, limit = 8192, env?: AuthEnv): Promise<Body> {
+  checkSameOrigin(req, env)
   if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
     throw new RequestError(415, 'Expected JSON.')
   }
@@ -109,9 +121,12 @@ async function readBody(req: Request, limit = 8192): Promise<Body> {
   return data
 }
 
-async function home(db: D1Database, user: User | null, cookie?: string) {
-  if (!user) return json({ user, rooms: [], worlds: [] }, 200, cookie)
-  const [rooms, worlds, access] = await db.batch<Record<string, unknown>>([
+async function home(env: Env, user: User | null, cookies?: string | string[]) {
+  const db = env.DB
+  const signIn = signInStatus(env)
+  if (!user) return json({ user: null, rooms: [], worlds: [], signIn }, 200, cookies)
+  const authUserId = user.authUserId ?? user.id
+  const [rooms, worlds, access, passkeys] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
         `SELECT r.code,r.phase,r.title,r.updated,r.players,
@@ -129,16 +144,27 @@ async function home(db: D1Database, user: User | null, cookie?: string) {
       )
       .bind(user.id),
     db.prepare('SELECT 1 FROM dashboard_access WHERE user_id=?').bind(user.id),
+    db.prepare('SELECT COUNT(*) AS n FROM "passkey" WHERE "userId"=?').bind(authUserId),
   ])
+  const passkeyCount = Number((passkeys.results[0] as { n: number } | undefined)?.n ?? 0)
   return json(
     {
-      user,
+      user: {
+        id: user.id,
+        name: user.name,
+        guest: user.guest,
+        hasRecovery: user.hasRecovery,
+        email: user.email ?? null,
+        hasPassword: !!user.hasPassword,
+        passkeys: user.guest ? 0 : passkeyCount,
+      },
+      signIn,
       ...(!user.guest && access.results.length ? { dashboard: true } : {}),
       rooms: rooms.results,
       worlds: worlds.results.map((w) => ({ ...w, ruleText: normalizeRules(String(w.ruleText)) })),
     },
     200,
-    cookie,
+    cookies,
   )
 }
 
@@ -327,43 +353,30 @@ async function heartbeat(db: D1Database, code: string, id: string, now: number) 
 // Auth, membership and revision are checked together on every read. Never
 // read another seat's snapshot, even if the supplied revision happens to match.
 async function seated(env: Env, req: Request, code: string, since: number, body?: Body) {
-  const key = await sessionKey(req)
+  const resolved = await resolveSession(env, req)
+  if (!resolved) throw new RequestError(401, 'Sign in to continue.')
+  const user = resolved.user
+  const presence = checkSeat(req, user.id)
   const now = Date.now()
-  const row =
-    key &&
-    (await env.DB.prepare(
-      `
-    SELECT a.id,a.name,a.password IS NULL AS guest,a.recovery_digest IS NOT NULL AS hasRecovery,r.version,CASE WHEN r.version != ? THEN r.setup END AS setup,
-      CASE WHEN r.version != ? THEN r.state END AS state,w.data,seat.last_seen,
+  const row = await env.DB.prepare(
+    `SELECT r.version, CASE WHEN r.version != ? THEN r.setup END AS setup,
+      CASE WHEN r.version != ? THEN r.state END AS state, w.data, seat.last_seen,
       CASE WHEN r.phase='lobby' THEN (
         SELECT json_group_array(m.user_id) FROM seats m
-        WHERE m.code=r.code AND (m.last_seen>=? OR m.checkout_until>? OR m.user_id=s.user_id)
+        WHERE m.code=r.code AND (m.last_seen>=? OR m.checkout_until>? OR m.user_id=?)
       ) END AS online
-    FROM sessions s JOIN accounts a ON s.user_id=a.id
-    LEFT JOIN seats seat ON seat.user_id=s.user_id AND seat.code=?
-    LEFT JOIN rooms r ON r.code=seat.code
+    FROM seats seat
+    JOIN rooms r ON r.code=seat.code
     LEFT JOIN worlds w ON w.id=r.world_id AND r.version != ?
-    WHERE s.digest=? AND s.expires>?`,
-    )
-      .bind(since, since, now - awayMs, now, code, since, key, now)
-      .first<
-        Stored & {
-          id: string
-          name: string
-          guest: number
-          hasRecovery: number
-          last_seen: number
-          online: string | null
-        }
-      >())
-  if (!row) throw new RequestError(401, 'Sign in to continue.')
-  const presence = checkSeat(req, row.id)
-  if (!row.version) throw missing()
+    WHERE seat.user_id=? AND seat.code=?`,
+  )
+    .bind(since, since, now - awayMs, now, user.id, since, user.id, code)
+    .first<Stored & { last_seen: number; online: string | null }>()
+  if (!row || !row.version) throw missing()
   const connected: string[] = row.online ? JSON.parse(row.online) : []
-  if (row.online && row.last_seen <= now - heartbeatMs) await heartbeat(env.DB, code, row.id, now)
+  if (row.online && row.last_seen <= now - heartbeatMs) await heartbeat(env.DB, code, user.id, now)
   const online = presence && row.online ? connected : undefined
-  if (!body && row.version === since) return json({ unchanged: true, online })
-  const user = { id: row.id, name: row.name, guest: !!row.guest, hasRecovery: !!row.hasRecovery }
+  if (!body && row.version === since) return json({ unchanged: true, online }, 200, resolved.setCookies)
   const table = restore(row)
   const cursor = req.headers.get(cursorHeader)
   if (body?.forge === true) {
@@ -906,7 +919,7 @@ async function handle(req: Request, env: Env) {
   if (
     url.hostname === 'wildmagic.mistystep.io' &&
     !url.pathname.startsWith('/api/') &&
-    !(await currentUser(env.DB, req))
+    !(await currentUser(env, req))
   ) {
     url.hostname = 'maelstrom.mistystep.io'
     return Response.redirect(url.href, 302)
@@ -915,6 +928,10 @@ async function handle(req: Request, env: Env) {
     env = {
       DB: env.DB,
       ASSETS: env.ASSETS,
+      BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET,
+      EMAIL: env.EMAIL,
+      EMAIL_FROM: env.EMAIL_FROM,
+      ORIGIN: env.ORIGIN,
       local: ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname),
     }
   if (/^\/admin\/?$/.test(url.pathname)) {
@@ -934,19 +951,37 @@ async function handle(req: Request, env: Env) {
     return env.ASSETS.fetch(new Request(new URL('/', url), req))
   }
   if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req)
+
+  // Better Auth endpoints (/api/auth/*) and the read-only Personal API (/api/v1/*).
+  if (url.pathname.startsWith('/api/auth/')) {
+    if (!signInStatus(env).on) return json({ error: 'Sign-in is not configured on this server.' }, 503)
+    return authFor(req, env).handler(req)
+  }
+  if (url.pathname === '/api/v1' || url.pathname.startsWith('/api/v1/')) {
+    if (!signInStatus(env).on) {
+      return json({ error: 'Personal API is not configured on this server.', docs: '/agents.md' }, 503)
+    }
+    return handlePersonalApi(req, env.DB, authFor(req, env), env.ORIGIN || url.origin)
+  }
+
   const route = url.pathname.slice(5)
   const db = env.DB
+  if (req.method === 'GET' && route === 'account/email/verify') {
+    return verifyLinkEmail(env, req)
+  }
   const post = req.method === 'POST'
-  if (!post && req.method !== 'GET') return json({ error: 'Method not allowed.' }, 405)
-  if (!post && route === 'health') {
+  const del = req.method === 'DELETE'
+  if (!post && !del && req.method !== 'GET') return json({ error: 'Method not allowed.' }, 405)
+  if (!post && !del && route === 'health') {
     await db.prepare('SELECT code FROM rooms LIMIT 1').first()
-    return json({ ok: true })
+    return json({ ok: true, signIn: signInStatus(env) })
   }
   const art = route.match(/^paintings\/([0-9a-f-]{36})$/)
-  if (art && !post && publishedArt.has(art[1]))
+  if (art && !post && !del && publishedArt.has(art[1]))
     return env.ASSETS.fetch(new Request(new URL('/editions/' + art[1] + '.webp', url), req))
-  if (art && !post) return painting(db, art[1])
-  const body = post ? await readBody(req, route === 'passkeys/enroll/finish' ? 32768 : 8192) : {}
+  if (art && !post && !del) return painting(db, art[1])
+  if (del) checkSameOrigin(req, env)
+  const body = post ? await readBody(req, route === 'passkeys/enroll/finish' ? 32768 : 8192, env) : {}
   if (post && route === 'visit') {
     const name = body.event
     if (
@@ -958,19 +993,19 @@ async function handle(req: Request, env: Env) {
     await capture(db, name)
     return json({ ok: true })
   }
-  if (route === 'admin' || route.startsWith('admin/')) return admin(db, req, route, body, json, env)
+  if (route === 'admin' || route.startsWith('admin/')) return admin(env, req, route, body, json)
   if (post && (route === 'passkeys/login/start' || route === 'passkeys/login/finish')) {
-    const result = await signInWithKey(db, req, body, route.endsWith('/finish'))
-    return result.options ? json(result.options) : home(db, result.user, result.cookie)
+    const result = await signInWithKey(env, req, body, route.endsWith('/finish'))
+    return result.options ? json(result.options) : home(env, result.user!, result.cookies)
   }
   if (post && ['login', 'signup', 'guest', 'logout', 'recover'].includes(route)) {
-    const result = await authenticate(db, req, route, body)
-    return home(db, result.user, result.cookie)
+    const result = await authenticate(env, req, route, body)
+    return home(env, result.user, result.cookies)
   }
-  if (!post && route.startsWith('worlds/') && listed(route.slice(7)))
+  if (!post && !del && route.startsWith('worlds/') && listed(route.slice(7)))
     return json({ world: await archived(db, '', route.slice(7)) })
   if (route.startsWith('ratings/') && listed(route.slice(8))) {
-    const user = await currentUser(db, req)
+    const user = await currentUser(env, req)
     if (post) {
       if (!user || !checkSeat(req, user.id))
         throw new RequestError(401, 'Sign in again to rate this set.')
@@ -978,11 +1013,11 @@ async function handle(req: Request, env: Env) {
     }
     return json(await rating(db, route.slice(8), user, post ? { stars: body.stars } : undefined))
   }
-  if ((route === 'funding' && !post) || body.funding === 'operator') {
-    env = { ...env, operator: !!req.headers.get('X-WM-Seat') && (await canSponsor(db, req)) }
+  if ((route === 'funding' && !post && !del) || body.funding === 'operator') {
+    env = { ...env, operator: !!req.headers.get('X-WM-Seat') && (await canSponsor(env, req)) }
   }
   const match = route.match(/^rooms\/([A-Z2-9]{6})(\/join)?$/i)
-  if (match && !match[2]) {
+  if (match && !match[2] && !del) {
     const since = Number(url.searchParams.get('since'))
     return seated(
       env,
@@ -992,21 +1027,44 @@ async function handle(req: Request, env: Env) {
       post ? body : undefined,
     )
   }
-  const user = await currentUser(db, req)
-  if (!post && route === 'me') return home(db, user)
+  const resolved = await resolveSession(env, req)
+  const user = resolved?.user ?? null
+  if (!post && !del && route === 'me') return home(env, user, resolved?.setCookies)
   if (!user) throw new RequestError(401, 'Sign in to continue.')
+  if (post && route === 'account/name') {
+    if (!checkSeat(req, user.id)) throw new RequestError(401, 'Reopen Settings for this account.')
+    const name = await updateDisplayName(db, user, body.name)
+    return home(env, { ...user, name }, resolved?.setCookies)
+  }
+  if (post && route === 'account/email') {
+    if (!checkSeat(req, user.id)) throw new RequestError(401, 'Reopen Settings for this account.')
+    return json(await startLinkEmail(env, req, user, body.email))
+  }
+  if (route === 'keys' || route.startsWith('keys/')) {
+    return json(await manageApiKeys(env, req, user, route.slice(4), body))
+  }
   if (route === 'support') {
     if (!checkSeat(req, user.id)) throw new RequestError(401, 'Reopen Settings for this account.')
     return json(await support(db, req, user, body))
   }
-  if (route === 'passkeys' || route.startsWith('passkeys/'))
-    return json(await manageKeys(db, req, user, route, body))
-  if (route === 'funding') {
+  if (route === 'passkeys' && !post && !del) {
+    if (!checkSeat(req, user.id)) throw new RequestError(401, 'Reopen Settings for this account.')
+    return json(await listPasskeys(db, user))
+  }
+  if (post && route === 'passkeys/remove') {
+    if (typeof body.id !== 'string') throw new RequestError(400, 'Choose a passkey to remove.')
+    return json(await removePasskey(db, req, user, body.id))
+  }
+  const pkDel = route.match(/^passkeys\/(.+)$/)
+  if (del && pkDel) {
+    return json(await removePasskey(db, req, user, decodeURIComponent(pkDel[1])))
+  }
+  if (route === 'funding' && !del) {
     if (!post) checkSeat(req, user.id)
     return json(await funding(env, req, user, body))
   }
   if (post && route === 'recovery-code') return json(await recoveryCode(db, req, body, user))
-  if (!post && route.startsWith('worlds/')) {
+  if (!post && !del && route.startsWith('worlds/')) {
     return json({ world: await archived(db, user.id, route.slice(7)) })
   }
   const feedback = route.match(/^rooms\/([A-Z2-9]{6})\/feedback$/i)

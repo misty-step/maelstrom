@@ -10,6 +10,7 @@ import { hostKeys, settle } from '../src/funding'
 import { SCHOOLS } from '../src/world'
 import { pairs } from '../src/director'
 import { plan, pricedRows, printBriefs, proofRGB } from './designer-fixture'
+import { seedLegacyAccount } from './test-auth'
 
 // Each chapter contributes different common payoffs to the same mechanic.
 function chapter(i: number) {
@@ -53,8 +54,12 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   const { DB } = await w.getEnv()
   const image = readFileSync('design/thirteenth-bell/art/001.webp')
   let cleared = false
+  const inbox: { to: string; text: string }[] = []
   const env = {
     DB,
+    BETTER_AUTH_SECRET: 'k7Qm2xV9pL4tR8wZ1nB6cY3hJ5dF0gSaUeXoIrTyWv',
+    EMAIL: { send: async (m: { to: string; text: string }) => inbox.push(m) } as unknown as SendEmail,
+    EMAIL_FROM: 'maelstrom@forms.mistystep.io',
     CHECKOUT: {
       fetch: async (url: string, init: RequestInit) =>
         checkout.fetch(new Request(url, init), { STRIPE_KEY: 'mock' }),
@@ -196,7 +201,9 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
     })
   }
   const origin = 'https://maelstrom.mistystep.io'
+  let ipSeq = 1
   function client() {
+    const ip = '198.51.100.' + ipSeq++
     let cookie = '',
       id = ''
     return async (path: string, body?: object, expected = 200) => {
@@ -205,19 +212,23 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
           'Content-Type': 'application/json',
           origin,
           cookie,
+          'cf-connecting-ip': ip,
           ...(id ? { 'X-WM-Seat': id } : {}),
         },
         method: body ? 'POST' : 'GET',
         body: body && JSON.stringify(body),
       })
       const res = await worker.fetch(req, env)
-      if (res.headers.has('set-cookie')) {
-        const token = res.headers.get('set-cookie')!.split(';')[0]
+      for (const set of res.headers.getSetCookie()) {
+        const pair = set.split(';')[0]
+        const keyName = pair.split('=')[0]
+        const cleared = /Max-Age=0/i.test(set) || pair.endsWith('=')
         cookie = [
-          ...cookie.split('; ').filter((c) => c && !c.startsWith(token.split('=')[0] + '=')),
-          token,
+          ...cookie.split('; ').filter((c) => c && !c.startsWith(keyName + '=')),
+          ...(cleared ? [] : [pair]),
         ].join('; ')
       }
+      if (path.startsWith('auth/') && res.status === 302) return { status: 302, location: res.headers.get('location') }
       const result = await res.json<any>()
       assert.equal(res.status, expected, path + ' ' + result.error)
       assert.ok(!JSON.stringify(result).includes(personal))
@@ -225,11 +236,17 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
       return result
     }
   }
+  async function magicSignIn(c: ReturnType<typeof client>, email: string) {
+    await c('auth/sign-in/magic-link', { email, callbackURL: '/?signed-in=1' })
+    const link = inbox.at(-1)!.text.match(/https:\/\/\S+/)![0]
+    await c(link.slice((origin + '/api/').length), undefined, 302)
+    return c('me')
+  }
   const host = client(),
     friend = client(),
     operator = client()
   const password = nonce()
-  const u = (await host('signup', { name: 'Conductor', password })).user
+  const u = (await magicSignIn(host, 'conductor@example.com')).user
   const v = (await friend('guest', {})).user
   await friend('funding', undefined, 403)
   await friend('funding', { action: 'connect', key: personal }, 403)
@@ -368,7 +385,8 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   assert.equal(paid.filter((k) => k === 'Bearer operator-art').length, 6)
   assert.equal((await host('funding')).available, false)
   await host('rooms', { ...solo, funding: 'redeem' }, 402)
-  const player = (await operator('signup', { name: 'Staff', password })).user
+  await seedLegacyAccount(DB, { name: 'Staff', password })
+  const player = (await operator('login', { name: 'Staff', password })).user
   const alias = 'staff@example.invalid'
   await DB.prepare('INSERT INTO studio_hosts(user_id,connection,alias_digest) VALUES(?,?,?)')
     .bind(player.id, nonce(), await digest(alias))
@@ -443,7 +461,7 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   assert.equal(await DB.prepare('SELECT count(*) n FROM stripe_customers').first('n'), 1)
   // Two buyers compete for the final provider-funded slot. Exactly one can reserve it.
   const buyers = [client(), client()]
-  for (const [i, buyer] of buyers.entries()) await buyer('signup', { name: 'Buyer' + i, password })
+  for (const [i, buyer] of buyers.entries()) await magicSignIn(buyer, `buyer${i}@example.com`)
   cleared = false
   balance = 6 // pending unspent host credit plus one last checkout
   const attempts = await Promise.allSettled(buyers.map((b) => b('funding', buy)))
@@ -498,11 +516,11 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   assert.equal((await host('funding')).available, true)
   assert.equal((await host('rooms/' + sponsored.code)).creditReleased, undefined)
   const switched = client()
-  await switched('signup', { name: 'OperatorTwo', password })
+  await magicSignIn(switched, 'operatortwo@example.com')
   await switched('admin/unlock', { key })
   assert.equal((await switched('funding')).operator, true)
   await switched('logout', {})
-  await switched('login', { name: 'OperatorTwo', password })
+  await magicSignIn(switched, 'operatortwo@example.com')
   assert.equal((await switched('funding')).operator, undefined)
   await switched('rooms', { ...solo, funding: 'operator' }, 403)
   await host('admin/lock', {})

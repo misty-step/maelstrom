@@ -4,6 +4,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createTestHarness } from 'wrangler'
 import { Client } from './api-driver'
+import { promoteLegacyGuest } from './test-auth'
 import { curated } from '../src/publicEditions'
 import { decklist } from '../src/ChampionDeck'
 import { digest, nonce } from '../src/auth'
@@ -107,7 +108,7 @@ test('Private feedback requires a completed seat, stays out of the table, and ex
   }
   const host = guests[0].user!.id,
     friend = guests[1].user!.id
-  await a.call('signup', { name: 'TesterOne', password: crypto.randomUUID() })
+  await promoteLegacyGuest(DB, host, 'TesterOne', crypto.randomUUID())
   const { code } = await a.call<{ code: string }>('rooms', { worldId: 'bell', nickname: 'HiddenHost' })
   const path = 'rooms/' + code + '/feedback'
   const reply = { round: 1, experience: 'slow', note: 'A private observation' }
@@ -163,7 +164,7 @@ test('Private feedback requires a completed seat, stays out of the table, and ex
       for (const stars of [0, 6, 2.5, '5']) await vote(a, host, stars, 400)
       assert.deepEqual(await vote(a, host, 3, 200), { votes: 1, average: 3, mine: 3, eligible: true })
       assert.deepEqual(await vote(a, host, 4, 200), { votes: 1, average: 4, mine: 4, eligible: true })
-      await b.call('signup', { name: 'TesterTwo', password: crypto.randomUUID() })
+      await promoteLegacyGuest(DB, friend, 'TesterTwo', crypto.randomUUID())
       assert.deepEqual(await vote(b, friend, 5, 200), { votes: 2, average: 4.5, mine: 5, eligible: true })
       assert.deepEqual(await a.call('ratings/bell'), { votes: 2, average: 4.5, mine: 4, eligible: true })
       assert.deepEqual(await desk.call('ratings/bell'), {

@@ -1,34 +1,44 @@
+// Passkey management and legacy WebAuthn login continuity.
+// New passkey enrollment and sign-in run through Better Auth (@better-auth/passkey)
+// at /api/auth/passkey/*. This module lists and revokes passkeys across both
+// Better Auth's "passkey" table and legacy `passkeys`, and preserves legacy
+// /api/passkeys/login/* endpoints for any open tabs during rollout.
 import {
   generateAuthenticationOptions,
-  generateRegistrationOptions,
   verifyAuthenticationResponse,
-  verifyRegistrationResponse,
   type AuthenticationResponseJSON,
-  type RegistrationResponseJSON,
 } from '@simplewebauthn/server'
 import { isoBase64URL } from '@simplewebauthn/server/helpers'
 import {
-  currentUser,
   digest,
+  legacyCurrentUser,
   nonce,
   RequestError,
   sessionCookie,
   sessionKey,
   throttle,
-  verifyPassword,
   type Body,
   type User,
 } from './auth'
+import { authFor, issueBetterSession, signInStatus, type AuthEnv } from './betterAuth'
+import { ensureBetterUserForLegacyAccount } from './continuity'
 
 const expired = () => new RequestError(401, 'Passkey verification failed or expired. Please try again.')
-const limit = 8
 const lifetime = 300_000
-const algorithms = [-7, -257] // P-256 and RSA, supported by Workers Web Crypto.
+
+export type PasskeySummary = {
+  id: string
+  name: string | null
+  created: number
+  deviceType: string
+  backedUp: boolean
+}
 
 function relyingParty(req: Request) {
   const { origin, hostname } = new URL(req.url)
+  const local = ['localhost', '127.0.0.1'].includes(hostname)
   if (
-    (origin !== 'https://maelstrom.mistystep.io' && !['localhost', '127.0.0.1'].includes(hostname)) ||
+    (origin !== 'https://maelstrom.mistystep.io' && !local) ||
     (req.method === 'POST' && req.headers.get('origin') !== origin)
   ) {
     throw new RequestError(403, 'Open maelstrom.mistystep.io to use a passkey.')
@@ -36,12 +46,59 @@ function relyingParty(req: Request) {
   return { origin, rpID: hostname }
 }
 
-async function list(db: D1Database, owner: string) {
-  const { results: keys } = await db
-    .prepare('SELECT id,created,last_used FROM passkeys WHERE user_id=? ORDER BY created DESC')
-    .bind(owner)
-    .all<{ id: string; created: number; last_used: number | null }>()
-  return { keys }
+/** List all passkeys registered on Better Auth for this player (including any
+ * legacy passkeys migrated by 0014_better_auth.sql). */
+export async function listPasskeys(db: D1Database, user: User): Promise<{ keys: PasskeySummary[] }> {
+  if (user.guest) throw new RequestError(403, 'Sign in to manage passkeys.')
+  const authUserId = user.authUserId ?? user.id
+  const { results } = await db
+    .prepare(
+      `SELECT "id", "name", "createdAt", "deviceType", "backedUp"
+       FROM "passkey"
+       WHERE "userId" = ?
+       ORDER BY "createdAt" DESC`,
+    )
+    .bind(authUserId)
+    .all<{
+      id: string
+      name: string | null
+      createdAt: string | null
+      deviceType: string
+      backedUp: number
+    }>()
+  return {
+    keys: results.map((r) => ({
+      id: r.id,
+      name: r.name,
+      created: r.createdAt ? new Date(r.createdAt).getTime() : 0,
+      deviceType: r.deviceType,
+      backedUp: !!r.backedUp,
+    })),
+  }
+}
+
+/** Remove one passkey owned by the signed-in player (no password required).
+ * Also deletes any matching legacy credential row so revocation is complete. */
+export async function removePasskey(
+  db: D1Database,
+  req: Request,
+  user: User,
+  passkeyId: string,
+): Promise<{ keys: PasskeySummary[] }> {
+  if (user.guest) throw new RequestError(403, 'Sign in to manage passkeys.')
+  if (req.headers.get('X-WM-Seat') !== user.id) throw expired()
+  await throttle(db, req, 'auth', 45)
+  const authUserId = user.authUserId ?? user.id
+  const target = await db
+    .prepare('SELECT "id", "credentialID" FROM "passkey" WHERE ("id"=? OR "credentialID"=?) AND "userId"=?')
+    .bind(passkeyId, passkeyId, authUserId)
+    .first<{ id: string; credentialID: string }>()
+  if (!target) throw new RequestError(404, 'Passkey not found.')
+  await db.batch([
+    db.prepare('DELETE FROM "passkey" WHERE "id"=? AND "userId"=?').bind(target.id, authUserId),
+    db.prepare('DELETE FROM passkeys WHERE id=? AND user_id=?').bind(target.credentialID, user.id),
+  ])
+  return listPasskeys(db, user)
 }
 
 async function remember(
@@ -63,8 +120,6 @@ async function remember(
   ])
 }
 
-// Consume the challenge once, even if the authenticator response is malformed.
-// Origin and session are browser-bound. The owner also separates sign-in from enrollment.
 async function consume(
   db: D1Database,
   body: Body,
@@ -91,7 +146,9 @@ async function consume(
   return { expectedChallenge: challenge, expectedOrigin: origin, requireUserVerification: true }
 }
 
-export async function signInWithKey(db: D1Database, req: Request, body: Body, finish: boolean) {
+/** Legacy passkey sign-in bridge so pre-rollout credentials & open tabs keep working. */
+export async function signInWithKey(env: AuthEnv, req: Request, body: Body, finish: boolean) {
+  const db = env.DB
   const { origin, rpID } = relyingParty(req)
   await throttle(db, req, 'passkey-login', 60)
   const session = await sessionKey(req)
@@ -107,9 +164,20 @@ export async function signInWithKey(db: D1Database, req: Request, body: Body, fi
   const expected = await consume(db, body, origin, session, null)
   const response = body.response as AuthenticationResponseJSON
   const key = await db
-    .prepare('SELECT user_id,public_key,counter FROM passkeys WHERE id=?')
+    .prepare(
+      `SELECT p.user_id, p.public_key, p.counter, a.name, a.created, a.auth_user_id
+       FROM passkeys p JOIN accounts a ON a.id = p.user_id
+       WHERE p.id=?`,
+    )
     .bind(response.id)
-    .first<{ user_id: string; public_key: string; counter: number }>()
+    .first<{
+      user_id: string
+      public_key: string
+      counter: number
+      name: string
+      created: number
+      auth_user_id: string | null
+    }>()
   if (!key || response.response?.userHandle !== isoBase64URL.fromUTF8String(key.user_id)) throw expired()
   const verified = await verifyAuthenticationResponse({
     response,
@@ -123,11 +191,44 @@ export async function signInWithKey(db: D1Database, req: Request, body: Body, fi
   }).catch(() => null)
   if (!verified?.verified) throw expired()
 
-  // Check that recovery, removal, or a concurrent assertion didn't invalidate
-  // the credential during signature verification. D1 batches are transactional.
-  const now = Date.now(),
-    raw = nonce(),
-    hash = await digest(raw)
+  const now = Date.now()
+  if (signInStatus(env).on) {
+    const updated = await db.batch([
+      db
+        .prepare('UPDATE passkeys SET counter=?, last_used=? WHERE id=? AND user_id=? AND counter=?')
+        .bind(verified.authenticationInfo.newCounter, now, response.id, key.user_id, key.counter),
+      db
+        .prepare('UPDATE "passkey" SET "counter"=? WHERE "credentialID"=?')
+        .bind(verified.authenticationInfo.newCounter, response.id),
+    ])
+    if (!updated[0].meta.changes) throw expired()
+    const authUserId = await ensureBetterUserForLegacyAccount(db, {
+      id: key.user_id,
+      name: key.name,
+      created: key.created,
+      auth_user_id: key.auth_user_id,
+    })
+    const cookie = await issueBetterSession(authFor(req, env), authUserId)
+    const cookies = session ? [cookie, sessionCookie(req, '', 0)] : [cookie]
+    const userRow = await db
+      .prepare('SELECT email FROM "user" WHERE id=?')
+      .bind(authUserId)
+      .first<{ email: string }>()
+    return {
+      user: {
+        id: key.user_id,
+        name: key.name,
+        guest: false,
+        hasRecovery: false,
+        authUserId,
+        email: userRow?.email ?? null,
+      } as User,
+      cookies,
+    }
+  }
+
+  const raw = nonce()
+  const hash = await digest(raw)
   const [, issued] = await db.batch([
     db.prepare('DELETE FROM sessions WHERE expires<=?').bind(now),
     db
@@ -147,82 +248,7 @@ export async function signInWithKey(db: D1Database, req: Request, body: Body, fi
   ])
   if (!issued.meta.changes) throw expired()
   const cookie = sessionCookie(req, raw)
-  const user = await currentUser(db, new Request(req.url, { headers: { cookie: cookie.split(';')[0] } }))
+  const user = await legacyCurrentUser(db, new Request(req.url, { headers: { cookie: cookie.split(';')[0] } }))
   if (!user) throw expired()
-  return { user, cookie }
-}
-
-export async function manageKeys(db: D1Database, req: Request, user: User, action: string, body: Body) {
-  const { origin, rpID } = relyingParty(req)
-  if (user.guest) throw new RequestError(403, 'Save your guest account to add a passkey.')
-  if (req.headers.get('X-WM-Seat') !== user.id) throw expired()
-  if (req.method === 'GET' && action === 'passkeys') return list(db, user.id)
-  if (
-    req.method !== 'POST' ||
-    !['passkeys/enroll/start', 'passkeys/enroll/finish', 'passkeys/remove'].includes(action)
-  )
-    throw new RequestError(404, 'Unknown passkey action.')
-  await throttle(db, req, 'auth', 45)
-  const session = await sessionKey(req)
-  if (!session) throw expired()
-  if (action === 'passkeys/enroll/finish') {
-    const expected = await consume(db, body, origin, session, user.id)
-    const result = await verifyRegistrationResponse({
-      response: body.response as RegistrationResponseJSON,
-      ...expected,
-      expectedRPID: rpID,
-      supportedAlgorithmIDs: algorithms,
-    }).catch(() => null)
-    if (!result?.verified) throw expired()
-    const { id, publicKey, counter } = result.registrationInfo.credential
-    const saved = await db
-      .prepare(
-        `INSERT OR IGNORE INTO passkeys(id,user_id,public_key,counter,created)
-      SELECT ?,user_id,?,?,? FROM sessions WHERE digest=? AND user_id=? AND expires>?
-      AND (SELECT COUNT(*) FROM passkeys WHERE user_id=?)<?`,
-      )
-      .bind(
-        id,
-        isoBase64URL.fromBuffer(publicKey),
-        counter,
-        Date.now(),
-        session,
-        user.id,
-        Date.now(),
-        user.id,
-        limit,
-      )
-      .run()
-    if (!saved.meta.changes)
-      throw new RequestError(409, 'Passkey could not be added. Refresh your account and try again.')
-    return list(db, user.id)
-  }
-  await verifyPassword(db, { name: user.name, password: body.password }, true)
-  if (action === 'passkeys/remove') {
-    if (typeof body.id !== 'string') throw expired()
-    const removed = await db
-      .prepare(
-        `DELETE FROM passkeys WHERE id=? AND user_id=?
-      AND EXISTS(SELECT 1 FROM sessions WHERE user_id=? AND digest=? AND expires>?)`,
-      )
-      .bind(body.id, user.id, user.id, session, Date.now())
-      .run()
-    if (!removed.meta.changes) throw expired()
-    return list(db, user.id)
-  }
-  const { keys } = await list(db, user.id)
-  if (keys.length >= limit) throw new RequestError(409, 'Remove an old passkey before adding another.')
-  const options = await generateRegistrationOptions({
-    rpName: 'Maelstrom',
-    rpID,
-    userName: user.name,
-    userID: new TextEncoder().encode(user.id),
-    excludeCredentials: keys.map(({ id }) => ({ id })),
-    timeout: 120000,
-    attestationType: 'none',
-    authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
-    supportedAlgorithmIDs: algorithms,
-  })
-  await remember(db, options.challenge, origin, session, user.id)
-  return options
+  return { user, cookies: [cookie] }
 }

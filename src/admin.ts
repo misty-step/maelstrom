@@ -3,7 +3,9 @@ import { inbox } from './support'
 import { curated } from './publicEditions'
 import { nightReport } from './nightReport'
 import { readEdition } from './originality'
-import { digest, sessionKey, nonce, RequestError, throttle, type Body } from './auth'
+import { digest, nonce, RequestError, throttle, type Body } from './auth'
+import { resolveSession } from './continuity'
+import type { AuthEnv } from './betterAuth'
 import { balances, type StudioKeys } from './allowance'
 import type { Entry, Index, LedgerItem, Stage, Sales, Spend } from './ledger'
 
@@ -191,30 +193,29 @@ async function operatorTicket(req: Request) {
 }
 
 // Switching players must not transfer spending authority.
-export async function canSponsor(db: D1Database, req: Request) {
+export async function canSponsor(env: AuthEnv, req: Request) {
   const ticket = await operatorTicket(req)
   if (!ticket) return false
-  const player = await sessionKey(req)
-  if (!player) return false
+  const player = await resolveSession(env, req)
+  if (!player || player.user.guest) return false
   const now = Date.now()
-  return !!(await db
-    .prepare(
-      `SELECT 1 FROM studio_sessions s JOIN studio_operators o ON o.digest=s.operator
-     JOIN sessions p ON p.digest=s.player_session JOIN accounts a ON a.id=p.user_id
-     WHERE s.digest=? AND s.expires>? AND p.digest=? AND p.expires>? AND a.password IS NOT NULL`,
-    )
-    .bind(ticket, now, player, now)
+  return !!(await env.DB.prepare(
+    `SELECT 1 FROM studio_sessions s JOIN studio_operators o ON o.digest=s.operator
+     WHERE s.digest=? AND s.expires>? AND s.player_session=?`,
+  )
+    .bind(ticket, now, player.sessionDigest)
     .first())
 }
 
 export async function admin(
-  db: D1Database,
+  env: AuthEnv & StudioKeys & Destinations,
   req: Request,
   route: string,
   body: Body,
   json: Respond,
-  keys: StudioKeys & Destinations,
 ) {
+  const db = env.DB
+  const keys = env
   const url = new URL(req.url)
   const secure = url.protocol === 'https:'
   if (!secure && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
@@ -237,12 +238,14 @@ export async function admin(
     await throttle(db, req, 'operator', 12)
     const key = typeof body.key === 'string' ? body.key.trim() : ''
     const token = nonce()
+    const current = await resolveSession(env, req)
+    const playerSession = current && !current.user.guest ? current.sessionDigest : null
     const [issued] = await db.batch([
       db
         .prepare(
           'INSERT INTO studio_sessions(digest,operator,expires,player_session) SELECT ?,digest,?,? FROM studio_operators WHERE digest=?',
         )
-        .bind(await digest(token), now + 1000 * hours, await sessionKey(req), await digest(key)),
+        .bind(await digest(token), now + 1000 * hours, playerSession, await digest(key)),
       db.prepare('DELETE FROM studio_sessions WHERE expires<=?').bind(now),
     ])
     if (!issued.meta.changes) throw new RequestError(401, 'That operator key was not recognized.')
@@ -261,18 +264,15 @@ export async function admin(
       .bind(ticket, now)
       .first<number>('expires'))
   // The player cookie only grants the desk. Never mint a studio ticket for it.
-  const player = keyExpiry ? null : await sessionKey(req)
-  const expires =
-    keyExpiry ||
-    (player &&
-      (await db
-        .prepare(
-          `SELECT p.expires FROM sessions p JOIN dashboard_access d ON d.user_id=p.user_id
-       JOIN accounts a ON a.id=d.user_id
-       WHERE p.digest=? AND p.expires>? AND a.password IS NOT NULL`,
-        )
-        .bind(player, now)
-        .first<number>('expires')))
+  const player = keyExpiry ? null : await resolveSession(env, req)
+  const allowedByAccount =
+    player &&
+    !player.user.guest &&
+    (await db
+      .prepare('SELECT 1 FROM dashboard_access WHERE user_id=?')
+      .bind(player.user.id)
+      .first())
+  const expires = keyExpiry || (allowedByAccount ? player!.expires : null)
   if (!expires) throw new RequestError(401, 'Unlock the generation ledger.')
   if (route === 'admin/support') return json(await inbox(db, req, body))
   if (post) throw new RequestError(405, 'The ledger is read-only.')

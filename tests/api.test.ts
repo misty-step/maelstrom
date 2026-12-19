@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createTestHarness } from 'wrangler'
 import { Client, checkAccounts, playthrough } from './api-driver'
+import { promoteLegacyGuest } from './test-auth'
 import type { View } from '../src/engine'
 import { cursor, cursorHeader, expand, type Game } from '../src/snapshot'
 import { FEATURED_ID, featuredWorld } from '../src/featured'
@@ -248,7 +249,7 @@ test('Maelstrom API with an isolated Workers runtime and real local D1 migration
     },
   )
   await t.test(
-    'Recovery requires the password to issue, rotates, is consumed once and revokes all old sessions.',
+    'Legacy recovery requires the password to issue, rotates, is consumed once and revokes all old sessions.',
     async () => {
       const a = new Client(origin),
         b = new Client(origin),
@@ -256,10 +257,11 @@ test('Maelstrom API with an isolated Workers runtime and real local D1 migration
       const profile = { name: 'Wanderer', password: crypto.randomUUID() }
       const next = { name: 'wanderer', password: crypto.randomUUID() }
       await a.call('recovery-code', profile, 401)
-      await a.call('guest', {})
+      const guest = await a.call('guest', {})
       await a.call('recovery-code', profile, 403)
       const guestRoom = await a.call<{ code: string }>('rooms', { solo: true })
-      const account = await a.call('signup', profile)
+      await promoteLegacyGuest(DB, guest.user!.id, profile.name, profile.password)
+      const account = await a.call('login', profile)
       assert.equal(account.user?.hasRecovery, false)
       await a.call('recovery-code', next, 403)
       const first = await a.call<{ code: string }>('recovery-code', profile)

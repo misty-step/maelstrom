@@ -14,13 +14,16 @@
     "playtest": "node --import tsx tests/playthrough.mts"
   },
   "dependencies": {
-    "@misty-step/manaburn": "https://codeload.github.com/misty-step/manaburn/tar.gz/b6d4b9d88573b43cefb341bc597bc6bc6a4c0d2f",
+    "@misty-step/manaburn": "github:misty-step/manaburn#master",
     "@simplewebauthn/browser": "^14.2.0",
     "@simplewebauthn/server": "^14.2.1",
     "lucide-react": "^1.91.0",
     "qrcode.react": "4.2.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "better-auth": "^1.7.31",
+    "@better-auth/passkey": "^1.7.31",
+    "@better-auth/api-key": "^1.7.31"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261210.1",
@@ -32,6 +35,8 @@
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
-    "wrangler": "^4.173.1"
-  }
+    "wrangler": "^4.173.1",
+    "@anomaly/tear": "^0.4.0"
+  },
+  "version": "0.1.0"
 }

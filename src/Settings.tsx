@@ -1,32 +1,63 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeft, ChevronRight, Send } from 'lucide-react'
+import { ArrowLeft, Check, ChevronRight, Mail, Pencil, Send } from 'lucide-react'
+import type { User } from './auth'
 import type { Ticket } from './support'
 import { Sigil } from './ui'
 import { Appearance } from './Appearance'
+import { PasskeyList } from './Identity'
+import { ApiKeys } from './ApiKeys'
 import './settings.css'
 
-type Api = <T>(path: string, body?: unknown, base?: undefined, seat?: string) => Promise<T>
+type Api = <T>(
+  path: string,
+  body?: unknown,
+  base?: undefined,
+  seat?: string,
+  method?: 'GET' | 'POST' | 'DELETE',
+) => Promise<T>
 
 export function Settings({
-  name,
+  user,
+  signIn,
+  banner,
   back,
   table,
   children,
-  access,
+  dashboardLink,
   signOut,
-  id,
+  onRename,
+  onRefresh,
   api,
 }: {
-  name: string
+  user: User
+  signIn: { on: boolean; email: boolean }
+  banner?: string
   back: () => void
   table: boolean
   children: ReactNode
-  access: ReactNode
+  dashboardLink?: ReactNode
   signOut: ReactNode
-  id: string
+  onRename: (name: string) => Promise<void>
+  onRefresh: () => void
   api: Api
 }) {
   const title = useRef<HTMLHeadingElement>(null)
+  const [editingName, setEditingName] = useState(false)
+  const [draftName, setDraftName] = useState(user.name)
+  const [nameBusy, setNameBusy] = useState(false)
+  const [nameErr, setNameErr] = useState('')
+  const [nameSaved, setNameSaved] = useState('')
+
+  const [emailInput, setEmailInput] = useState('')
+  const [emailSentTo, setEmailSentTo] = useState('')
+  const [emailBusy, setEmailBusy] = useState(false)
+  const [emailErr, setEmailErr] = useState('')
+  const [showEmailForm, setShowEmailForm] = useState(false)
+
+  useEffect(() => {
+    setDraftName(user.name)
+  }, [user.name])
+
   useEffect(() => {
     const before = document.title
     document.title = 'Settings · Maelstrom'
@@ -36,6 +67,7 @@ export function Settings({
       document.title = before
     }
   }, [])
+
   return (
     <div className="settings-page">
       <header className="bar">
@@ -48,32 +80,244 @@ export function Settings({
         <Appearance />
       </header>
       <main>
-        <div className="cover-index">{name}</div>
         <h1 ref={title} tabIndex={-1}>
           Settings
         </h1>
+        <div className="settings-identity">
+          <div>
+            <strong className="settings-player-name">{user.name}</strong>
+            <span className="settings-account-sub">
+              {user.email
+                ? user.email
+                : user.hasPassword
+                  ? 'Earlier password account · Add an email or passkey below'
+                  : 'Passkey account · No email linked yet'}
+            </span>
+          </div>
+          {!editingName && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setEditingName(true)
+                setNameErr('')
+                setNameSaved('')
+              }}
+            >
+              <Pencil size={15} aria-hidden="true" />
+              Rename
+            </button>
+          )}
+        </div>
+
+        {banner && (
+          <p role="status" className="settings-banner">
+            {banner}
+          </p>
+        )}
+
+        {editingName && (
+          <form
+            className="settings-inline-form"
+            onSubmit={async (e) => {
+              e.preventDefault()
+              if (nameBusy) return
+              setNameBusy(true)
+              setNameErr('')
+              setNameSaved('')
+              try {
+                await onRename(draftName.trim())
+                setEditingName(false)
+                setNameSaved('Player name updated.')
+              } catch (err) {
+                setNameErr((err as Error).message)
+              } finally {
+                setNameBusy(false)
+              }
+            }}
+          >
+            <label>
+              Player name
+              <input
+                type="text"
+                value={draftName}
+                onChange={(e) => setDraftName(e.target.value)}
+                minLength={3}
+                maxLength={24}
+                required
+              />
+            </label>
+            {nameErr && <p role="alert">{nameErr}</p>}
+            <div className="row wrap">
+              <button type="submit" className="btn primary" disabled={nameBusy}>
+                <Check size={16} aria-hidden="true" />
+                {nameBusy ? 'Saving…' : 'Save name'}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={nameBusy}
+                onClick={() => {
+                  setEditingName(false)
+                  setDraftName(user.name)
+                  setNameErr('')
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+        {nameSaved && !editingName && (
+          <p role="status" className="settings-status">
+            {nameSaved}
+          </p>
+        )}
+
         <div className="settings-grid">
           <div>
             <section>
               <h2>Library</h2>
               {children}
             </section>
+
             <section>
-              <h2>Account access</h2>
-              {access}
+              <h2>Sign-in &amp; passkeys</h2>
+              <div className="settings-email-box">
+                <h3>Email sign-in</h3>
+                {user.email ? (
+                  <p>
+                    Signed in with <b>{user.email}</b>. Tap a fresh link on any phone or laptop to
+                    return to your worlds and seats.
+                  </p>
+                ) : (
+                  <p>
+                    Attach an email address to sign in on any device with a one-tap link — no
+                    password required.
+                  </p>
+                )}
+
+                {emailSentTo ? (
+                  <div className="settings-email-sent" role="status">
+                    <strong>Check your inbox</strong>
+                    <p>
+                      We sent a confirmation link to <b>{emailSentTo}</b>. Open it within ten minutes
+                      to attach it to this account.
+                    </p>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => {
+                        setEmailSentTo('')
+                        setEmailErr('')
+                      }}
+                    >
+                      Use a different email
+                    </button>
+                  </div>
+                ) : signIn.email && (!user.email || showEmailForm) ? (
+                  <form
+                    className="settings-inline-form"
+                    onSubmit={async (e) => {
+                      e.preventDefault()
+                      if (emailBusy) return
+                      setEmailBusy(true)
+                      setEmailErr('')
+                      try {
+                        const res = await api<{ ok: boolean; email: string }>(
+                          'account/email',
+                          { email: emailInput.trim() },
+                          undefined,
+                          user.id,
+                          'POST',
+                        )
+                        setEmailSentTo(res.email)
+                        setEmailInput('')
+                        setShowEmailForm(false)
+                      } catch (err) {
+                        setEmailErr((err as Error).message)
+                      } finally {
+                        setEmailBusy(false)
+                      }
+                    }}
+                  >
+                    <label>
+                      {user.email ? 'New email address' : 'Email address'}
+                      <input
+                        type="email"
+                        value={emailInput}
+                        onChange={(e) => setEmailInput(e.target.value)}
+                        required
+                        autoComplete="email"
+                        placeholder="you@example.com"
+                      />
+                    </label>
+                    {emailErr && <p role="alert">{emailErr}</p>}
+                    <div className="row wrap">
+                      <button type="submit" className="btn primary" disabled={emailBusy}>
+                        <Mail size={16} aria-hidden="true" />
+                        {emailBusy ? 'Sending…' : 'Send confirmation link'}
+                      </button>
+                      {user.email && (
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => {
+                            setShowEmailForm(false)
+                            setEmailErr('')
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+                  </form>
+                ) : (
+                  signIn.email && (
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => {
+                        setShowEmailForm(true)
+                        setEmailErr('')
+                      }}
+                    >
+                      <Mail size={16} aria-hidden="true" />
+                      Change email
+                    </button>
+                  )
+                )}
+              </div>
+
+              <div className="settings-subsection">
+                <h3>Passkeys</h3>
+                <PasskeyList user={user} api={api} onChanged={onRefresh} />
+              </div>
+
+              {dashboardLink && <div className="settings-subsection">{dashboardLink}</div>}
             </section>
+
             {signOut}
           </div>
-          <section>
-            <h2>Help & feedback</h2>
-            <Mail key={id} id={id} api={api} />
-          </section>
+
+          <div>
+            <section>
+              <h2>Personal API keys</h2>
+              <ApiKeys key={user.id} userId={user.id} api={api} />
+            </section>
+
+            <section>
+              <h2>Help &amp; feedback</h2>
+              <MailForm key={user.id} id={user.id} api={api} />
+            </section>
+          </div>
         </div>
       </main>
     </div>
   )
 }
-function Mail({ id, api }: { id: string; api: Api }) {
+
+function MailForm({ id, api }: { id: string; api: Api }) {
   const [tickets, setTickets] = useState<Ticket[]>()
   const [error, fail] = useState(''),
     [sent, confirm] = useState(false),
@@ -141,7 +385,7 @@ function Mail({ id, api }: { id: string; api: Api }) {
             placeholder="What would you like us to know?"
           />
         </label>
-        <small>Leave out passwords, payment details and invite codes.</small>
+        <small>Leave out API keys, payment details and invite codes.</small>
         {error && (
           <p role="alert">
             {error}{' '}
