@@ -108,9 +108,11 @@ present), and the complete card list. Requires `worlds`.
   "edition_rules": "bell",
   "rule_name": "Borrowed Time",
   "rule_text": "…",
+  "mana_rule": "Every colored mana symbol is strictly required (joined with +); Maelstrom has no hybrid mana.",
   "ideas": [],
   "draft_plans": [],
   "mechanics": null,
+  "tokens": [],
   "card_count": 120,
   "cards": [
     {
@@ -118,7 +120,9 @@ present), and the complete card list. Requires `worlds`.
       "name": "Clockwork Usher",
       "color": "White",
       "school": "Dawn",
-      "cost": "2 mana (1 White)",
+      "cost": "2 mana · 1 white + 1 of any kind",
+      "mana_code": "1W",
+      "mana_requirement": "2 mana: 1 generic + 1 White (Dawn)",
       "mana_value": 2,
       "mana_symbols": ["White"],
       "rarity": "common",
@@ -171,9 +175,10 @@ Tables where the player holds a seat (Draft and Sealed), newest first. Requires
 
 ### `GET /api/v1/drafts/{code}`
 
-The player's own card pool, locked main deck, basic land split, and bench cards
-for one Draft or Sealed table. Other players' unopened packs and hidden pools
-are never exposed. Requires `drafts`.
+The player's own card pool, current open pack (during an active draft before
+locking a pick), compiled set mechanics (`printed_rule`) and tokens, locked main
+deck, basic land split, and bench cards for one Draft or Sealed table. Other
+players' unopened packs and hidden pools are never exposed. Requires `drafts`.
 
 ```json
 {
