@@ -73,7 +73,9 @@ export function report(
             ? 'First pass'
             : step === 'plan' && attempts.length === 4
               ? 'Diagnostic rescue'
-              : 'Pass after ' + (attempts.length - 1) + ' retries'
+              : attempts.length === 2
+                ? 'Pass after one retry'
+                : 'Pass after ' + (attempts.length - 1) + ' retries'
     })
   }
   row('Initial chapter schemas accepted', (r) => {
