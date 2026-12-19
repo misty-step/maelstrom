@@ -4,6 +4,8 @@ import test from 'node:test'
 import { defects, plan } from '../evals/gm-rome-bench/design'
 import { draft, play } from '../evals/gm-rome-bench/draft'
 import { bellWorld } from '../src/bellSet'
+import { coachLiveDraft } from '../src/draftCoachLive'
+import { getRomeSpotlightContext, runRomeCoachingAudit } from '../src/romeCoachingProof'
 import {
   auditDraftAdvice,
   buildDecisionRequestBody,
@@ -335,4 +337,89 @@ test('System 1 decision truth table and API client handle PASS, FAIL, ESCALATE, 
   })
   assert.equal(noKey.verdict, 'ESCALATE')
   assert.equal(noKey.error, 'missing_api_key')
+})
+
+test('runRomeCoachingAudit compiles all 3 Ancient Rome sets and proves 7 baseline -> 0 grounded contradictions across 45 picks', () => {
+  const report = runRomeCoachingAudit()
+  assert.equal(report.totalPicks, 45)
+  assert.equal(report.totalBaselineViolations, 7)
+  assert.equal(report.totalGroundedViolations, 0)
+  assert.equal(report.zeroContradictions, true)
+  assert.equal(report.sets.length, 3)
+  assert.deepEqual(
+    report.spotlights.map((s) => s.id),
+    ['demagogue', 'go-home', 'tithe-warden'],
+  )
+  for (const s of report.spotlights) {
+    assert.ok(s.before.violations.length >= 1, `${s.id} should show caught baseline violation`)
+    assert.equal(s.after.violations.length, 0, `${s.id} should show 0 grounded violations`)
+    assert.ok(s.cards.length >= 1)
+    assert.ok(s.cards.every((c) => !c.manaCost.includes('/')))
+  }
+})
+
+test('coachLiveDraft fails honestly without an API key and retries once on a card-rule contradiction', async () => {
+  const spot = getRomeSpotlightContext('go-home')!
+  assert.ok(spot)
+  await assert.rejects(
+    coachLiveDraft(spot.world, spot.input, { mode: 'evaluate' }),
+    /offline/i,
+  )
+
+  let calls = 0
+  const reply = await coachLiveDraft(spot.world, spot.input, {
+    apiKey: 'test-key',
+    mode: 'evaluate',
+    question: 'Can Go Home bounce my own Midwife?',
+    fetchImpl: async (_url, init) => {
+      calls++
+      const body = JSON.parse(String(init?.body))
+      if (calls === 1) {
+        assert.match(body.messages[1].content, /Return target creature an opponent controls/)
+        return new Response(
+          JSON.stringify({
+            model: 'google/gemini-4-neon',
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    recommendedCard: 'Wellside Midwife',
+                    story: 'The midwife fills a bucket at the well.',
+                    advice: "Turn 1's Go Home can replay your Midwife for another 2 life.",
+                    callback: 1,
+                  }),
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      }
+      assert.match(body.messages[3].content, /only targets an opponent's creature/i)
+      return new Response(
+        JSON.stringify({
+          model: 'google/gemini-4-neon',
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  recommendedCard: 'Wellside Midwife',
+                  story: 'The midwife fills a bucket at the well.',
+                  advice:
+                    "No—Go Home only targets a creature an opponent controls, so it can't bounce your Wellside Midwife. Use Go Home to clear blockers instead.",
+                  callback: 1,
+                }),
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      )
+    },
+  })
+  assert.equal(calls, 2)
+  assert.equal(reply.retried, true)
+  assert.equal(reply.violations.length, 0)
+  assert.match(reply.advice, /only targets a creature an opponent controls/i)
+  assert.ok(reply.referencedCards.some((c) => c.name === 'Go Home'))
 })

@@ -184,6 +184,8 @@ function discovery(origin: string) {
         'Your tournament and duel history, newest first. Query: limit (1-100, default 20), cursor. Requires scope: matches.',
       'GET /api/v1/matches/{code}':
         'Tournament bracket, your duel outcomes and champion decklist (once complete). Requires scope: matches.',
+      'GET /api/coaching-check':
+        'Public card-rule grounding check over the three compiled Ancient Rome sets (Demagogue, Go Home, Tithe Warden). No key required.',
     },
   }
 }
