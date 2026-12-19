@@ -342,9 +342,6 @@ export function DraftCoach({
               Evaluate {candidate.name}
             </button>
           )}
-          <a className="link" href="/coaching-check" target="_blank" rel="noopener">
-            Ancient Rome rules check
-          </a>
           <button type="button" className="icon" aria-label="Close Game Master" onClick={close}>
             <X size={18} />
           </button>
@@ -378,9 +375,10 @@ export function DraftCoach({
                 Focus recommended: {reply.recommendedCard}
               </button>
             )}
-            <span className="gm-coach-verified">
+            <span className={reply.violations.length === 0 ? 'gm-coach-verified' : 'gm-coach-error'}>
               <CheckCircle2 size={14} />
-              Rules checked · {reply.violations.length} contradictions
+              Rules checked · {reply.violations.length}{' '}
+              {reply.violations.length === 1 ? 'contradiction' : 'contradictions'}
             </span>
             <span>
               {reply.grounded.poolCount} drafted + {reply.grounded.packCount} in pack ·{' '}
@@ -393,7 +391,7 @@ export function DraftCoach({
               <ul>
                 {reply.referencedCards.map((c) => (
                   <li key={String(c.slot)}>
-                    <strong>{c.name}</strong> ({c.manaCost}
+                    <strong>{c.name}</strong> ({c.type} · {c.manaCost}
                     {c.stats ? ` · ${c.stats}` : ''}): {c.rules}
                   </li>
                 ))}

@@ -44,6 +44,7 @@ const SYSTEM_PROMPT = [
   'Every mechanical claim (triggers, token types, targeting, mana costs, required colors, stats, and what is already in draftedPool) MUST strictly match the canonical printed rules in the provided JSON.',
   'Maelstrom has NO hybrid mana: every colored symbol joined by + is strictly required.',
   'Triggers written "when a creature token enters under your control" accept ANY creature token (1/1 or 2/2) regardless of token name or flavor story.',
+  'When describing any triggered ability or named mechanic, state its complete trigger event AND condition (for example, attacking with exactly one creature, controlling at least three creatures, or casting on an opponent’s turn)—never abbreviate a trigger to only its secondary condition or payoff.',
   'Cards written "target creature an opponent controls" can NEVER target, bounce, or replay your own creature.',
   'Refer to a card as already drafted ONLY if it appears in draftedPool.',
   'Return one raw JSON object only: {"recommendedCard":"exact card name from current pack","story":"1–2 evocative table sentences (<= 260 chars)","advice":"crisp, rule-accurate tactical advice answering any player question and evaluating pick/synergies/tradeoffs (<= 360 chars)","callback":prior turn integer or null}.',
@@ -90,6 +91,17 @@ function findReferencedCards(world: World, input: DraftTurnInput, text: string):
   return out
 }
 
+const QUOTA_COOLDOWN_MS = 5 * 60_000
+let quotaUnavailableUntil = 0
+
+export function isLiveCoachUnavailable(now = Date.now()): boolean {
+  return now < quotaUnavailableUntil
+}
+
+export function clearLiveCoachUnavailable(): void {
+  quotaUnavailableUntil = 0
+}
+
 async function callModel(
   apiKey: string,
   model: string,
@@ -114,8 +126,16 @@ async function callModel(
     signal: AbortSignal.timeout(timeoutMs),
   })
   if (!res.ok) {
+    if (res.status === 402 || res.status === 403 || res.status === 429) {
+      quotaUnavailableUntil = Date.now() + QUOTA_COOLDOWN_MS
+      throw new RequestError(
+        503,
+        'Live Game Master coaching is temporarily unavailable because the AI provider quota is exhausted.',
+      )
+    }
     throw new RequestError(502, `Game Master provider returned status ${res.status}.`)
   }
+  quotaUnavailableUntil = 0
   const body = (await res.json()) as {
     model?: string
     choices?: { message?: { content?: string } }[]

@@ -4,7 +4,11 @@ import test from 'node:test'
 import { defects, plan } from '../evals/gm-rome-bench/design'
 import { draft, play } from '../evals/gm-rome-bench/draft'
 import { bellWorld } from '../src/bellSet'
-import { coachLiveDraft } from '../src/draftCoachLive'
+import {
+  clearLiveCoachUnavailable,
+  coachLiveDraft,
+  isLiveCoachUnavailable,
+} from '../src/draftCoachLive'
 import { getRomeSpotlightContext, runRomeCoachingAudit } from '../src/romeCoachingProof'
 import {
   auditDraftAdvice,
@@ -422,4 +426,56 @@ test('coachLiveDraft fails honestly without an API key and retries once on a car
   assert.equal(reply.violations.length, 0)
   assert.match(reply.advice, /only targets a creature an opponent controls/i)
   assert.ok(reply.referencedCards.some((c) => c.name === 'Go Home'))
+})
+
+test('canonicalCard uses exact printed card types (Ritual and Reaction, never Sorcery or Instant)', () => {
+  const spot = getRomeSpotlightContext('go-home')!
+  const goHome = spot.world.cards.find((c) => c.name === 'Go Home')!
+  const ritualCard = spot.world.cards.find((c) => c.subtype === 'Sorcery')!
+  assert.equal(canonicalCard(goHome, spot.world).type, 'Reaction')
+  assert.equal(canonicalCard(ritualCard, spot.world).type, 'Ritual')
+  for (const card of spot.world.cards) {
+    const t = canonicalCard(card, spot.world).type
+    assert.ok(!/\b(?:Sorcery|Instant)\b/.test(t), `${card.name} leaked internal type ${t}`)
+  }
+})
+
+test('auditDraftAdvice catches omitted solo-attack trigger on Neria, Mistress of Signs and passes complete trigger text', () => {
+  const spot = getRomeSpotlightContext('go-home')!
+  const truncated = auditDraftAdvice(spot.world, spot.input, {
+    turn: spot.input.turn,
+    advice:
+      "No—Go Home only targets an opponent's creature. Neria, Mistress of Signs (3 generic + 2 Blue, 3/4 flyer) stays in Blue with Go Home and draws 2 cards on Acclaim with any creature token.",
+  })
+  assert.ok(
+    truncated.some((v) => v.code === 'incomplete-trigger' && v.card === 'Neria, Mistress of Signs'),
+    `Expected incomplete-trigger violation for Neria, got: ${JSON.stringify(truncated)}`,
+  )
+
+  const accurate = auditDraftAdvice(spot.world, spot.input, {
+    turn: spot.input.turn,
+    advice:
+      "No—Go Home only targets an opponent's creature. Neria, Mistress of Signs stays in Blue with Go Home and draws 2 cards when you attack with exactly one creature while controlling any creature token.",
+  })
+  assert.deepEqual(accurate, [])
+})
+
+test('coachLiveDraft marks live coaching temporarily unavailable (503) when upstream quota returns 403', async () => {
+  clearLiveCoachUnavailable()
+  assert.equal(isLiveCoachUnavailable(), false)
+  const spot = getRomeSpotlightContext('tithe-warden')!
+  await assert.rejects(
+    coachLiveDraft(spot.world, spot.input, {
+      apiKey: 'exhausted-key',
+      mode: 'evaluate',
+      fetchImpl: async () => new Response('{"error":"limit exceeded"}', { status: 403 }),
+    }),
+    (err: unknown) => {
+      assert.equal((err as { status?: number }).status, 503)
+      assert.match(String((err as Error).message), /quota/i)
+      return true
+    },
+  )
+  assert.equal(isLiveCoachUnavailable(), true)
+  clearLiveCoachUnavailable()
 })

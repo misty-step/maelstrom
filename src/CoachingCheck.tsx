@@ -6,7 +6,10 @@ import type { RomeCoachingAuditReport, SpotlightId } from './romeCoachingProof'
 import type { LiveCoachResponse } from './draftCoachLive'
 import './coachingCheck.css'
 
-type AuditPayload = RomeCoachingAuditReport & { liveCoachAvailable: boolean }
+type AuditPayload = RomeCoachingAuditReport & {
+  liveCoachAvailable: boolean
+  liveCoachStatus?: 'ready' | 'quota_exhausted' | 'offline'
+}
 type LiveReply = LiveCoachResponse & {
   caseId: SpotlightId
   setName: string
@@ -60,7 +63,16 @@ export function CoachingCheck() {
         body: JSON.stringify({ caseId: spotlight.id, question: currentQuestion }),
       })
       const data = (await res.json()) as LiveReply & { error?: string }
-      if (!res.ok) throw Error(data.error || 'Live Game Master check failed.')
+      if (!res.ok) {
+        if (res.status === 503) {
+          setReport((prev) =>
+            prev
+              ? { ...prev, liveCoachAvailable: false, liveCoachStatus: 'quota_exhausted' }
+              : prev,
+          )
+        }
+        throw Error(data.error || 'Live Game Master check failed.')
+      }
       setLiveReply((prev) => ({ ...prev, [spotlight.id]: data }))
     } catch (err) {
       setLiveError(err instanceof Error ? err.message : 'Live Game Master check failed.')
@@ -242,7 +254,11 @@ export function CoachingCheck() {
                       </button>
                     </form>
                     {!report.liveCoachAvailable && (
-                      <p className="muted">Live Game Master responses are offline on this server.</p>
+                      <p className="muted">
+                        {report.liveCoachStatus === 'quota_exhausted'
+                          ? 'Live Game Master probing is temporarily paused because the preview AI quota is exhausted.'
+                          : 'Live Game Master responses are offline on this server.'}
+                      </p>
                     )}
                     {liveError && (
                       <p role="alert" className="coach-flag">
@@ -280,8 +296,14 @@ export function CoachingCheck() {
                     <span>
                       <strong>{set.name}</strong> · {set.picksChecked} picks
                     </span>
-                    <span className="coach-zero">
-                      {set.baselineViolations} before → {set.groundedViolations} after
+                    <span>
+                      <span className={set.baselineViolations > 0 ? 'coach-bad' : 'coach-zero'}>
+                        {set.baselineViolations} before
+                      </span>
+                      {' → '}
+                      <span className={set.groundedViolations === 0 ? 'coach-zero' : 'coach-bad'}>
+                        {set.groundedViolations} after
+                      </span>
                     </span>
                   </summary>
                   <div className="coach-turn-list">

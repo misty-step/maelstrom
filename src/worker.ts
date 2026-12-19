@@ -24,7 +24,7 @@ import type { Room, Action } from './engine'
 import { createWorld } from './generation'
 import { FEATURED_ID, featuredWorld } from './featured'
 import { SCHOOLS, type World } from './world'
-import { coachLiveDraft } from './draftCoachLive'
+import { coachLiveDraft, isLiveCoachUnavailable } from './draftCoachLive'
 import { getRomeSpotlightContext, runRomeCoachingAudit } from './romeCoachingProof'
 import type { DraftTurnHistory } from './draftCoaching'
 
@@ -1008,9 +1008,12 @@ async function handle(req: Request, env: Env) {
     return home(env, result.user, result.cookies)
   }
   if (!post && !del && route === 'coaching-check') {
+    const hasKey = Boolean(env.COACH_KEY || env.NEON_KEY)
+    const quotaExhausted = hasKey && isLiveCoachUnavailable()
     return json({
       ...runRomeCoachingAudit(),
-      liveCoachAvailable: Boolean(env.COACH_KEY || env.NEON_KEY),
+      liveCoachAvailable: hasKey && !quotaExhausted,
+      liveCoachStatus: !hasKey ? 'offline' : quotaExhausted ? 'quota_exhausted' : 'ready',
     })
   }
   if (post && route === 'coaching-check/live') {
