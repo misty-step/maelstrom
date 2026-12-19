@@ -1,10 +1,11 @@
+import { restore, reuseReviews, type Ballots } from './archive'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { plan, pricedRows, printBriefs } from '../../tests/designer-fixture'
-import { defects, initial, design, type Check } from './design'
+import { seed, ideas, defects, initial, design, type Check } from './design'
 import { draft, play } from './draft'
 import { compare, paired, type Review, grades } from './judge'
 import { client, decode, gm, hash, type Receipt } from './cli'
@@ -219,4 +220,49 @@ test('three candidates require all six counterbalanced readings with the non-par
   )
   assert.equal(checks.length, 6)
   assert.equal(paired(reviews, 'C').length, 4)
+})
+
+test('a started but unconfirmed submission cannot be dispatched again', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'reservation-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const pending = join(dir, 'C-plan-0.json.started')
+  writeFileSync(pending, JSON.stringify({ model: 'C', digest: hash(initial) }))
+  await assert.rejects(client(dir, true).call('C', 'C-plan-0', initial), { code: 'EEXIST' })
+})
+
+test('delegation accepts fenced tasks but rejects empty, oversized and excessive batches before spawning', async () => {
+  for (const spawn of [[], [' '], ['a', 'b', 'c', 'd'], ['a'.repeat(12001)]]) {
+    const ask = gm('C', async (model) => {
+      assert.equal(model, 'C')
+      return JSON.stringify({ spawn })
+    })
+    await assert.rejects(ask('plan-0', initial), /delegation/)
+  }
+  const ask = gm('C', async (model, key) =>
+    model === 'H' ? 'reply' : key.endsWith('final') ? 'combined' : '```json\n{"spawn":["task"]}\n```',
+  )
+  assert.equal(await ask('plan-0', initial), 'combined')
+})
+
+test('archived history must agree with the compiler and every committed pick', async () => {
+  const artifact = {
+    file: { plan: p, rows, seed, ideas },
+    history: await exercise(),
+    checks: [],
+    usage: [{ model: 'A' as const, digest: hash(initial), ms: 1, tokens: 1, usd: null }],
+  }
+  const run = await restore(artifact, 'A')
+  assert.equal(run.entry!.world.name, world.name)
+  const pick = artifact.history[10]
+  pick.pick = pick.offered.find((slot) => slot !== pick.pick)!
+  await assert.rejects(restore(artifact, 'A'), /deep-equal/)
+})
+
+test('a different exhibit cannot inherit a stored grade or spend a call', async () => {
+  const saved: Ballots = {
+    reviews: [{ order: ['A', 'B'], judge: 'C', grades: [] }],
+    judgeUsage: [{ model: 'C', digest: hash('original'), ms: 1, tokens: 1, usd: null }],
+  }
+  const call = reuseReviews(saved, [], async () => assert.fail('provider invoked'))
+  await assert.rejects(call('C', 'review-AB-0', 'changed'), /exhibits changed/)
 })

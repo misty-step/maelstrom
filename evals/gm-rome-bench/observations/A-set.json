@@ -1,0 +1,772 @@
+{
+  "run": "8c7d96a58f7b752d9abf5895669df48262bd30bdf41970751603de6e42ee2038",
+  "file": {
+    "format": "authored",
+    "artVersion": 3,
+    "plan": {
+      "name": "Ides of the Republic",
+      "lore": "The aqueducts still run and the bread still comes, but every senator now counts swords instead of votes. When the birds fly left over the forum, the crowd decides whose legion marches home and whose is ground into the arena sand.",
+      "concepts": [
+        "Bread and Circuses: a cheap 1/1 token maker is filler in most sets, but here every token is a voter, so green-white treat it as a vote while red-black treat it as arena fodder to sacrifice for drains.",
+        "Augury Before Battle: a two-mana instant counterspell gains value because the omen families reward casting on the opponent's turn, so blue drafters take it early while red aggro takes it to protect a single charging champion.",
+        "Civil War: a plain 2/2 legionary is worth more to the drafter who keeps a crowd and less to the one who fights solo, so the same common reads as either a citizen soldier or a body to spend."
+      ],
+      "decision": "Bread and Circuses wins because tokens tie politics, legions and civil war together: the same citizen can vote for one plan, be thrown into the arena for another, or march, so every pick asks whose crowd it feeds.",
+      "hook": "Is the crowd you are building a voting bloc, a legion, or a sacrifice for the games?",
+      "law": "The Crowd Decides",
+      "families": [
+        {
+          "name": "Acclaim",
+          "when": "muster",
+          "condition": "crowd",
+          "story": "When a new citizen joins a packed forum, the roar carries a magistrate higher, so every handout of bread becomes a vote."
+        },
+        {
+          "name": "Omen",
+          "when": "response",
+          "condition": "always",
+          "story": "Augurs read the birds while the enemy acts; a sign seen at the right moment turns a rival's plan into a warning for your own side."
+        },
+        {
+          "name": "Triumph",
+          "when": "breach",
+          "condition": "veteran",
+          "story": "A legion that returns bloodied but victorious parades its scarred veterans, and the city pays the general in grain, glory and fear."
+        },
+        {
+          "name": "Proscription",
+          "when": "loss",
+          "condition": "behind",
+          "story": "When a faction is losing, every fallen ally becomes an excuse to post a list of names, and the forum pays in blood for the grudge."
+        }
+      ],
+      "motifs": [
+        "eagle standard",
+        "laurel wreath",
+        "wax tablet",
+        "sacred chickens",
+        "aqueduct arch",
+        "bread loaf",
+        "arena sand",
+        "bronze denarius"
+      ],
+      "process": "silver",
+      "spot": "#7B1E2E",
+      "style": "A wrapper struck like an oversized silver coin, with a deep wine-red laurel border and a relief profile of an empty curule chair at its center.",
+      "factions": [
+        "Legions of the Eagle",
+        "College of Augurs",
+        "Plebeian Assembly",
+        "Senatorial Faction",
+        "Vestal Order"
+      ],
+      "regions": [
+        "Field of Mars",
+        "Augural Hill",
+        "Grain Fields",
+        "Senate Steps",
+        "Sacred Hearth"
+      ],
+      "tokens": [
+        "Augural Sparrow",
+        "Citizen"
+      ],
+      "tokenScenes": [
+        "A small brown sparrow bursts upward from a marble altar under a cloud-streaked dawn while a robed figure's hand points after it.",
+        "A tunic-clad citizen grips a bread loaf in one hand and a wooden voting tablet in the other, standing in the shoulder-to-shoulder press of a forum crowd."
+      ],
+      "scout": "Flying",
+      "lanes": [
+        "Red-blue Omen Raiders: win at common by sending one fast champion and protecting it with response tricks; the contested pick is the two-mana cancel; dodge removal by bouncing your own creature to recast it.",
+        "Red-green Marching Legion: grow veterans with +1/+1 counters and attack with two or more for Triumph; the contested pick is the common grow spell; avoid sweepers by holding a second wave of 2/2 Citizens.",
+        "Red-black Arena Games: make Citizens, sacrifice them through combat, and turn each death into drain with Proscription; the contested pick is the token maker that white also wants; when you are ahead, switch to racing damage.",
+        "Red-white Triumphal Parade: give vigilant veterans the Triumph bonus to heal while attacking; the contested pick is the boost aura green also covets; beat fliers by using red damage on sparrows.",
+        "Blue-green Grain Dole: Acclaim draws cards when Citizens arrive in a crowd; the contested pick is the green token common; frozen blockers buy time against fast red raids.",
+        "Blue-black Augur Senate: Omen drains and mills during the opponent's turn and wins through deep discard payoffs; the contested pick is the instant draw spell; recover a creature from the discard pile to survive attrition.",
+        "Blue-white Vestal Watch: freeze attackers on response, heal with Omen, and close with flying sparrows; the contested pick is the freeze instant red-blue also needs; play small blockers to counter wide decks.",
+        "Green-black Patron and Client: grow tokens, then sacrifice them for Proscription value while behind; the contested pick is the recover-a-creature common; play a big 4-power titan when drains stall.",
+        "Green-white Popular Assembly: go wide with Citizens and pump the crowd with Acclaim boosts; the contested pick is any common that makes two tokens; keep one blocker untapped to answer a single huge attacker.",
+        "Black-white Optimate Order: heal and drain each turn, destroying the biggest threat while stalling; the contested pick is the destroy spell every color wants; a rare that turns gained life into Citizens unlocks a go-wide finish."
+      ],
+      "illustrators": [
+        "Oils, late Republic: chooses the long view from a hill, a legion strung across a valley under storm light, figures tiny but readable by their standards; deep space, warm earth palette, glints on bronze, and never a face closer than fifty paces.",
+        "Watercolor, early Republic: gets close on hands and eyes, an augur's fingers on a wax tablet, wet edges blooming into sky; soft anatomy, bleached light, insists the moment worth painting is the second before the omen is read.",
+        "Gouache, Punic wars era: flat bold shapes and hard silhouettes, shields as circles and spears as diagonals; crowds rendered as rhythmic patterns, cramped space pressed against the frame, always painting the instant the line breaks.",
+        "Ink, civil war years: harsh crosshatched faces in torchlight, senators leaning in to whisper, long noses and heavy brows; claustrophobic interiors with doorways as escape routes, painting the plot rather than the stab.",
+        "Acrylic, imperial dawn: heroic muscular anatomy, saturated reds against gold, low camera angles that make a single gladiator or general tower; dramatic foreshortening, sand flying, the moment the crowd rises to its feet.",
+        "Oils, timeless Rome: also paints lands and tokens; quiet pastoral light on aqueduct arches, grain fields and hearth fires, ordinary citizens at human scale; believes the moment worth painting is the morning after the battle."
+      ],
+      "event": "cards",
+      "reward": "cards"
+    },
+    "rows": [
+      "Arena Novice|R|Human Gladiator|2/1|Haste|Low view from the sand as a novice vaults over a fallen trainer, sand spraying upward|\"First lesson: the crowd only remembers who got up.\"|ED",
+      "Flare|R|Reaction|-|burn2|An augur's fingertips flinch back as wax letters on the tablet melt and run|The omen was clear. The augur's eyebrows were not so lucky.|ET",
+      "Hired Torch|1R|Human Agitator|2/1|die:burn1|By torchlight a cloaked senator presses three coins into a rioter's blackened palm|Paid in advance, which tells you how long they expected the job to last.|ED",
+      "Call to Arms|1R|Ritual|-|summon2|A mother's hands knot a child's sandal strap while a muster horn sounds outside|\"Come home taller than the standard. Come home.\"|ED",
+      "Betrayal|2R|Reaction|-|burn3|Three senators lean close to whisper; the fourth one's wall shadow holds a blade|Every plot in the city begins with someone saying \"friend.\"|ET",
+      "Centurion|2R|Human Soldier|2/2|enter:grow;m3:heal2|A distant cohort crests a ridge as one standard dips, its bearer stumbling|Every scar is a vote cast for the city.|EA",
+      "Informer|1R|Human Rogue|2/1|m4:burn2|An informer copies names by candlelight while the door behind slowly swings open|\"I don't make the list. I just spell it correctly.\"|ED",
+      "Marching Cohort|3R|Human Soldier|3/3|Haste;m3:summon|A valley-wide line of shields advances through rain toward a burning bridge|By dawn the farmers along the road had all decided to enlist.|EB",
+      "Break the Line|1R|Reaction|-|boost3|Spear diagonals punch through a row of round shields, one shield spinning loose|There is always one shield that was tied on badly.|EA",
+      "Ballista|4|Artifact|-|exhaust2:burn1|Far along the city walls, a single bolt arcs over the river at dusk|The sparrows learned. The augurs did not like what that meant.|EA",
+      "Mob|3R|Human Citizens|4/3|Menace|Rows of shouting mouths fill the frame while one child quietly eats bread|Nobody planned the riot. That is what made it impossible to stop.|ED",
+      "Arena Champion|4R|Human Gladiator|5/4|Trample|From below, a champion raises a broken trident while sand still hangs midair|The emperor's thumb never even had time to move.|ED",
+      "Fire Augur|1R|Human Augur|2/1|m2:burn1|An augur's wide eye reflects one sparrow catching flame against a bleached sky|\"The birds fly left. So do the sparks.\"|ET",
+      "Standard Bearer|2R|Human Soldier|2/2|Vigilance;attack:rally1|A standard bearer plants the bronze eagle as arrows hiss down all around|The eagle doesn't flinch. Someone has to set the example.|EA",
+      "Decimate|3R|Ritual|-|wound4/burn3|Ten hands draw lots from a helmet; the tenth hand trembles over a black stone|Discipline is a number. Mercy is a rounding error.|ED",
+      "Proscription List|2R|Enchantment|-|loss:burn1|A wax tablet nailed to a doorpost, torchlight crawling across freshly scratched names|Your neighbor's name is on it. Your neighbor's house is for sale.|ED",
+      "Bloodied Veteran|1R|Human Soldier|2/2|Shield;m3:draw|Scarred knuckles unwrap a bandage to reveal a laurel leaf pressed beneath it|Kept the wreath. Lost the hand that caught it. Fair trade.|EB",
+      "Tribune|3R|Human Politician|2/3|enter:summon2;ally:rally1|A tribune whispers on a dark stair, pointing down toward the senate doors|\"The people are not angry yet. Give me an hour.\"|EA",
+      "Civil War|3RR|Enchantment|-|upkeep:summon;loss:burn2|Two legions face each other across a valley, both carrying identical eagles|Same oath, same bread, same mothers waiting on the same road.|ED",
+      "Arena Lion|2RR|Cat|4/3|Haste;attack:wound1|A lion's flat silhouette leaps as the crowd's raised arms form a jagged wall|The ticket said \"lion.\" Nobody asked whose side it was on.|ED",
+      "War Elephants|4RR|Elephant|6/6|Trample;attack:rally1|Tiny elephants cross a far plain, a long dust cloud trailing behind them|The legion had prepared for everything except the smell.|EB",
+      "Marcia Ferox, People's General|2RR|Legendary Human General|4/3|Haste;attack:grow;m3:summon2|A general's crimson cloak cuts a single triangle through a sea of round shields|\"The senate gave me a legion. The city gave me the rest.\"|EB",
+      "Augur's Champion|1RU|Human Gladiator|3/2|Haste;m2:grow|From the arena floor, a champion glances up as birds wheel left overhead|\"Tell me the omen after I win.\"|ET",
+      "Field Legate|2RG|Human General|3/3|Trample;enter:grow;m3:beast|Rows of marching legs form a striped pattern broken by one limping mule|The mule had seen four campaigns and outranked most of the tribunes.|EB",
+      "Lookout|1U|Human Scout|1/2|Flying|From a far ridge, a lone signaler waves a red cloak at a valley-long legion|He has seen three armies cross this valley. He waved at all of them.|TA",
+      "Sparrow Caller|2U|Human Augur|1/3|enter:summon|A tiny figure on the hilltop raises both arms as sparrows lift from the valley below|The birds do not answer her. They simply agree to be read.|TA",
+      "Bad Omen|1U|Reaction|-|cancel|An augur's thumb smears fresh wax as a bird veers left overhead|Left. Always left. Tell the general to sit down.|ET",
+      "Foresight|2U|Reaction|-|draw2|An old augur's trembling fingertips count wingbeats against the blank sky|By the ninth bird she knew how the vote would go, and by the tenth she knew who would regret it.|TD",
+      "Novice Augur|U|Human Augur|1/1|m2:mill2|A boy cups a sacred chicken in both hands as it refuses its grain|The chicken's refusal postponed a war. The boy was given extra grain for the chicken.|TD",
+      "Halt|1U|Reaction|-|freeze+draw|A centurion's raised signal hand stops mid-gesture, frost blooming across his knuckles|The order was given. It simply never arrived.|TA",
+      "Exile|1U|Reaction|-|bounce|A senator's fingers slip from a mooring rope as the harbor wall slides away|Go to the provinces, Lucius. Write if you learn humility.|ET",
+      "Aqueduct Builder|3U|Human Engineer|2/4|enter:freeze|Workers lower a keystone into an arch while cavalry stalls beneath the scaffolding|Charge through it if you like. It will still be standing when your grandchildren drink from it.|TB",
+      "Night Crow|2U|Bird|2/2|Flying;Ambush|A black crow silhouette slices between rows of round shields as spearmen scatter|Nobody saw it coming. That was rather the point.|ET",
+      "Grain Ship|4U|Ship|3/5|enter:draw|Rows of oars drive a fat grain ship past a burning enemy galley|Rome does not march on its stomach. It sails on it.|TB",
+      "Haruspex|2U|Human Priest|1/3|enter:dredge2+draw|A priest lifts a dripping liver high while every head in the crowd tilts together|It says yes, it says no, it says your cook should be flogged.|TD",
+      "Scribe|U|Human Scribe|0/3|m2:heal2|A scribe's stylus snaps as the shield wall behind him buckles inward|He recorded the battle in full. The last line is just a long scratch.|TA",
+      "Eavesdropper|2U|Human Spy|2/1|Ambush;enter:bounce|Behind a heavy curtain, a servant mouths the conspirators' names to memorize them|Every plot needs a witness. This one charges by the syllable.|ET",
+      "Veto|2UU|Reaction|-|cancel+draw|A tribune braces one arm across a doorway as robed senators shove against him|One word. Four letters. The whole Senate standing in the hall like scolded children.|TD",
+      "Senior Augur|2UU|Human Augur|2/4|m2:draw|By one torch, an augur whispers into a consul's ear; a dagger lies between them|I see a long life for you, Consul. Provided you do not go to the forum tomorrow.|TB",
+      "Wax Tablet|1U|Artifact|-|exhaust3:draw|Two senators read a tablet by lamplight, one already reaching toward the brazier|Wax remembers until someone warms it.|TD",
+      "Ill Wind|3U|Ritual|-|bounce+draw|A gust snuffs every lamp in the council chamber; one chair now sits empty|When the lamps were relit, the vote had changed and nobody could say why.|ET",
+      "Flock|4U|Bird|3/3|Flying;enter:summon|Sparrows pour into the arena and the gladiator below lets his net fall|The crowd booed the birds for one heartbeat, then cheered them for an hour.|TA",
+      "Fleet Admiral|4UU|Human Admiral|4/5|Vigilance;m2:freeze|Seen from the deck, the admiral towers as spray explodes around the bronze ram|Ramming speed is a tactic. Ramming before they see you is a philosophy.|TB",
+      "Auspices|2U|Enchantment|-|m2:summon;end:dredge1|The whole arena rises as a single white bird settles on the consul's laurel wreath|Ten thousand people decided, all at once, that the gods had voted.|TA",
+      "Tiber Serpent|5UU|Serpent|6/6|Ambush;enter:bounce|A river serpent bursts beneath a bridge, legionaries tumbling into churning foam|The augurs had warned against crossing. They had not specified why.|TB",
+      "Aulia Vesca, Reader of Birds|2UU|Legendary Human Augur|2/4|Ambush;m2:draw+summon|Aulia stands on the arena wall, arm flung skyward, ten thousand faces turning upward|She never lied about an omen. She only chose which sky to look at.|ET",
+      "Dole Magistrate|1UG|Human Official|2/3|enter:summon;m1:draw|Far below the hill, bread carts wind into a forum packed solid with citizens|Feed one man and he thanks you. Feed a thousand and they vote.|TB",
+      "Keeper of the Books|2UB|Human Priest|2/3|m2:drain1+mill2|Distant torches climb the temple steps toward the vault where the sacred books sleep|Every prophecy in the vault is true. He decides which ones are read aloud.|TD",
+      "Bread Line|2G|Ritual|-|summon2|A child's hands close around a warm loaf, flour dusting a magistrate's ring.|Two loaves, two votes. The baker never asks which way.|BA",
+      "Grain Carter|2G|Human Farmer|2/2|enter:summon|Far below the hill, one ox cart crawls toward a city wreathed in smoke.|The city is starving, so the city can wait one more mile.|TB",
+      "Ward Boss|1G|Human|2/1|m1:grow|In a stairwell, a broad man presses coins into three waiting palms.|He knows every name on the street and what each one costs.|BA",
+      "Rearguard|3G|Human Soldier|2/5|Reach|Spear shafts slant upward in rows as a hawk's shadow crosses the shields.|Augurs read the birds. Farmers just keep them off the barley.|TB",
+      "Muster|G|Reaction|-|grow2|Across the valley, scattered farmers converge into one dark square beneath a standard.|At dawn they were neighbors. By noon they were a cohort.|EB",
+      "Bull|4G|Beast|5/4|Trample|A garlanded bull bursts through the arena gate, sand exploding around its hooves.|It was meant for the altar. Nobody told the bull.|EB",
+      "Pitchforks|2G|Reaction|-|wound3|Behind a tavern shutter, hands pass pitchforks down a ladder in silence.|Nobody said a word. Nobody needed to.|BD",
+      "Gleaner|G|Human|1/2|die:summon|An old woman's fingers find one missed grain ear among the stubble.|What the rich leave in the field, the poor turn into tomorrow.|BD",
+      "Harvest|1G|Ritual|-|dredge2+recover|Reapers move in a long diagonal line, a burial mound rising behind them.|Every field remembers who planted it.|BD",
+      "Ringleader|2G|Human|2/3|m1:rally1|A grinning cobbler stands on a barrel, the doorway behind him packed with faces.|Give me three friends and a grudge, and I'll give you a riot.|BA",
+      "Charge|3G|Ritual|-|rally2+summon|A wall of round shields breaks as farmers with flails pour through the gap.|Threshing is threshing, whatever ends up on the floor.|EB",
+      "Oxen|5G|Beast|6/6|Trample|Six oxen drag a siege tower across a flooded field toward distant walls.|Slow, patient, and impossible to argue with.|TB",
+      "Demagogue|2GG|Human|3/4|Vigilance;m1:grow2|From the rostra, a speaker flings his arm skyward as the whole forum stands.|He promised them bread. They gave him everything else.|BA",
+      "Tenement|3G|Enchantment|-|upkeep:summon|Laundry lines and faces fill every window of a leaning six-story block.|Six floors, no water, one landlord, and a thousand opinions.|BD",
+      "She-Wolf|1GG|Wolf|2/3|m1:grow;die:summon2|Twin infants' tiny fists clutch gray fur as a wolf licks rain from them.|Every city starts with someone willing to feed strangers.|BA",
+      "Laurels|1G|Enchantment|-|m3:draw|A gladiator raises a dented helmet while laurel leaves rain onto the sand.|The wreath wilts by morning. The story never does.|EB",
+      "Moneylender|2G|Human|2/3|m4:summon2|By lamplight, a lender crosses out a dead debtor's name and smiles.|The dead pay nothing. Their cousins pay double.|BD",
+      "Rout|2GG|Ritual|-|wound4+summon|Cavalry silhouettes scatter as a wave of field hands topples their lead horse.|Knights train for years. Hunger trains faster.|EB",
+      "Old Soldier|3GG|Human Soldier|4/4|Vigilance;m3:grow2+summon|On a far ridge, one gray-bearded veteran plants an eagle standard in storm light.|Sixteen years of marching, and still the young ones follow his limp.|EB",
+      "Crowd Favorite|1GG|Human Gladiator|2/2|ally:grow;hit:summon2|A net fighter stands over a fallen giant, fifty thousand thumbs raised above.|She lost the first bout, too. The crowd remembers who got up.|BA",
+      "Secession|4GG|Ritual|-|summon4+draw2|An endless column of commoners streams out the city gate, leaving the senate empty.|Let the senators bake their own bread.|TB",
+      "Titia Ferula, Voice of the Crowd|3GG|Legendary Human|3/4|Vigilance;enter:summon2;m1:draw+grow|Titia's flour-white hand hovers over a ballot urn, the crowd's breath held.|I was a baker's daughter. Now I am every baker's daughter.|TB",
+      "Patron|1GB|Human Noble|2/2|ally:grow;loss:drain2|A towering patron hands a sword to a kneeling client at dawn.|Loyalty is a loan. The interest is paid in blood.|BD",
+      "Vote Broker|1GW|Human|2/3|m1:rally1+heal2|Two voters whisper in an archway while a broker counts their tablets.|Honest elections are cheaper. Nobody wants them.|BA",
+      "Conspirator|1B|Human|2/1|die:drain1|Two senators share one lamp while a third shadow listens from the doorway.|Every plot needs one person who is easy to blame.|ED",
+      "Gladiator|2B|Human|3/2|Menace;m4:boost2|From the sand looking up, a gladiator raises a dripping sword toward roaring fists.|The crowd loves a loser who refuses to lose.|ED",
+      "Mourner|3B|Human|2/2|enter:recover|A tiny funeral procession winds up a hillside road, one torch ahead of the bier.|She was paid to weep for strangers. She wept anyway.|BD",
+      "Cutpurse|B|Human|1/1|Menace;hit:drain1|A purse string snaps mid-crowd and coins scatter among rhythmic marching sandals.|Bread is free. Everything else, you take.|TD",
+      "Poison|1BB|Ritual|-|kill|A food taster slumps in the doorway while the senator at table keeps chewing.|The second course was excellent, by all accounts.|DA",
+      "Fever|3B|Ritual|-|wound2+drain2|Fever tents dot a marsh valley where one eagle standard leans unattended in mist.|The marsh fights for whichever side camps elsewhere.|TD",
+      "Last Rites|1B|Ritual|-|dredge2+recover|Wet fingers press two bronze coins onto closed eyelids as sky bleeds through the shroud.|Pay the ferryman. Then ask him for a return trip.|BD",
+      "Knife|B|Reaction|-|wound2|A blade glints beneath a folded toga as two old friends embrace on a torchlit stair.|Embrace your colleagues. Check what they are holding.|ED",
+      "Lanista|3B|Human|2/3|enter:summon2|A trainer tosses two practice swords to frightened bakers kneeling in arena sand.|Yesterday they kneaded dough. Today they audition.|BD",
+      "Bloodletter|2B|Human|2/3|Lifesteal|A physician's thumb steadies a bronze bowl as the patient's blood blooms into it.|A little less of you, and a little more of me.|DA",
+      "Carrion Crows|2B|Bird|2/1|Flying;m4:drain1|Black crows wheel above a broken shield wall, every fallen spear a sharp diagonal.|The augurs never ask the crows. The crows already know.|TD",
+      "Shade|4B|Spirit|4/4|Menace|A gladiator's ghost rises from the sand as the crowd cheers an empty arena.|It still hears the applause. It still wants more.|BD",
+      "Purge|2BB|Ritual|-|kill+drain2|From the far ridge, soldiers torch one tent street in a camp of hundreds.|Nobody in the other streets asked why.|DA",
+      "Poison Ring|1B|Artifact|-|exhaust3:wound1|A ringed finger flicks open a tiny hinge above a cup of dark wine.|A gift from my mother, who outlived three husbands.|TD",
+      "Conspiracy|2B|Enchantment|-|loss:drain1;m4:draw|Six heavy-browed faces lean over one wax tablet, a door left ajar behind them.|Seven chairs were set. Only six were needed.|ED",
+      "Undefeated|3BB|Human|4/4|Menace;m4:grow2|An unarmored fighter stands over three fallen champions while dust hangs above the stands.|Freedom was offered twice. Freedom was refused twice.|ED",
+      "Widow|2B|Human|1/3|loss:heal1+drain1|Ink-stained fingers fold a dead soldier's letter, tears blurring the broken seal.|She keeps every letter, and every name of every officer.|DA",
+      "Sicarius|2B|Human|2/1|Ambush;enter:wound1|A row of round shields splits as one cloaked figure steps cleanly through the gap.|No one remembers letting him into the line.|TD",
+      "Giver of Games|3BB|Human|3/4|ally:drain1;loss:summon|A magistrate in purple flings bread into the stands while lions pace below.|Feed them on the way in. Feed them to the lions on the way out.|ED",
+      "Dictator|4BB|Human|5/5|Menace;enter:kill|At dusk a single legion wades a shallow river, the walled city small ahead.|For six months only. Everyone agreed. Everyone always agrees.|BD",
+      "Vendetta|2BB|Enchantment|-|m4:kill|A forum crowd of identical raised hands, except one turned backward gripping a knife.|My grandfather swore it. I only have to finish it.|DA",
+      "Opimia Saxa, Keeper of Grudges|2BB|Legendary Human|2/4|Menace;loss:drain2;m4:recover|A matron traces one name on a long list while torchbearers wait outside the door.|I forgive nothing. I simply schedule it.|BD",
+      "Censor|2WB|Human|2/3|Vigilance;end:heal1+drain1|A white-robed procession counts citizens across a vast plain under gathering storm clouds.|Every citizen counts. Some count against you.|DA",
+      "Spectator|1RB|Human|2/2|Menace;loss:burn1+drain1|A spectator's thumb hovers sideways over the rail, eyes fixed on the fallen fighter.|I paid for a seat. I expect a verdict.|ED",
+      "Vestal Novice|W|Human|1/2|m1:heal2|Low on the arena floor, a girl lifts a lamp nearly her height as the crowd rises.|She was told to keep the flame lit. Nobody told her about the noise.|BA",
+      "Sanctuary|1W|Reaction|-|rescue+heal2|A gladiator drops his net and ducks behind a priestess's open palm.|The trident stopped a hand's width from her veil. The crowd still argues about why.|BA",
+      "Lictor|1W|Human|2/2|Vigilance|An axe-bundle blocks a narrow doorway while two senators whisper behind it.|He hears every plot in Rome and repeats none of them. That is the job.|EA",
+      "Condemn|3W|Ritual|-|kill|A torchlit hand slides a sealed verdict under a sleeping consul's door.|The Order does not shout. It writes once, in a clear hand.|DA",
+      "Hearthkeeper|2W|Human|1/4|m2:heal2|A priestess bars the temple door while plotters crowd the stair below.|Come back with clean hands, or do not come back.|TA",
+      "Rebuke|1W|Reaction|-|freeze+heal2|A veiled woman's grip catches a senator's raised dagger mid-swing.|You may hate him tomorrow. Today you are standing on my steps.|TA",
+      "Assembly|2W|Ritual|-|summon2|Citizens pour through a gate arch in tight rows of bobbing heads.|Count them twice. The ones who came for bread will stay for the vote.|BA",
+      "Triarius|3W|Human|3/4|Vigilance;m3:heal2|A kneeling rank of spears braces as the enemy line slams into it.|Old men in the last line. If the enemy reaches them, it is already too late.|EA",
+      "Watch Geese|1W|Bird|1/1|Flying;m2:heal2|A honking wedge of geese bursts over a wall as climbers lose their grip.|The dogs slept. The sacred geese did not. They have been insufferable about it ever since.|TA",
+      "Matron|3W|Human|2/2|enter:summon2|A mother herds a ring of children across a forum packed with legs.|Two of them are hers. The rest just decided to follow.|BA",
+      "Brace|W|Reaction|-|boost2|Round shields lock edge to edge as arrows rain down and bounce away.|Hold. Breathe. Hold.|EA",
+      "Kindler|2W|Human|2/3|Lifesteal|Fingertips feed one cedar shaving into the eternal flame, eyes half closed.|Six hundred years without going out. She is not about to be the one.|DA",
+      "Flamekeeper|3W|Human|2/4|Vigilance;m1:grow|Scarred palms cup glowing embers, steam rising from a soaked sleeve.|Thirty years tending a fire teaches you which burns are worth it.|BA",
+      "Hearth Fire|2W|Enchantment|-|end:heal1;exhaust3:summon|A child's hand drops a bread crust into the hearth as an offering.|The goddess has never once complained about stale bread.|BA",
+      "Dreamreader|1W|Human|1/2|m2:draw|A sleeping vestal's lips move while a scribe's stylus hurries to keep up.|Most of it is nonsense about fish. The part that isn't has toppled consuls.|TA",
+      "Interdict|1WW|Reaction|-|freeze+draw|Two hands press a sealed tablet shut; the wax still holds a thumbprint.|By order of the Hearth, this matter is closed. Pray it stays that way.|TA",
+      "Escort|4W|Human|3/3|Vigilance;m3:summon2|White-veiled riders cross a vast valley, guarded by legion standards far below.|No soldier has ever struck a vestal on the road. Several have tried to explain why to their generals.|EA",
+      "Signal Fire|3|Artifact|-|end:heal1;exhaust2:freeze|Beacon fires leap from hilltop to hilltop as a storm crawls toward the city.|Seven hills, seven fires, one message: not tonight.|TA",
+      "Almoner|3W|Human|2/4|ally:heal1;m1:summon|Granary doors swing open as a crowd stretches up the far hillside.|Feed one and you have a friend. Feed ten thousand and you have a republic.|DA",
+      "Census|4W|Ritual|-|summon4+heal4|Families file past a tiny magistrate's table set in an enormous field.|Name, father, trade, and whom you will be voting for. Kidding. Mostly.|BA",
+      "Colossus|5WW|Construct|5/7|Vigilance;m2:freeze|A bronze giant wades the river, legion standards drifting past its knees.|Built to guard the harbor. Nobody remembers who told it to walk.|TA",
+      "Rubria Casta, Eldest Flame|2WW|Legendary Human|3/4|Vigilance;m1:grow+heal2;m2:summon|Seen from the arena sand, a veiled woman rises and the roaring crowd falls silent.|Generals wait for her to sit. The crowd waits for her to choose.|BA",
+      "Parade Marshal|1RW|Human|2/2|Vigilance;m3:heal2+summon|From beneath a chariot wheel, petals and sand spray as a general raises his fist.|March them through the gate slowly. Let every widow count who came home.|EA",
+      "Ward Spirit|1WU|Spirit|2/2|Flying;m2:freeze+heal2|A winged shape spreads above the temple roof as sparrows wheel below.|It was here before the temple. It intends to be here after.|TA"
+    ],
+    "id": "rome",
+    "seed": 753,
+    "ideas": [
+      "Ancient Rome: republic politics, legions, augury, aqueducts, bread & circuses, civil war"
+    ]
+  },
+  "history": [
+    {
+      "turn": 1,
+      "offered": [
+        94,
+        117,
+        63,
+        24,
+        8,
+        108,
+        112,
+        58,
+        59,
+        7,
+        33,
+        29,
+        103,
+        79,
+        87
+      ],
+      "pick": 7,
+      "story": "Birds wheel left over the forum. A hooded informer slips through the bread line, wax tablet in hand, and senators fall silent as he passes. Each name he copies is a legion that will not march home. Below the Palatine, slaves are already raking the arena sand smooth.",
+      "advice": "Informer is a cheap Ember 2-drop, but Proscription only fires when you trail on life and another creature dies, so it is weak when racing. Aim for red-black Arena Games with Citizen makers, Cutpurse and Shade. Giver of Games went to the next player, so Dusk may be contested.",
+      "callback": null,
+      "card": "Informer"
+    },
+    {
+      "turn": 2,
+      "offered": [
+        45,
+        49,
+        18,
+        51,
+        112,
+        79,
+        103,
+        32,
+        30,
+        3,
+        55,
+        27,
+        86,
+        9
+      ],
+      "pick": 3,
+      "story": "The informer's list reaches a tavern by the Circus. A hired torch pockets coin for a granary fire, half expecting the crowd to tear him apart; even falling, he means to burn one more senator's man. Crows settle on the aqueduct arches to watch.",
+      "advice": "Hired Torch is a 2/1 that trades up: its death ping pairs with Informer from turn 1 and kills sparrows. It is fragile and only pings, never drains. Red-black Arena Games still fits; Cutpurse and Carrion Crows in this pack hint Dusk is open. Next, take Citizen makers.",
+      "callback": 1,
+      "card": "Hired Torch"
+    },
+    {
+      "turn": 3,
+      "offered": [
+        114,
+        15,
+        99,
+        10,
+        56,
+        87,
+        28,
+        62,
+        29,
+        103,
+        2,
+        76,
+        108
+      ],
+      "pick": 15,
+      "story": "At dawn a centurion counts off the cohort. Every tenth man steps forward, and the crowd on the aqueduct steps goes quiet. The torched granary still smokes. A cloaked spectator leans in, coin ready, betting on which senator's legion breaks first.",
+      "advice": "Decimate is flexible removal: 4 damage to a creature, or 3 to a player or sparrow. Its cost is speed, since it is a 4-mana sorcery. Stay red-black Arena Games. Passing Spectator and Conspirator may push the next drafter into Dusk, so watch for black drying up and keep red-green open.",
+      "callback": 2,
+      "card": "Decimate"
+    },
+    {
+      "turn": 4,
+      "offered": [
+        69,
+        98,
+        87,
+        62,
+        2,
+        102,
+        4,
+        112,
+        78,
+        9,
+        29,
+        56
+      ],
+      "pick": 2,
+      "story": "The decimated cohort scatters before the spectator's bet is settled. A burning arrow streaks over the forum and drops a senator's lictor mid-stride. The augur, eyebrows singed, declares the omen favorable. On the Palatine, the informer quietly adds one more name to his tablet.",
+      "advice": "Flare is 1-mana instant removal: it kills sparrows, 2-drops and Citizens, or finishes a blocked attacker. It cannot touch 4/4s like Shade alone. Stay red-black Arena Games with Decimate from turn 3. Shade and Mourner still here suggest Dusk is open; Old Soldier passing hints green is too.",
+      "callback": 3,
+      "card": "Flare"
+    },
+    {
+      "turn": 5,
+      "offered": [
+        120,
+        91,
+        40,
+        29,
+        9,
+        5,
+        31,
+        108,
+        11,
+        53,
+        60
+      ],
+      "pick": 11,
+      "wildcard": "A stone falls out of the aqueduct during the grain dole.",
+      "story": "At the grain dole a stone drops from the aqueduct and shatters a measuring jar. Bread spills, and nobody planned what follows. A hundred hands become one fist, and the mob surges toward the senate steps past the fallen lictor. On the Palatine, the informer writes faster.",
+      "advice": "Mob is a 4-mana 4/3 menace that forces double blocks, good for racing when Proscription stalls. It shares the 4 slot with Decimate and dies to 3-damage burn like Betrayal. Stay red-black Arena Games. Passing Undefeated may feed Dusk downstream, so prize 2-3 drops and Citizen makers.",
+      "callback": 3,
+      "card": "Mob"
+    },
+    {
+      "turn": 6,
+      "offered": [
+        43,
+        118,
+        105,
+        51,
+        87,
+        55,
+        62,
+        10,
+        28,
+        84
+      ],
+      "pick": 10,
+      "story": "The mob breaks against the senate steps. Engineers wheel a ballista onto the Capitoline and loose a bolt; one sparrow drops from the augurs' sky, then another. The crowd falls silent. On the Palatine, the informer smiles and underlines a name already on his list.",
+      "advice": "Ballista is colorless and pings sparrows, Citizens and X/1s every turn, or the opponent late. Cost: 4 mana plus 2 per shot and no body, crowding the 4 slot with Mob from turn 5. Stay red-black Arena Games; Shade and Lanista passing say Dusk is open, so take black 2-3 drops.",
+      "callback": 5,
+      "card": "Ballista"
+    },
+    {
+      "turn": 7,
+      "offered": [
+        118,
+        73,
+        31,
+        86,
+        79,
+        59,
+        58,
+        111,
+        11
+      ],
+      "pick": 11,
+      "story": "The ballista falls silent and the crowd finds its voice again. A second mob pours out of the Subura, bread knives in hand, and joins the first on the senate steps. Signal fires flare on the seven hills, too late. On the Palatine, the informer turns to a fresh page.",
+      "advice": "Second Mob gives a 4/3 menace pair for racing past ground walls, but with turn 5's Mob, Decimate and Ballista your 4 slot now holds four cards, so the curve gets top-heavy. Stay red-black Arena Games. Cutpurse, Crows and Patron passing say Dusk is open; take black 1-3 drops next.",
+      "callback": 5,
+      "card": "Mob"
+    },
+    {
+      "turn": 8,
+      "offered": [
+        49,
+        68,
+        35,
+        61,
+        111,
+        62,
+        12,
+        8
+      ],
+      "pick": 12,
+      "story": "The two mobs part as a gladiator strides out of the arena gate, still sandy from the morning games. He does not wait for the consul's thumb; he walks straight through the senate guards. The crowd roars his name. On the Palatine, the informer pauses, then leaves that page blank.",
+      "advice": "Arena Champion is a 5/4 trampler that pushes damage past chump-blocking Citizens and closes races. Cost: 5 mana on top of turn 7's four 4-drops makes the curve top-heavy. Stay red-black Arena Games; with no black card here and Rout passing, red-green is a backup. Take 2-drops next.",
+      "callback": 7,
+      "card": "Arena Champion"
+    },
+    {
+      "turn": 9,
+      "offered": [
+        117,
+        63,
+        24,
+        112,
+        59,
+        29,
+        87
+      ],
+      "pick": 63,
+      "story": "As the crowd chants the gladiator's name, a man in a patched toga climbs the rostra and promises bread for every hand. The two mobs lower their knives to listen, and each new face swells his voice. On the Palatine, the informer writes his name and underlines it twice.",
+      "advice": "Demagogue is a 3/4 vigilance that turns Citizen tokens into +1/+1 counters, a pivot to red-green Marching Legion as turn 8 hinted. Costs: double Bloom, a fifth 4-drop, and it needs three creatures plus tokens. Passing Field Legate may cut red-green; take 2-drops and token makers.",
+      "callback": 8,
+      "card": "Demagogue"
+    },
+    {
+      "turn": 10,
+      "offered": [
+        45,
+        49,
+        51,
+        55,
+        27,
+        86
+      ],
+      "pick": 51,
+      "wildcard": "The augurs retract their reading before the games.",
+      "story": "Before the games, the augurs retract their reading: the birds meant nothing after all. The demagogue laughs and has the bakers hand out bread, two loaves a hand, and two sparrows burst from the line over the forum. On the Palatine, the informer crosses out a name.",
+      "advice": "Bread Line fills your thin 3 slot with two Sparrows to chump or trade for turn 1's Informer. Sparrows are not Citizens, so turn 9's Demagogue ignores them, and it adds no pressure. Lean red-green Marching Legion; passing Muster may cut green, so grab grow spells.",
+      "callback": 9,
+      "card": "Bread Line"
+    },
+    {
+      "turn": 11,
+      "offered": [
+        56,
+        87,
+        62,
+        29,
+        2
+      ],
+      "pick": 2,
+      "story": "As the sparrows scatter, a second burning arrow arcs from the Capitoline and drops a herald reading the games' list. The augurs, having retracted once, refuse to read this one. The demagogue keeps handing out bread. On the Palatine, the informer relights his lamp from the embers.",
+      "advice": "Second Flare, like turn 4's, is 1-mana instant removal for sparrows, 2-drops and Citizens, easing your top-heavy curve. It cannot kill 4/4s like the Bull you pass. Bull and Oxen this late say green is open: go red-green Marching Legion around Demagogue; a late Shade keeps black alive.",
+      "callback": 4,
+      "card": "Flare"
+    },
+    {
+      "turn": 12,
+      "offered": [
+        62,
+        102,
+        78,
+        56
+      ],
+      "pick": 62,
+      "story": "Oxen haul a sacrificial cart up the Sacred Way, garlanded for an altar nobody consecrated. The demagogue climbs aboard and the beasts keep walking, over the herald's scattered list and past the senate guards. The crowd parts. On the Palatine, the informer finds no name for an ox.",
+      "advice": "Oxen is a 6/6 trampler that outsizes 4/4s Flare can't kill and walls fast red. Cost: 6 mana atop five 4-drops and turn 8's Champion; run 17 lands or cut a Mob. Red-green Marching Legion: Demagogue grows, Oxen finishes. Take Bloom 2-drops next.",
+      "callback": 8,
+      "card": "Oxen"
+    },
+    {
+      "turn": 13,
+      "offered": [
+        29,
+        53,
+        60
+      ],
+      "pick": 53,
+      "story": "Behind the oxen cart, a ward boss works the Subura, greeting every face by name and price. As the bakers' sparrows land, he slips a coin to the nearest tough, who grows bolder. The demagogue nods. On the Palatine, the informer writes a price beside a name.",
+      "advice": "Ward Boss is the Bloom 2-drop turn 12 asked for, easing a curve of five 4-drops plus Oxen. Bread Line's Sparrows trigger Acclaim, but it needs three creatures and dies to any ping. Ringleader is the tempo alternative. Red-green Marching Legion: grow Demagogue, Oxen finishes.",
+      "callback": 12,
+      "card": "Ward Boss"
+    },
+    {
+      "turn": 14,
+      "offered": [
+        51,
+        55
+      ],
+      "pick": 55,
+      "story": "As the bread line thins, a horn sounds from the Campus Martius. Neighbors drop their loaves and fall in behind the oxen cart; by noon they march as a cohort. The demagogue counts heads. On the Palatine, the informer finds his list too long to copy.",
+      "advice": "Muster is the common grow spell turn 10 said to grab: a 1-mana instant, permanent +2/+2 that saves a creature from Flare-sized burn or wins combat and builds Triumph veterans. Risk: you lose two cards if removal answers in response. Stay red-green Marching Legion.",
+      "callback": 10,
+      "card": "Muster"
+    },
+    {
+      "turn": 15,
+      "offered": [
+        59
+      ],
+      "pick": 59,
+      "wildcard": "Two legions swear allegiance to different consuls.",
+      "story": "On the Campus Martius the new cohort splits: two legions swear to different consuls and face each other across the furrows. Between them, farmers keep harvesting, burying the fallen with the seed. On the Palatine, the informer writes one name twice, once for each side.",
+      "advice": "Harvest is a 2-mana Bloom sorcery that rebuys a dead Demagogue from turn 9 or Oxen, beating removal-heavy attrition. Cost: no board impact the turn you cast it, and mill 2 may bin key cards. Red-green Marching Legion: grow with Muster, recur threats, Oxen finishes.",
+      "callback": 9,
+      "card": "Harvest"
+    }
+  ],
+  "checks": [
+    {
+      "step": "plan",
+      "attempt": 0
+    },
+    {
+      "step": "school0",
+      "attempt": 0
+    },
+    {
+      "step": "school1",
+      "attempt": 0,
+      "error": "Invalid chapter note"
+    },
+    {
+      "step": "school1",
+      "attempt": 1
+    },
+    {
+      "step": "school2",
+      "attempt": 0
+    },
+    {
+      "step": "school3",
+      "attempt": 0
+    },
+    {
+      "step": "school4",
+      "attempt": 0
+    },
+    {
+      "step": "compile",
+      "attempt": 0,
+      "error": "[{\"slot\":15,\"problem\":\"Max two effects and one target per mode\"}]"
+    },
+    {
+      "step": "repair0",
+      "attempt": 0
+    },
+    {
+      "step": "compile",
+      "attempt": 1
+    },
+    {
+      "step": "turn1",
+      "attempt": 0
+    },
+    {
+      "step": "turn2",
+      "attempt": 0
+    },
+    {
+      "step": "turn3",
+      "attempt": 0
+    },
+    {
+      "step": "turn4",
+      "attempt": 0
+    },
+    {
+      "step": "turn5",
+      "attempt": 0
+    },
+    {
+      "step": "turn6",
+      "attempt": 0
+    },
+    {
+      "step": "turn7",
+      "attempt": 0
+    },
+    {
+      "step": "turn8",
+      "attempt": 0
+    },
+    {
+      "step": "turn9",
+      "attempt": 0
+    },
+    {
+      "step": "turn10",
+      "attempt": 0
+    },
+    {
+      "step": "turn11",
+      "attempt": 0
+    },
+    {
+      "step": "turn12",
+      "attempt": 0
+    },
+    {
+      "step": "turn13",
+      "attempt": 0
+    },
+    {
+      "step": "turn14",
+      "attempt": 0
+    },
+    {
+      "step": "turn15",
+      "attempt": 0
+    }
+  ],
+  "usage": [
+    {
+      "model": "A",
+      "digest": "56416d3d20f906ff7ff0f6b156b74cb880db6d3648526169d6296131449a8fa2",
+      "ms": 36060,
+      "tokens": 7369,
+      "usd": 0.0891378
+    },
+    {
+      "model": "A",
+      "digest": "0a83225619e741286c0ab935636269979de5de97c3b5edb272def3ab0c575668",
+      "ms": 88555,
+      "tokens": 14782,
+      "usd": 0.207318
+    },
+    {
+      "model": "A",
+      "digest": "50004d2a94fcbfb755bc23be53c1e6b2c0e764bea902e8f932e0f326f3b0aa28",
+      "ms": 90769,
+      "tokens": 15298,
+      "usd": 0.21577800000000003
+    },
+    {
+      "model": "A",
+      "digest": "53d06d0154ffef94663fd5d4841e57919167cf094637c20682d383807713815c",
+      "ms": 29735,
+      "tokens": 13068,
+      "usd": 0.13921
+    },
+    {
+      "model": "A",
+      "digest": "cc97511a87c568516b30808cd28ecb092e2eb3f50f6935005b61a0ce628b4bfd",
+      "ms": 85077,
+      "tokens": 15064,
+      "usd": 0.209034
+    },
+    {
+      "model": "A",
+      "digest": "5ec7e9e05a6a71047f80b7c2f14b5ef64dce1be311ff563c6be9e9962fed930a",
+      "ms": 88147,
+      "tokens": 15611,
+      "usd": 0.218174
+    },
+    {
+      "model": "A",
+      "digest": "b3fa8f2b491f38db4fc0cd259ed74f41b2b2ff17bcd86522d835f915723bcb24",
+      "ms": 73482,
+      "tokens": 13844,
+      "usd": 0.181106
+    },
+    {
+      "model": "A",
+      "digest": "194c0b0cdaf2b595aeb16cd82af6df0f34a2365f35ffb2135c99f0234f6a3168",
+      "ms": 4570,
+      "tokens": 15808,
+      "usd": 0.117906
+    },
+    {
+      "model": "A",
+      "digest": "a971ed86f450bf66884b45dee5c0ff573f782033130b9cf362380ee53f719d2e",
+      "ms": 8651,
+      "tokens": 5298,
+      "usd": 0.038314
+    },
+    {
+      "model": "A",
+      "digest": "adfb404124aadff614c21c3f7a43384848db2ffd9d49e0f15cd27a67ac34adf8",
+      "ms": 10210,
+      "tokens": 5463,
+      "usd": 0.041086
+    },
+    {
+      "model": "A",
+      "digest": "50ab40b90eda78b964e6235551824ecbd8174d375437a6f73866a200629da049",
+      "ms": 8742,
+      "tokens": 5408,
+      "usd": 0.039254
+    },
+    {
+      "model": "A",
+      "digest": "305d431501313573f99980884ece1b365311818f6608669ae02cb44a8c56f346",
+      "ms": 11149,
+      "tokens": 5972,
+      "usd": 0.048530000000000004
+    },
+    {
+      "model": "A",
+      "digest": "25e029c66f3a53fee02f7fbfad6ddb7e56cd863acc2a8bc3a95fb80359349fa1",
+      "ms": 10163,
+      "tokens": 6190,
+      "usd": 0.04827000000000001
+    },
+    {
+      "model": "A",
+      "digest": "8d1354c72071551874cefdf6232b8acb9eb01b550ab922eb5f4ff428fc57b06e",
+      "ms": 11106,
+      "tokens": 6434,
+      "usd": 0.052562
+    },
+    {
+      "model": "A",
+      "digest": "06db3897728353c41e6b6e94c31d715304716957d4c427a379b79ef7a59fa4cf",
+      "ms": 9805,
+      "tokens": 6634,
+      "usd": 0.052793999999999994
+    },
+    {
+      "model": "A",
+      "digest": "2734aa19eb3487f67e60042f4089756c266d6159a067ad2a8d068af3a8bd69cd",
+      "ms": 10134,
+      "tokens": 6669,
+      "usd": 0.051838
+    },
+    {
+      "model": "A",
+      "digest": "10246785c26baca9b22545b7a47c8e2d3ac3647ff91c9aefc17cbc643fe71916",
+      "ms": 11009,
+      "tokens": 7106,
+      "usd": 0.05759
+    },
+    {
+      "model": "A",
+      "digest": "1278dcca05c7ed28d74a35a8cef0e01c889883832c66808ee0e18103741d9d79",
+      "ms": 10552,
+      "tokens": 7248,
+      "usd": 0.057934
+    },
+    {
+      "model": "A",
+      "digest": "8cc8f2c88b37bc7002134fd5bff13db48df91a3bcaac2a7786670ab648391568",
+      "ms": 9650,
+      "tokens": 7169,
+      "usd": 0.056486
+    },
+    {
+      "model": "A",
+      "digest": "e916425796884bca97e9da09b9a789e46a8a2af70f358a0adff81526df6adc0b",
+      "ms": 9941,
+      "tokens": 7337,
+      "usd": 0.057145999999999995
+    },
+    {
+      "model": "A",
+      "digest": "72294b9b769c3357b45a3df311eee41d3c84b9a013bd1860a8c729cc9f4e38f2",
+      "ms": 10201,
+      "tokens": 7742,
+      "usd": 0.061814
+    },
+    {
+      "model": "A",
+      "digest": "c71499430010f76f92c596087beb081795a63e12ef463133f4b76e52efd39299",
+      "ms": 9646,
+      "tokens": 7735,
+      "usd": 0.060114
+    },
+    {
+      "model": "A",
+      "digest": "1aadd5d0399cc73dfc487376e2d542f21da38dff4fbbeeb133f07e801d94715d",
+      "ms": 9447,
+      "tokens": 7958,
+      "usd": 0.062318
+    }
+  ]
+}

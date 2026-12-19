@@ -1,0 +1,796 @@
+{
+  "run": "f83033d0bf3809bf0890ad6a803f6715a6a7a5786f5c54f078da9249eba107e5",
+  "file": {
+    "format": "authored",
+    "id": "rome",
+    "artVersion": 3,
+    "ideas": [
+      "Ancient Rome: republic politics, legions, augury, aqueducts, bread & circuses, civil war"
+    ],
+    "seed": 753,
+    "plan": {
+      "name": "The Sundered Laurel",
+      "lore": "As drought dries the aqueducts, senatorial houses buy starving crowds with cheap grain, read desperate omens in every sky, and march veteran legions down marble avenues. Every loaf promised and every ally sacrificed leaves the seven hills closer to civil war.",
+      "concepts": [
+        "The Dry Cistern: Drought fractures the aqueducts, turning a cheap heal spell into a crowd race where you heal, boost a 2/2, and freeze a blocker while opponents destroy your smallest body to break your crowd.",
+        "The Sundered Laurel: Rival houses turn a humble 2/2 legionary into a frontline trader, parade body, or death trigger; you pair cheap bread with bounce for two-spell omens while opponents cancel the second spell.",
+        "Eclipse of the Eagle: A blood omen turns return-to-hand spells into repeatable rites that mill decks and fuel recovery; you bounce a 2/2 to recast beside a drain while opponents freeze your board or hold a cancel."
+      ],
+      "decision": "The Sundered Laurel best unites politics, legions, augury, aqueducts, bread and circuses, and civil war into one strained city where factions fight over the same streets, grain, and blood debts.",
+      "hook": "Do you draft cheap spells to crowd the forum and ignite second-spell omens, or hold sturdy legions to win blood-debt trades?",
+      "law": "Bread buys the street; steel keeps it.",
+      "families": [
+        {
+          "name": "March",
+          "when": "raid",
+          "condition": "always",
+          "story": "A lone scout dies in the ditch; two shields locking step force the river line to break."
+        },
+        {
+          "name": "Dole",
+          "when": "cheap",
+          "condition": "crowd",
+          "story": "When the forum packs three deep, a single cheap loaf buys riotous favor from the crowd."
+        },
+        {
+          "name": "Omen",
+          "when": "pair",
+          "condition": "always",
+          "story": "One rite asks a question of the gods; the second spell of the turn answers it aloud."
+        },
+        {
+          "name": "Vendetta",
+          "when": "loss",
+          "condition": "always",
+          "story": "In a city of rivals, every fallen ally hands the surviving house a blood debt to collect."
+        }
+      ],
+      "motifs": [
+        "Curule chair",
+        "Wax-sealed tablet",
+        "Eagle standard",
+        "Augur's curved staff",
+        "Aqueduct arch",
+        "Scored round loaf",
+        "Visored arena helmet",
+        "Shattered marble bust"
+      ],
+      "process": "woodblock",
+      "spot": "#C43424",
+      "style": "Carved woodblock relief frames a civic arch and aqueduct bands in Pompeian vermilion ink on bone stock, anchored by chiseled serif titling and wax-seal emblems.",
+      "factions": [
+        "The Frontier Legions",
+        "The Cistern Augurs",
+        "The Grain Guild",
+        "The Proscription Circle",
+        "The Forum Watch"
+      ],
+      "regions": [
+        "Campanian Crags",
+        "Tiber Aqueduct",
+        "Latian Groves",
+        "Subura Catacombs",
+        "Capitoline Forum"
+      ],
+      "tokens": [
+        "Courier",
+        "Legionary"
+      ],
+      "tokenScenes": [
+        "A lean courier in a belted tunic vaults a rain-slick travertine aqueduct parapet at dusk, holding a crimson-ribboned wax tablet high as startled sparrows burst into the pale sky.",
+        "A square-shouldered legionary braces behind a scarred rectangular shield, short bronze-hilted blade cocked at his shoulder, iron cheek-guards framing a shadowed brow in sunlit arena dust."
+      ],
+      "scout": "Haste",
+      "lanes": [
+        "Red-Blue Forum Orators: Chain cheap red damage with blue cost reduction and draw to trigger second-spell omens, freezing blockers for a boosted 2/2. Contested pick: cheap blue draw with cost reduction. Answer to healing: bounce and cancel. Dream rare: demagogue that discounts follow-up spells and deals damage on draw.",
+        "Red-Green Siege Legions: Curve 2/2 bodies into green grow effects, clearing blockers with red damage and finishing with combat boosts. Contested pick: green common making a 2/2 that grows another creature. Answer to destroy spells: spread grow across two bodies. Dream rare: siege general boosting attackers and damaging blockers.",
+        "Red-Black Street Proscriptions: Swarm with 1/1 and 2/2 brawlers, clear paths with red damage, drain on trades, and recover attackers from discard. Contested pick: cheap black destroy for damaged creatures. Answer to big green blockers: direct damage and drain. Dream rare: censor draining whenever a creature dies after damage.",
+        "Red-White Cohort Spectacle: Flood the board with 1/1 couriers and 2/2 legionaries for raids and crowds, winning races with boosts and white healing. Contested pick: red common making two 1/1 creatures. Answer to big blockers: pair small attackers with direct damage. Dream rare: standard-bearer making a 2/2 on raids and healing.",
+        "Blue-Green Aqueduct Barges: Stall with blue freeze and return-to-hand while growing sturdy green 2/2 bodies and pulling ahead with draw and cost reduction. Contested pick: blue bounce spell that mills either deck. Answer to red aggro: early 2/2 blockers and freeze. Dream rare: aqueduct nexus discounting spells and growing on draw.",
+        "Blue-Black Night Augurs: Lock down threats with freeze, cancels, and black destroy while milling either deck to fuel recovery or deck opponents alongside drain. Contested pick: black creature milling on entry with discard recovery. Answer to fast aggro: cheap 1/1 blockers and early destroy. Dream rare: ledger drawing on discard and milling on cancel.",
+        "Blue-White Senate Arbiters: Hold ground with 1/1 and 2/2 wardens and healing, dictating pace with freeze, bounce, and cancels while chipping in with boosted threats. Contested pick: white heal making a 1/1 with a second-spell draw. Answer to green giants: chain bounce and hold cancels. Dream rare: magistrate freezing on heal and drawing on cancel.",
+        "Green-Black Catacomb Recruits: Mill yourself to stock discard with 2/2 and grown threats, trading freely for death triggers and recovering your best bodies. Contested pick: green self-mill making a 1/1 that recovers when deep. Answer to bounce and freeze: spread 2/2 threats and win with drain. Dream rare: overseer growing recovered creatures and draining on mill.",
+        "Green-White Grain Militia: Pack the forum with 1/1 and 2/2 bodies, cushion hits with healing, grow two anchors, and break stalemates with wide boosts. Contested pick: white team boost that also heals. Answer to destroy and bounce: split grow across two bodies and keep tokens flowing. Dream rare: harvest patron making 1/1s on heal and growing on tokens.",
+        "Black-White Patrician Debts: Grind long games with white healing, 1/1 defenders, black drain, destroy spells, and discard recovery for relentless life swings. Contested pick: black creature draining on entry or death. Answer to blue cancels: pressure with 2/2s and loop recovery. Dream rare: creditor draining for life gained whenever a creature dies."
+      ],
+      "illustrators": [
+        "Oils. Monumental low-angle view of the event's public climax framed by travertine colonnades. Broad sculptural anatomy sits under thick impasto daylight and ochre shadows, with repeating arches turning each clash into grand civic history.",
+        "Ink. Tight psychological close-up of the tense silence just before violence breaks. Lean, angular faces and knotted hands dominate cropped frames in razor-sharp crosshatching and stark spot blacks, collapsing space into torchlit pillars.",
+        "Acrylic. Elevated oblique wide shot of the chaotic turning point as crowds scatter down stepped plazas. Compact, kinetic figures twist along forceful diagonals in opaque reds, iron grays, and slate blues with crisp rim light.",
+        "Watercolor. High aerial view of the quiet aftermath as smoke curls across rain-washed stone and flooded channels. Slender figures read as delicate accents in translucent indigo, umber, and wet limestone under soft overcast light.",
+        "Gouache. Symmetrical, iconic tableau freezing the ritual omen before the event in crisp frontal clarity. Elongated, poised figures wear hard-edged vermilion, chalk white, and gold drapery in shallow, shadowless frieze-like space.",
+        "Oils. Eye-level environmental framing of forgotten edges: supply wagons, muddy aqueduct banks, and watchful bystanders. Sturdy proportions read clearly against matte sandstone and cypress green; also paints lands and tokens."
+      ],
+      "event": "cards",
+      "reward": "cards"
+    },
+    "rows": [
+      "Torchbearer|R|Human|1/1|Haste;m3:boost2|Front-facing runner holds twin unlit pine torches centered between matching temple columns.|\"First spark wakes the street. Second spark wakes the Senate.\"|ET",
+      "Cutthroat|1R|Human|2/1|m4:burn1|Cropped close-up of knotted fingers gripping a hidden iron blade beside a stone pillar.|\"Your cousin owed us bread. Now you owe us blood.\"|ED",
+      "Outrider|1R|Human|2/2|m1:boost1|High aerial view of two slender riders trotting past smoking carts along wet cobblestones.|\"Never ride alone past the third milestone.\"|EA",
+      "Recruiter|2R|Human|2/1|enter:summon1|Tight close-up of an angular veteran pressing a coin into a trembling youth's palm.|\"Two coppers today, a spear tomorrow, and all the dust you can swallow.\"|EA",
+      "Agitator|2R|Human|3/2|m2:rally1|High aerial view of tiny figures gathering scattered scored round loaves in flooded gutters.|\"Count the bellies in the square, then tell me who rules Rome.\"|ED",
+      "Shieldbreaker|3R|Human|3/3|Trample;m1:burn1|Low-angle monumental view of a broad legionary smashing a barricade beneath repeating stone colonnades.|\"Marble breaks faster than a hungry cohort.\"|EB",
+      "War Boar|4R|Boar|4/4|Trample;enter:rally1|High aerial view of a boar nudging overturned shields beside a smoking canal.|The legions never trained it; they simply opened its pen facing the enemy.|EB",
+      "Scorch|R|Reaction|-|burn2|Low-angle view of a senator tumbling backward from a burning curule chair under arches.|\"The motion is tabled.\"|ET",
+      "Muster|1R|Ritual|-|summon2|Elevated wide shot of citizens scattering diagonally down stepped plazas as armed couriers surge.|One horn blast turns a bread line into a flank.|EA",
+      "Breach|2R|Ritual|-|wound3+rally1|Low-angle view of broad soldiers heaving a timber ram through splintering gates beneath colonnades.|\"Once the bolt gives, nobody stops for breath.\"|EB",
+      "Brawl|R|Reaction|-|boost2|Elevated oblique shot of twisting brawlers knocking over fruit stalls down a stepped alley.|\"He stepped on my fig!\" —Last calm words in the Subura|ED",
+      "Singe|1R|Reaction|-|burn1+draw1|Frontal frieze of an augur touching a wax-sealed tablet above a centered brazier.|\"Smoke curls left: bad news for them, better news for us.\"|ET",
+      "Forum Heckler|1R|Human|2/2|m3:burn1+discount1|Cropped close-up of a lean heckler grinning tightly beside a carved forum pillar.|\"Louder, senator! The back row can't hear you lying!\"|ET",
+      "Legion Eagle|2R|Eagle|2/2|Flying;m1:summon1|Centered eagle perched atop a tall iron staff between two motionless standard-bearers.|Where the wings dip, the couriers run.|EA",
+      "Subura Enforcer|3R|Human|3/3|Menace;die:burn2+summon1|Tight close-up of a scarred enforcer adjusting a visored arena helmet before stepping out.|\"Kill me if you like. My brother's already behind you.\"|ED",
+      "Bombard|4R|Ritual|-|burn3+beast1|High aerial view of slender survivors crossing a shattered aqueduct arch above curling smoke.|First the stone falls, then the legionaries pour through the gap.|EB",
+      "Proscription|1R|Enchantment|-|m4:burn1;exhaust3:summon1|Cropped view of a trembling hand pinning a fresh name onto a timber post.|Every name crossed off leaves room for two more.|ED",
+      "War Cry|2R|Reaction|-|burn3/rally2|High aerial view of slender legionaries forming ranks across rain-slick marble after a skirmish.|\"Save your breath for the climb—we take the hill before sundown.\"|EA",
+      "Varro, Voice of Ash|2R|Legendary Human|2/3|enter:discount1;m3:burn2+draw1|Low-angle view of a broad demagogue raising clenched fists between towering colonnade arches.|\"They ration your water while their fountains sing. Answer them in fire.\"|ET",
+      "Drusus, Siege Tribune|3RR|Legendary Human|4/4|Haste;m1:rally2+wound2|Elevated wide shot of a charging tribune splitting a panicked phalanx across stepped stone.|\"Walls are just stones that haven't met the Seventh yet.\"|EB",
+      "Eagle Standard|2R|Artifact|-|m1:beast1;exhaust2:rally2|Low-angle monumental view of a hoisted eagle standard towering over clashing shields beneath arches.|Soldiers forget their pay, their homes, and their names—never the bird.|EA",
+      "Vexilla, War's Herald|4RR|Legendary Spirit|5/5|Flying;Haste;attack:burn3+beast1|Elevated oblique shot of a winged spirit plunging diagonally past a shattered marble bust.|When brothers draw steel on the Capitoline, the city's oldest fury wakes.|ED",
+      "Rostra Orator|1RU|Human|2/3|m3:draw1+freeze|Poised speaker stands centered on the rostra, lifting an augur's curved staff silently.|\"Listen closely, citizens. Even the sky has voted to adjourn.\"|ET",
+      "Frontier Centurion|2RG|Human|2/3|Trample;enter:beast1;m1:grow1|Elevated wide shot of a centurion driving recruits diagonally up crowded forum stairs.|\"Hold your shield beside your neighbor's and you'll both grow tall enough to survive.\"|EB",
+      "Archway Sentry|2U|Human|2/3|enter:freeze|From the flagstones below, a sentry halts a surging crowd beneath towering travertine arches.|\"No senator passes until the aqueduct gate settles.\"|TA",
+      "Insight|1U|Ritual|-|draw+discount|From the forum floor, an orator unrolls a decree between towering marble colonnades.|\"Read the fine print twice; the second clause is free.\"|ET",
+      "Eavesdropper|U|Human|1/1|m3:mill2/dredge2|Knotted fingers grip a stone pillar as an eavesdropper leans toward whispered threats.|\"A half-heard name buys bread; the silence after buys a seat.\"|TD",
+      "Recede|1U|Reaction|-|bounce+mill/bounce+dredge|A trembling hand hovers over a dripping sluice lever behind a stone pillar.|\"The river remembers what the Senate votes to forget.\"|TB",
+      "Veto|1UU|Reaction|-|cancel|Two gaunt senators lock eyes across a wax-sealed tablet as knuckles whiten.|\"Motion denied. Try again when the Tiber rises.\"|TA",
+      "Soothsayer|1U|Human|2/1|m3:boost|A lean soothsayer grips bone dice beside a pillar, listening for approaching footsteps.|\"Two crows on the left means run. Two on the right means sell.\"|ET",
+      "Sluice Eel|1U|Beast|1/3|Ambush|A pale eel coils around a submerged grate beneath a guard's poised boot.|\"Don't reach for dropped silver after sundown.\"|TD",
+      "Deadlock|U|Reaction|-|freeze+discount|Seen from above, panic splits a stepped plaza as litter-bearers collide along diagonal stairs.|\"Nobody moves until the magistrate finds his sandal.\"|ET",
+      "Tiber Drake|2U|Drake|2/2|Flying;m2:grow|From above a stepped plaza, a swooping drake scatters grain merchants down stone tiers.|\"Feed one bird at the docks and the whole flock claims the pier.\"|TB",
+      "Gatekeeper|3U|Human|2/4|Vigilance;m3:summon|Looking down stepped terraces, a gatekeeper braces his staff as panicked voters stampede past.|\"Form a single line, or I lock the cistern until winter.\"|TA",
+      "Consult|3U|Ritual|-|draw2+dredge2|From a high terrace, augurs chase windblown scrolls tumbling across a stampeding plaza.|\"Half the omens blew into the gutter, and those were the honest ones.\"|TD",
+      "Conduit Serpent|4U|Serpent|4/5|Shield|Seen from above, a bursting conduit hurls a giant serpent across scattering plaza crowds.|\"When the main channel cracks, you don't ask who owns the river.\"|TB",
+      "Cloud Augur|2U|Human|2/2|Flying;m3:draw|High above rain-washed stone, a lone figure inspects flooded channels beneath curling smoke.|\"After the riot, the puddles tell clearer fortunes than any priest.\"|ET",
+      "Adjourn|1U|Reaction|-|rescue/bounce|From far overhead, a lone boatman poles past flooded steps and curling smoke.|\"Session closed. We reconvene when the floor dries.\"|TA",
+      "Flood Shade|3U|Spirit|3/2|Flying;hit:mill3|Viewed from high above, two watchers cross a soaked causeway beside smoking basins.|\"What sinks in the Tiber always surfaces in someone's ledger.\"|TD",
+      "Water Clock|2U|Artifact|-|m3:discount;exhaust2:draw|Far below, a slender keeper resets a flooded courtyard timer beneath drifting smoke.|\"The Senate buys speeches by the drop and wastes hours by the bucket.\"|TB",
+      "Drowned Ledger|2U|Enchantment|-|m3:draw;loss:dredge2|From high overhead, tiny clerks skirt rain-slicked canals where smoke lingers over wreckage.|\"Every missing grain barge still owes a signature.\"|TD",
+      "River Oracle|3U|Human|2/4|Shield;enter:bounce|Centered in frontal symmetry, an elongated oracle raises an augur's curved staff between basins.|\"Wait until the ripple stops; the gods hate being interrupted.\"|TA",
+      "Livia, Cistern Magistrate|2UU|Legendary Human|3/4|Vigilance;m3:freeze+draw|Framed in frontal symmetry, a poised magistrate balances scales beside a curule chair.|\"A fair ruling leaves both houses equally furious.\"|TA",
+      "Aqueduct Nexus|3U|Artifact|-|m3:discount2+grow;exhaust2:draw|Two mirrored attendants pour water into a symmetrical basin before an aqueduct arch.|\"Control the water and even legions ask politely.\"|TB",
+      "Harbor Leviathan|4UU|Leviathan|5/6|Flying;enter:bounce+mill3;m3:freeze|Poised in frontal clarity, a vast leviathan rises symmetrically behind two motionless augurs.|\"When the river god listens, even the Senate whispers.\"|TD",
+      "Cassius, Tide Demagogue|3UU|Legendary Human|4/4|Flying;upkeep:discount2;m3:beast+draw|Centered in shallow frieze-like space, a tall demagogue holds two doves above hushed listeners.|\"Give them a spectacle in the sky, and they won't notice the empty granary.\"|ET",
+      "Barge Captain|1UG|Human|2/3|enter:grow+dredge2;m3:draw|From a low pier, a captain steers a grain barge beneath monumental travertine arches.|\"Keep the oars steady; half the city eats when we dock.\"|TB",
+      "Dusk Haruspex|2UB|Human|2/4|Flying;enter:recover;m3:mill2+drain|Seen from below marble colonnades, an augur reads spilled wine as senators flee past.|\"Every fallen patron leaves a debt written in the dark.\"|TD",
+      "Gleaner|G|Human|1/1|m2:grow|A dirt-streaked youth grips a pruning knife behind a stone pillar as boots approach.|\"Take the herbs, leave the roots. We may need them come winter.\"|BA",
+      "Drover|1G|Human|2/2|m1:boost|Seen from below, a broad-shouldered herder braces an ox yoke between towering travertine columns.|\"A stubborn bull and a stubborn senator answer the same goad.\"|EB",
+      "Jackal|1G|Hound|2/1|Venom;die:dredge2|Far below, a lone lean dog noses spilled grain beside a smoking, rain-slicked ditch.|\"Nothing in the Subura goes to waste for long.\"|BD",
+      "Muleteer|2G|Human|2/3|Reach;m3:discount|From an upper landing, a driver yanks tow-ropes taut as crowds flood stepped quays.|\"Mind the hawser! The grain barge stops for neither consul nor crowd.\"|TB",
+      "Grove Stag|2G|Stag|3/2|Vigilance;enter:heal2|Towering over fallen banners, a great stag rears beneath a row of marble arches.|\"Even the augurs ran when the sacred herd broke into the forum.\"|BA",
+      "Orchard Satyr|3G|Satyr|3/3|m4:grow|Centered between twin cypresses, a horned figure holds two sprouting skulls at equal height.|\"What the city buries in haste, the roots remember at leisure.\"|BD",
+      "Aurochs|4G|Ox|4/4|Trample;enter:grow|Seen from above, a massive horned bull drinks calmly from a breached, flooded conduit.|\"The wall held off two cohorts, then gave way to a thirsty ox.\"|EB",
+      "Timber Giant|5G|Giant|5/6|Reach;Shield|A giant's scarred fingers tighten around an uprooted cedar trunk beside a stone brazier.|\"He does not vote in the senate, yet every debate ends when he arrives.\"|TB",
+      "Levy|3G|Ritual|-|beast+grow|Looking up the colonnade, a recruit shoulders a heavy spear beside a towering veteran.|\"First they hand you bread. Next morning they hand you a shield.\"|EB",
+      "Reclaim|1G|Ritual|-|dredge3+summon/recover|High over damp catacomb stairs, two figures lift a muddy helm from collapsed earth.|\"Dig deep enough and you find yesterday's harvest, or yesterday's soldier.\"|BD",
+      "Brace|G|Reaction|-|boost2+heal2|Across a slanted plaza, a baker swings a heavy peel to shield fleeing children.|\"A warm loaf is charity. A wooden paddle is persuasion.\"|BA",
+      "Topple|2G|Reaction|-|wound3|From floor level, a fractured travertine column crashes down across a charging spearman's path.|\"The marble was rotten anyway. At least it served the republic once.\"|TB",
+      "Spring Nymph|1G|Nymph|1/3|m3:draw;exhaust2:heal2|Framed by two weeping willows, a poised figure pours spring water into balanced bowls.|\"The river speaks twice when the pipes run dry.\"|TB",
+      "Guild Steward|2G|Human|2/2|enter:summon;m2:rally|High above stepped stalls, a steward flings scored round loaves to scatter a mob.|\"Throw the crusts to the front row; the back row will argue over crumbs.\"|BA",
+      "Briar Wolf|3G|Wolf|3/3|Ambush;enter:dredge2;m4:grow2|A wolf's bared fangs wait between gnarled roots just inches from a courier's boot.|\"The catacombs keep no watchmen, yet no thief walks them twice.\"|BD",
+      "Millstone|1G|Artifact|-|m2:heal2;exhaust2:summon|Two identical oxen stand nose to nose beside a carved millstone heaped with wheat.|\"Turn the stone, feed the ward, buy the vote.\"|BA",
+      "Overgrowth|2G|Enchantment|-|ally:grow;m1:rally|Far below, thick ivy creeps across shattered marble pillars and abandoned carts after rain.|\"Every empire thinks its roads are permanent until the grass votes.\"|EB",
+      "Stampede|3GG|Ritual|-|beast+rally3|Down a terraced avenue, panicking cattle smash through barricades as senators scramble onto plinths.|\"No decree clears a street faster than twenty frightened bulls.\"|EB",
+      "Aurelia, Grain Patron|2GG|Legendary Human|3/4|Vigilance;ally:grow;m2:summon+heal2|Standing atop a plinth between colonnades, a matron unseals grain sacks for cheering crowds.|\"Let the senators hoard silver. Whoever holds the granary keys rules Rome.\"|BA",
+      "Barrow Rite|1GG|Enchantment|-|upkeep:dredge2;m4:recover|Two robed farmers kneel symmetrically before a split stone altar sprouting fresh wheat stalks.|\"We sow the fallen in silence and reap their vengeance in spring.\"|BD",
+      "Flourish|3GG|Ritual|-|grow3+draw2|From a terrace above, bursting vines split a stone canal as market awnings scatter.|\"The engineers built for floodwater, never for the forest beneath the cobbles.\"|TB",
+      "Lupa, Mother of Hills|4GG|Legendary Wolf|6/6|Trample;Shield;enter:beast+grow2;attack:rally2|A massive she-wolf locks eyes with a trembling tribune beside a shattered marble bust.|\"She nursed the founders. She has come to see what became of their city.\"|EB",
+      "Catacomb Overseer|1GB|Human|2/3|enter:dredge2+recover;m4:drain|Centered before twin bone niches, a hooded keeper balances a lantern and wheat sheaf.|\"In the vaults below the forum, every debt is paid in soil.\"|BD",
+      "Grain Prefect|1GW|Human|2/3|enter:summon+heal2;m2:grow|Far below, a cloaked officer hands out remaining bread beside steaming rainwater channels.|\"Keep the ovens lit and the shields stacked. Both hold the walls.\"|BA",
+      "Informer|B|Spy|1/1|Menace;die:drain|High above rain-slick flagstones, a lone informant steps past overturned market baskets.|\"Names buy bread faster than silver ever did.\"|DA",
+      "Undertaker|1B|Servant|2/1|enter:dredge2;m4:drain|Flanking an open stone vault, twin bearers hold a wax-sealed burial scroll upright.|\"Every name carved in marble eventually needs a quiet shelf underground.\"|BD",
+      "Sellsword|1B|Mercenary|2/2|m1:drain|Beneath soaring travertine arches, a battered mercenary drives a spear through a fallen banner.|\"Pay me before the vote, or pay my brother after the funeral.\"|ED",
+      "Blackmailer|2B|Rogue|2/1|enter:mill2;die:recover|From an upper terrace, a hooded rogue snatches a senator's satchel amid fleeing citizens.|\"He never sells the secret while the owner can still afford silence.\"|TD",
+      "Vulture|2B|Bird|2/2|Flying;m4:grow|Far below, a lone vulture settles on a smoking barge drifting down flooded channels.|\"No faction wins the street for long; the sky always collects.\"|BD",
+      "Bailiff|3B|Soldier|3/3|Lifesteal;enter:drain|Between towering stone columns, an armored bailiff lifts a seized ledger above roaring debtors.|\"Coin, grain, or blood—the ledger balances before sundown.\"|DA",
+      "Revenant|4B|Skeleton|4/4|Menace;enter:dredge2|Cropped tight behind a pillar, gaunt skeletal fingers tighten around a rusted gladius hilt.|\"Old legions never disband; they just wait for a louder trumpet.\"|BD",
+      "Cull|B|Reaction|-|wound2|Seen from above, an abandoned cloak trails into a rain-filled gutter beside scattered coins.|\"A cheap knife settles what ten speeches only inflame.\"|ED",
+      "Condemn|3B|Reaction|-|kill|Centered before a stone tribunal, a robed magistrate snaps a wooden rod clean.|\"The senate does not argue with a broken seal.\"|TD",
+      "Ransom|1B|Ritual|-|drain2/recover|Knotted fingers slide a heavy sealed tablet across a narrow table toward trembling palms.|\"Pay once for your brother's release, and twice for our discretion.\"|DA",
+      "Exhume|2B|Ritual|-|dredge3+recover|Down a crowded burial stair, frantic mourners haul a bronze-bound coffin out of mud.|\"No veteran rests while a rival house still holds the hill.\"|BD",
+      "Spite|1B|Reaction|-|boost2+drain|Standing toe to toe, two masked rivals press matching daggers against each other's ribs.|\"If I fall on these steps, you are riding down beside me.\"|ED",
+      "Ash Reader|1B|Augur|2/2|m3:mill2+drain|Below massive travertine arches, a gaunt augur scatters smoking embers over a crowded rostrum.|\"Two omens in one dusk mean a senator's chair goes empty.\"|TD",
+      "Poisoner|2B|Assassin|3/2|Venom;m4:summon|Behind a carved pillar, steady thumbs unstopper a tiny glass vial over wine cups.|\"A polite toast saves the trouble of hiring twenty swords.\"|ED",
+      "Ossuary Keeper|2BB|Spirit|3/4|enter:dredge3;exhaust3:recover|High over rain-washed aqueduct terraces, a hooded figure gathers scattered bronze tags from puddles.|\"She remembers every soldier the senate tried to cross off the rolls.\"|BD",
+      "Death Warrant|2B|Enchantment|-|m4:drain;exhaust3:summon|Pinned centrally to a marble column, a fresh parchment list hangs between crossed spears.|\"Read the top line for your enemy, and the bottom line for yourself.\"|DA",
+      "Suffocate|BB|Reaction|-|wound3+mill2|Within a narrow doorway, gloved hands draw a silk cord taut behind an unaware neck.|\"No shout, no witness, no debate on the forum floor.\"|TD",
+      "Pit Executioner|5B|Soldier|5/4|Menace;die:beast|Across stepped arena stone, spectators bolt upward as an iron-visored giant vaults the parapet.|\"The crowd cheers the blade until it climbs into the seats.\"|BD",
+      "Corvus, Iron Censor|2BB|Legendary Censor|3/4|Menace;m4:drain2+wound|Enthroned on a curule chair, the censor holds a bronze stylus above twin tablets.|\"A tidy republic requires fewer citizens than most senators admit.\"|ED",
+      "Vibia, Forum Creditor|1BB|Legendary Creditor|2/3|Lifesteal;m4:drain2;exhaust2:recover|Towering atop forum steps between marble columns, a patrician woman weighs rings in scales.|\"Grief is expensive, darling; let us discuss your interest rate.\"|DA",
+      "Ballot Urn|2B|Artifact|-|m4:draw;exhaust2:mill3|Citizens stampede down stepped plazas as a toppled voting urn spills smooth pebbles everywhere.|\"Every dark stone cast into the bowl buys another quiet funeral.\"|TD",
+      "Decimus, Bone Consul|4BB|Legendary Wraith|5/5|Flying;Lifesteal;enter:kill;attack:dredge2+drain2|Above rain-drenched ruins, a towering wraith drifts along a smoking aqueduct toward the flooded forum.|\"He served the republic alive; he will rule its silence forever.\"|BD",
+      "Tithe Warden|2BW|Noble|2/3|Lifesteal;enter:summon;m4:drain|Beneath lofty stone arches, a robed noble counts coins while armed retainers bar angry debtors.|\"Mercy is a loan, and every citizen pays back with interest.\"|DA",
+      "Riot Broker|1RB|Rogue|3/2|Haste;m1:burn;m4:drain|Pressed beside a narrow stone column, a grinning rogue marks a doorway with chalk.|\"Start the chant at dusk; we split whatever drops by dawn.\"|ED",
+      "Herald|W|Human|1/1|Vigilance;m2:heal2|Two heralds stand symmetrically beside a curule chair, raising horns before the decree.|\"First the horn, then the loaf, then the riot.\"|BA",
+      "Ration|1W|Ritual|-|heal2+summon|Two bakers hold a scored round loaf level above a line of waiting bowls.|\"Enough bread to keep the peace until sunset.\"|TA",
+      "Watchman|1W|Human|2/2|m1:boost|Seen from rooftops, a lone watchman walks flooded flagstones past abandoned wooden shields.|\"The loud ones go home first when the rain starts.\"|EA",
+      "Alms|W|Reaction|-|rescue+heal2|High above a smoking courtyard, a matron drops linen bandages down to bruised couriers.|\"Keep your feet; the forum still needs witnesses.\"|TA",
+      "Mourner|1W|Human|1/3|m4:heal2|From a bridge arch, a solitary mourner lays laurel sprigs across rain-slicked steps.|\"Every name carved in wax is owed a reckoning.\"|DA",
+      "Truce|2W|Reaction|-|freeze+heal3|Far below the eaves, rival captains kneel beside a flooded canal exchanging broken spears.|\"Neither side won the bridge; the river did.\"|TA",
+      "Lictor|2W|Human|2/3|Vigilance;enter:freeze|From the temple steps, a lictor parts a fleeing crowd diagonally with bundled rods.|\"Make way for the magistrate, or make way for the bier.\"|TA",
+      "Triumph|2W|Ritual|-|rally2+heal2|Citizens surge up sloped plaza stairs behind lifted standards as barricades topple sideways.|\"When the grain carts roll, the whole hill marches.\"|BA",
+      "Quartermaster|2W|Human|2/2|enter:summon|Scattering rioters dodge a quartermaster hurling iron helmets across a tilted supply wagon.|\"Grab a strap and form a line—no time for sizing.\"|EA",
+      "Temple Hawk|3W|Bird|2/3|Flying;m2:grow|A hawk banking low scatters panicked scribes tumbling diagonally down the marble terrace.|\"The augurs call it a sign; the scribes call it a nuisance.\"|BA",
+      "Arrest|3W|Ritual|-|kill|Watchmen lock shields in a slanted wedge, pinning a fleeing agitator against toppled stalls.|\"The senate hears your grievance in chains.\"|DA",
+      "Shieldbearer|4W|Human|3/5|Vigilance;enter:heal2|Knotted knuckles tighten on a leather shield grip as eyes narrow between fluted pillars.|\"Let them shout; my arm does not tire.\"|DA",
+      "Magistrate|1W|Human|2/1|Shield;m3:draw|A magistrate's gaunt fingers press a wax-sealed tablet flat against a trembling witness's wrist.|\"Two decrees in one sitting? Somebody is afraid.\"|TA",
+      "Vanguard|2W|Human|2/2|Lifesteal;m1:summon|Beneath a visored arena helmet, a scarred jaw clenches while one thumb tests steel.|\"Step with me, and you eat tonight.\"|EA",
+      "Intervene|1W|Reaction|-|freeze+heal2/rescue+rally|An open palm arrests a senator's raised dagger inches from a clerk's collared throat.|\"Not on the floor of the house.\"|EA",
+      "Grain Scales|2W|Artifact|-|m2:grow;exhaust2:heal3|Calloused thumbs steady weighted scales where one coin outweighs a meager pinch of wheat.|\"The weight is always honest; the price is not.\"|BA",
+      "Sanctuary|3W|Enchantment|-|ally:heal;m4:recover|Seen from below towering colonnades, wounded legionaries hoist a fallen comrade toward temple doors.|\"No house collects a debt beneath the marble eaves.\"|DA",
+      "Marble Griffin|3WW|Griffin|3/4|Flying;Vigilance;m2:rally|A winged griffin perches atop a soaring arch, spreading pinions over clashed infantry below.|\"Carved to watch the forum; roused to keep it.\"|BA",
+      "Titus, Forum Standard|2WW|Legendary Human|3/4|Vigilance;m1:beast+heal2|Towering between travertine arches, Titus plants a tall banner as roaring cohorts close ranks.|\"Hold the pole upright, and the line cannot break.\"|EA",
+      "Oathkeeper|3WW|Spirit|4/4|Flying;Lifesteal;m4:grow2|Seen from the forum floor, a winged spirit descends between arches with balanced blades.|\"Every broken vow weighs more than bronze.\"|DA",
+      "Martial Law|3WW|Enchantment|-|upkeep:summon;m2:rally2|Beneath monumental arches, ranked shields lock wall to wall as trumpets silence the plaza.|\"The gates close at dusk; the law stays awake.\"|BA",
+      "Justina, Dawn Consul|4WW|Legendary Human|4/5|Vigilance;Lifesteal;enter:beast+recover;attack:rally2|Framed frontally before twin columns, Justina holds a shattered marble bust and unbroken laurel.|\"Rebuild the city from the oath, not the rubble.\"|DA",
+      "Cohort Captain|1RW|Human|2/3|Haste;m1:summon+heal|Flanked symmetrically by two couriers, a captain raises a ribboned spearhead before the march.|\"Fast feet take the street; steady shields keep it.\"|EA",
+      "Senate Arbiter|1UW|Human|2/3|Vigilance;m3:freeze+heal2|Centered beneath an aqueduct arch, an arbiter holds an augur's curved staff level.|\"Speak twice in this chamber and the gavel falls.\"|TA"
+    ]
+  },
+  "history": [
+    {
+      "turn": 1,
+      "offered": [
+        94,
+        117,
+        63,
+        24,
+        8,
+        108,
+        112,
+        58,
+        59,
+        7,
+        33,
+        29,
+        103,
+        79,
+        87
+      ],
+      "pick": 94,
+      "story": "Dry wind rattles the marble forum as Corvus, Iron Censor, strikes names from the bronze roll. Behind his iron-clad lictors, starving crowds whisper over dry aqueducts while senators weigh which ally to sacrifice first. Your faction's bid for the seven hills begins in blood.",
+      "advice": "Corvus is a strong P1P1 bomb: 3/4 Menace with repeatable drain and pings. Tradeoff: double Dusk locks your mana early, passes Scorch and Sanctuary, and needs fodder. Aim for Ember-Dusk Street Proscriptions (cheap brawlers, red removal) or Dusk-Dawn Patrician Debts.",
+      "callback": null,
+      "card": "Corvus, Iron Censor"
+    },
+    {
+      "turn": 2,
+      "offered": [
+        45,
+        49,
+        18,
+        51,
+        112,
+        79,
+        103,
+        32,
+        30,
+        3,
+        55,
+        27,
+        86,
+        9
+      ],
+      "pick": 103,
+      "story": "Before the ink dries on Corvus's bronze roll, a Dawn Watchman steps into the dusty colonnade, shield locked beside his partner. While shouting mobs scatter at the first rumble of thunder, his steady patrol secures the forum steps and buys your house time to tighten its grip.",
+      "advice": "Watchman gives a solid 2-drop curving into Turn 1's Corvus and pressures early via March. Tradeoff: passing Dusk Haruspex, Blackmailer, and War Cry for a common that prefers offense over grinding. Lean into Dusk-Dawn Patrician Debts, adding healing, drain, and recovery next.",
+      "callback": 1,
+      "card": "Watchman"
+    },
+    {
+      "turn": 3,
+      "offered": [
+        96,
+        114,
+        15,
+        10,
+        56,
+        87,
+        28,
+        62,
+        29,
+        37,
+        103,
+        76,
+        108
+      ],
+      "pick": 96,
+      "story": "Beneath the colonnade your Watchman guards, clerks set out a bronze Ballot Urn. Each dark stone dropped inside seals another quiet funeral on Corvus's roll, turning fallen retainers into leverage while rival senators watch their futures slip away.",
+      "advice": "Ballot Urn fuels Vendetta draws and mill alongside Turn 1 Corvus. Tradeoff: a slow 3-drop needing fodder, passing Vanguard, Informer, and Spite. Stay Dusk-Dawn Patrician Debts for 1/1 blockers, healing, and recovery, or pivot to Tide-Dusk Night Augurs.",
+      "callback": 1,
+      "card": "Ballot Urn"
+    },
+    {
+      "turn": 4,
+      "offered": [
+        69,
+        98,
+        26,
+        87,
+        62,
+        102,
+        4,
+        112,
+        78,
+        9,
+        29,
+        56
+      ],
+      "pick": 78,
+      "story": "Beside the bronze Ballot Urn, a scarred Sellsword pockets your silver and falls in step beside the Dawn Watchman. Together they march down the dry colonnade, blades loose before the Senate votes—ready to collect payment either before the gavel falls or after the funeral.",
+      "advice": "Sellsword is a clean 2/2 draining via March beside Turn 2 Watchman and keeping you heavy Dusk. Tradeoff: passing Tithe Warden (a premier Dusk-Dawn Vendetta/token uncommon) plus Ration and Spite. Stay Dusk-Dawn Patrician Debts, prioritizing tokens, destroy spells, and recovery.",
+      "callback": 2,
+      "card": "Sellsword"
+    },
+    {
+      "turn": 5,
+      "offered": [
+        120,
+        40,
+        76,
+        81,
+        9,
+        5,
+        31,
+        108,
+        11,
+        53,
+        60
+      ],
+      "pick": 120,
+      "wildcard": "A stone falls out of the aqueduct during the grain dole.",
+      "story": "During the grain dole, a loose stone crashes from the dry aqueduct, scattering the crowd. From the dust rises an Oathkeeper, luminous above the Ballot Urn. As your Sellsword and Watchman close ranks, the spirit weighs every broken vow, turning fallen retainers into vengeance.",
+      "advice": "Oathkeeper is a 4/4 Flying Lifesteal bomb stacking Vendetta with Turn 3 Ballot Urn. Tradeoff: double Dawn strains mana beside Corvus, passing Informer, Bailiff, and Triumph. Lock in Dusk-Dawn Patrician Debts; prioritize cheap 1/1 fodder, destroy spells, and recovery.",
+      "callback": 3,
+      "card": "Oathkeeper"
+    },
+    {
+      "turn": 6,
+      "offered": [
+        118,
+        105,
+        34,
+        51,
+        102,
+        87,
+        55,
+        62,
+        10,
+        7
+      ],
+      "pick": 87,
+      "story": "Beneath the cracked aqueduct, dust still clings to the Oathkeeper's wings as rival retainers surge up the steps. Your Sellsword meets their blades with cold Spite, turning a desperate parry into a brutal counterstrike that bleeds their resolve and keeps the forum steps yours.",
+      "advice": "Spite is a 2-mana trick and drain that wins combats for Turn 4 Sellsword and eases Dusk-Dawn mana. Tradeoff: passing Ration's Courier token, Mourner's Vendetta lifegain, and Marble Griffin. Stay Dusk-Dawn Patrician Debts; prioritize 1/1 fodder, destroy spells, and recovery.",
+      "callback": 4,
+      "card": "Spite"
+    },
+    {
+      "turn": 7,
+      "offered": [
+        96,
+        118,
+        73,
+        86,
+        79,
+        102,
+        59,
+        58,
+        11
+      ],
+      "pick": 96,
+      "story": "As the beaten retainers retreat down the forum steps, clerks haul a second bronze Ballot Urn beside the first. Above them, your Oathkeeper's wings cast long shadows beneath the cracked aqueduct; every fallen retainer now pays double in secrets and quiet funerals for the Senate.",
+      "advice": "A second Ballot Urn doubles Vendetta draw and mill reach with Turn 3's copy. Tradeoff: another slow 3-drop adding no board, passing Ration's Courier fodder, Blackmailer, and Exhume. Stay Dusk-Dawn Patrician Debts; prioritize cheap 1/1 tokens, destroy spells, and early blockers.",
+      "callback": 3,
+      "card": "Ballot Urn"
+    },
+    {
+      "turn": 8,
+      "offered": [
+        49,
+        68,
+        35,
+        61,
+        106,
+        111,
+        62,
+        8
+      ],
+      "pick": 111,
+      "story": "Beside the twin Ballot Urns, your Watchman steps forward with heavy iron chains. Under the Oathkeeper's shadow, a rival captain is placed under Arrest and hauled toward the Senate floor while starving crowds watch the republic's justice bite.",
+      "advice": "Arrest gives Dusk-Dawn Patrician Debts clean removal, clearing threats for Turn 5 Oathkeeper. Tradeoff: 4-mana sorcery speed clogs your curve with two Ballot Urns, passing Truce's lifegain and Dusk Haruspex. Prioritize cheap 1/1 fodder, healing, and recovery next.",
+      "callback": 5,
+      "card": "Arrest"
+    },
+    {
+      "turn": 9,
+      "offered": [
+        117,
+        24,
+        108,
+        58,
+        59,
+        33,
+        87
+      ],
+      "pick": 117,
+      "story": "As the chained captain disappears into the Senate, your retainers slip beneath marble eaves into a quiet Sanctuary. Here, sheltered from the drying forum and Corvus's iron roll, the wounded catch their breath and fallen allies are quietly summoned back to fight again.",
+      "advice": "Wheeling Sanctuary from Turn 1 is a coup for Dusk-Dawn Patrician Debts, pairing healing and Vendetta recovery with Corvus. Tradeoff: another 4-mana noncreature clogs your curve beside two Ballot Urns and Arrest, passing Spite and Triumph. Prioritize cheap 1/1 and 2/2 bodies next.",
+      "callback": 1,
+      "card": "Sanctuary"
+    },
+    {
+      "turn": 10,
+      "offered": [
+        112,
+        30,
+        55,
+        27,
+        86,
+        9
+      ],
+      "pick": 112,
+      "wildcard": "The augurs retract their reading before the games.",
+      "story": "Before the games, the augurs retract their reading, leaving the arena hushed and tense. Stepping from the Sanctuary, a steadfast Shieldbearer plants her kite shield beside your Watchman. Jeers rain down from the tiers, yet her steady arm holds the line as restless crowds surge.",
+      "advice": "Wheeling Shieldbearer from Turn 2 gives Dusk-Dawn Patrician Debts a sturdy 3/5 Vigilance blocker and 2 life to stabilize late. Tradeoff: passing Exhume's cheap recovery and clogging your 4-5 drop curve beside Oathkeeper, Arrest, and Sanctuary. Prioritize cheap 1/1 and 2/2 bodies next.",
+      "callback": 2,
+      "card": "Shieldbearer"
+    },
+    {
+      "turn": 11,
+      "offered": [
+        56,
+        87,
+        62,
+        103,
+        108
+      ],
+      "pick": 103,
+      "story": "As the hushed arena braces after the retracted omen, a second Watchman marches from the Sanctuary to lock shields beside the first and your Shieldbearer. Together their iron line steadies the tense tiers, buying your patrician house time before the games turn to street war.",
+      "advice": "Wheeling Watchman from Turn 3 fills a vital 2-drop slot in your top-heavy Dusk-Dawn Patrician Debts curve, fueling March and Vendetta. Tradeoff: passing Spite and Triumph, and March leans aggressive. Prioritize 1/1 fodder, cheap destroy, and recovery in Pack 2.",
+      "callback": 3,
+      "card": "Watchman"
+    },
+    {
+      "turn": 12,
+      "offered": [
+        98,
+        62,
+        102,
+        56
+      ],
+      "pick": 98,
+      "story": "Behind your Watchmen and Shieldbearer, a cold-eyed Tithe Warden sweeps into the arena, a breathless Courier trailing her ledgers. She presses silver into starving palms with a smile that smells of debt—every coin and fallen retainer will return to your patrician house with interest.",
+      "advice": "Wheeling Tithe Warden from Turn 4 confirms Dusk-Dawn Patrician Debts is open; its Courier, Lifesteal, Vendetta drain, and hybrid mana shine. Tradeoff: passing Ration's cheap token and crowding your 4-drop slot. Next pack, prioritize 1-2 mana fodder, cheap destroy, and recovery.",
+      "callback": 4,
+      "card": "Tithe Warden"
+    },
+    {
+      "turn": 13,
+      "offered": [
+        81,
+        9,
+        60
+      ],
+      "pick": 81,
+      "story": "Beside your Tithe Warden's ledgers, a grim Bailiff steps onto the arena sands beneath the Oathkeeper's shadow. Collecting coin, grain, and blood before sundown, his quiet toll drains a rival house's retainers and tips the republic's ledger further in your faction's favor.",
+      "advice": "Wheeling Bailiff from Turn 5 fits Dusk-Dawn Patrician Debts: 3/3 Lifesteal and ETB drain on one Dusk pip. Tradeoff: it clogs your heavy 4-drop slot (Arrest, Sanctuary, Tithe Warden); Muster and Reclaim are off-color. Stay Dusk-Dawn; prioritize cheap fodder and destroy next.",
+      "callback": 5,
+      "card": "Bailiff"
+    },
+    {
+      "turn": 14,
+      "offered": [
+        118,
+        102
+      ],
+      "pick": 118,
+      "story": "Above the arena sands where your Bailiff collects his toll, stone wings crack free of the forum parapet. A Marble Griffin descends beside the Oathkeeper, vigilant gaze sweeping the tiers as your Watchmen rally—even the republic's monuments now answer your patrician house.",
+      "advice": "Wheeling Marble Griffin from Turn 6 adds a 3/4 Flying Vigilance finisher to Dusk-Dawn Patrician Debts. Tradeoff: double Dawn at 5 mana clogs your curve beside Oathkeeper and Shieldbearer, passing Ration's cheap Courier and heal. Stay Dusk-Dawn; take 1-2 drops and destroy in Pack 2.",
+      "callback": 6,
+      "card": "Marble Griffin"
+    },
+    {
+      "turn": 15,
+      "offered": [
+        59
+      ],
+      "pick": 59,
+      "wildcard": "Two legions swear allegiance to different consuls.",
+      "story": "Word reaches the arena that two legions have sworn allegiance to different consuls, splitting Rome in two. Beneath the Marble Griffin's gaze, a hasty Levy hands starving crowds bread at dusk and shields by dawn, swelling the ranks outside your twin Ballot Urns as civil war begins.",
+      "advice": "Last-pick Levy wheels from Turn 7 as an off-color Bloom 4-drop. Tradeoff: no alternative here, and splashing it strains your double-Dusk and double-Dawn mana while crowding your 4-drops, so keep it benched. Stay Dusk-Dawn Patrician Debts; Pack 2 needs 1-2 mana fodder, destroy, and recovery.",
+      "callback": 7,
+      "card": "Levy"
+    }
+  ],
+  "checks": [
+    {
+      "step": "plan",
+      "attempt": 0,
+      "error": "Invalid world contract"
+    },
+    {
+      "step": "plan",
+      "attempt": 1
+    },
+    {
+      "step": "school0",
+      "attempt": 0,
+      "error": "Invalid chapter note"
+    },
+    {
+      "step": "school0",
+      "attempt": 1
+    },
+    {
+      "step": "school1",
+      "attempt": 0
+    },
+    {
+      "step": "school2",
+      "attempt": 0
+    },
+    {
+      "step": "school3",
+      "attempt": 0
+    },
+    {
+      "step": "school4",
+      "attempt": 0
+    },
+    {
+      "step": "compile",
+      "attempt": 0
+    },
+    {
+      "step": "turn1",
+      "attempt": 0
+    },
+    {
+      "step": "turn2",
+      "attempt": 0
+    },
+    {
+      "step": "turn3",
+      "attempt": 0
+    },
+    {
+      "step": "turn4",
+      "attempt": 0
+    },
+    {
+      "step": "turn5",
+      "attempt": 0
+    },
+    {
+      "step": "turn6",
+      "attempt": 0
+    },
+    {
+      "step": "turn7",
+      "attempt": 0
+    },
+    {
+      "step": "turn8",
+      "attempt": 0
+    },
+    {
+      "step": "turn9",
+      "attempt": 0
+    },
+    {
+      "step": "turn10",
+      "attempt": 0
+    },
+    {
+      "step": "turn11",
+      "attempt": 0
+    },
+    {
+      "step": "turn12",
+      "attempt": 0
+    },
+    {
+      "step": "turn13",
+      "attempt": 0
+    },
+    {
+      "step": "turn14",
+      "attempt": 0
+    },
+    {
+      "step": "turn15",
+      "attempt": 0
+    }
+  ],
+  "usage": [
+    {
+      "model": "C",
+      "digest": "946d02a76f76b76cef426ba9713d238109d4a6d46defad81862e95496f9c749b",
+      "ms": 32139,
+      "tokens": 19544,
+      "usd": null
+    },
+    {
+      "model": "H",
+      "digest": "a3ca37f83c71d6f7010d52489fbbe3c27b28b63abc2f90d90f7d1d9451a38484",
+      "ms": 28733,
+      "tokens": 20102,
+      "usd": null
+    },
+    {
+      "model": "H",
+      "digest": "8ae35da48eb6d477e3544dceb9b63351d22d45a3028795025e1d1ae5c16b7e64",
+      "ms": 22002,
+      "tokens": 17809,
+      "usd": null
+    },
+    {
+      "model": "H",
+      "digest": "3578eebe82d9432d44d53628d8771c4d0bf39be9a97b49d858cc8c422bbf0551",
+      "ms": 20332,
+      "tokens": 18084,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "db9867f200ec3e1a15d287269265bb37a595dd7004022a8321b3ba0817236e1d",
+      "ms": 40850,
+      "tokens": 27951,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "0a39512e8702f3bf319cbc74e3b5884a037b28a3d79a76cc5c890612698d3f1b",
+      "ms": 58927,
+      "tokens": 26354,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "97cd9c6e9e4adcbf4058408f82b5659a8cd50412eb096f467cff099b443ffea0",
+      "ms": 96697,
+      "tokens": 30397,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "b2cac7264be45e6e7963dffec538e6249160aac60c255644c267d65c3e33f451",
+      "ms": 30250,
+      "tokens": 23148,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "5a37992f2899655ea12d982ef24df8186d7a49afcd601cfc780d67d778f0a2b1",
+      "ms": 106831,
+      "tokens": 31842,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "ef974c7591794e369979ffa7d7d492b754b8d681e238b3e8ebda8bbb877e970e",
+      "ms": 124864,
+      "tokens": 34151,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "daf12ab15a0e694992e762d440891ab073e6dd8d373cc3d9cf8ea59d7b9e8896",
+      "ms": 128483,
+      "tokens": 34836,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "9f470def00d4265bbe32fb2cc87531fde7e5ae25b0e38877113bd60749220256",
+      "ms": 110954,
+      "tokens": 33200,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "b4b604db6be7f29530ce6d6147db501fbea22c8990fa2175d698b3ee78b38019",
+      "ms": 16307,
+      "tokens": 17439,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "4d05ec4bade658900d198e4cbbe2fbafb73cea124a3d476d3e5b10ad26896f52",
+      "ms": 19973,
+      "tokens": 18307,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "fd4b5c5693927a38ddbeaece76f7109a13266ed62e4f0a0d3de31ea98fca2a41",
+      "ms": 16658,
+      "tokens": 17987,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "c75400b2ec63e54d978e5b8f846a5567df10d705d917281a1c5221a8c5b2539b",
+      "ms": 18711,
+      "tokens": 18384,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "9f360088d1f229ca0054e0e293e62c59ab340994fac835665d034c2f646f48ab",
+      "ms": 25805,
+      "tokens": 19538,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "3d871142d460bd47212e27b62830ae82580b26ae52b6486a801901fd598e3818",
+      "ms": 15178,
+      "tokens": 18084,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "518f069819a8d4623b6533fa89a1e421aff5c7ef1223d4d1f535166aa4495081",
+      "ms": 15018,
+      "tokens": 17876,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "ccdfb1159d9a54cd362550a598c81be26d8bc33a90d437baa1e56139a9b6793d",
+      "ms": 16403,
+      "tokens": 18373,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "72e7d8044066e1efc6205948cebe6a8dde078039eac2ee3301c2dc5c11216ef7",
+      "ms": 15996,
+      "tokens": 18440,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "b140b739e5043ec5cc090d7026d840539d045117c50347c9a50465e27861ca13",
+      "ms": 19171,
+      "tokens": 18963,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "57ec4533934013688670b79d83e8e8d5a434f7aac03bea0551e71803d2bf967f",
+      "ms": 17410,
+      "tokens": 18732,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "0b4d4f908fa5a688907717d28ef344e3818acdcab398447606fe332843b950a7",
+      "ms": 16712,
+      "tokens": 18863,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "1049b24b286888beb19f53a46e1dcfdeb4c49069455d1254029bf4fc3b8f7b4e",
+      "ms": 25322,
+      "tokens": 20451,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "ab2f3a6c97ded30555ff73f0eb996d2cbc94b2f0882af3b6f0dbe093cedcb6bb",
+      "ms": 14332,
+      "tokens": 18782,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "9d6778fc349735d2698cbfb0f55555d21b20c9c72629ea52a0de3d424494cbc2",
+      "ms": 19666,
+      "tokens": 19732,
+      "usd": null
+    }
+  ]
+}

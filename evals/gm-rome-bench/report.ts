@@ -1,4 +1,4 @@
-import { hash, type Arm, type Receipt } from './cli'
+import { hash, type Arm, type Usage } from './cli'
 import { initial, ideas, seed, type Check } from './design'
 import { arms, axes, paired, type Entry, type Review } from './judge'
 
@@ -21,8 +21,8 @@ function explain(c: Check) {
   return label + ' (attempt ' + (c.attempt + 1) + '): ' + escape(issue)
 }
 
-export type Run = { checks: Check[]; calls: Receipt[]; entry?: Entry; error?: string }
-export function measures(calls: Receipt[]) {
+export type Run = { checks: Check[]; calls: Usage[]; entry?: Entry; error?: string }
+export function measures(calls: Usage[]) {
   const times = calls.map((c) => c.ms).sort((a, b) => a - b)
   const total = (key: 'tokens' | 'usd' | 'ms') =>
     !calls.length || calls.some((c) => c[key] == null) ? null : calls.reduce((n, c) => n + c[key]!, 0)
@@ -39,12 +39,7 @@ export function measures(calls: Receipt[]) {
 const escape = (s: string) =>
   s.replace(/[\r\n]+/g, ' ').replace(/[<>&|\[\]*_!`\\]/g, (c) => '&#' + c.charCodeAt(0) + ';')
 const seconds = (ms: number | null) => (ms === null ? '—' : (ms / 1000).toFixed(1) + ' s')
-export function report(
-  runs: Record<Arm, Run>,
-  reviews: Review[],
-  judging: Receipt[],
-  judgeError?: string,
-) {
+export function report(runs: Record<Arm, Run>, reviews: Review[], judging: Usage[], judgeError?: string) {
   const complete = arms.every((a) => runs[a].entry && paired(reviews, a).length === 4)
   const lines = [
     '# Ancient Rome · Game Master comparison',
@@ -107,6 +102,9 @@ export function report(
     r.calls.length ? r.checks.filter((c) => c.error).length : null,
   )
   row('Model calls', (r) => r.calls.length || null)
+  row('Of which delegated', (r) =>
+    r.calls.length ? r.calls.filter((c) => c.model === 'H').length : null,
+  )
   row('Call time, median / 95th percentile', (r) => {
     const m = measures(r.calls)
     return m.n ? seconds(m.p50) + ' / ' + seconds(m.p95) : null

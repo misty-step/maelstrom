@@ -1,0 +1,780 @@
+{
+  "run": "8c7d96a58f7b752d9abf5895669df48262bd30bdf41970751603de6e42ee2038",
+  "file": {
+    "format": "authored",
+    "artVersion": 3,
+    "plan": {
+      "name": "Rome Divided",
+      "lore": "At dawn the augurs saw twelve vultures above the Senate house, six wheeling east and six west. By noon two consuls had claimed the same legions, and the men who opened the water gates were taking bids.",
+      "concepts": [
+        "The Rival Triumphs. A cheap spectator lends authority to a lone champion or holds the street while a column advances. Send the champion out for a fresh card, unless an opponent removes the last spectator before combat.",
+        "The Thirsting City. A small healer becomes an aqueduct keeper's favorite recruit. Restore life and raise a fresh work gang at dusk, unless an opponent destroys the keeper before the water arrives.",
+        "The Lists of the Condemned. A cheap recruit becomes insurance against a purge. Trade him in combat and recover a fallen officer at dusk, while an opponent can freeze the recruit to prevent the exchange."
+      ],
+      "decision": "The Rival Triumphs brings the republic's competing claims to power into every combat, while water distribution and political killings give rival coalitions ways to survive a lost street.",
+      "law": "Who Speaks for Rome?",
+      "hook": "How many citizens can you spare to make one champion powerful?",
+      "families": [
+        {
+          "name": "Acclaim",
+          "when": "solo",
+          "condition": "token",
+          "story": "A magistrate steps alone into the street because even a single witness can carry word of his courage across the city."
+        },
+        {
+          "name": "Relief Column",
+          "when": "raid",
+          "condition": "ready",
+          "story": "The front ranks press forward when they see a fresh reserve still standing beneath the eagle."
+        },
+        {
+          "name": "Water Ration",
+          "when": "end",
+          "condition": "renewed",
+          "story": "Once the neighborhood has drunk its fill, the overseer releases the evening allotment for the baths and workshops."
+        },
+        {
+          "name": "Vacant Office",
+          "when": "end",
+          "condition": "echo",
+          "story": "Before the funeral lamps are lit, a dead citizen's patrons have already found a use for his seat."
+        }
+      ],
+      "motifs": [
+        "eagle",
+        "vulture",
+        "loaf",
+        "ballot",
+        "sluice",
+        "fasces",
+        "chariot",
+        "death mask"
+      ],
+      "process": "halftone",
+      "spot": "#B63827",
+      "style": "Coarse vermilion dots resolve into opposing crowds beneath a monumental inscription, with the bare ground between them forming the silhouette of a legionary eagle.",
+      "factions": [
+        "The Consular Legions",
+        "The College of Augurs",
+        "The Aqueduct Crews",
+        "The Proscription Gangs",
+        "The Tribunes of the Plebs"
+      ],
+      "regions": [
+        "Field of Mars",
+        "Capitoline Auguraculum",
+        "Anio Headwaters",
+        "Esquiline Burial Pits",
+        "Aventine Steps"
+      ],
+      "tokens": [
+        "Herald",
+        "Legionary"
+      ],
+      "tokenScenes": [
+        "A young herald climbs onto a fountain rim, one sandal still dripping, and raises a brass horn above a sea of petitioners.",
+        "A veteran braces his curved shield against a broken milestone and levels his short sword down a narrow lane as roof tiles rain around him."
+      ],
+      "scout": "Vigilance",
+      "lanes": [
+        "Red and blue send one hard hitter past frozen blockers for Acclaim damage and cards. Take the cheap Herald maker early. If the witnesses disappear, return a blocker to hand and race with the whole line.",
+        "Red and green grow a reserve into a formidable attacker while pairs of recruits earn Relief Column boosts. Fight for the cheap counter giver. Against a crowded defense, save direct damage for the last few points.",
+        "Red and black attack in pairs and turn fatal trades into Vacant Office drain. Prize the two-mana attacker other legions want. If opponents decline to block, keep a reserve back and collect Relief Column damage.",
+        "Red and white attack with vigilant Heralds beside Legionaries to keep Relief Column active. Snap up the common group boost. After heavy losses, let a lone officer claim Acclaim with the surviving Herald.",
+        "Blue and green use Water Ration draw effects to find large finishers, then freeze the best blockers. Contest the small creature that heals on entry. Return it to hand for another ration when the ground stalls.",
+        "Blue and black trade attackers into blockers for Vacant Office milling and finish the opposing deck with spells. Take the cheap draw spell early. Against quick starts, destroy attackers and recover a sturdy blocker.",
+        "Blue and white keep a Herald on watch while a lone champion earns Acclaim cards. Prioritize the cheap freeze spell. If removal keeps taking champions, make Legionaries and attack together beneath a group boost.",
+        "Green and black trade work crews for Vacant Office counters and recover large creatures to close. Draft the efficient destroy spell highly. Against opponents who avoid trades, grow a single threat and force a block.",
+        "Green and white turn repeated healing into Water Ration recruits and win with a mass boost. Compete for the healer that leaves a body behind. Against slow defenses, attack in pairs with a reserve at home.",
+        "Black and white send expendable Heralds into combat to earn Vacant Office drain, then use healing to sustain the exchange. Take the common token maker early. When defenders refuse trades, send a lone magistrate for Acclaim boosts."
+      ],
+      "illustrators": [
+        "Oils. Survey the assembly from a pigeon keeper's balcony. Hundreds of diminutive citizens form irregular crescents around an overturned voting urn. Sloping shoulders and abbreviated limbs give the multitude a weary gait. Pale ochre dust softens the furthest porticoes.",
+        "Gouache. Crop a quarrel at chin height. A flour merchant clenches a torn ration ticket between swollen knuckles while a magistrate purses his lips. Squared cheekbones, fleshy ears and abrupt planes of plum and apricot convey the indignity of the encounter.",
+        "Watercolor. An apprentice counts circling vultures on his fingertips while his elderly tutor quietly subtracts one. Give both men elongated profiles and delicate clavicles. Transparent violet washes leave the steep hillside almost weightless beneath their sandals.",
+        "Acrylic. Kneel beside a chariot wheel as its axle splinters. Exaggerate the driver's foreshortened thighs and the horses' plunging rib cages. Concentric rims and taut diagonals organize the confusion. Flecks of copper catch the afternoon glare.",
+        "Ink. Depict a senator recognizing his own inscription on a freshly posted list. Angular elbows jut beneath meticulously hatched drapery. Architectural recesses swallow the surrounding onlookers, leaving his trembling lower eyelid exquisitely exposed.",
+        "Oils. Follow a messenger across an aqueduct at daybreak. Sturdy ankles and rounded torsos lend weight to every stride. Broad limestone piers alternate with cool atmospheric distances. Carry these proportions and spacious compositions through the basic lands and creature tokens."
+      ],
+      "event": "cards",
+      "reward": "cards"
+    },
+    "rows": [
+      "Last Volunteer|R|Human|1/1|die:summon|A boy signs beneath the last name, elbow jutting through torn sleeves.|His mother came to see who'd put him up to it.|ED",
+      "Bread Rioter|1R|Human|2/1|Haste|A baker bites a soldier's thumb, cheeks still bulging with evidence.|The first loaf was for his children.|ED",
+      "Scorch|R|Reaction|-|burn2|A dropped brazier scatters coals beneath the plunging bellies of two horses.|Mind your feet!|ET",
+      "Street Champion|1R|Human|2/2|m1:boost2|A bruised jaw lifts as a little fist rises beyond the barricade.|“You there with the gap in your teeth. Watch this.”|ET",
+      "Eagle Guard|2R|Human|3/2|m2:burn1|Beneath a swaying eagle, the rear spearman kicks a javelin forward.|A good reserve can reach the front without taking a step.|ED",
+      "Charge|2R|Ritual|-|rally2|From a rooftop, three ragged wedges of infantry converge on a fountain.|For once both consuls gave the same order.|EA",
+      "Circus Outrider|4R|Human|5/4|Trample|A rider vaults a fallen team, knees tucked against his chin.|The crowd kept cheering long after he'd left the track.|EB",
+      "Raise the Alarm|1R|Ritual|-|summon2|Two tiny figures race opposite ways along the lip of a crowded theater.|Each told half the city the other half was coming.|EA",
+      "Reckless Leap|R|Reaction|-|boost3|A long-legged apprentice clears a ravine, sandals dangling from one finger.|“I counted the distance in my master's strides.”|EB",
+      "Marching Drummer|3R|Human|3/3|m2:rally1|Around one squat drummer, a milling hundred suddenly fall into files.|Even the prisoners knew when to put the left foot down.|EA",
+      "Hilltop Challenger|2R|Human|3/2|m1:burn2|A lanky youth cups his hands above a procession far below.|The consul heard every word. So did his wife.|ET",
+      "Execute|3R|Ritual|-|wound4|Behind a kneeling officer, six sword arms disappear into an arched recess.|The clerk left room beside the name for a date.|ED",
+      "Paymaster's Favorite|1R|Human|2/2|ally:grow|A recruit slips a coin behind the paymaster's generous ear.|“Found another one, sir.”|EB",
+      "The Second List|2R|Enchantment|-|m4:burn2|A scribe fits a fresh name between two lines of cramped script.|By supper the bounty on a senator would buy a senator.|ED",
+      "Spitfire|1R|Reaction|-|burn3|A woman spits a mouthful of burning spirits past a magistrate's pursed lips.|“That's what I think of your little speech.”|ET",
+      "Axle Breaker|3R|Human|4/3|Haste;attack:boost1|A driver jams his heel against a rival's wheel as spokes buckle.|He'd learned to steer with his teeth at twelve.|EB",
+      "Share the Spoils|2R|Ritual|-|beast+summon|A veteran tears a cloak in half between two expectant faces.|“You get the pockets. He gets the rank.”|EA",
+      "Consular Cavalry|4RR|Human|5/5|Trample;m2:burn3|A lance passes inches overhead, its pennant snagged on a raised shield.|The third rank rode through a gate the first had made.|EB",
+      "Two Triumphs|3RR|Enchantment|-|m1:draw;m2:beast|Two immense processions curl around an overturned urn, each trailing captive senators.|The routes crossed only once. The funerals took all week.|EA",
+      "Vulture of the Anio|4RR|Bird|5/4|Flying;Haste;hit:draw|A vast hooked beak plucks a dispatch from a cliffside courier's fingers.|For three days the eastern army had no orders.|ET",
+      "Open the Barracks|5RR|Ritual|-|beast3+rally2|Seen between pigeon cages, a barracks courtyard empties through three narrow doors.|The keys had hung in the porter's kitchen for forty years.|EA",
+      "Vibia, Consul of the Field|3RR|Legendary Human|4/4|Haste;Menace;enter:summon2;m1:burn4+draw|Vibia descends alone beneath twelve circling vultures, her two sons counting separately.|“Let my colleague have the city. I shall ask the men.”|ET",
+      "Tribune of the Empty Road|1RU|Human|3/2|m1:freeze+draw|A tribune extends one angular arm across a colonnade packed with spearmen.|“One man may pass. I shall be taking his name.”|ET",
+      "Keeper of the Rear Guard|2RG|Human|4/3|Trample;m2:grow2|A lean veteran steadies a youth's spear with two crooked fingers.|“Tomorrow you take the front. Tonight you learn why we stayed.”|EB",
+      "Pigeon Keeper|1U|Human|1/2|enter:summon|From a rooftop coop, a boy dispatches birds toward two rival assemblies.|Each consul got the same message. Each tipped handsomely.|TA",
+      "Stand Still|U|Reaction|-|freeze|A single raised palm arrests a winding procession halfway across the square.|The republic requires a moment.|ET",
+      "Reconsider|1U|Ritual|-|draw2|A merchant smooths a crumpled ballot against the magistrate's ample belly.|“Give me that back. I've thought of somebody worse.”|TD",
+      "Go Home|1U|Reaction|-|bounce|Two thick fingers turn a protesting mouth toward the distant city gate.|“Your mother sent me.”|ET",
+      "Flour Inspector|2U|Human|1/4|enter:heal2|An inspector bites a loaf while three anxious chins crowd the crust.|He took the job because the children got the samples.|TB",
+      "Objection|1UU|Reaction|-|cancel|A clerk wedges his writing tablet between a senator's widely parted lips.|“For the record, he withdrew his motion.”|TA",
+      "Census Clerk|2U|Human|2/3|m4:mill3|A clerk rubs a name away with his floury thumb.|The dead enjoyed considerably less privacy than the living.|TD",
+      "Cliff Swallow|1U|Bird|1/1|Flying;enter:draw|A swallow darts through the loose circle of an apprentice's counting fingers.|The little ones never counted. He learned their names anyway.|TB",
+      "Reader of Omens|3U|Human|2/3|m1:draw|A long-necked augur follows one marching soldier through a forked twig.|“Tell me who watched him go. I know what the birds saw.”|TA",
+      "Keeper of the Spring|4U|Human|3/4|m3:draw|An old man floats a rolled petition down a narrow mountain channel.|Every cup carried news from the hills.|TB",
+      "Mistwing|3U|Bird|2/2|Flying;m1:freeze|A vast descending wing folds the hillside beneath a sentry's feet.|For three breaths he remembered how small a mouse must feel.|ET",
+      "Lost in the Hills|2U|Ritual|-|mill4+draw|Two tiny surveyors meet their own footprints on a precipitous slope.|“There's good news about the missing measuring rod.”|TD",
+      "Circus Favorite|2U|Human|2/2|m1:boost2|A driver stands on one wheel to salute a lone barefoot spectator.|He could pick his daughter out of a crowd of thousands.|ET",
+      "Narrow Escape|U|Reaction|-|rescue+draw|A hooked cane snags a small belt inches from the spinning spokes.|Grandfather had been saving that trick for a fish.|TB",
+      "Breaker of Teams|5UU|Serpent|5/6|enter:bounce;attack:freeze|A serpent erupts beneath the turn, scattering four horses like knucklebones.|The old course ran straight across a buried tributary.|TB",
+      "Lap Counter|2U|Artifact|-|exhaust2:mill3|A bronze dolphin tips forward as a dismounted rider crawls past.|Seven laps by horse. The eighth by whatever means remained.|TD",
+      "Cut Across|2U|Reaction|-|freeze+draw/bounce|Seen between galloping hooves, a rival chariot skids sideways across both tracks.|“There's room.”|ET",
+      "Executor of Wills|4UU|Human|3/5|m4:recover|A bent executor slips a folded codicil beneath a mourner's rigid elbow.|The first duty of an heir is to read the small hand.|TD",
+      "Public Record|2UU|Enchantment|-|second:draw|A senator finds his childhood nickname meticulously inscribed beneath his formal indictment.|Only his brother had ever called him that.|TD",
+      "Neria, Mistress of Signs|3UU|Legendary Human|3/4|Flying;m1:draw2|Neria steps from a high cornice onto the backs of ascending vultures.|“Six east, six west. I shall go straight up.”|TA",
+      "Erase the Senate|5UU|Ritual|-|bounce+draw4|One enormous wet sponge sweeps a crowded senate chamber off a tablet.|For a week the city ran on the authority of a shopping list.|ET",
+      "The Unwritten Consul|4UU|Legendary Spirit|4/5|Flying;Shield;hit:summon2;ally:mill4|An empty toga rises above the rostra, its folds crowded with tiny signatures.|Every citizen who died unheard had a hand in his first decree.|TD",
+      "Anio Water Surveyor|1UG|Human|2/3|enter:heal2;m3:draw|Far below a balcony, thirsty neighbors trace a buried conduit with their cups.|“The water's here. Somebody built a villa over it.”|TB",
+      "Registrar of the Missing|2UB|Human|2/4|m4:mill4+draw|Around an overturned urn, relatives arrange hundreds of sandals in unmatched pairs.|At first he left a space beside each name for the date of return.|TD",
+      "Wellside Midwife|G|Human|1/2|enter:heal2|A broad thumb eases a newborn's fist open around a barley grain.|“There you are. We've been saving you a place.”|BA",
+      "Grow|1G|Ritual|-|grow2|Far below the dovecote, two boys hoist their sister above the assembly.|She could see the whole republic from up there.|EB",
+      "Net Mender|1G|Human|2/2|Reach|A fisherman braces both heels against a parapet as his net catches a rider.|The river brings him stranger catches every year.|TB",
+      "Spring Interpreter|3G|Human|2/4|m3:draw|A stooping elder reads the ripples spreading between an apprentice's outstretched fingers.|“The first circle tells us where the stone fell. Keep watching.”|TB",
+      "Marching Surveyor|2G|Human|3/2|m2:boost2|A crooked file of recruits straightens behind a surveyor dragging his measuring cord.|Six miles to the city. Seven if the consul leads.|EB",
+      "Reclaim|G|Ritual|-|recover|A widow slips a condemned man's seal ring off a waxen finger.|“He'll want this when he gets home.”|BD",
+      "Landslide|2G|Ritual|-|wound4|Seen between a mule's kicking legs, a whole switchback folds over the pursuit.|The mountain took no prisoners and accepted no surrender.|BD",
+      "Hold Fast|G|Reaction|-|boost3|A baker bites down on his apron while a dislocated shoulder slips home.|“On three,” he said afterward.|EB",
+      "Sluice Captain|2G|Human|2/3|m3:summon|From a rooftop, a captain counts new hands streaming uphill against departing bathers.|A full cistern buys an evening's work from every household.|BA",
+      "Quarry Ox|5G|Ox|6/5|Trample|A colossal ox strides through a snapped yoke, trailing half a triumphal arch.|Both consuls had ordered the arch. Neither had paid for it.|TB",
+      "Burial Orchard Tender|1G|Human|1/3|m4:grow|A long-faced gardener guides a child's pruning knife along a low branch.|Each spring the families come back to measure their trees.|BD",
+      "All Together|3G|Ritual|-|rally3|Hundreds lean inland at once, drawing a stranded grain barge across the shallows.|For once the entire Aventine agreed on which way to pull.|BA",
+      "Patron of the Bereaved|4G|Human|3/4|m4:recover|A patron opens his cloak to admit a fugitive beneath the funeral bier.|His clients speak very highly of him at their funerals.|BD",
+      "Mountain Air|2G|Enchantment|-|upkeep:heal1;m3:discount2|Two narrow profiles rise above a saddle of hills, mouths open in song.|The climb takes half a day. The descent takes half a song.|TB",
+      "Grain Viper|G|Snake|1/1|Venom|A merchant's cheeks bulge as a tiny snake noses out of his measuring cup.|The inspectors learned to tap twice.|BD",
+      "Intercession|1G|Reaction|-|rescue+draw|A boy ducks through a forest of angular elbows carrying his father's sandals.|Barefoot, a senator can pass for just about anybody.|TB",
+      "Battering Team|3G|Human|4/3|Trample;m2:grow|Three runners swing a timber past the viewer's knees into a buckling gate.|“Leave the hinges. My brother can use those.”|EB",
+      "Follow the Springs|3G|Ritual|-|heal3+draw2|A student traces a stream uphill until her fingertip touches the distant snow.|Every public fountain begins somewhere a man can stand astride it.|TB",
+      "The People's Gardens|3GG|Enchantment|-|ally:heal2;m3:beast|Kitchen plots radiate from a toppled statue where gardeners coax out a young boar.|The Senate granted the hill to the people in perpetuity. The people planted turnips.|BA",
+      "Rootbound Colossus|5GG|Giant|7/7|Trample;enter:recover;die:beast|A giant lifts the cemetery wall, exposing roots curled around hundreds of little urns.|He knew the weight of every generation.|BD",
+      "Shepherd of the Heights|4GG|Human|4/6|Reach;m3:draw2;exhaust2:heal2|A shepherd crooks one long finger and the distant ridge begins to move.|The flock takes three days to pass a single milestone.|TB",
+      "Tulla, Mother of the Anio|3GG|Legendary Nymph|4/5|Vigilance;ally:heal2;m3:grow2+beast|A river woman's enormous pursed lips blow a stranded ferry off a magistrate's palm.|“You may sell the cups.”|BA",
+      "Heir to the Pits|1BG|Human|3/3|m4:grow2|A gravedigger recognizes his family name beneath the chisel of a kneeling stonecutter.|By the seventh burial he owned the hill.|BD",
+      "Aventine Fountain Guard|1GW|Human|2/3|Vigilance;enter:heal2;m3:summon|A guard catches a tumbling water jar on her shield as children scramble underneath.|“One jar per house. Twins count as two houses.”|BA",
+      "Wheel Rat|B|Rat|1/1|Venom|A rat rides the spinning hub, teeth sunk into a driver's ankle.|The circus feeds a great many mouths.|BD",
+      "Murder|1BB|Reaction|-|kill|A senator's startled eye meets the blade through a slit in his toga.|There were forty witnesses and no description.|BD",
+      "Gang Recruit|1B|Human|2/1|Menace|Two little knots of pedestrians part before a boy swinging a butcher's hook.|His first week's wages bought his mother a door that locked.|ED",
+      "Funeral Augur|2B|Human|1/4|m4:mill3|An old augur traces a descending spiral on his apprentice's narrow back.|“Follow the lowest bird. He knows where the road ends.”|TD",
+      "Crush|B|Reaction|-|wound2|A fallen driver's outstretched fingers disappear beneath the next team's hooves.|The seventh lap is no place to kneel.|ED",
+      "Officer's Attendant|2B|Human|2/2|m4:recover|A tiny attendant shoulders a transverse crest through a sea of bare heads.|He knew which officers had brothers the same size.|BD",
+      "Debt Collector|2B|Human|2/3|m4:drain1|A widow bites a coin while a thick thumb holds her chin steady.|“My condolences. Shall we settle for half?”|DA",
+      "Bring Them Back|B|Ritual|-|recover|A cavalryman leans clear out of his saddle to seize a comrade's belt.|“You can die when you've told me where you buried the pay.”|BD",
+      "Dig Deeper|1B|Ritual|-|dredge2+draw|A clerk scrapes away a wax portrait, uncovering cramped lines of testimony.|Under every confession lay a rough draft.|TD",
+      "Hired Mourner|1B|Human|1/1|die:summon|A broad cheek presses against a child's as both rehearse the same wail.|She taught her daughter the trade on the walk to work.|DA",
+      "Carrion Kite|3B|Bird|3/2|Flying;enter:mill3|A long-winged kite lifts a strip of writing from the hillside procession.|For three days the wind carried names into the country.|TD",
+      "Pit Guard|4B|Giant|4/5|Menace|A giant stoops beneath a burial arch, counting fugitives by their protruding elbows.|The gangs pay him by the head. He insists on counting twice.|BD",
+      "Inheritance|1B|Enchantment|-|m4:grow|Across a crowded courtyard, six separate households begin dismantling one grand villa.|By supper even the pear tree had a new address.|BD",
+      "Extort|2B|Ritual|-|draw2+drain2|A merchant spits two tiny pearls into a magistrate's cupped palm.|“And the other cheek, please.”|DA",
+      "Pursuit Captain|3B|Human|3/3|Haste;m2:drain2|A rider hooks his knee around a milestone to whip his mount sideways.|Every alley had an exit. He had men at both ends.|ED",
+      "Name the Next|2BB|Reaction|-|kill+mill4|A condemned man guides the scribe's pointed stylus toward his neighbor's name.|One finger bought him another morning.|TD",
+      "Mask Maker|3B|Human|2/4|loss:summon|A sculptor pinches a clay nostril shut to match the dead man's crooked nose.|“Your father always hated this bit. Shall I fix it?”|DA",
+      "Esquiline Harvester|5B|Spirit|4/4|Flying;m4:grow2|A spindly spirit gathers the trailing shadows of mourners climbing opposite slopes.|Each family takes home a little less grief than it brought.|BD",
+      "The Informant|BB|Human|2/2|Menace;hit:draw;die:mill4|A man's trembling lower eyelid betrays him behind a perfectly composed death mask.|He sold the same secret to both consuls. Then he sold the receipts.|TD",
+      "General Amnesty|4BB|Ritual|-|recover+beast2/summon4+drain4|From high above, four streams of prisoners pour around an abandoned execution block.|The gates swung open. The consuls waited to see which way the crowd would turn.|DA",
+      "The Thirteenth Bird|3BB|Enchantment|-|m4:draw+drain2|Twelve vultures circle below a boy whose spreading fingers have begun growing feathers.|His master counted again, this time including the observer.|TD",
+      "Cassia, Queen of the Lists|4BB|Legendary Human|5/4|Menace;attack:kill;loss:grow+drain2|Cassia stands astride two diverging chariots, stretching a scroll across the pursuing cavalry.|“Rome may have two consuls. It has one undertaker.”|ED",
+      "Aventine Burial Club|WB|Enchantment|-|enter:summon;m4:drain2|Hundreds of neighbors raise little round loaves as a single bier passes underneath.|A loaf on joining, a penny each month, and the whole hill at your funeral.|DA",
+      "Blood Brothers|1BR|Human|3/2|m2:rally1;m4:drain2|Two square-jawed recruits clasp wrists over the broken nose of a third.|“We agreed to split everything. That includes the blame.”|ED",
+      "Bear Witness|W|Ritual|-|summon+heal2|A tiny clerk stretches across the posting board to underline a survivor's name.|“I saw him at the baths this morning. Put that down.”|DA",
+      "Advocate|1W|Human|2/2|m1:boost1|A barrister's crooked elbow shelters a single heckler beneath the courthouse stairs.|One voice makes a speech. Two make a disturbance.|TA",
+      "Forward!|2W|Reaction|-|rally2|From beneath a buckled axle, six pairs of sandals leap the wreck together.|The horses had the right idea.|EA",
+      "Track Marshal|2W|Human|2/3|Vigilance;m2:boost2|A broad marshal straddles the dividing wall, hauling a driver clear by his belt.|“Walk it off, Gaius. Other way, Gaius.”|EA",
+      "Spare Driver|1W|Human|2/1|m4:grow|A barefoot youth catches the reins still wound around a broken whip.|He'd practiced the turn a thousand times on a stool.|DA",
+      "Circus Escort|4W|Human|3/4|m2:summon|Two mounted guards split around a fallen wheel as spectators vault the rail.|By the seventh lap the procession had acquired an infantry.|EA",
+      "Hill Physician|W|Human|1/2|enter:heal2|An old physician cups a boy's long jaw to help him swallow.|“Tell me where it hurts after you've finished making that face.”|BA",
+      "Sacred Ibis|3W|Bird|2/3|Flying;m1:heal3|An ibis dips its immense curved bill between two upturned faces on the ridge.|For once the college agreed on the direction of a bird.|TA",
+      "Public Baths|2W|Enchantment|-|m3:summon|Bathers file down a steep bank carrying their sandals overhead through the overflow.|Admission costs a copper. News of the war comes free.|BA",
+      "Cistern Mason|3W|Human|3/3|m3:grow|A lanky mason balances on the rim, measuring rising water against his shin.|Every notch meant another street could plant beans.|BA",
+      "Banish|3WW|Ritual|-|kill|A solitary rider descends the switchbacks below a line of outstretched fingers.|Beyond the boundary stones even his name belonged to Rome.|TA",
+      "Widow's Baker|2W|Human|2/3|m4:heal3|A baker presses a little loaf into the hollow of a widow's clasped hands.|He learned to make supper for one the hard way.|DA",
+      "Enough!|W|Reaction|-|boost2/heal4|A thick thumb plugs a shouting magistrate's mouth between two enormous jowls.|The shortest speech ever entered into the minutes.|EA",
+      "Breadline Patron|3W|Human|2/4|m4:recover|A patron lifts a floury chin with the hooked end of his walking stick.|“Your father owed me six years of service. Can you start tomorrow?”|DA",
+      "Ration Scales|2W|Artifact|-|exhaust2:heal2; m3:boost1|A merchant bites his lower lip as a child's fist tips the balance.|A thumb weighs considerably more on the hungry side.|BA",
+      "The Miller's Daughter|1WW|Human|3/2|Lifesteal;enter:summon|A young woman shoulders a grain sack while her father knots her sleeve shut.|She took over the mill the day he couldn't tie the knot alone.|BA",
+      "Muster on the Steps|4WW|Ritual|-|beast2+summon2|Two tight squares of recruits push uphill through a sprawling queue for bread.|The tribunes promised a meal for every man who brought a shield.|EA",
+      "Roof Patrol|4W|Griffin|3/4|Flying;Vigilance|A griffin rakes the roof tiles above a hundred heads bowed in prayer.|Only the pigeons took the watch seriously.|TA",
+      "The People's Mandate|2WW|Enchantment|-|m1:draw;m2:rally2|Far below a balcony, two crowds merge around a woman standing on a barrel.|“I asked them to clear a path. They gave me the city.”|EA",
+      "Aventine Giant|5WW|Giant|5/6|Vigilance;enter:beast2;m3:grow2|A seated giant bridges the avenue with one knee while families pass underneath.|The neighborhood children knew a shortcut to the top of the hill.|BA",
+      "Dissolve the Assembly|3WW|Ritual|-|kill+summon3|Citizens scatter in widening rings as three criers mount an abandoned litter.|Every man went home with a different account of the vote.|DA",
+      "Lucia, Tribune of the Plebs|3WW|Legendary Human|3/5|Vigilance;enter:summon2;loss:draw+heal2|Lucia braces both elbows across a doorway as spearpoints pierce her hanging sleeves.|“You may enter when my term expires. I have eleven months.”|DA",
+      "Standard of the Third|1RW|Human|3/2|Vigilance;m2:rally1+summon|A young standard bearer thrusts the eagle through a gap in interlocked shields.|The Third followed its eagle. Both consuls followed the Third.|EA",
+      "The Dissenting Augur|1UW|Human|2/3|enter:summon;m1:draw|One thin priest turns his stool away from eleven rigid backs to face the street.|“I have heard what the heavens say. Let the cobbler finish.”|TA"
+    ],
+    "id": "rome",
+    "seed": 753,
+    "ideas": [
+      "Ancient Rome: republic politics, legions, augury, aqueducts, bread & circuses, civil war"
+    ]
+  },
+  "history": [
+    {
+      "turn": 1,
+      "offered": [
+        94,
+        117,
+        63,
+        24,
+        8,
+        108,
+        112,
+        58,
+        59,
+        7,
+        33,
+        29,
+        103,
+        79,
+        87
+      ],
+      "pick": 29,
+      "story": "At the aqueduct gate, a boy handed the centurion a wax tablet. “Your mother sent me.” The centurion read it twice, dismissed his guard and hurried home. Behind him, the bidding for Rome’s water resumed.",
+      "advice": "Go Home buys a crucial attack for two mana, though the opponent can replay their creature. Passing The Informant costs you a powerful draw engine. Aim for Tide–Ember, taking Raise the Alarm effects and Acclaim attackers. Bounce the biggest blocker before combat.",
+      "callback": null,
+      "card": "Go Home"
+    },
+    {
+      "turn": 2,
+      "offered": [
+        45,
+        49,
+        18,
+        51,
+        112,
+        79,
+        103,
+        32,
+        30,
+        3,
+        55,
+        27,
+        86,
+        9
+      ],
+      "pick": 51,
+      "story": "The centurion found his mother at the well, sleeves rolled high, helping the midwife deliver his sister’s twins. “Now,” she said, handing him an empty bucket, “go tell those men what Rome owes us in water.”",
+      "advice": "Wellside Midwife gives you a 1/2 and 2 life for one mana, though passing Neria costs you a flying draw engine. Pivot to Tide–Bloom. Draft Water Ration payoffs and large finishers. Turn one's Go Home can replay the Midwife for another heal or clear a blocker.",
+      "callback": 1,
+      "card": "Wellside Midwife"
+    },
+    {
+      "turn": 3,
+      "offered": [
+        96,
+        114,
+        99,
+        10,
+        56,
+        87,
+        28,
+        62,
+        29,
+        37,
+        103,
+        2,
+        108
+      ],
+      "pick": 114,
+      "story": "The centurion set his empty bucket before the breadline patron. “Water for two newborns.” The patron consulted his ledger. “Your father owed me six years at the gates. Take the keys and we’ll call it five.”",
+      "advice": "Breadline Patron rewards trades with repeatable recovery, though passing Reconsider costs cheap draw. Pivot to Bloom–Dawn. Trade turn two’s Midwife on your turn, recover her at end step and replay her for healing. Draft Water Ration recruits and a mass boost. Bench Go Home.",
+      "callback": 2,
+      "card": "Breadline Patron"
+    },
+    {
+      "turn": 4,
+      "offered": [
+        69,
+        98,
+        115,
+        26,
+        87,
+        62,
+        2,
+        102,
+        112,
+        78,
+        9,
+        56
+      ],
+      "pick": 69,
+      "story": "The centurion took the keys. His first turn of the lock sent water down the Aventine furrows. By dusk the twins had their bath, the turnips stood ankle-deep in mud and a hundred gardeners had sworn to defend the gates.",
+      "advice": "The People's Gardens anchors Bloom–Dawn. Five mana and double Bloom make it slow, but replaying turn two’s Midwife earns 4 life and a Legionary at your end step. Prioritize cheap creatures and look for another All Together to finish with your growing army.",
+      "callback": 2,
+      "card": "The People's Gardens"
+    },
+    {
+      "turn": 5,
+      "offered": [
+        120,
+        40,
+        41,
+        76,
+        81,
+        9,
+        5,
+        31,
+        108,
+        103,
+        60
+      ],
+      "pick": 40,
+      "wildcard": "A stone falls out of the aqueduct during the grain dole.",
+      "story": "During the grain dole, a stone fell from the aqueduct and split the patron’s scales. The Aventine gardeners rushed to shore up the arch. Through the gap slid a serpent whose coils swept both consuls’ guards into the turnip beds.",
+      "advice": "Breaker of Teams costs seven and double Tide, but it bounces a creature on entry and freezes a blocker each attack. Passing Aventine Giant hurts Bloom–Dawn. Pivot to Tide–Bloom, keeping turn four’s Gardens and Go Home. Draft cheap blockers and Water Ration draw to reach seven mana.",
+      "callback": 4,
+      "card": "Breaker of Teams"
+    },
+    {
+      "turn": 6,
+      "offered": [
+        120,
+        43,
+        118,
+        99,
+        105,
+        34,
+        62,
+        10,
+        28,
+        84
+      ],
+      "pick": 105,
+      "story": "The grain cart’s driver lay stunned among the turnips. His spare climbed aboard, took the reins and swung the cart across the breach. For the first time in his life, he made the turn with wheels under him.",
+      "advice": "Spare Driver fills the two-mana slot but costs you Reconsider’s cheap draw. Return to Bloom–Dawn. Keep the Driver alive while another creature trades on your turn. At end step, grow a survivor and use turn three’s Breadline Patron to recover the casualty. Draft cheap healers next.",
+      "callback": 3,
+      "card": "Spare Driver"
+    },
+    {
+      "turn": 7,
+      "offered": [
+        96,
+        118,
+        93,
+        30,
+        7,
+        86,
+        79,
+        59,
+        58
+      ],
+      "pick": 59,
+      "story": "The sluice captain climbed onto the grain cart and called for a herald. “Tell every household on the Aventine we’ll fill their cisterns by sundown.” The spare driver glanced at the sagging arch. “And tell them to bring ladders.”",
+      "advice": "Stay Bloom–Dawn. Sluice Captain gives up Roof Patrol’s flying threat for a three-mana 2/3 that rewards repeated healing. With turn four’s Gardens in play, cast the Midwife to earn both a Herald and a Legionary at end step. Draft more cheap healers and All Together.",
+      "callback": 4,
+      "card": "Sluice Captain"
+    },
+    {
+      "turn": 8,
+      "offered": [
+        96,
+        49,
+        35,
+        106,
+        83,
+        62,
+        29,
+        8
+      ],
+      "pick": 29,
+      "story": "The boy from the water gate returned with a second tablet. “Your mother sent me.” This time the centurion broke the seal in front of the captain. “Send the consuls home,” he read aloud. “We need their ladders.”",
+      "advice": "A second Go Home makes Tide–Bloom viable again, though passing All Together costs your token army a finisher. Use both copies to buy time for turn five’s Breaker of Teams. Keep the Gardens and Sluice Captain, bench Dawn and prioritize cheap healers and Water Ration draw.",
+      "callback": 5,
+      "card": "Go Home"
+    },
+    {
+      "turn": 9,
+      "offered": [
+        117,
+        63,
+        112,
+        58,
+        7,
+        103,
+        87
+      ],
+      "pick": 63,
+      "story": "The consuls sent their ladders. At the foot of each stood a widow holding a soldier’s shield. The patron of the bereaved unrolled his list of names. “Before the Senate votes on repairs, these women would like to know which consul owes them a pension.”",
+      "advice": "Stay Tide–Bloom. Patron of the Bereaved adds another five-drop over Hold Fast’s cheap combat trick, but a trade on your turn can recover turn five’s Breaker of Teams at end step. Draft cheap blockers and Water Ration draw to survive until you can replay it.",
+      "callback": 5,
+      "card": "Patron of the Bereaved"
+    },
+    {
+      "turn": 10,
+      "offered": [
+        49,
+        79,
+        103,
+        32,
+        27,
+        9
+      ],
+      "pick": 27,
+      "wildcard": "The augurs retract their reading before the games.",
+      "story": "Before the games, the augurs retracted their reading. “All twelve vultures were circling the same dead mule.” The widows barred the starting gates with their shields. Until the consuls settled the pensions, even the horses would stand still.",
+      "advice": "Stand Still gives Tide–Bloom a one-mana answer to a dangerous attacker, though you pass Census Clerk’s sturdy body. Freeze a blocker before combat to open two attacks for turn five’s Breaker of Teams. Prioritize cheap creatures and Water Ration draw next.",
+      "callback": 5,
+      "card": "Stand Still"
+    },
+    {
+      "turn": 11,
+      "offered": [
+        99,
+        28,
+        62,
+        37,
+        108
+      ],
+      "pick": 62,
+      "story": "The widows tied the starting ropes to the consuls’ box. Gardeners, charioteers and six cohorts took up the slack. “All together!” cried the spare driver. Both consuls signed the pension rolls before the box reached the sand.",
+      "advice": "Stay Tide–Bloom. All Together trades Reconsider’s two cards for a lethal swing with turn seven’s Sluice Captain and its Heralds. It adds no toughness, so freeze a blocker with Stand Still before attacking. Prioritize cheap healers to widen your army.",
+      "callback": 7,
+      "card": "All Together"
+    },
+    {
+      "turn": 12,
+      "offered": [
+        98,
+        115,
+        112,
+        56
+      ],
+      "pick": 56,
+      "story": "As the widows collected their pensions, a muddy hand reached up through the sand beneath the consuls’ box. The spare driver recognized the grain cart’s driver and hauled him out. “I kept your seat warm.”",
+      "advice": "Reclaim keeps Tide–Bloom on course. One mana recovers turn five’s Breaker of Teams, though you still pay seven to replay it. Passing Ration Scales costs a repeatable healer. Recover the Midwife instead when you need cheap healing, and draft more early creatures.",
+      "callback": 5,
+      "card": "Reclaim"
+    },
+    {
+      "turn": 13,
+      "offered": [
+        41,
+        9,
+        103
+      ],
+      "pick": 41,
+      "story": "The drivers climbed aboard together. Seven times the lap keeper tipped a bronze dolphin. On the eighth pass he leaned over the rail. “You’ve won already!” The spare pointed behind them. The serpent was gaining.",
+      "advice": "Lap Counter gives Tide–Bloom a way to win stalled games, but three mana buys no blocker. Keep it in reserve against slow decks. Prioritize cheap creatures and healers for turn seven’s Sluice Captain. Once the ground is secure, spend two spare mana each turn to mill three.",
+      "callback": 7,
+      "card": "Lap Counter"
+    },
+    {
+      "turn": 14,
+      "offered": [
+        62,
+        28
+      ],
+      "pick": 62,
+      "story": "“All together!” cried the spare. The widows pulled the starting ropes taut across the track. The cart rattled over them. The serpent caught its chin, folded twice and landed in the consuls’ box. The lap keeper tipped another dolphin.",
+      "advice": "A second All Together gives Tide–Bloom another shot at a decisive swing, but passing Reconsider again leaves you short on cards. Prioritize cheap healers for turn seven’s Sluice Captain and Water Ration draw. With four unblocked creatures, one copy adds 12 damage.",
+      "callback": 7,
+      "card": "All Together"
+    },
+    {
+      "turn": 15,
+      "offered": [
+        86
+      ],
+      "pick": 86,
+      "wildcard": "Two legions swear allegiance to different consuls.",
+      "story": "A carrion kite settled on the serpent’s head. Below, the First Legion swore allegiance to one consul and the Third to the other. The spare driver looked up at the box. “Which one of you gentlemen is going to ask for his seat back?”",
+      "advice": "Carrion Kite’s 3/2 flying body and three-card mill complement turn thirteen’s Lap Counter, but a Dusk splash strains your mana. Bench it for Tide–Bloom. Prioritize cheap healers and Water Ration draw to build a wide board for both copies of All Together.",
+      "callback": 13,
+      "card": "Carrion Kite"
+    }
+  ],
+  "checks": [
+    {
+      "step": "plan",
+      "attempt": 0,
+      "error": "Provide six illustration briefs of at most 360 characters each."
+    },
+    {
+      "step": "plan",
+      "attempt": 1,
+      "error": "Provide six illustration briefs of at most 360 characters each."
+    },
+    {
+      "step": "plan",
+      "attempt": 2,
+      "error": "Provide six illustration briefs of at most 360 characters each."
+    },
+    {
+      "step": "plan",
+      "attempt": 3
+    },
+    {
+      "step": "school0",
+      "attempt": 0
+    },
+    {
+      "step": "school1",
+      "attempt": 0
+    },
+    {
+      "step": "school2",
+      "attempt": 0
+    },
+    {
+      "step": "school3",
+      "attempt": 0
+    },
+    {
+      "step": "school4",
+      "attempt": 0
+    },
+    {
+      "step": "compile",
+      "attempt": 0
+    },
+    {
+      "step": "turn1",
+      "attempt": 0
+    },
+    {
+      "step": "turn2",
+      "attempt": 0
+    },
+    {
+      "step": "turn3",
+      "attempt": 0
+    },
+    {
+      "step": "turn4",
+      "attempt": 0
+    },
+    {
+      "step": "turn5",
+      "attempt": 0
+    },
+    {
+      "step": "turn6",
+      "attempt": 0
+    },
+    {
+      "step": "turn7",
+      "attempt": 0
+    },
+    {
+      "step": "turn8",
+      "attempt": 0
+    },
+    {
+      "step": "turn9",
+      "attempt": 0
+    },
+    {
+      "step": "turn10",
+      "attempt": 0
+    },
+    {
+      "step": "turn11",
+      "attempt": 0
+    },
+    {
+      "step": "turn12",
+      "attempt": 0
+    },
+    {
+      "step": "turn13",
+      "attempt": 0
+    },
+    {
+      "step": "turn14",
+      "attempt": 0
+    },
+    {
+      "step": "turn15",
+      "attempt": 0
+    }
+  ],
+  "usage": [
+    {
+      "model": "B",
+      "digest": "56416d3d20f906ff7ff0f6b156b74cb880db6d3648526169d6296131449a8fa2",
+      "ms": 51036,
+      "tokens": 14242,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "d437c2181e31e1187c53f9347e2f6a8b3eb836ab9c8de54b304ad6c0e1e9026b",
+      "ms": 34547,
+      "tokens": 15804,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "d3ee9927d13ac35bcaab53e751203913d2087cb6f033ab897eafe4ab7bcdfc8b",
+      "ms": 33936,
+      "tokens": 15780,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "91090ca4533f804980b3ad399689ac890b50990f863c59c1b5cc8f9b486d61a6",
+      "ms": 34549,
+      "tokens": 15926,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "b00fddeeb8ff2573e7c7a6a8bc717e80ae5e5b6c38657f9fbe6c2f9775a7c887",
+      "ms": 40963,
+      "tokens": 15031,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "cb089649ef424d0947f55f7d30e4b15193e66fc77ea9c6c5675ae9c1c22eafab",
+      "ms": 38473,
+      "tokens": 15145,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "d4005a257afa803bb7dbd849fbb0546e3a5791412c26de02a5ea5be0c59cd811",
+      "ms": 44351,
+      "tokens": 15324,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "4fd691d31e690bd23e8e252091dd7d383436b72c506390915c0a8e7b3d21bf0c",
+      "ms": 50361,
+      "tokens": 15431,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "761ab6b28f58a8b7aaa7e841137d3ae6095969d03d52f9d1ed41e241487ece91",
+      "ms": 50435,
+      "tokens": 15561,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "79fe7c5ca95624d9fdb6474e973a2cd0e5294fadc4ae94382196be885c10db97",
+      "ms": 5464,
+      "tokens": 12687,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "100874f4209c0baf89bd3aaa597409e4953f0ece1ea71adfedb7c1b7ec73065c",
+      "ms": 5721,
+      "tokens": 12840,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "a6dadceb6aa2132ffd9686b41ce7c1c20955635d5d1f8c198a97e77507d1b0d8",
+      "ms": 5792,
+      "tokens": 12928,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "050112c1529b868d8eb7bc08eeb53ed324f4468ae4f1b5c1e15d1e0c5bec7413",
+      "ms": 5349,
+      "tokens": 13027,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "1f12b0c108b22acf6d0ee315ec97a24e4a6f9e98a68e5a84330d56f9cdcc637c",
+      "ms": 4992,
+      "tokens": 13148,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "da6be73313de8c70dc3f60cfa9cfedc428a1cb46fc7a46eaac19859a7cbaeaf5",
+      "ms": 7192,
+      "tokens": 13343,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "96a46f017f5730c1cf466e10fd54e823e3ff9cf13cbfd3f08292e7f2ee333aad",
+      "ms": 5783,
+      "tokens": 13343,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "664fdf5a4f87b59e46fe419794db28f8bd4128cb453737ba3bbe80f444acdc65",
+      "ms": 5208,
+      "tokens": 13454,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "614e31085bbed0858322b362126eca0a9e0f407cae3617622c7bf2468a3c86fc",
+      "ms": 5203,
+      "tokens": 13509,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "5fd4da2a3832cc17e7c1fc384464f2c4e76becdf22677a5b7dfc4d0908fe06d4",
+      "ms": 5140,
+      "tokens": 13661,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "a140c2625f834cd0d46c28982455e42b1fe31682517ac4af55aee5360a19555b",
+      "ms": 5167,
+      "tokens": 13773,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "654d6f067390df92c18564e251643c8fc8a11334adb3e33ea506967cd1d752cb",
+      "ms": 6649,
+      "tokens": 13873,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "ce43e3bd8f96054ae8a3bbd992b454405081e4223cb59513d64c98e96efe96ba",
+      "ms": 6242,
+      "tokens": 13870,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "77a75d8ac5f8d28150a45a76e1b6b9a6f8655d17df11a56901312b1b2058d0ba",
+      "ms": 5239,
+      "tokens": 13959,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "5336949fcc54bded7a99f8661023f23dbe5273f13fcf52061410d173616f05d8",
+      "ms": 5311,
+      "tokens": 14078,
+      "usd": null
+    }
+  ]
+}

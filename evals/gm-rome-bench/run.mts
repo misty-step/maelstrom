@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { restore, reuseReviews } from './archive'
+import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { client, gm, type Arm } from './cli'
 import { design, type Check } from './design'
@@ -22,7 +23,16 @@ const dir = resolve(path)
 if (live && !existsSync(dir)) mkdirSync(dir, { mode: 0o700 })
 const runs = {} as Record<Arm, Run>
 const entries: Partial<Record<Arm, Entry>> = {}
+const read = (file: string) => JSON.parse(readFileSync(join(dir, file), 'utf8'))
+const archived = existsSync(join(dir, 'reviews.json'))
 async function commission(a: Arm) {
+  if (existsSync(join(dir, a + '-set.json'))) {
+    if (live) throw Error('Already commissioned: ' + a)
+    runs[a] = await restore(read(a + '-set.json'), a)
+    entries[a] = runs[a].entry
+    console.log(a, entries[a]?.world.name, 'archive verified')
+    return
+  }
   const { call, calls } = client(dir, live, !live || options.includes('--allow-helium'))
   const run: Run = (runs[a] = { checks: [], calls })
   if (
@@ -52,7 +62,12 @@ if (!live) {
   const reviews: Review[] = []
   let error
   try {
-    await compare(entries, judge.call, checks, reviews)
+    await compare(
+      entries,
+      archived ? reuseReviews(read('reviews.json'), judge.calls, judge.call) : judge.call,
+      checks,
+      reviews,
+    )
   } catch (e) {
     error = (e as Error).message
   }

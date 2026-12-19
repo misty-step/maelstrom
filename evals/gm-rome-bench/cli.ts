@@ -3,6 +3,7 @@ import { promisify } from 'node:util'
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { json } from './design'
 import { createHash } from 'node:crypto'
 
 export const models = {
@@ -14,14 +15,14 @@ export const models = {
 export type Arm = 'A' | 'B' | 'C'
 type Model = keyof typeof models
 export const hash = (s: string) => createHash('sha256').update(s).digest('hex')
-export type Receipt = {
+export type Usage = {
   model: Model
   digest: string
   ms: number
   tokens: number | null
   usd: number | null
-  text: string
 }
+export type Receipt = Usage & { text: string }
 export function decode(model: Model, out: string) {
   if (model === 'B') {
     const events = out
@@ -58,7 +59,7 @@ export function decode(model: Model, out: string) {
 }
 
 export function client(dir: string, live: boolean, helium = false) {
-  const calls: Receipt[] = []
+  const calls: Usage[] = []
   async function call(model: Model, label: string, prompt: string) {
     if (model === 'H' && !helium) throw Error('Helium not authorized')
     const file = join(dir, label + '.json')
@@ -134,6 +135,18 @@ export function client(dir: string, live: boolean, helium = false) {
                 model === 'H' ? 'gemini-helium-medium' : 'gemini-4-neon-medium',
                 '--output-format',
                 'json',
+                ...(label === 'C-plan-0'
+                  ? [
+                      '--json-schema',
+                      JSON.stringify({
+                        type: 'object',
+                        required: ['spawn'],
+                        properties: {
+                          spawn: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string' } },
+                        },
+                      }),
+                    ]
+                  : []),
                 '-p',
                 prompt,
               ]
@@ -141,6 +154,8 @@ export function client(dir: string, live: boolean, helium = false) {
       p.child.stdin?.on('error', () => {}).end(bin === 'agy' ? '' : prompt)
       const { stdout } = await p
 
+      // Preserve a completed response for inspection if the CLI envelope changes.
+      writeFileSync(file + '.response', stdout, { flag: 'wx' })
       const r: Receipt = {
         model,
         digest,
@@ -148,6 +163,7 @@ export function client(dir: string, live: boolean, helium = false) {
         ...decode(model, stdout),
       }
       writeFileSync(file, JSON.stringify(r), { flag: 'wx' })
+      rmSync(file + '.response')
       console.log(label, model, r.ms, r.tokens)
       calls.push(r)
       return r.text
@@ -185,7 +201,7 @@ export function gm(arm: Arm, call: Call) {
     const first = await call('C', id, capability + prompt)
     let tasks: unknown
     try {
-      tasks = JSON.parse(first)?.spawn
+      tasks = json(first)?.spawn
     } catch {
       /* final format errors go to the common validator */
     }

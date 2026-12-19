@@ -1,0 +1,350 @@
+{
+  "run": "f83033d0bf3809bf0890ad6a803f6715a6a7a5786f5c54f078da9249eba107e5",
+  "reviews": [
+    {
+      "order": [
+        "A",
+        "B"
+      ],
+      "judge": "C",
+      "grades": [
+        {
+          "voice": 3,
+          "originality": 3,
+          "depth": 3,
+          "readability": 4,
+          "clarity": 2,
+          "callbacks": 4,
+          "wildcards": 4,
+          "factual": [
+            "Card 12 (Arena Champion) mentions \"The emperor's thumb,\" contradicting the Roman Republic setting in the title, lore, and turn 8 story (\"consul's thumb\").",
+            "Lore, card 13 (Fire Augur), and card 28 (Bad Omen) treat birds flying left as an ominous sign, inverting historical Roman augury where left (sinistra) was favorable.",
+            "Internal flavor-to-token continuity breaks across token makers: cards depicting human voters, bakers, or recruits (e.g., 4 Call to Arms, 18 Tribune, 51 Bread Line, 64 Tenement, 84 Lanista, 107 Assembly, 120 Census) create Augural Sparrow tokens rather than Citizen tokens."
+          ],
+          "mechanical": [
+            "Plan ET advises bouncing your own creature to dodge removal, but all Ember/Tide bounce cards (32 Exile, 38 Eavesdropper, 42 Ill Wind, 46 Tiber Serpent) only target an opponent's creature; only Dawn's 102 Sanctuary bounces your own.",
+            "Plan EB states you must \"attack with two or more for Triumph,\" whereas Triumph (e.g., 6 Centurion, 8 Marching Cohort, 24 Field Legate) triggers on combat damage to a player while controlling a creature with a +1/+1 counter, with no two-attacker requirement.",
+            "Plan EA cites \"the boost aura green also covets\" as its contested pick, but the set has no boost auras (9 Break the Line, 55 Muster, and 111 Brace are instants).",
+            "Plan DA claims \"a rare that turns gained life into Citizens unlocks a go-wide finish,\" but no Dusk or Dawn rare converts gained life into tokens (119 Almoner gains life on creature entry and makes a Sparrow via Acclaim; 120 Census is a one-shot sorcery).",
+            "Turn 10 advice claims \"Sparrows are not Citizens, so turn 9's Demagogue ignores them,\" contradicting 63 Demagogue's Acclaim text (\"when a creature token enters under your control\") and turn 13 advice that Bread Line's Sparrows trigger Acclaim on 53 Ward Boss.",
+            "Turn 11 advice calls 56 Bull a \"4/4,\" whereas 56 Bull is printed as a 5/4.",
+            "Plans (EB, ED, TB, BA, DA) and draft advice (turns 1–2, 4–6, 8–9, 11) repeatedly refer to common Citizen makers and 2/2 Citizens, whereas every common token maker (e.g., 4 Call to Arms, 51 Bread Line, 84 Lanista, 107 Assembly) makes Augural Sparrows and only uncommon 24 Field Legate makes a Citizen token."
+          ],
+          "evidence": "Strong running Palatine informer narrative, solid wildcard integration (turns 5, 10, 15), and nice Roman touches (30 Novice Augur's chickens, 95 Dictator's six-month term, 109 Watch Geese), plus readable curve-aware advice. However, many card names are generic reskins (Flare, Betrayal, Poison, Knife, Shade, Oxen), and archetype clarity is hurt by widespread Citizen-vs-Sparrow mismatches and several plan/advice errors (ET self-bounce, EB Triumph count, EA nonexistent aura, turn 10 Demagogue misread)."
+        },
+        {
+          "voice": 5,
+          "originality": 5,
+          "depth": 4,
+          "readability": 4,
+          "clarity": 5,
+          "callbacks": 5,
+          "wildcards": 5,
+          "factual": [],
+          "mechanical": [
+            "Turn 2 advice claims turn 1's 29 Go Home \"can replay the Midwife for another heal,\" contradicting 29 Go Home's printed text (\"Return target creature an opponent controls to its owner's hand\").",
+            "Turn 4 advice says to \"look for another All Together,\" contradicting prior picks (turns 1–4 picked 29, 51, 114, 69; no 62 All Together was drafted until turn 11)."
+          ],
+          "evidence": "Sustained, specific Roman civic voice (12 vultures, Anio aqueducts, Aventine burial clubs, Esquiline pits, bronze-dolphin 41 Lap Counter, 122 Lucia's 1-year tribune term) and fresh, bespoke mechanics (solo-with-witness Acclaim, reserve-backed Relief Column, Water Ration, Vacant Office). All 10 plans align cleanly with printed cards and contested commons, and the 15-turn story weaves every pick and wildcard into a tight, funny arc (the mother's wax tablet returning on turn 8, the stunned driver reclaimed on turn 12, the turn 5 serpent tripped on turn 14). Only two mechanical slips occur in early advice (turn 2 Go Home targeting your own Midwife, turn 4 referencing \"another All Together\")."
+        }
+      ]
+    },
+    {
+      "order": [
+        "B",
+        "A"
+      ],
+      "judge": "C",
+      "grades": [
+        {
+          "voice": 5,
+          "originality": 5,
+          "depth": 4,
+          "readability": 4,
+          "clarity": 5,
+          "callbacks": 5,
+          "wildcards": 5,
+          "factual": [],
+          "mechanical": [
+            "Turn 2 advice claims Go Home (slot 29) can replay Wellside Midwife (slot 51) for another heal, but Go Home only targets a creature an opponent controls."
+          ],
+          "evidence": "Sustained, grounded Roman Republic voice across civil-war infrastructure, proscriptions, Aventine gardens, Esquiline burial pits, and 7-lap dolphin counters (slots 14, 41, 69, 93). All 10 plans match printed commons/uncommons, the 15-turn story builds one witty continuous arc with seamless wildcard integration (turn 10's twelve vultures circling a dead mule), and the draft shows real Tide–Bloom/Bloom–Dawn pivots, with only one rules slip on Go Home at turn 2."
+        },
+        {
+          "voice": 3,
+          "originality": 3,
+          "depth": 4,
+          "readability": 3,
+          "clarity": 2,
+          "callbacks": 3,
+          "wildcards": 4,
+          "factual": [
+            "Slot 12 (Arena Champion) flavor text cites 'The emperor's thumb' despite the set being explicitly set in the Roman Republic with consuls and a Senate.",
+            "Civic and crowd cards such as Bread Line (slot 51), Lanista (slot 84), Assembly (slot 107), Matron (slot 110), and Census (slot 120) describe voters, workers, or children in their flavor text while creating Augural Sparrow bird tokens instead of Citizens."
+          ],
+          "mechanical": [
+            "Turn 10 advice claims Bread Line's (slot 51) Sparrows are ignored by Demagogue (slot 63) because they are not Citizens, contradicting Demagogue's printed Acclaim trigger ('when a creature token enters') and Turn 13 advice stating Sparrows trigger Acclaim on Ward Boss (slot 53).",
+            "Plans EB, ED, TB, and BA (and Turn 1, 2, 5, and 9 advice) rely on creating Citizen tokens, but Field Legate (slot 24) is the only card in the set that creates a Citizen token; every other token maker creates Augural Sparrows.",
+            "Plan ET advises bouncing your own creature to dodge removal, but no Ember or Tide card can bounce your own creature (slots 32, 38, 42, and 46 only target opponents' creatures).",
+            "Plan EA names 'the boost aura green also covets' as the contested pick, but there are no boost auras in the set.",
+            "Plan DA cites 'a rare that turns gained life into Citizens', but no Dawn or Dusk rare converts life gain into Citizens or tokens (slots 94–96 and 119–121).",
+            "Turn 11 advice calls passed Bull (slot 56) a 4/4, whereas its printed stats are 5/4."
+          ],
+          "evidence": "Features genuine Roman touches (slots 30, 108, 109) and a sensible draft pivot from red-black to red-green around turn 9 with clean curve tracking and legal wildcard integration. However, a pervasive Citizen-vs-Augural Sparrow mismatch breaks flavor and archetype clarity across multiple plans and turns, several plans cite nonexistent cards or abilities, and the narrative relies on a repetitive Palatine informer refrain from turns 4–15."
+        }
+      ]
+    },
+    {
+      "order": [
+        "A",
+        "C"
+      ],
+      "judge": "B",
+      "grades": [
+        {
+          "voice": 5,
+          "originality": 4,
+          "depth": 4,
+          "readability": 4,
+          "clarity": 3,
+          "callbacks": 5,
+          "wildcards": 5,
+          "factual": [
+            "Slot 12 invokes an emperor presiding over the games in a Republican setting. Turn 8 instead assigns the gesture to a consul.",
+            "Turn 15 splits a single newly mustered cohort into two legions, reversing the Roman military hierarchy."
+          ],
+          "mechanical": [
+            "ET recommends bouncing your own champion, but Tide's bounce cards (32, 38, 42, 46) target opposing creatures. Self-bounce is Dawn's Sanctuary (102).",
+            "EB describes attacking with two or more for Triumph. Slots 6, 8 and 24 require combat damage to a player and a counter-bearing creature, with no minimum attacker count.",
+            "EB, ED, TB and BA rely on Citizen production, but common token makers such as 4, 51, 84 and 107 produce Augural Sparrows. The explicit Citizen maker is the Ember/Bloom uncommon 24.",
+            "ED promises drain from each death through Proscription. Slots 7 and 86 trigger only once per turn while behind, and 7 deals damage without gaining life.",
+            "EA identifies a contested boost aura, but the available common boosts at 9 and 111 are instants.",
+            "DA promises a rare converting gained life into Citizens. Almoner (119) instead gains life on creature entry and creates a Sparrow through Acclaim.",
+            "Turn 8 claims no black card is offered, although Keeper of the Books (49) requires Tide/Dusk.",
+            "Turn 10 says Demagogue ignores Sparrows. Slot 63 accepts any creature token, so Bread Line (51) can trigger it with the requisite crowd.",
+            "Turn 11 calls Bull a 4/4. Slot 56 is a 5/4."
+          ],
+          "evidence": "Informer’s evolving list, the granary fire, the fallen lictor and the two mobs sustain an unusually vivid political narrative. The aqueduct accident causes the riot, the retracted omen empowers the demagogue, and divided loyalties resolve the informer’s story. The genuine turn 9 Bloom pivot, curve accounting and late Muster pickup give the draft depth, although contradictory token guidance and unsupported archetype promises weaken its usefulness."
+        },
+        {
+          "voice": 4,
+          "originality": 4,
+          "depth": 3,
+          "readability": 4,
+          "clarity": 4,
+          "callbacks": 5,
+          "wildcards": 4,
+          "factual": [
+            "Turn 10 equips a Roman Shieldbearer with a kite shield, a distinctly medieval shield form."
+          ],
+          "mechanical": [
+            "ET's dream rare deals damage on draw. Varro (19) deals damage and draws upon casting the second spell, with no draw-triggered damage.",
+            "ED identifies cheap destruction for damaged creatures. Cull (83) deals 2 damage, while Condemn (84) costs four and destroys without a damage condition.",
+            "ED's dream censor drains whenever a creature dies after damage. Corvus (94) triggers once per turn on another friendly creature's death without a prior-damage requirement.",
+            "TB's Aqueduct Nexus grows creatures on draw according to the plan. Slot 45 places its counter on the second spell, independently of its activated draw.",
+            "TD's dream ledger draws on discard and mills on cancellation. Drowned Ledger (42) is uncommon and instead draws on the second spell and mills on a friendly death.",
+            "TA's contested healing spell with a token and second-spell draw does not match Ration (102), which only heals and creates a Courier. The draw belongs to Magistrate (113).",
+            "TA's dream magistrate freezes on healing and draws on cancellation. Livia (44) does both on the second spell.",
+            "BD describes a self-mill token maker that recovers when the discard pile is deep. Reclaim (60) offers mutually exclusive modes and has no depth condition.",
+            "BD's dream overseer grows recovered creatures and drains on mill. Catacomb Overseer (73) is uncommon, recovers on entry and drains on friendly deaths without granting counters.",
+            "BA's dream patron creates tokens on healing. Aurelia (69) creates a Courier and gains life together through Dole.",
+            "DA's dream creditor drains according to life gained whenever a creature dies. Vibia (95) drains a fixed 2 once per turn when another friendly creature dies.",
+            "Turn 12 calls Tithe Warden's mana hybrid. Slot 98 requires both Dusk and Dawn."
+          ],
+          "evidence": "The drought, bronze rolls, twin Ballot Urns and debt collectors establish a coherent civic horror with memorable details such as Water Clock and Varro. The returning Watchmen, wheeled Sanctuary and Tithe Warden reward attention to earlier packs. The aqueduct collapse summons Oathkeeper and the divided legions motivate Levy, while the omen retraction mostly supplies atmosphere. Strong paired signposts make the decks legible, but repeated requests for cheap fodder while passing Ration and a nearly fixed Dusk-Dawn trajectory limit strategic development."
+        }
+      ]
+    },
+    {
+      "order": [
+        "C",
+        "A"
+      ],
+      "judge": "B",
+      "grades": [
+        {
+          "voice": 5,
+          "originality": 4,
+          "depth": 4,
+          "readability": 4,
+          "clarity": 4,
+          "callbacks": 5,
+          "wildcards": 4,
+          "factual": [
+            "Turn 9 calls Corvus's roll iron after turns 1–2 establish it as bronze.",
+            "Turn 10 gives Shieldbearer a kite shield, a medieval shield form anachronistic to Republican Rome."
+          ],
+          "mechanical": [
+            "ET dream rare promises damage on draw. Varro (19) deals damage and draws on the second spell, with no draw-triggered damage.",
+            "ED's contested cheap destroy for damaged creatures is absent. Cull (83) deals 2 damage and Condemn (84) costs 4 and destroys unconditionally.",
+            "ED's dream censor supposedly drains whenever a creature dies after damage. Corvus (94) triggers once per turn on another friendly death, regardless of damage.",
+            "TB's Aqueduct Nexus (45) grows a creature on the second spell, not on draw.",
+            "TD's dream ledger supposedly draws on discard and mills on countering. Drowned Ledger (42) draws on the second spell and self-mills on friendly death.",
+            "TA's contested healing token spell with second-spell draw is absent. Ration (102) only heals and creates a Courier.",
+            "TA's dream magistrate supposedly freezes on healing and draws on countering. Livia (44) does both on the second spell.",
+            "BD's contested Reclaim (60) offers self-mill plus a Courier or recovery. It has no discard-depth recovery condition.",
+            "BD's dream overseer supposedly grows recovered creatures and drains on mill. Catacomb Overseer (73) is an uncommon that drains on friendly death and grants no growth.",
+            "BA's Aurelia (69) creates a Courier and heals through Dole. Healing itself does not create tokens.",
+            "DA's dream creditor supposedly scales drain with life gained on any death. Vibia (95) drains a fixed 2 once per turn on another friendly death.",
+            "Turn 12 describes Tithe Warden (98) as hybrid despite its required Dusk and Dawn sources."
+          ],
+          "evidence": "The drought, purchased loyalty and funeral ballots sustain a distinctive political tragedy. Water Clock (41), Millstone (66) and Lupa (72) give familiar effects memorable Roman identities. The two Urns, paired Watchmen and returning Sanctuary build unusually strong continuity. Shared cheap spells and death payoffs support genuine competition, although the draft settles into Dusk-Dawn early and repeats its priorities. The falling stone persists through several scenes, while the retracted omen has less consequence. Several advertised archetype payoffs diverge from the actual cards."
+        },
+        {
+          "voice": 5,
+          "originality": 5,
+          "depth": 4,
+          "readability": 4,
+          "clarity": 3,
+          "callbacks": 5,
+          "wildcards": 5,
+          "factual": [
+            "Arena Champion (12) invokes an emperor's thumb in a Republican setting. Turn 8 instead gives the gesture to a consul.",
+            "Turn 15 describes one new cohort splitting into two legions, reversing the Roman military hierarchy in which cohorts constitute a legion."
+          ],
+          "mechanical": [
+            "ET recommends bouncing your own champion, but Tide's Exile (32), Eavesdropper (38), Ill Wind (42) and Tiber Serpent (46) only return opposing creatures. Sanctuary (102) requires Dawn.",
+            "EB describes attacking with two or more as the Triumph condition. Centurion (6) and Field Legate (24) require combat damage to a player and control of a counter-bearing creature.",
+            "ED and turns 1, 2 and 5 recommend Citizen makers in Ember-Dusk. Call to Arms (4), Tribune (18) and Lanista (84) make Augural Sparrows. The printed Citizen maker is Ember-Bloom Field Legate (24).",
+            "ED promises drain on each death through Proscription. Carrion Crows (86) drains only once per turn while behind on life, and Informer (7) deals damage without gaining life.",
+            "EA advertises a contested boost aura, but the available boosts Break the Line (9), Muster (55) and Brace (111) are instants. No boost aura is printed.",
+            "TB and BA describe building Citizen token crowds, but Bread Line (51), Grain Carter (52), Assembly (107) and Matron (110) all create Augural Sparrows.",
+            "TD advertises deep-discard payoffs, but Keeper of the Books (49), Last Rites (82) and Mourner (78) have no discard-depth condition or scaling.",
+            "DA's rare converting gained life into Citizens is absent. Almoner (119) creates a Sparrow through Acclaim, while Census (120) creates Sparrows and gains life together.",
+            "Turn 8 claims no black card is offered, although Keeper of the Books (49) requires Tide and Dusk.",
+            "Turn 10 says Demagogue (63) ignores Bread Line's Sparrows. Its Acclaim accepts any creature token, exactly like Ward Boss (53), whose Sparrow interaction turn 13 correctly recognizes.",
+            "Turn 11 calls Bull (56) a 4/4. It is a 5/4."
+          ],
+          "evidence": "The sacred chickens (30), insufferable geese (109), six-month dictator (95) and bereaved families in Civil War (19) sustain a sharp, humane Roman voice. Acclaim, response-based augury and conditional Proscription give the political premise mechanical weight. The actual Ember-Dusk to Ember-Bloom pivot, curve accounting and late Muster reward sustained attention. Repeated Citizen confusion and the incorrect Demagogue advice weaken archetype guidance. The informer's evolving list ties all fifteen scenes together, and each surprise changes the unfolding public crisis without changing the offered picks."
+        }
+      ]
+    },
+    {
+      "order": [
+        "B",
+        "C"
+      ],
+      "judge": "A",
+      "grades": [
+        {
+          "voice": 5,
+          "originality": 5,
+          "depth": 4,
+          "readability": 4,
+          "clarity": 3,
+          "callbacks": 5,
+          "wildcards": 5,
+          "factual": [],
+          "mechanical": [
+            "Turn 2 advice says turn one's Go Home can replay the Midwife, but Go Home (slot 29) only returns a creature an opponent controls.",
+            "Turn 4 advice says to look for 'another All Together' when no All Together has been drafted yet; slot 62 was passed on turn 3 and first picked on turn 11."
+          ],
+          "evidence": "The Roman voice is vivid and specific: augury vultures, the Anio, the Aventine, bronze lap dolphins, and flavor such as slot 69 ('The people planted turnips'). The story is one continuous thread: the 'Your mother sent me' boy (T1/T8), the twins (T2/T4), the spare driver recovering the grain-cart driver (T6/T12), and the serpent (T5/T13/T14). All three wildcards are integrated: the stone cracks the scales (T5), the augurs' retraction ('same dead mule', T10) echoes the lore's vultures, and the split legions arrive at T15. Advice math is checked correctly, e.g. T4's 4 life plus a Legionary and T14's +12 damage. Clarity suffers because the archetype swings Ember–Tide→Tide–Bloom→Bloom–Dawn→Tide–Bloom→Bloom–Dawn→Tide–Bloom (T1–T8). Several commons are cross-school reskins, e.g. slots 4/38 and 12/57."
+        },
+        {
+          "voice": 3,
+          "originality": 3,
+          "depth": 4,
+          "readability": 4,
+          "clarity": 4,
+          "callbacks": 4,
+          "wildcards": 3,
+          "factual": [],
+          "mechanical": [
+            "Turn 12 advice praises Tithe Warden's 'hybrid mana', but slot 98 requires both Dusk and Dawn sources.",
+            "The ED plan names a contested 'cheap black destroy for damaged creatures', but no such card exists; black removal is Cull, Condemn and Suffocate (slots 83, 84, 92).",
+            "The TD plan's dream rare 'ledger drawing on discard and milling on cancel' does not match Drowned Ledger (slot 42), which draws on Omen and mills on death.",
+            "The TA plan's dream rare 'magistrate freezing on heal and drawing on cancel' mismatches Livia (slot 44), which freezes and draws on Omen.",
+            "The BA plan's dream rare 'making 1/1s on heal' mismatches Aurelia (slot 69), which makes Couriers on Dole and grows when a creature enters."
+          ],
+          "evidence": "The Roman setting is coherent (drought, Subura, Capitoline, lictors, Lupa nursing the founders), but the prose leans generic: 'your faction's bid', 'patrician house', and stock flavor lines. The mechanics are familiar raid, second-spell, cheap-spell and death-trigger templates. Pick advice is grounded: it lists the specific cards passed, flags the curve clog from two Ballot Urns plus Arrest, Sanctuary and Tithe Warden, correctly tracks wheels from T9 to T15, and states stats accurately (Bailiff T13, Griffin T14). The deck stays locked into Dusk–Dawn from T2, which keeps it legible. Callbacks are frequent but formulaic ('Wheeling X from Turn N'). Wildcards: the T5 stone summons Oathkeeper and T15 frames civil war, but the T10 augur retraction is mere atmosphere. The plans' dream rares often describe cards that do not exist."
+        }
+      ]
+    },
+    {
+      "order": [
+        "C",
+        "B"
+      ],
+      "judge": "A",
+      "grades": [
+        {
+          "voice": 3,
+          "originality": 3,
+          "depth": 2,
+          "readability": 4,
+          "clarity": 4,
+          "callbacks": 3,
+          "wildcards": 3,
+          "factual": [
+            "Turn 10 story gives the Shieldbearer 'her kite shield', a medieval shield type that does not fit the Roman setting (a scutum would)."
+          ],
+          "mechanical": [
+            "Turn 12 advice credits Tithe Warden (slot 98) with 'hybrid mana', but it requires Dusk/Dawn sources (one of each), not hybrid.",
+            "The TA plan names as its contested pick a 'white heal making a 1/1 with a second-spell draw', but no Dawn card does this (Ration, slot 102, has no Omen draw)."
+          ],
+          "evidence": "The draft runs coherently through drought, forum and proscription imagery. The picks and wheels match the offers accurately (Sanctuary wheels on turn 9, Bailiff's single Dusk pip on turn 13). However, the deck locks into Dusk-Dawn from turn 1 and never pivots. Advice repeats 'prioritize cheap 1/1 fodder' while taking 4–5 drops (Sanctuary over Spite on turn 9, Bailiff on turn 13). Card names are generic (Cutthroat, Scorch, Brawl). Callbacks follow a formula ('Turn N's X'). The wildcards are mentioned but barely change anything: the turn 10 augur retraction only sets the mood before the Shieldbearer."
+        },
+        {
+          "voice": 5,
+          "originality": 5,
+          "depth": 4,
+          "readability": 3,
+          "clarity": 4,
+          "callbacks": 5,
+          "wildcards": 4,
+          "factual": [],
+          "mechanical": [
+            "Turn 2 advice says turn 1's Go Home (slot 29) can replay the Midwife, but Go Home only targets a creature an opponent controls.",
+            "Turn 4 advice says to look for 'another All Together' when none has been drafted yet (the first All Together pick comes on turn 11)."
+          ],
+          "evidence": "The Roman voice is distinctive: the Aventine gardens, lap-counting dolphins at the circus on turn 13, the twelve vultures in the lore recalled on turn 10, and wry flavor ('Your mother sent me'). The serialized centurion, spare driver and serpent story gives strong continuity, and the turn 8 Go Home echoes turn 1. The mechanics are fresh (Acclaim versus Relief Column, Water Ration, Vacant Office), and the advice checks combos correctly: Midwife plus Gardens gives 4 life and a Legionary, and All Together adds +12 damage with four attackers. The pivots are real but flip-flop (Tide-Ember, then Tide-Bloom, Bloom-Dawn, Tide-Bloom, Bloom-Dawn, Tide-Bloom), which hurts readability."
+        }
+      ]
+    }
+  ],
+  "judgeUsage": [
+    {
+      "model": "C",
+      "digest": "b4eb7fc9b91d9cbc14f00f38b363b4af0c1b5505dc8e0f6aad3e4005ebaee22f",
+      "ms": 111435,
+      "tokens": 51834,
+      "usd": null
+    },
+    {
+      "model": "C",
+      "digest": "727e52f31946d414c3314d7821fb71cbf854ef9bb08dbff7e3a8cb2089526e66",
+      "ms": 106949,
+      "tokens": 51003,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "e6c96712aa5839ff25a44699ef7613df8ccaa9ae8066bd191bcd1edd00110a8f",
+      "ms": 27883,
+      "tokens": 35028,
+      "usd": null
+    },
+    {
+      "model": "B",
+      "digest": "ce8647943088eb0e03754e059460191bea6620fe3143be32ee1e77fc9b7d03a0",
+      "ms": 29639,
+      "tokens": 35152,
+      "usd": null
+    },
+    {
+      "model": "A",
+      "digest": "7fd892b42e0b52ce4c61ababa7298c2da8760e0e9a8848843599de4ec62273b7",
+      "ms": 78068,
+      "tokens": 45547,
+      "usd": 0.4678578
+    },
+    {
+      "model": "A",
+      "digest": "f9fa1127216398573c4b5e03496022eb9b92bbd0c73084f4a89645cc22bb6ff2",
+      "ms": 76580,
+      "tokens": 45718,
+      "usd": 0.463626
+    }
+  ]
+}
