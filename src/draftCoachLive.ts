@@ -1,5 +1,4 @@
 import { RequestError } from './auth'
-import { neon } from './director'
 import {
   auditDraftAdvice,
   buildDraftCoachingContext,
@@ -9,6 +8,8 @@ import {
   type RuleViolation,
 } from './draftCoaching'
 import type { Card, World } from './world'
+
+export const DEFAULT_LIVE_COACH_MODEL = 'google/gemini-helium'
 
 export type LiveCoachRequest = {
   apiKey?: string
@@ -157,7 +158,7 @@ export async function coachLiveDraft(
   if (!options.apiKey) {
     throw new RequestError(503, 'Live Game Master coaching is offline on this server.')
   }
-  const model = options.model ?? neon
+  const model = options.model ?? DEFAULT_LIVE_COACH_MODEL
   const fetchFn = options.fetchImpl ?? fetch
   const timeoutMs = options.timeoutMs ?? 28_000
   const question = sanitizeQuestion(options.question)
