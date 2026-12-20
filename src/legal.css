@@ -94,45 +94,39 @@ a:hover {
 .legal-mast-actions {
   display: flex;
   align-items: center;
-  gap: var(--mb-gap-groups);
-  flex-wrap: wrap;
+  gap: var(--mb-gap-siblings);
 }
 
-.legal-theme {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px;
-  gap: 2px;
-  background: var(--mb-surface);
+.legal-theme-btn {
+  appearance: none;
+  width: var(--mb-tap);
+  height: var(--mb-tap);
+  display: inline-grid;
+  place-items: center;
   border: 1px solid var(--mb-line);
   border-radius: var(--mb-pill-radius);
-}
-
-.legal-theme button {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: var(--mb-muted);
-  font-family: var(--mb-sans);
-  font-size: 0.85rem;
-  font-weight: 500;
-  line-height: 1;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: var(--mb-pill-radius);
+  background: var(--mb-surface);
+  color: var(--mb-ink);
   cursor: pointer;
   transition:
     background-color var(--mb-tint-time) var(--mb-ease-out),
-    color var(--mb-tint-time) var(--mb-ease-out);
+    border-color var(--mb-tint-time) var(--mb-ease-out),
+    transform var(--mb-press-time) var(--mb-ease-out);
 }
 
-.legal-theme button:hover {
-  color: var(--mb-ink);
+.legal-theme-btn:hover {
+  background: color-mix(in srgb, var(--mb-ink) 7%, var(--mb-surface));
+  border-color: color-mix(in srgb, var(--mb-ink) 35%, transparent);
 }
 
-.legal-theme button[aria-pressed='true'] {
-  background: var(--mb-cta-bg);
-  color: var(--mb-cta-fg);
+.legal-theme-btn:active {
+  transform: scale(var(--mb-press-scale));
+}
+
+.legal-theme-btn svg {
+  width: 18px;
+  height: 18px;
+  display: block;
 }
 
 .legal-back {
@@ -231,6 +225,23 @@ a:hover {
   font-size: 0.82rem;
   font-weight: 600;
   color: var(--mb-muted);
+  list-style: none;
+  cursor: default;
+}
+
+.legal-toc-title::-webkit-details-marker {
+  display: none;
+}
+
+@media (min-width: 861px) {
+  .legal-toc-details::details-content {
+    content-visibility: visible;
+    display: block;
+  }
+
+  .legal-toc-title {
+    pointer-events: none;
+  }
 }
 
 .legal-toc ol {
@@ -423,67 +434,67 @@ a:hover {
 @media (max-width: 860px) {
   .legal-body {
     grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+    gap: 16px;
     margin-top: 20px;
   }
 
   .legal-toc {
     position: static;
-    padding: 0;
-    background: transparent;
-    border: 0;
-    border-radius: 0;
+  }
+
+  .legal-toc-details {
+    background: var(--mb-surface);
+    border: 1px solid var(--mb-line);
+    border-radius: var(--mb-card-radius);
+    padding: 0 16px;
   }
 
   .legal-toc-title {
-    margin: 0 0 8px;
+    margin: 0;
+    min-height: var(--mb-tap);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.9rem;
+    color: var(--mb-ink);
+    cursor: pointer;
+  }
+
+  .legal-toc-title::after {
+    content: '+';
+    font-family: var(--mb-mono);
+    font-size: 1.05rem;
+    color: var(--mb-muted);
+  }
+
+  .legal-toc-details[open] .legal-toc-title::after {
+    content: '−';
   }
 
   .legal-toc ol {
     border-left: 0;
-    display: flex;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    gap: 8px;
-    padding-bottom: 4px;
-    scrollbar-width: thin;
-  }
-
-  .legal-toc li {
-    flex: none;
+    border-top: 1px solid var(--mb-line);
+    padding: 8px 0 12px;
   }
 
   .legal-toc a {
-    padding: 0 14px;
-    border: 1px solid var(--mb-line);
-    border-radius: var(--mb-pill-radius);
-    background: var(--mb-surface);
-    color: var(--mb-ink);
+    padding: 6px 0;
+    border-left: 0;
     margin-left: 0;
     min-height: var(--mb-tap);
-    white-space: nowrap;
-  }
-
-  .legal-toc a[aria-current='location'] {
-    border-color: var(--mb-ink);
+    color: var(--mb-ink);
   }
 }
 
 @media (max-width: 600px) {
   .legal-mast-inner {
-    padding: 10px 16px;
-    gap: 8px 12px;
-  }
-
-  .legal-mast-actions {
-    width: 100%;
-    justify-content: space-between;
+    padding: 8px 16px;
     gap: 8px;
+    flex-wrap: nowrap;
   }
 
-  .legal-theme button {
-    min-height: 40px;
-    padding: 0 11px;
+  .legal-brand {
+    font-size: 1.35rem;
   }
 
   .legal-back {
@@ -492,7 +503,7 @@ a:hover {
   }
 
   .legal-shell {
-    padding: 28px 16px 40px;
+    padding: 24px 16px 40px;
   }
 
   .legal-foot-inner {

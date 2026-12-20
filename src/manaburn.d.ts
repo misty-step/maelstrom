@@ -20,3 +20,9 @@ declare module '@misty-step/manaburn/field.mjs' {
     destroy(): void
   }
 }
+declare module '@misty-step/manaburn/icons.mjs' {
+  export function createIcon(
+    name: string,
+    options?: { size?: number; label?: string; doc?: Document },
+  ): SVGSVGElement
+}

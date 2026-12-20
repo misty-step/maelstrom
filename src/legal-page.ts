@@ -1,29 +1,44 @@
 import { createTheme } from '@misty-step/manaburn/theme.mjs'
+import { createIcon } from '@misty-step/manaburn/icons.mjs'
 
 type Mode = 'system' | 'light' | 'dark'
+const ORDER: Mode[] = ['system', 'light', 'dark']
+const LABELS: Record<Mode, string> = { system: 'System', light: 'Light', dark: 'Dark' }
 
 const theme = createTheme()
-const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-theme-mode]'))
+const toggle = document.querySelector<HTMLButtonElement>('[data-theme-toggle]')
 
-function syncButtons() {
-  const current = theme.preference
-  for (const button of buttons) {
-    const active = button.dataset.themeMode === current
-    button.setAttribute('aria-pressed', String(active))
+function syncToggle() {
+  if (!toggle) return
+  const current = theme.preference as Mode
+  const next = ORDER[(ORDER.indexOf(current) + 1) % ORDER.length]
+  toggle.dataset.themeCurrent = current
+  const label = `Appearance: ${LABELS[current]} (switch to ${LABELS[next]})`
+  toggle.setAttribute('aria-label', label)
+  toggle.title = `Appearance: ${LABELS[current]}`
+  const svg = createIcon(current, { size: 18 })
+  toggle.replaceChildren(svg)
+}
+
+toggle?.addEventListener('click', () => {
+  const current = theme.preference as Mode
+  const next = ORDER[(ORDER.indexOf(current) + 1) % ORDER.length]
+  theme.set(next)
+})
+
+theme.subscribe(syncToggle)
+syncToggle()
+
+// Keep the table of contents open on desktop and compact-collapsible on narrow screens.
+const tocDetails = document.querySelector<HTMLDetailsElement>('.legal-toc-details')
+if (tocDetails) {
+  const desktop = window.matchMedia('(min-width: 861px)')
+  const syncToc = () => {
+    tocDetails.open = desktop.matches
   }
+  syncToc()
+  desktop.addEventListener('change', syncToc)
 }
-
-for (const button of buttons) {
-  button.addEventListener('click', () => {
-    const mode = button.dataset.themeMode as Mode | undefined
-    if (mode === 'system' || mode === 'light' || mode === 'dark') {
-      theme.set(mode)
-    }
-  })
-}
-
-theme.subscribe(syncButtons)
-syncButtons()
 
 // Highlight the current section in the desktop sidebar table of contents.
 const tocLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('.legal-toc a[href^="#"]'))
