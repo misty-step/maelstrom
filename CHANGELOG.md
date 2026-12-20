@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.0 · 2026-12-20
+
+- Ground live Draft Night Game Master coaching (`POST /api/rooms/:code/coach`, `src/draftCoaching.ts`, `src/draftCoachLive.ts`) in the exact printed card rules, printed types (`Ritual`, `Reaction`, `Creature`), compiled mechanic triggers, tokens, and unambiguous non-hybrid `+` mana costs of every drafted and pack card.
+- Add the collapsible inline Game Master coaching panel in Draft Night (`src/DraftNight.tsx`) with pick recommendations, referenced printed rules disclosure, custom rules Q&A, pick-to-pick callbacks, and automatic deterministic self-correction retry (`auditDraftAdvice`) covering token-type restrictions, opponent-only targeting, hybrid-mana hallucinations, stat mismatches, unowned pool references, and incomplete mechanic triggers.
+- Add `/coaching-check`, `GET /api/coaching-check`, `POST /api/coaching-check/live`, and the reproducible Ancient Rome CLI suite (`evals/gm-rome-bench/coaching-eval.mts`) with calibrated System 1 decision verification (`liquid/d1.3-ultra`, `output_tokens = 0`), cutting Ancient Rome card-rule errors from `7` to `0` across all `45` compiled picks (including Demagogue, Go Home, and Tithe Warden).
+- Enrich read-only Personal API responses (`/api/v1/worlds/{id}`, `/api/v1/drafts/{code}`) with canonical `mana_rule`, `mana_code`, `mana_requirement`, compiled mechanic printed rules, tokens, and player-private `current_pack`; refresh `@misty-step/manaburn` to `0.6.1` (`master`).
+
 ## v0.2.0 · 2026-12-19
 
 - Standardize accounts on self-hosted Better Auth with Cloudflare D1 (`migrations/0014_better_auth.sql`) and Cloudflare Email Sending (`maelstrom@forms.mistystep.io`) for one-tap magic-link sign-in and passkey authentication.
