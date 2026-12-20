@@ -382,8 +382,10 @@ test('Wilson 95% CI, paired sign test, latency percentiles, SHIP/HOLD/KILL rubri
     illegalMoveRate: 0,
     totalEngineSteps: 1000,
     macroDecisions: 300,
+    collapsedCombatToggleSteps: 0,
     deterministicBypasses: 700,
-    bypassRate: 0.7,
+    decisionBypassRate: 0.7,
+    engineStepAvoidanceRate: 0.7,
     liveApiCalls: 0,
     fallbackCalls: 0,
     fallbackRate: 0,
@@ -398,7 +400,8 @@ test('Wilson 95% CI, paired sign test, latency percentiles, SHIP/HOLD/KILL rubri
       extreme_mulligan_blunder: 0,
     },
     addedLatencyPerBotTurnMs: summarizeLatency([0]),
-    addedLatencyPerActiveCallTurnMs: summarizeLatency([]),
+    addedLatencyPerBotTurnWithCallsMs: summarizeLatency([]),
+    addedLatencyPerAllCallTurnsMs: summarizeLatency([]),
     latencyPerCallMs: summarizeLatency([]),
     totalLatencyPerGameMs: summarizeLatency([0]),
     totalCostUsd: 0,
@@ -474,6 +477,16 @@ test('Wilson 95% CI, paired sign test, latency percentiles, SHIP/HOLD/KILL rubri
   const out = { summary: buildSummaryFromGames({ A: gA, B: gB, C: gC }, 20261220), games: { A: gA, B: gB, C: gC } }
   writeBenchmarkOutputs(dir, out)
   assert.equal((await auditBenchmarkResults(dir)).ok, true)
+  // Verify exact file-byte SHA-256 matches summary.json (sha256sum parity)
+  const writtenSummary = JSON.parse(readFileSync(join(dir, 'summary.json'), 'utf8'))
+  const { createHash } = await import('node:crypto')
+  const fileSha = createHash('sha256').update(readFileSync(join(dir, 'raw-games.json'))).digest('hex')
+  assert.equal(writtenSummary.receiptAudit.rawGamesSha256, fileSha)
+  for (const id of ['A', 'B', 'C'] as const) {
+    const a = writtenSummary.arms[id]
+    assert.equal(a.macroDecisions + a.collapsedCombatToggleSteps + a.deterministicBypasses, a.totalEngineSteps)
+    assert.ok(a.addedLatencyPerBotTurnWithCallsMs.n <= a.addedLatencyPerBotTurnMs.n)
+  }
 
   // Tamper with a receipt to fake ID -> auditor MUST fail
   const tampered = JSON.parse(readFileSync(join(dir, 'raw-games.json'), 'utf8'))

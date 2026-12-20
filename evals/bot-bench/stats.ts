@@ -43,8 +43,10 @@ export interface ArmMetrics {
   illegalMoveRate: number
   totalEngineSteps: number
   macroDecisions: number
+  collapsedCombatToggleSteps: number
   deterministicBypasses: number
-  bypassRate: number
+  decisionBypassRate: number
+  engineStepAvoidanceRate: number
   liveApiCalls: number
   fallbackCalls: number
   fallbackRate: number
@@ -52,7 +54,8 @@ export interface ArmMetrics {
   blundersPerGame: number
   blundersByKind: Record<BlunderKind, number>
   addedLatencyPerBotTurnMs: LatencySummary
-  addedLatencyPerActiveCallTurnMs: LatencySummary
+  addedLatencyPerBotTurnWithCallsMs: LatencySummary
+  addedLatencyPerAllCallTurnsMs: LatencySummary
   latencyPerCallMs: LatencySummary
   totalLatencyPerGameMs: LatencySummary
   totalCostUsd: number

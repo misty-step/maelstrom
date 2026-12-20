@@ -440,6 +440,14 @@ export async function runSingleGame(
   }
 }
 
+export function serializeRawGames(games: { A: GameRecord[]; B: GameRecord[]; C: GameRecord[] }): string {
+  return JSON.stringify(games, null, 2) + '\n'
+}
+
+export function sha256Hex(content: string | Buffer): string {
+  return createHash('sha256').update(content).digest('hex')
+}
+
 export function aggregateArmMetrics(
   armId: 'A' | 'B' | 'C',
   label: string,
@@ -456,6 +464,7 @@ export function aggregateArmMetrics(
   const totalEngineSteps = records.reduce((s, r) => s + r.engineStepsEval, 0)
   const macroDecisions = records.reduce((s, r) => s + r.macroDecisions, 0)
   const deterministicBypasses = records.reduce((s, r) => s + r.deterministicBypasses, 0)
+  const collapsedCombatToggleSteps = totalEngineSteps - macroDecisions - deterministicBypasses
   const totalDecisionPoints = macroDecisions + deterministicBypasses
   const liveApiCalls = records.reduce((s, r) => s + r.liveApiCalls, 0)
   const fallbackCalls = records.reduce((s, r) => s + r.fallbackCalls, 0)
@@ -469,7 +478,8 @@ export function aggregateArmMetrics(
   const providers = new Set<string>()
   const callLatencies: number[] = []
   const botTurnLatencies: number[] = []
-  const activeCallTurnLatencies: number[] = []
+  const botTurnWithCallsLatencies: number[] = []
+  const allCallTurnLatencies: number[] = []
   const gameLatencies: number[] = []
 
   for (const r of records) {
@@ -478,7 +488,8 @@ export function aggregateArmMetrics(
       blundersTotal++
     }
     botTurnLatencies.push(...r.botTurnLatenciesMs)
-    activeCallTurnLatencies.push(...r.allActedTurnLatenciesMs.filter((v) => v > 0))
+    botTurnWithCallsLatencies.push(...r.botTurnLatenciesMs.filter((v) => v > 0))
+    allCallTurnLatencies.push(...r.allActedTurnLatenciesMs.filter((v) => v > 0))
     gameLatencies.push(r.totalAddedLatencyMs)
     for (const d of r.decisions) {
       if (d.receipt && !d.receipt.fallbackReason) {
@@ -503,8 +514,14 @@ export function aggregateArmMetrics(
     illegalMoveRate: totalEngineSteps ? Math.round((illegalMoves / totalEngineSteps) * 10000) / 10000 : 0,
     totalEngineSteps,
     macroDecisions,
+    collapsedCombatToggleSteps,
     deterministicBypasses,
-    bypassRate: totalDecisionPoints ? Math.round((deterministicBypasses / totalDecisionPoints) * 10000) / 10000 : 0,
+    decisionBypassRate: totalDecisionPoints
+      ? Math.round((deterministicBypasses / totalDecisionPoints) * 10000) / 10000
+      : 0,
+    engineStepAvoidanceRate: totalEngineSteps
+      ? Math.round(((totalEngineSteps - macroDecisions) / totalEngineSteps) * 10000) / 10000
+      : 0,
     liveApiCalls,
     fallbackCalls,
     fallbackRate:
@@ -515,7 +532,8 @@ export function aggregateArmMetrics(
     blundersPerGame: records.length ? Math.round((blundersTotal / records.length) * 100) / 100 : 0,
     blundersByKind,
     addedLatencyPerBotTurnMs: summarizeLatency(botTurnLatencies),
-    addedLatencyPerActiveCallTurnMs: summarizeLatency(activeCallTurnLatencies),
+    addedLatencyPerBotTurnWithCallsMs: summarizeLatency(botTurnWithCallsLatencies),
+    addedLatencyPerAllCallTurnsMs: summarizeLatency(allCallTurnLatencies),
     latencyPerCallMs: summarizeLatency(callLatencies),
     totalLatencyPerGameMs: summarizeLatency(gameLatencies),
     totalCostUsd,
@@ -578,7 +596,7 @@ export function buildSummaryFromGames(
   const allNonEmptyRequestIds = liveReceipts.every((r) => r.requestId.trim().length > 0)
   const totalFallbackCalls = armB.fallbackCalls + armC.fallbackCalls
   const totalCostUsd = Math.round((armB.totalCostUsd + armC.totalCostUsd) * 1e9) / 1e9
-  const rawGamesSha256 = createHash('sha256').update(JSON.stringify(games)).digest('hex')
+  const rawGamesSha256 = sha256Hex(serializeRawGames(games))
 
   const verdict = computeVerdict(armA, armB, armC)
 

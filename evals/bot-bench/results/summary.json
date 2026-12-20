@@ -56,8 +56,10 @@
       "illegalMoveRate": 0,
       "totalEngineSteps": 1499,
       "macroDecisions": 519,
+      "collapsedCombatToggleSteps": 351,
       "deterministicBypasses": 629,
-      "bypassRate": 0.5479,
+      "decisionBypassRate": 0.5479,
+      "engineStepAvoidanceRate": 0.6538,
       "liveApiCalls": 0,
       "fallbackCalls": 0,
       "fallbackRate": 0,
@@ -78,7 +80,14 @@
         "p95Ms": 0,
         "maxMs": 0
       },
-      "addedLatencyPerActiveCallTurnMs": {
+      "addedLatencyPerBotTurnWithCallsMs": {
+        "n": 0,
+        "meanMs": 0,
+        "p50Ms": 0,
+        "p95Ms": 0,
+        "maxMs": 0
+      },
+      "addedLatencyPerAllCallTurnsMs": {
         "n": 0,
         "meanMs": 0,
         "p50Ms": 0,
@@ -130,8 +139,10 @@
       "illegalMoveRate": 0,
       "totalEngineSteps": 1696,
       "macroDecisions": 608,
+      "collapsedCombatToggleSteps": 395,
       "deterministicBypasses": 693,
-      "bypassRate": 0.5327,
+      "decisionBypassRate": 0.5327,
+      "engineStepAvoidanceRate": 0.6415,
       "liveApiCalls": 608,
       "fallbackCalls": 0,
       "fallbackRate": 0,
@@ -152,7 +163,14 @@
         "p95Ms": 722.32,
         "maxMs": 1196.19
       },
-      "addedLatencyPerActiveCallTurnMs": {
+      "addedLatencyPerBotTurnWithCallsMs": {
+        "n": 271,
+        "meanMs": 401.34,
+        "p50Ms": 458.01,
+        "p95Ms": 732.83,
+        "maxMs": 1196.19
+      },
+      "addedLatencyPerAllCallTurnsMs": {
         "n": 426,
         "meanMs": 350.35,
         "p50Ms": 250.25,
@@ -216,8 +234,10 @@
       "illegalMoveRate": 0,
       "totalEngineSteps": 1417,
       "macroDecisions": 503,
+      "collapsedCombatToggleSteps": 335,
       "deterministicBypasses": 579,
-      "bypassRate": 0.5351,
+      "decisionBypassRate": 0.5351,
+      "engineStepAvoidanceRate": 0.645,
       "liveApiCalls": 503,
       "fallbackCalls": 0,
       "fallbackRate": 0,
@@ -238,7 +258,14 @@
         "p95Ms": 578.19,
         "maxMs": 916.22
       },
-      "addedLatencyPerActiveCallTurnMs": {
+      "addedLatencyPerBotTurnWithCallsMs": {
+        "n": 225,
+        "meanMs": 312.8,
+        "p50Ms": 289.95,
+        "p95Ms": 617.54,
+        "maxMs": 916.22
+      },
+      "addedLatencyPerAllCallTurnsMs": {
         "n": 340,
         "meanMs": 277.52,
         "p50Ms": 247.52,
@@ -405,6 +432,6 @@
     "allNonEmptyRequestIds": true,
     "totalFallbackCalls": 0,
     "totalCostUsd": 0.092422662,
-    "rawGamesSha256": "35f59fe71c9bceaf21a262501067a514a18d40556529593735a022b4fbcf1676"
+    "rawGamesSha256": "a8a93b3567ef9d8c284985132e8b4b239f9115f8ae236124c80fe62230bb2ec9"
   }
 }

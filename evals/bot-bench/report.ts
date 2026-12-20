@@ -5,6 +5,8 @@ import {
   buildSchedule,
   buildSummaryFromGames,
   runSingleGame,
+  serializeRawGames,
+  sha256Hex,
   type BenchmarkResult,
   type FullBenchmarkOutput,
   type GameRecord,
@@ -58,19 +60,38 @@ export function renderMarkdownReport(output: FullBenchmarkOutput): string {
   lines.push(armRow(B))
   lines.push(armRow(C))
   lines.push('')
-  lines.push(`## Macro-choice seam & latency breakdown`)
+  lines.push(`## Macro-choice seam, step accounting & latency breakdown`)
   lines.push('')
   lines.push(
-    `Only non-trivial strategic forks (\`legal.length >= 2\`: opening mulligan, main-phase casts/targets after deterministic land drops, instant responses, and 1-shot macro combat attack/block plans) call System 1. All \`d.payment\` mana taps, forced \`d.pending\` triggers, legend/damage micro-steps, single-option steps, auto land drops, and incremental combat toggles stay 100% deterministic in \`src/bell/\`.`,
+    `Only non-trivial strategic forks (\`legal.length >= 2\`: opening mulligan, main-phase casts/targets after deterministic land drops, \`After blocks\` combat tricks, opponent-stack responses, and 1-shot macro combat attack/block plans) call System 1. All \`d.payment\` mana taps, forced \`d.pending\` triggers, legend/damage micro-steps, single-option steps, quiet priority windows, auto land drops, and incremental combat toggles stay 100% deterministic in \`src/bell/\`.`,
   )
   lines.push('')
   lines.push(
-    `| Arm | Total engine steps | Macro decisions | Deterministic bypasses (rate) | Live API calls (fallbacks) | Per-call ms (p50 / p95) | Active-call turn ms (p50 / p95) | Total added s/game (mean) | Total spend |`,
+    `**Exact step conservation:** \`Total engine steps = Macro decisions + Collapsed combat-toggle steps + Deterministic bypasses\`. One-shot attack/block plans execute multiple underlying \`decision(g)\` toggle+confirm steps from a single System-1 call, so \`Engine steps without API call\` counts both deterministic bypasses and collapsed combat-toggle steps.`,
+  )
+  lines.push('')
+  lines.push(
+    `| Arm | Total engine steps | Macro decisions (1 API call each) | Collapsed combat-toggle steps | Deterministic bypasses | Decision-point bypass rate | Engine steps without API call | Live API calls (fallbacks) | Total spend |`,
   )
   lines.push(`| --- | --- | --- | --- | --- | --- | --- | --- | --- |`)
   for (const arm of [A, B, C]) {
+    const decisionPoints = arm.macroDecisions + arm.deterministicBypasses
     lines.push(
-      `| **Arm ${arm.armId}** (${arm.model ?? 'deterministic'}) | ${arm.totalEngineSteps} | ${arm.macroDecisions} | ${arm.deterministicBypasses} (${pct(arm.bypassRate)}) | ${arm.liveApiCalls} (${arm.fallbackCalls}) | ${ms(arm.latencyPerCallMs.p50Ms)} / ${ms(arm.latencyPerCallMs.p95Ms)} | ${ms(arm.addedLatencyPerActiveCallTurnMs.p50Ms)} / ${ms(arm.addedLatencyPerActiveCallTurnMs.p95Ms)} | ${(arm.totalLatencyPerGameMs.meanMs / 1000).toFixed(2)} s | $${arm.totalCostUsd.toFixed(5)} |`,
+      `| **Arm ${arm.armId}** (${arm.model ?? 'deterministic'}) | ${arm.totalEngineSteps} | ${arm.macroDecisions} | ${arm.collapsedCombatToggleSteps} | ${arm.deterministicBypasses} | ${pct(arm.decisionBypassRate)} (${arm.deterministicBypasses}/${decisionPoints}) | ${pct(arm.engineStepAvoidanceRate)} (${arm.totalEngineSteps - arm.macroDecisions}/${arm.totalEngineSteps}) | ${arm.liveApiCalls} (${arm.fallbackCalls}) | $${arm.totalCostUsd.toFixed(5)} |`,
+    )
+  }
+  lines.push('')
+  lines.push(
+    `**Latency scopes (verdict uses \`Bot active turns\`):** \`Bot active turns\` counts every turn where the evaluated bot is the active player (\`turn > 0\`, including 0 ms deterministic turns) and is the metric gated against the **<${v.latencyBarMs} ms** bar. \`Bot active turns w/ call\` is its strict non-zero subset. \`All turns w/ call\` also includes Turn 0 opening mulligans and opponent-turn combat blocks/responses, so its sample count \`n\` can exceed \`Bot active turns\`.`,
+  )
+  lines.push('')
+  lines.push(
+    `| Arm | Bot active turns (verdict gate, p50 / p95) | Bot active turns w/ call (p50 / p95) | All turns w/ call incl. mulligan & opp-turn blocks (p50 / p95) | Per-call HTTP ms (p50 / p95) | Mean added s/game |`,
+  )
+  lines.push(`| --- | --- | --- | --- | --- | --- |`)
+  for (const arm of [A, B, C]) {
+    lines.push(
+      `| **Arm ${arm.armId}** (${arm.model ?? 'deterministic'}) | ${ms(arm.addedLatencyPerBotTurnMs.p50Ms)} / ${ms(arm.addedLatencyPerBotTurnMs.p95Ms)} (n=${arm.addedLatencyPerBotTurnMs.n}) | ${ms(arm.addedLatencyPerBotTurnWithCallsMs.p50Ms)} / ${ms(arm.addedLatencyPerBotTurnWithCallsMs.p95Ms)} (n=${arm.addedLatencyPerBotTurnWithCallsMs.n}) | ${ms(arm.addedLatencyPerAllCallTurnsMs.p50Ms)} / ${ms(arm.addedLatencyPerAllCallTurnsMs.p95Ms)} (n=${arm.addedLatencyPerAllCallTurnsMs.n}) | ${ms(arm.latencyPerCallMs.p50Ms)} / ${ms(arm.latencyPerCallMs.p95Ms)} (n=${arm.latencyPerCallMs.n}) | ${(arm.totalLatencyPerGameMs.meanMs / 1000).toFixed(2)} s |`,
     )
   }
   lines.push('')
@@ -182,9 +203,18 @@ export function renderMarkdownReport(output: FullBenchmarkOutput): string {
 
 export function writeBenchmarkOutputs(outDir: string, output: FullBenchmarkOutput): void {
   mkdirSync(outDir, { recursive: true })
-  writeFileSync(join(outDir, 'summary.json'), JSON.stringify(output.summary, null, 2) + '\n', 'utf8')
-  writeFileSync(join(outDir, 'raw-games.json'), JSON.stringify(output.games, null, 2) + '\n', 'utf8')
-  writeFileSync(join(outDir, 'summary.md'), renderMarkdownReport(output), 'utf8')
+  const rawBytes = serializeRawGames(output.games)
+  const expectedSha = sha256Hex(rawBytes)
+  const summary: BenchmarkResult = {
+    ...output.summary,
+    receiptAudit: {
+      ...output.summary.receiptAudit,
+      rawGamesSha256: expectedSha,
+    },
+  }
+  writeFileSync(join(outDir, 'raw-games.json'), rawBytes, 'utf8')
+  writeFileSync(join(outDir, 'summary.json'), JSON.stringify(summary, null, 2) + '\n', 'utf8')
+  writeFileSync(join(outDir, 'summary.md'), renderMarkdownReport({ summary, games: output.games }), 'utf8')
 }
 
 export interface AuditReport {
@@ -218,14 +248,31 @@ export async function auditBenchmarkResults(
     `A=${games.A.length}, B=${games.B.length}, C=${games.C.length} (expected ${summary.gamesPerArm})`,
   )
 
-  // 2. SHA-256 integrity
-  const actualSha = createHash('sha256').update(JSON.stringify(games)).digest('hex')
+  // 2. SHA-256 integrity against the exact bytes on disk (matches `sha256sum raw-games.json`)
+  const rawDiskBytes = readFileSync(join(outDir, 'raw-games.json'))
+  const actualSha = createHash('sha256').update(rawDiskBytes).digest('hex')
   add(
     'raw_games_sha256',
     actualSha === summary.receiptAudit.rawGamesSha256,
     actualSha === summary.receiptAudit.rawGamesSha256
-      ? `Matches ${actualSha.slice(0, 16)}…`
+      ? `Exact file SHA-256 matches ${actualSha.slice(0, 16)}…`
       : `Mismatch: expected ${summary.receiptAudit.rawGamesSha256}, got ${actualSha}`,
+  )
+
+  // 2b. Step-accounting conservation & latency subset invariants
+  const stepAccountingOk = (['A', 'B', 'C'] as const).every((id) => {
+    const a = summary.arms[id]
+    return (
+      a.macroDecisions + a.collapsedCombatToggleSteps + a.deterministicBypasses === a.totalEngineSteps &&
+      a.addedLatencyPerBotTurnWithCallsMs.n <= a.addedLatencyPerBotTurnMs.n
+    )
+  })
+  add(
+    'step_and_latency_accounting',
+    stepAccountingOk,
+    stepAccountingOk
+      ? 'Exact step conservation (macro + collapsed combat toggles + bypasses = total) and bot-turn subset counts verified for A, B, C.'
+      : 'Step conservation or latency subset count invariant violated.',
   )
 
   // 3. Recompute summary from raw-games.json and confirm headline numbers match

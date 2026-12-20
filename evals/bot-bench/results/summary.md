@@ -19,15 +19,25 @@ Every arm played the exact same **36 complete seeded games** (18 mirrored play/d
 | **Arm B** · System 1 · liquid/d1.3-ultra | **52.8%** (19W-17L-0D) | 37.0%–68.0% | +2.8pp (5↑ / 4↓, p=1.000) | 0.0% (0) | 4 (0.11/g) | 250 ms / 722 ms | $0.00089 |
 | **Arm C** · System 1 · google/gemini-decision-2 | **58.3%** (21W-15L-0D) | 42.2%–72.9% | +8.3pp (5↑ / 2↓, p=0.453) | 0.0% (0) | 6 (0.17/g) | 221 ms / 578 ms | $0.00168 |
 
-## Macro-choice seam & latency breakdown
+## Macro-choice seam, step accounting & latency breakdown
 
-Only non-trivial strategic forks (`legal.length >= 2`: opening mulligan, main-phase casts/targets after deterministic land drops, instant responses, and 1-shot macro combat attack/block plans) call System 1. All `d.payment` mana taps, forced `d.pending` triggers, legend/damage micro-steps, single-option steps, auto land drops, and incremental combat toggles stay 100% deterministic in `src/bell/`.
+Only non-trivial strategic forks (`legal.length >= 2`: opening mulligan, main-phase casts/targets after deterministic land drops, `After blocks` combat tricks, opponent-stack responses, and 1-shot macro combat attack/block plans) call System 1. All `d.payment` mana taps, forced `d.pending` triggers, legend/damage micro-steps, single-option steps, quiet priority windows, auto land drops, and incremental combat toggles stay 100% deterministic in `src/bell/`.
 
-| Arm | Total engine steps | Macro decisions | Deterministic bypasses (rate) | Live API calls (fallbacks) | Per-call ms (p50 / p95) | Active-call turn ms (p50 / p95) | Total added s/game (mean) | Total spend |
+**Exact step conservation:** `Total engine steps = Macro decisions + Collapsed combat-toggle steps + Deterministic bypasses`. One-shot attack/block plans execute multiple underlying `decision(g)` toggle+confirm steps from a single System-1 call, so `Engine steps without API call` counts both deterministic bypasses and collapsed combat-toggle steps.
+
+| Arm | Total engine steps | Macro decisions (1 API call each) | Collapsed combat-toggle steps | Deterministic bypasses | Decision-point bypass rate | Engine steps without API call | Live API calls (fallbacks) | Total spend |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Arm A** (deterministic) | 1499 | 519 | 629 (54.8%) | 0 (0) | 0 ms / 0 ms | 0 ms / 0 ms | 0.00 s | $0.00000 |
-| **Arm B** (liquid/d1.3-ultra) | 1696 | 608 | 693 (53.3%) | 608 (0) | 238 ms / 286 ms | 250 ms / 705 ms | 4.15 s | $0.03208 |
-| **Arm C** (google/gemini-decision-2) | 1417 | 503 | 579 (53.5%) | 503 (0) | 159 ms / 353 ms | 248 ms / 560 ms | 2.62 s | $0.06034 |
+| **Arm A** (deterministic) | 1499 | 519 | 351 | 629 | 54.8% (629/1148) | 65.4% (980/1499) | 0 (0) | $0.00000 |
+| **Arm B** (liquid/d1.3-ultra) | 1696 | 608 | 395 | 693 | 53.3% (693/1301) | 64.1% (1088/1696) | 608 (0) | $0.03208 |
+| **Arm C** (google/gemini-decision-2) | 1417 | 503 | 335 | 579 | 53.5% (579/1082) | 64.5% (914/1417) | 503 (0) | $0.06034 |
+
+**Latency scopes (verdict uses `Bot active turns`):** `Bot active turns` counts every turn where the evaluated bot is the active player (`turn > 0`, including 0 ms deterministic turns) and is the metric gated against the **<400 ms** bar. `Bot active turns w/ call` is its strict non-zero subset. `All turns w/ call` also includes Turn 0 opening mulligans and opponent-turn combat blocks/responses, so its sample count `n` can exceed `Bot active turns`.
+
+| Arm | Bot active turns (verdict gate, p50 / p95) | Bot active turns w/ call (p50 / p95) | All turns w/ call incl. mulligan & opp-turn blocks (p50 / p95) | Per-call HTTP ms (p50 / p95) | Mean added s/game |
+| --- | --- | --- | --- | --- | --- |
+| **Arm A** (deterministic) | 0 ms / 0 ms (n=296) | 0 ms / 0 ms (n=0) | 0 ms / 0 ms (n=0) | 0 ms / 0 ms (n=0) | 0.00 s |
+| **Arm B** (liquid/d1.3-ultra) | 250 ms / 722 ms (n=331) | 458 ms / 733 ms (n=271) | 250 ms / 705 ms (n=426) | 238 ms / 286 ms (n=608) | 4.15 s |
+| **Arm C** (google/gemini-decision-2) | 221 ms / 578 ms (n=282) | 290 ms / 618 ms (n=225) | 248 ms / 560 ms (n=340) | 159 ms / 353 ms (n=503) | 2.62 s |
 
 ## Per-set breakdown (all 6 curated sets)
 
@@ -72,7 +82,7 @@ All three arms are audited by the exact same six objective engine-state blunder 
 - **Served models observed:** Arm B = `liquid/d1.3-ultra-20261130` (Liquid); Arm C = `google/gemini-decision-2-20261215` (Google, Google AI Studio)
 - **Total fallback calls:** 0
 - **Total recorded OpenRouter spend:** $0.09242
-- **Seed & raw-log digest:** seed `20261220`, `raw-games.json` SHA-256 `35f59fe71c9bceaf21a262501067a514a18d40556529593735a022b4fbcf1676`
+- **Seed & raw-log digest:** seed `20261220`, `raw-games.json` SHA-256 `a8a93b3567ef9d8c284985132e8b4b239f9115f8ae236124c80fe62230bb2ec9`
 - **Live production impact:** Zero edits to `src/worker.ts`, `src/simulation.ts`, or `src/bell/*`; live `https://maelstrom.mistystep.io` untouched.
 
 ## Reproducing & auditing
