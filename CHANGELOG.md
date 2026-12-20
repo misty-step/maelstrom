@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.9.0 · 2026-12-20
+
+- Add a delegated 60fps tactile 3D tilt-parallax foil engine (`src/foil.ts`, `src/foil.css`) strictly for Rare, Mythic, and Legendary cards (`rare`, `mythic`, and `legendary` tiers including uncommon Legendary artifacts and enchantments) across card inspection views, featured set showcases, and card galleries (`src/ui.tsx`, `src/preview.tsx`), keeping Common and non-legendary Uncommon cards in crisp matte tabletop print finish with subtle hover lift only.
+- Confine iridescent prismatic foil refraction and warm lamplight specular sweeps inside the clipped portrait layer with a perimeter-masked embossed metallic bevel so printed left-aligned card rules and mana pips remain glare-free; track pointer coordinates on stationary outer hitboxes to preserve hover inspection and mobile tap-to-inspect, and disable all 3D tilt, art parallax, and dynamic sheen cleanly under `prefers-reduced-motion: reduce`.
+- Add `INITIĀLIS`-inspired editorial drop-cap styling (`Instrument Serif` initial anchored by a vermilion hairline rule in Manaburn Light and Dark paper/ink harmony) paired with a 3-card Featured Foil showcase on curated Free Set pages (`Crossing the Rubicon`, `Under the Eternal Sky`, `The Copper Canopy`, and fellow editions in `src/PublicSets.tsx`, `src/publicSets.css`, `src/main.tsx`), and refresh `@misty-step/manaburn` to latest `master`.
+
 ## v0.8.0 · 2026-12-20
 
 - Left-align card titles, type lines, rules text, and inspection typography across all card faces (thumbnails, full prints, hover popovers, and mobile detail sheets) and render structured `cardRuleSegments` on separate lines with bolded mechanics, triggers, activated costs, and keyword badges (`src/rules.ts`, `src/ui.tsx`, `src/cards.css`, `src/folio.css`, `src/press.css`).

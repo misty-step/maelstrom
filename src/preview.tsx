@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { installFoilTilt } from './foil'
 
 // A short gap between two cards should not close the preview, and crossing a
 // whole row should not paint a succession of cards the player didn't stop on.
@@ -127,6 +128,7 @@ function FloatingCard({ peek }: { peek: Preview }) {
 
 export function CardPreview() {
   const [peek, show] = useState<Preview | null>(null)
+  useEffect(installFoilTilt, [])
   useEffect(() => {
     let frame = 0
     let active: HTMLButtonElement | null = null

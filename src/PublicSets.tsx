@@ -13,6 +13,7 @@ import {
   Check,
 } from 'lucide-react'
 import { shelf, type Listing } from './catalog'
+import { showcase } from './edition'
 import { Rule, CardFace, artPath } from './ui'
 import { SetLibrary, SchoolGuide } from './SetLibrary'
 import { Routes, TokenGuide } from './Studio'
@@ -269,7 +270,7 @@ export function PublicBook({
             <span>{edition.size} cards</span>
           </div>
           <h1>{world.name}</h1>
-          <p>{world.lore}</p>
+          <p className="edition-hook">{edition.hook}</p>
           <div className="row wrap">
             <button disabled={busy} className="btn primary" onClick={() => play(true)}>
               <Swords /> Play solo
@@ -279,6 +280,30 @@ export function PublicBook({
             </button>
           </div>
           <Ratings key={world.id + seat} id={world.id} seat={seat} />
+        </div>
+      </section>
+      <section className="edition-editorial" aria-label={'About ' + world.name}>
+        <div className="edition-lead-wrap">
+          <h2 className="edition-section-title">About this set</h2>
+          <p className="edition-lead editorial-dropcap" data-editorial-lead="true">
+            {world.lore}
+          </p>
+        </div>
+        <div className="edition-showcase" aria-label="Featured cards">
+          <h2 className="edition-section-title">Featured cards</h2>
+          <div className="edition-showcase-grid">
+            {showcase(world).map((card) => (
+              <button
+                key={card.id}
+                type="button"
+                className="edition-showcase-card"
+                aria-label={'Inspect ' + card.name}
+                onClick={() => inspect(card)}
+              >
+                <CardFace card={card} />
+              </button>
+            ))}
+          </div>
         </div>
       </section>
       <div className="edition-ribbon">

@@ -1,0 +1,355 @@
+/* Tactile 60fps foil tilt-parallax for Rare, Mythic, and Legendary cards,
+   plus INITIĀLIS-inspired editorial drop caps for curated Free Set introductions. */
+
+.reading-print,
+.edition-showcase-card,
+.set-painting,
+.reveal-fan > button,
+.draft .option,
+.deck-toggle,
+.sealed-spread > button,
+.guide-print {
+  perspective: 940px;
+}
+
+/* Keep painted artwork isolated so foil blend modes never spill past the card portrait,
+   and keep rules typography strictly above every artwork sheen layer. */
+.card-face.foil .portrait {
+  isolation: isolate;
+}
+.card-face.foil .card-frame {
+  z-index: 2;
+}
+.card-face.foil:before {
+  z-index: 3;
+}
+
+/* Foil tier palettes calibrated for warm tabletop lamplight over painted card stock. */
+.card-face.foil-rare {
+  --foil-hi: #f8e3a6;
+  --foil-mid: #a8dce8;
+  --foil-warm: #efb982;
+  --foil-rim: #f4d27c;
+  --foil-rest: 0.2;
+  --foil-peak: 0.74;
+}
+.card-face.foil-legendary {
+  --foil-hi: #ffe8ad;
+  --foil-mid: #bde6d6;
+  --foil-warm: #f6c07e;
+  --foil-rim: #fad882;
+  --foil-rest: 0.24;
+  --foil-peak: 0.8;
+}
+.card-face.foil-mythic {
+  --foil-hi: #ffe0a8;
+  --foil-mid: #e8b4f0;
+  --foil-warm: #ff9c66;
+  --foil-rim: #ffb470;
+  --foil-rest: 0.26;
+  --foil-peak: 0.86;
+}
+
+/* Resting embossed collector finish: unmistakable beside matte Commons/Uncommons,
+   without obstructing artwork or rules typography. */
+.card-face.foil {
+  box-shadow:
+    0 3px 9px #03050a47,
+    0 0 0 1px color-mix(in srgb, var(--foil-rim, var(--rarity)) 36%, transparent);
+}
+
+.card-face.foil .foil-sheen,
+.card-face.foil .foil-glare,
+.card-face.foil .foil-bevel {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+/* Prismatic metallic band confined inside .portrait so card rules stay razor-sharp. */
+.card-face.foil .foil-sheen {
+  z-index: 2;
+  mix-blend-mode: color-dodge;
+  opacity: calc(var(--foil-rest, 0.18) + (var(--foil-peak, 0.65) - var(--foil-rest, 0.18)) * var(--foil-active, 0));
+  background-image:
+    repeating-linear-gradient(
+      var(--foil-angle, 118deg),
+      transparent 0%,
+      color-mix(in srgb, var(--foil-hi) 46%, transparent) 9%,
+      color-mix(in srgb, var(--foil-mid) 44%, transparent) 19%,
+      color-mix(in srgb, var(--foil-warm) 44%, transparent) 29%,
+      color-mix(in srgb, var(--foil-hi) 30%, transparent) 38%,
+      transparent 48%
+    ),
+    radial-gradient(
+      ellipse 70% 58% at var(--foil-px, 32%) var(--foil-py, 26%),
+      color-mix(in srgb, var(--foil-hi) 64%, transparent) 0%,
+      color-mix(in srgb, var(--foil-warm) 28%, transparent) 38%,
+      transparent 74%
+    );
+  background-size: 210% 210%, 100% 100%;
+  background-position:
+    calc(var(--foil-px, 36%) * 0.75 + 12%) calc(var(--foil-py, 30%) * 0.75 + 12%),
+    center;
+  transition: opacity 200ms var(--mb-ease-out);
+}
+
+/* Warm lamplight specular sweep across the varnished illustration. */
+.card-face.foil .foil-glare {
+  z-index: 3;
+  mix-blend-mode: soft-light;
+  opacity: calc(0.14 + 0.56 * var(--foil-active, 0));
+  background:
+    radial-gradient(
+      circle 68% at var(--foil-px, 32%) var(--foil-py, 24%),
+      rgba(255, 249, 224, 0.92) 0%,
+      rgba(255, 232, 178, 0.34) 36%,
+      transparent 72%
+    ),
+    linear-gradient(
+      var(--foil-angle, 118deg),
+      transparent 28%,
+      rgba(255, 244, 210, 0.28) 49%,
+      transparent 70%
+    );
+  transition: opacity 200ms var(--mb-ease-out);
+}
+
+/* Razor-thin embossed metallic specular rim around the physical card perimeter. */
+.card-face.foil .foil-bevel {
+  z-index: 5;
+  padding: 1.8px;
+  opacity: calc(0.42 + 0.54 * var(--foil-active, 0));
+  background:
+    radial-gradient(
+      circle 65% at var(--foil-px, 28%) var(--foil-py, 22%),
+      #fff7db 0%,
+      color-mix(in srgb, var(--foil-rim) 88%, #fff1c2) 32%,
+      color-mix(in srgb, var(--foil-mid) 52%, transparent) 62%,
+      color-mix(in srgb, var(--foil-rim) 28%, transparent) 100%
+    );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  transition: opacity 200ms var(--mb-ease-out);
+}
+
+/* Matte Commons and non-legendary Uncommons never tilt in 3D or carry foil sheen. */
+.card-face.matte .art > img,
+.card-face.matte .art.atlas > span {
+  transform: none;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .card-face.foil {
+    backface-visibility: hidden;
+    transition:
+      transform 240ms var(--mb-ease-out),
+      box-shadow 220ms var(--mb-ease-out),
+      opacity 130ms ease-out;
+  }
+
+  .card-face.foil[data-tilting='true'] {
+    will-change: transform;
+    transition: box-shadow 140ms var(--mb-ease-out);
+    box-shadow:
+      var(--foil-sx, 0px) var(--foil-sy, 10px) 24px #02060c5e,
+      0 0 18px color-mix(in srgb, var(--foil-rim, var(--rarity)) 32%, transparent);
+  }
+
+  button:enabled > .card-face.foil[data-tilting='true'] {
+    transform: perspective(940px) translateY(-5px)
+      rotateX(var(--foil-rx, 0deg)) rotateY(var(--foil-ry, 0deg))
+      scale3d(1.022, 1.022, 1.022);
+  }
+
+  .reading-print > .card-face.foil {
+    cursor: grab;
+  }
+  .reading-print > .card-face.foil[data-tilting='true'] {
+    transform: perspective(980px)
+      rotateX(var(--foil-rx, 0deg)) rotateY(var(--foil-ry, 0deg))
+      scale3d(1.018, 1.018, 1.018);
+  }
+
+  /* Subtle art-layer parallax inside clipped .art container (zero edge gaps). */
+  .card-face.foil .art > img,
+  .card-face.foil .art.atlas > span {
+    transition: transform 260ms var(--mb-ease-out);
+  }
+  .card-face.foil[data-tilting='true'] .art > img,
+  .card-face.foil[data-tilting='true'] .art.atlas > span {
+    transform: translate3d(var(--foil-art-x, 0px), var(--foil-art-y, 0px), 0) scale(1.06);
+    transition: none;
+  }
+  .card-face.foil[data-tilting='true'] .foil-sheen,
+  .card-face.foil[data-tilting='true'] .foil-glare,
+  .card-face.foil[data-tilting='true'] .foil-bevel {
+    transition: none;
+  }
+}
+
+/* Strictly disable all 3D tilt, art parallax, and dynamic foil sheen under reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  .card-face.foil,
+  .card-face.foil[data-tilting='true'],
+  button:enabled:is(:hover, :focus-visible) > .card-face.foil,
+  .reading-print > .card-face.foil,
+  .card-face.foil .art > img,
+  .card-face.foil .art.atlas > span,
+  .card-face.foil .foil-sheen,
+  .card-face.foil .foil-glare,
+  .card-face.foil .foil-bevel {
+    transform: none !important;
+    transition: none !important;
+    animation: none !important;
+  }
+  .card-face.foil .foil-sheen,
+  .card-face.foil .foil-glare {
+    opacity: 0 !important;
+  }
+  .card-face.foil .foil-bevel {
+    opacity: 0.42 !important;
+  }
+}
+
+/* ── Curated Free Set Editorial Spread & INITIĀLIS Drop Caps ────────────────── */
+.edition-cover .btn.primary {
+  background: #ece8de;
+  color: #0e1115;
+  border-color: transparent;
+}
+.edition-cover .btn.primary:hover:enabled {
+  background: #ffffff;
+}
+.edition-cover .btn:not(.primary) {
+  background: #13171cd9;
+  color: #ece8de;
+  border-color: #ece8de42;
+}
+.edition-cover .btn:not(.primary):hover:enabled {
+  background: #1d232be8;
+  border-color: #ece8de7a;
+}
+
+.edition-cover .edition-hook {
+  font: 400 clamp(1.06rem, 1.55vw, 1.24rem)/1.45 var(--mb-sans);
+  color: #e6dfd1;
+  max-width: 44ch;
+  margin: 0 0 22px;
+  text-shadow: 0 1px 4px #06141f;
+}
+
+.edition-editorial {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+  align-items: start;
+  gap: clamp(24px, 3.4vw, 44px);
+  padding: clamp(20px, 2.4vw, 28px) 0 clamp(24px, 2.8vw, 32px);
+  border-bottom: 1px solid var(--mb-line);
+}
+
+.edition-lead-wrap,
+.edition-showcase {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.edition-section-title {
+  font: 500 0.94rem/1.25 var(--mb-sans);
+  letter-spacing: 0;
+  color: var(--mb-muted);
+  margin: 0;
+  text-align: left;
+}
+
+.editorial-dropcap {
+  font: 400 clamp(1.02rem, 1.1vw, 1.08rem)/1.68 var(--mb-sans);
+  color: var(--mb-ink);
+  text-align: left;
+  text-wrap: pretty;
+  max-width: 54ch;
+  margin: 0;
+}
+
+.editorial-dropcap::first-letter {
+  float: left;
+  font: 400 3.75em/0.8 var(--display);
+  color: var(--mb-accent-text);
+  padding: 0.04em 0.06em 0.08em 0;
+  margin: 0.06em 0.16em -0.02em 0;
+  border-bottom: 1.5px solid color-mix(in srgb, var(--mb-accent-text) 45%, transparent);
+  letter-spacing: -0.02em;
+}
+
+/* Pack reveal editorial lead uses the same unboxed INITIĀLIS initial craft. */
+.panel.reveal .lore.editorial-dropcap {
+  text-align: left;
+  max-width: 46ch;
+  font-size: 1rem;
+  line-height: 1.62;
+}
+
+.edition-showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.edition-showcase-card {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  border-radius: var(--print-radius);
+}
+
+@media (hover: hover) {
+  .edition-showcase-card:hover > .card-face {
+    outline: 1px solid var(--gold);
+    outline-offset: 2px;
+  }
+}
+
+@media (max-width: 940px) {
+  .edition-editorial {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding: 22px 0 26px;
+  }
+  .editorial-dropcap {
+    max-width: 64ch;
+  }
+}
+
+@media (max-width: 650px) {
+  .edition-editorial {
+    padding: 18px 0 22px;
+    gap: 20px;
+  }
+  .editorial-dropcap {
+    font-size: 0.98rem;
+    line-height: 1.64;
+  }
+  .editorial-dropcap::first-letter {
+    font-size: 3.45em;
+    padding: 0.03em 0.05em 0.07em 0;
+    margin: 0.05em 0.15em -0.02em 0;
+  }
+  .edition-showcase-grid {
+    gap: 10px;
+  }
+}
+
+@media print {
+  body:has(.card-sheets) .edition-editorial {
+    display: none !important;
+  }
+}

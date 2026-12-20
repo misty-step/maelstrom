@@ -63,6 +63,7 @@ import './draftNight.css'
 import './sealed.css'
 import './publicSets.css'
 import './press.css'
+import './foil.css'
 import { Battle } from './Battle'
 import { listenForAudio, chime, soundOn, toggleAudio, scoreTable } from './audio'
 import type { Action } from './engine'
@@ -1137,7 +1138,12 @@ function App() {
                       ))}
                     </div>
                     <h1>{world.name}</h1>
-                    <p className="lore">{world.lore}</p>
+                    <p
+                      className={'lore' + (listed(world.id) ? ' editorial-dropcap' : '')}
+                      data-editorial-lead={listed(world.id) ? 'true' : undefined}
+                    >
+                      {world.lore}
+                    </p>
                     {world.design?.families && packActions}
                     <TokenGuide world={world} />
                   </div>

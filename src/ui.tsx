@@ -4,6 +4,7 @@ import { castOf, lawExampleCard, lawExample } from './bell/words'
 import { abilityText } from './bell/script'
 import { familyText, type Family } from './families'
 import { previewFor } from './preview'
+import { foilTier } from './foil'
 import { printed, cardRules, cardRuleSegments, costLabel, type RuleSegment } from './rules'
 export { keywordName, keywordText, costLabel, cardRules, cardRuleSegments } from './rules'
 import type { Unit } from './duel'
@@ -477,6 +478,8 @@ export const CardFace = memo(function CardFace({
   const isLand = modern && cardType(c) === 'Land'
   const isBasicLand = isLand && !isLegend
   const rarityText = isBasicLand ? 'Basic' : c.rarity[0].toUpperCase() + c.rarity.slice(1)
+  const tier = foilTier(c, modern)
+  const isFoil = tier !== null
   return (
     <span
       ref={full ? undefined : preview}
@@ -485,12 +488,19 @@ export const CardFace = memo(function CardFace({
         (full ? 'full ' : 'thumb ') +
         (c.bell ? 'authored ' : '') +
         c.rarity +
-        (isLegend ? ' gilded' : '')
+        (isLegend ? ' gilded' : '') +
+        (isFoil ? ' foil foil-' + tier : ' matte')
       }
+      data-rarity={c.rarity}
+      data-finish={isFoil ? 'foil' : 'matte'}
+      data-foil={tier ?? undefined}
+      data-legendary={isLegend ? 'true' : undefined}
       style={{ '--school': hues[c.school] } as CSSProperties}
     >
       <span className="portrait">
         <Art card={c} full={full} />
+        {isFoil && <span className="foil-sheen" aria-hidden="true" />}
+        {isFoil && <span className="foil-glare" aria-hidden="true" />}
       </span>
       <span
         className={'payment-seal ' + (cost != null && cost !== c.cost ? 'discount' : '')}
@@ -555,6 +565,7 @@ export const CardFace = memo(function CardFace({
           </span>
         )}
       </span>
+      {isFoil && <span className="foil-bevel" aria-hidden="true" />}
     </span>
   )
 })

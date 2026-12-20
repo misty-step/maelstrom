@@ -78,12 +78,12 @@
   isolation: isolate;
   display: flex;
   align-items: center;
-  min-height: clamp(355px, 44vh, 550px);
+  min-height: clamp(235px, 27vh, 300px);
   border-radius: 7px;
   overflow: hidden;
   border: 1px solid #d9b97165;
   background: #05141d;
-  padding: clamp(22px, 4vw, 56px);
+  padding: clamp(20px, 3vw, 38px) clamp(22px, 4vw, 52px);
 }
 .edition-cover > .jacket {
   left: 39%;
