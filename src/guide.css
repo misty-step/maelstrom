@@ -562,6 +562,16 @@
   border-top: var(--rule);
   margin-bottom: 48px;
   font-size: 1rem;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  height: auto;
+  min-height: var(--mast);
+  padding-block: 10px;
+}
+.guide-legal-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
 }
 
 @media (max-width: 900px) {

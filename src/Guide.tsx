@@ -963,6 +963,10 @@ export function Guide() {
               <ArrowUp size={18} />
               Back to top
             </a>
+            <div className="guide-legal-links">
+              <a href="/privacy">Privacy</a>
+              <a href="/terms">Terms</a>
+            </div>
             <a href={to}>
               {to === '/' ? 'Play Maelstrom' : 'Return to table'}
               <ArrowRight size={18} />

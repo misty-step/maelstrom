@@ -1192,6 +1192,16 @@ function App() {
             )}
           </div>
         ) : null}
+        {!game && (
+          <footer className="site-footer">
+            <span className="site-footer-brand">Maelstrom · Misty Step</span>
+            <nav className="site-footer-links" aria-label="Legal and support">
+              <a href="/privacy">Privacy</a>
+              <a href="/terms">Terms</a>
+              <a href="mailto:hello@mistystep.io">hello@mistystep.io</a>
+            </nav>
+          </footer>
+        )}
         {page === 'menu' && (
           <Modal title="Game menu" close={close}>
             <p>Table {v?.code} · Progress saved</p>

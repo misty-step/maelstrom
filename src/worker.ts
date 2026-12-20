@@ -25,11 +25,14 @@ import { createWorld } from './generation'
 import { FEATURED_ID, featuredWorld } from './featured'
 import { SCHOOLS, type World } from './world'
 
+import pkg from '../package.json'
 import { advanceWork, painting, workStage, type Work, type StudioEnv } from './commission'
 interface Env extends StudioEnv, Destinations, AuthEnv {
   DB: D1Database
   ASSETS: Fetcher
   CHECKOUT?: Fetcher
+  COMMIT_SHA?: string
+  APP_VERSION?: string
   local?: boolean
   operator?: boolean
 }
@@ -932,6 +935,8 @@ async function handle(req: Request, env: Env) {
       EMAIL: env.EMAIL,
       EMAIL_FROM: env.EMAIL_FROM,
       ORIGIN: env.ORIGIN,
+      COMMIT_SHA: env.COMMIT_SHA,
+      APP_VERSION: env.APP_VERSION,
       local: ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname),
     }
   if (/^\/admin\/?$/.test(url.pathname)) {
@@ -946,6 +951,10 @@ async function handle(req: Request, env: Env) {
     headers.set('referrer-policy', 'no-referrer')
     headers.set('cache-control', 'private, no-store')
     return new Response(page.body, { status: page.status, headers })
+  }
+  if (/^\/(privacy|terms)\/?$/.test(url.pathname)) {
+    const slug = url.pathname.replace(/^\/|\/$/g, '')
+    return env.ASSETS.fetch(new Request(new URL('/' + slug, url), req))
   }
   if (/^\/(how-to-play|sign-in|settings)\/?$/.test(url.pathname)) {
     return env.ASSETS.fetch(new Request(new URL('/', url), req))
@@ -974,7 +983,9 @@ async function handle(req: Request, env: Env) {
   if (!post && !del && req.method !== 'GET') return json({ error: 'Method not allowed.' }, 405)
   if (!post && !del && route === 'health') {
     await db.prepare('SELECT code FROM rooms LIMIT 1').first()
-    return json({ ok: true, signIn: signInStatus(env) })
+    const version = (env.APP_VERSION ?? '').trim() || pkg.version
+    const sha = (env.COMMIT_SHA ?? '').trim() || 'dev'
+    return json({ ok: true, version, sha, signIn: signInStatus(env) })
   }
   const art = route.match(/^paintings\/([0-9a-f-]{36})$/)
   if (art && !post && !del && publishedArt.has(art[1]))

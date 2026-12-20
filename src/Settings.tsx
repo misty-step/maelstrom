@@ -312,6 +312,14 @@ export function Settings({
             </section>
           </div>
         </div>
+        <footer className="settings-legal-footer">
+          <span>Maelstrom · Misty Step</span>
+          <nav aria-label="Legal and support">
+            <a href="/privacy">Privacy</a>
+            <a href="/terms">Terms</a>
+            <a href="mailto:hello@mistystep.io">hello@mistystep.io</a>
+          </nav>
+        </footer>
       </main>
     </div>
   )

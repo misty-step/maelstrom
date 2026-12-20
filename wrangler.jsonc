@@ -19,7 +19,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/", "/api/*", "/admin", "/admin/", "/how-to-play", "/how-to-play/", "/sign-in", "/sign-in/", "/settings", "/settings/"],
+    "run_worker_first": ["/", "/api/*", "/admin", "/admin/", "/how-to-play", "/how-to-play/", "/sign-in", "/sign-in/", "/settings", "/settings/", "/privacy", "/privacy/", "/terms", "/terms/"],
   },
   "d1_databases": [
     {

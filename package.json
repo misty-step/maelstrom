@@ -7,9 +7,9 @@
     "postbuild": "node scripts/miniatures.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts scripts/*.test.mjs",
-    "start": "wrangler dev --local --port 8787 --infer-origin-from-routes=false",
+    "start": "wrangler dev --local --port 8787 --infer-origin-from-routes=false --var COMMIT_SHA:$(git rev-parse HEAD)",
     "dev": "vite",
-    "deploy": "npm run build && wrangler deploy",
+    "deploy": "npm run build && wrangler deploy --var COMMIT_SHA:$(git rev-parse HEAD)",
     "studio": "node --import tsx scripts/studio.mts",
     "playtest": "node --import tsx tests/playthrough.mts"
   },
@@ -38,5 +38,5 @@
     "vite": "^8.4.2",
     "wrangler": "^4.173.1"
   },
-  "version": "0.5.0"
+  "version": "0.6.0"
 }

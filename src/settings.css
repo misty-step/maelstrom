@@ -334,6 +334,37 @@
 .mail-list p {
   white-space: pre-wrap;
 }
+.settings-legal-footer {
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--mb-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.settings-legal-footer nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+.settings-legal-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--mb-ink);
+  text-decoration: none;
+  font-weight: 500;
+}
+.settings-legal-footer a:hover {
+  color: var(--mb-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
 @media (max-width: 780px) {
   .settings-grid {
     grid-template-columns: minmax(0, 1fr);

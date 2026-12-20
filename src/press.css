@@ -274,7 +274,7 @@ textarea {
   align-items: flex-start;
   justify-content: center;
   flex-direction: column;
-  padding: 3svh 0 clamp(124px, 17svh, 185px) 7vw;
+  padding: 2.5svh 0 clamp(112px, 15.5svh, 168px) 7vw;
 }
 .title-body {
   position: relative;
@@ -360,7 +360,7 @@ textarea {
 .portal-book {
   position: absolute;
   left: 7vw;
-  bottom: clamp(30px, 6svh, 74px);
+  bottom: clamp(20px, 4svh, 48px);
   display: flex;
   align-items: center;
   gap: 20px;
@@ -1389,7 +1389,54 @@ textarea {
   color: #111418;
   background: #f2eee4;
 }
+.site-footer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  padding: 6px var(--mb-gutter);
+  border-top: 1px solid var(--mb-line);
+  background: color-mix(in srgb, var(--mb-canvas) 92%, transparent);
+  backdrop-filter: blur(8px);
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.site-footer-brand {
+  line-height: 1.4;
+}
+.site-footer-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.site-footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--mb-ink);
+  text-decoration: none;
+  font-weight: 500;
+}
+.site-footer-links a:hover {
+  color: var(--mb-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
 @media (max-width: 760px) {
+  .site-footer {
+    justify-content: center;
+    text-align: center;
+    padding: 12px 16px;
+    gap: 4px 16px;
+  }
+  .site-footer-links {
+    justify-content: center;
+    gap: 0 18px;
+  }
   .bell-board .opening-inscription h1 {
     font-size: clamp(1.65rem, 7.8vw, 2.25rem);
   }
