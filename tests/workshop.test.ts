@@ -40,7 +40,8 @@ function file() {
     rows: SCHOOLS.flatMap((_, i) =>
       pricedRows(i).map((row, k) => {
         const fields = row.split('|')
-        fields[4] = ['m1:heal', 'm1:drain', 'Haste;m2:heal', 'Haste;m2:drain'][k % 4]
+        const ability = ['m1:heal', 'm1:drain', 'Haste;m2:heal', 'Haste;m2:drain'][k % 4]
+        fields[4] = fields[3] === '-' ? ability + ';' + fields[4] : ability
         return fields.join('|')
       }),
     ),
@@ -377,5 +378,68 @@ test('Each chapter writes for the hand that paints each of its 24 rows. Earlier 
     const old = compileFile(f).world!
     assert.ok(sheetPrompt(old, 0).includes('Illustrate ' + old.name))
     assert.equal(writeFile(f.plan, 0, [], 'subject', true).artAssignments, undefined)
+  }
+})
+
+test('New sets distribute their legends across color chapters and require all four through revision', async () => {
+  const f = file()
+  const s = { ...f, rows: [] as string[] }
+  const highlights: string[] = []
+  for (const [i] of SCHOOLS.entries()) {
+    await designTurn(
+      s,
+      async (_, request: any) => {
+        highlights.push(request.highlight)
+        return { rows: f.rows.slice(i * 24, i * 24 + 24) }
+      },
+      [],
+    )
+  }
+  const { world, issues } = compileFile(s)
+  assert.deepEqual(issues, [])
+  const types = ['Artifact', 'Land', 'Enchantment', 'Creature']
+  for (const [i, type] of types.entries()) {
+    assert.ok(highlights.some((h) => h.includes('Legendary ' + type)))
+    const j = i * 24 + 20
+    const card = world!.cards[j]
+    assert.equal(card.rarity, 'rare')
+    if (type !== 'Creature') {
+      assert.equal(card.subtype, 'Legendary ' + type)
+      assert.equal(card.kind, 'spell')
+      assert.deepEqual([card.power, card.health], [0, 0])
+      assert.ok(card.script!.rules.length)
+      assert.equal(card.cost, [3, 0, 3][i])
+      assert.deepEqual(card.symbols, i === 2 ? ['Bloom', 'Bloom'] : [])
+      if (type === 'Land') assert.match(card.text, /^Exhaust → Add one blue mana.*exhaust this/)
+    }
+    const changed = file()
+    changed.rows[j] = rows(i)[20]
+    assert.match(compileFile(changed).issues[0].problem, new RegExp('Legendary ' + type))
+    delete changed.requireLegends
+    assert.deepEqual(compileFile(changed).issues, [])
+  }
+})
+
+test('Legendary noncreatures reject creature stats, illegal costs and invalid abilities', () => {
+  for (const [i, field, invalid] of [
+    [0, 3, '1/1'],
+    [2, 3, '0/1'],
+    [1, 3, '1/2'],
+    [1, 1, 'U'],
+    [0, 1, '0'],
+    [2, 1, 'R'],
+    [1, 4, ''],
+    [0, 4, 'attack:heal'],
+    [2, 4, 'Flying'],
+  ] as const) {
+    const f = file()
+    const j = i * 24 + 20
+    const parts = f.rows[j].split('|')
+    parts[field] = invalid
+    f.rows[j] = parts.join('|')
+    assert.deepEqual(
+      compileFile(f).issues.map((v) => v.slot),
+      [i * 25 + 21],
+    )
   }
 })

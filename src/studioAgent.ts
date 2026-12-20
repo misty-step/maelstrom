@@ -2,7 +2,7 @@ import { CommissionError } from './commissionError'
 import { inferProcess, processes } from './printing'
 import { costLabel } from './rules'
 import { session, type ToolName } from './studioTools'
-import { compileFile, validatePlan, type FileState } from './designFile'
+import { compileFile, legendTypes, validatePlan, type FileState } from './designFile'
 import {
   invent,
   inventSet,
@@ -26,6 +26,7 @@ export interface StudioState extends Meter {
   seed: number
   ideas: string[]
   format?: FileState['format']
+  requireLegends?: boolean
   sceneDirection?: 'subject'
   artVersion?: 2 | 3
   testSeed?: number
@@ -62,7 +63,13 @@ export function openStudio(
 }
 // The absence of a version on a saved job selects its original tool contract.
 export function openSet(ideas: string[], seed?: number): StudioState {
-  return { ...openStudio(ideas, seed), format: 'authored', sceneDirection: 'subject', artVersion: 3 }
+  return {
+    ...openStudio(ideas, seed),
+    format: 'authored',
+    requireLegends: true,
+    sceneDirection: 'subject',
+    artVersion: 3,
+  }
 }
 export function applyEdit(s: StudioState, a: Action) {
   const edits = a.changes ?? []
@@ -245,7 +252,14 @@ export async function designTurn(
   // holes after a lost request. Fill only a missing chapter in that case.
   const i = SCHOOLS.findIndex((_, i) => !s.rows[i * 24])
   if (i !== -1) {
+    // Rotate responsibilities so no color always gets the land. Preserve saved requests.
+    const highlight = legendTypes[(s.seed + i) % SCHOOLS.length] ?? 'Creature'
     const chapter = {
+      ...(authored && s.requireLegends
+        ? {
+            highlight: `Write a rare or mythic Legendary ${highlight} in rows 19–22. Make it a unique part of this world. Reward a specific strategy supported at common with a distinct repeatable ability. Price the payoff for limited play; on a land, make it compete with using the land for mana.`,
+          }
+        : {}),
       ...writeFile(
         s.plan,
         i,

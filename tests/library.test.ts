@@ -186,3 +186,19 @@ test('Friends see the correct pass recipient and who is still picking or buildin
   assert.match(waiting, /Review deck/)
   assert.doesNotMatch(waiting, /class="deck-toggle"/)
 })
+
+test('Legendary combines with card type across the three illustrated premieres', async () => {
+  const { curated } = await import('../src/publicEditions')
+  for (const w of [...curated.values()].slice(0, 3)) {
+    const cards = indexSet(w.cards, true)
+    for (const kind of ['Artifact', 'Land', 'Enchantment']) {
+      const result = browse(cards, '', { ...all, legends: true, kind }, 0)
+      assert.ok(result.count > 0)
+      for (const { card, label } of result.cards) {
+        assert.equal(card.subtype, 'Legendary ' + kind)
+        assert.ok(label.includes(card.subtype))
+        assert.deepEqual([card.power, card.health], [0, 0])
+      }
+    }
+  }
+})

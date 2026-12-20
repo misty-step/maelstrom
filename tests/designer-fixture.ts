@@ -58,6 +58,16 @@ export function pricedRows(i: number) {
   return rows(i).map((row, k) => {
     const f = row.split('|')
     f[1] = k < 22 ? '1' + 'RUGBW'[i] : [...f[7]].map((c) => 'RUGBW'['ETBDA'.indexOf(c)]).join('')
+    if (k === 20) {
+      f[2] = ['Legendary Artifact', 'Legendary Land', 'Legendary Enchantment', 'Legendary Crab', 'Crab'][
+        i
+      ]
+      if (i < 3) {
+        f[1] = ['3', '0', '1GG'][i]
+        f[3] = '-'
+        f[4] = ['exhaust2:burn2', 'exhaust3:draw', 'upkeep:heal2'][i]
+      }
+    }
     return f.join('|')
   })
 }

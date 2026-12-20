@@ -1,4 +1,5 @@
 import { CommissionError } from './commissionError'
+import { cardType, legendary } from './edition'
 import { authoredPrice } from './manaCost'
 import { illustrators } from './illustrators'
 import { isProcess, validSpot } from './printing'
@@ -126,7 +127,9 @@ export function signposts(i: number) {
     pairs.find((pair) => pair.includes(letters[i]) && pair.includes(letters[(i + n) % 5]))!,
   )
 }
+export const legendTypes = ['Artifact', 'Land', 'Enchantment', 'Creature'] as const
 export interface FileState {
+  requireLegends?: boolean
   format?: 'cards' | 'authored'
   artVersion?: 2 | 3
   id: string
@@ -332,6 +335,19 @@ export function compileFile(file: FileState, recent: World[] = []) {
     }
   }
   if (issues.length) return { issues }
+  if (file.requireLegends) {
+    // Let the editor move the highlights between colors, but never lose a type in revision.
+    const highlights = world.cards.filter(
+      (c) => legendary(c) && (c.rarity === 'rare' || c.rarity === 'mythic'),
+    )
+    for (const type of legendTypes) {
+      if (!highlights.some((c) => cardType(c) === type))
+        issues.push({
+          slot: 0,
+          problem: 'Add a rare or mythic Legendary ' + type + ' that rewards a draft strategy.',
+        })
+    }
+  }
   for (const [i, s] of SCHOOLS.entries()) {
     const creatures = world.cards.filter((c) => c.school === s && c.kind === 'creature')
     if (p.ruleOptions) {

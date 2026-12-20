@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.7.0 · 2026-12-20
+
+- Assign rare or mythic legends across color chapters in new commissions. Reject revisions missing a Legendary Artifact, Land, Enchantment or Creature before playtesting. Preserve older commissions and published sets.
+- Add a combinable Legendary filter to the gallery and let long gold type lines wrap within the frame.
+
 ## v0.6.0 · 2026-12-20
 
 - Serve true standalone plain-English Privacy Policy (`/privacy`) and Terms of Service (`/terms`) HTML documents built as multi-page Vite entries (`privacy.html`, `terms.html`, `src/legal.css`, `src/legal-page.ts`) and routed through `src/worker.ts` and `wrangler.jsonc` (`run_worker_first`) so direct HTTP requests never fall back to the 1KB root SPA shell.

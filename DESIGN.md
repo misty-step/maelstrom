@@ -93,3 +93,7 @@ An offline studio report opens with the actual edition and the table’s premise
 Keep the wordmark and guide. Open on The Turn of the Tide, full bleed with Currents. Feather every edge that meets paper, including phone header and title edges. Offer Currents, Cinders, Caustics and Still. Keep The Ferryman and Celestial Draft close at hand, and show Vigil and Ignition as card studies. Allow a fine moving current to cross the painting and paper, with a local soft reserve of quiet behind the lettering. Respect reduced motion. At phone widths the artwork leads into the title. An unlisted design gallery uses the live cover, with named thumbnails and independent controls for composition and movement. Selected controls and keyboard focus must be legible in both themes.
 
 The signed-in name leads to a dedicated, left-aligned settings view. Group library, security and private help by task, with a clear way back to the same game. Keep sensitive details and the support queue in the protected desk. Mark missing data and failed deliveries explicitly.
+
+## Finding legends
+
+A drafter can narrow the gallery to Legendary cards with the same crown seen on the paintings, then choose a type or color. Keep the name and complete gold type line together. Let long types wrap between words. Only creatures carry a combat crest; a land's color tells the reader what it produces, not a price to pay.

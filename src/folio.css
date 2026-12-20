@@ -72,6 +72,8 @@
   white-space: nowrap;
 }
 .card-face .kind.regal {
+  white-space: normal;
+  text-wrap: balance;
   color: #f8d585;
   font-size: 5.35cqw;
   letter-spacing: 0.03em;
@@ -585,6 +587,10 @@
   white-space: normal;
   font-size: 5.2cqw;
   line-height: 1.1;
+}
+.reading .card-face .kind.regal {
+  font-size: max(14px, 5.2cqw);
+  line-height: 1.2;
 }
 .reading .card-face .kind i {
   max-width: 12%;

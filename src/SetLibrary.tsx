@@ -1,7 +1,7 @@
 import { reminders } from './reminders'
 import { colors, colorName } from './colors'
 import { memo, useContext, useDeferredValue, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Crown, Search } from 'lucide-react'
 import { cardType, legendary } from './edition'
 import { CardContext, CardFace, SchoolIcon, cardRules, costLabel, inkFor, keywordName } from './ui'
 import { KEYWORDS, SCHOOLS, type Card, type Keyword, type School, type World } from './world'
@@ -93,12 +93,13 @@ export function indexSet(
 }
 
 type Entry = ReturnType<typeof indexSet>[number]
-type Filters = { school: School | ''; kind: string; rarity: string }
-const all: Filters = { school: '', kind: '', rarity: '' }
+type Filters = { legends?: boolean; school: School | ''; kind: string; rarity: string }
+const all: Filters = { legends: false, school: '', kind: '', rarity: '' }
 export function browse(index: Entry[], search: string, filters: Filters, page: number) {
   const words = search.toLowerCase().trim().split(/\s+/).filter(Boolean)
   const matches = index.filter(
     ({ card, kind, name, text, tags, number }) =>
+      (!filters.legends || legendary(card)) &&
       (!filters.school || card.school === filters.school || card.symbols?.includes(filters.school)) &&
       (!filters.kind ||
         (filters.kind === 'signature'
@@ -158,7 +159,7 @@ export function SetLibrary({ world, inspect }: Props) {
     () => browse(filters.kind === 'tokens' ? tokens : index, search, filters, page),
     [index, tokens, search, filters, page],
   )
-  const filtered = !!(query || filters.school || filters.kind || filters.rarity)
+  const filtered = !!(query || filters.legends || filters.school || filters.kind || filters.rarity)
   function filter(change: Partial<Filters>) {
     setFilters({ ...filters, ...change })
     setPage(0)
@@ -208,19 +209,31 @@ export function SetLibrary({ world, inspect }: Props) {
         {pager(false)}
       </div>
       <div className="set-controls">
-        <label className="set-search">
-          <Search size={18} />
-          <input
-            type="search"
-            aria-label="Search this set"
-            placeholder={factions ? 'Name, faction, ability or #001' : 'Name, color, ability or #001'}
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value)
-              setPage(0)
-            }}
-          />
-        </label>
+        <div className="set-lookup">
+          <label className="set-search">
+            <Search size={18} />
+            <input
+              type="search"
+              aria-label="Search this set"
+              placeholder="Search cards"
+              title={factions ? 'Name, faction, ability or #001' : 'Name, color, ability or #001'}
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setPage(0)
+              }}
+            />
+          </label>
+          {modern && index.some(({ card }) => legendary(card)) && (
+            <button
+              className="set-legends"
+              aria-pressed={!!filters.legends}
+              onClick={() => filter({ legends: !filters.legends })}
+            >
+              <Crown size={17} aria-hidden /> Legendary
+            </button>
+          )}
+        </div>
         <select
           value={filters.kind}
           aria-label="Filter by card type"
@@ -281,11 +294,9 @@ export function SetLibrary({ world, inspect }: Props) {
             {factions?.[i] && <small>{factions[i]}</small>}
           </button>
         ))}
-        {filtered && (
-          <button className="set-reset" onClick={reset}>
-            Clear filters
-          </button>
-        )}
+        <button className="set-reset" disabled={!filtered} onClick={reset}>
+          Clear filters
+        </button>
       </div>
       {count ? (
         <div className="set-grid" aria-busy={query !== search}>
