@@ -1,21 +1,10 @@
-/* Tactile 60fps foil tilt-parallax for Rare, Mythic, and Legendary cards,
+/* Tactile 60fps compositor-only foil tilt-parallax for Rare, Mythic, and Legendary cards,
    plus INITIĀLIS-inspired editorial drop caps for curated Free Set introductions. */
 
-.reading-print,
-.edition-showcase-card,
-.set-painting,
-.reveal-fan > button,
-.draft .option,
-.deck-toggle,
-.sealed-spread > button,
-.guide-print {
-  perspective: 940px;
-}
-
-/* Keep painted artwork isolated so foil blend modes never spill past the card portrait,
-   and keep rules typography strictly above every artwork sheen layer. */
+/* Keep card frame typography strictly above all portrait sheen layers, and isolate
+   portrait paint so oversized pre-painted foil textures translate at 60fps with zero repaint. */
 .card-face.foil .portrait {
-  isolation: isolate;
+  contain: layout style paint;
 }
 .card-face.foil .card-frame {
   z-index: 2;
@@ -24,120 +13,101 @@
   z-index: 3;
 }
 
-/* Foil tier palettes calibrated for warm tabletop lamplight over painted card stock. */
+/* Foil tier palettes calibrated for unmistakable embossed tabletop foil under warm lamplight
+   across both bright and dark illustrations, at gallery thumbnail and full inspection sizes. */
 .card-face.foil-rare {
-  --foil-hi: #f8e3a6;
-  --foil-mid: #a8dce8;
-  --foil-warm: #efb982;
+  --foil-c1: rgba(255, 224, 130, 0.34);
+  --foil-c2: rgba(154, 232, 245, 0.3);
+  --foil-c3: rgba(246, 174, 214, 0.28);
+  --foil-c4: rgba(255, 236, 172, 0.36);
   --foil-rim: #f4d27c;
-  --foil-rest: 0.2;
-  --foil-peak: 0.74;
+  --foil-rest: 0.36;
 }
 .card-face.foil-legendary {
-  --foil-hi: #ffe8ad;
-  --foil-mid: #bde6d6;
-  --foil-warm: #f6c07e;
+  --foil-c1: rgba(255, 230, 138, 0.4);
+  --foil-c2: rgba(162, 238, 210, 0.32);
+  --foil-c3: rgba(255, 190, 132, 0.34);
+  --foil-c4: rgba(212, 188, 255, 0.3);
   --foil-rim: #fad882;
-  --foil-rest: 0.24;
-  --foil-peak: 0.8;
+  --foil-rest: 0.4;
 }
 .card-face.foil-mythic {
-  --foil-hi: #ffe0a8;
-  --foil-mid: #e8b4f0;
-  --foil-warm: #ff9c66;
+  --foil-c1: rgba(255, 220, 128, 0.44);
+  --foil-c2: rgba(255, 146, 186, 0.36);
+  --foil-c3: rgba(138, 226, 255, 0.34);
+  --foil-c4: rgba(255, 176, 108, 0.4);
   --foil-rim: #ffb470;
-  --foil-rest: 0.26;
-  --foil-peak: 0.86;
+  --foil-rest: 0.44;
 }
 
-/* Resting embossed collector finish: unmistakable beside matte Commons/Uncommons,
-   without obstructing artwork or rules typography. */
+  /* Resting embossed collector finish with static shadow (no per-hover blurred shadow repaint). */
 .card-face.foil {
   box-shadow:
-    0 3px 9px #03050a47,
-    0 0 0 1px color-mix(in srgb, var(--foil-rim, var(--rarity)) 36%, transparent);
+    0 5px 14px #03050a4d,
+    0 0 0 1px color-mix(in srgb, var(--foil-rim, var(--rarity)) 48%, transparent);
 }
 
-.card-face.foil .foil-sheen,
-.card-face.foil .foil-glare,
-.card-face.foil .foil-bevel {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border-radius: inherit;
-}
-
-/* Prismatic metallic band confined inside .portrait so card rules stay razor-sharp. */
+/* Pre-painted compact iridescent + warm-lamplight foil ribbon: moves strictly via
+   compositor translate3d() with zero per-frame gradient rasterization or blend-mode readback. */
 .card-face.foil .foil-sheen {
+  position: absolute;
+  inset: -28%;
   z-index: 2;
-  mix-blend-mode: color-dodge;
-  opacity: calc(var(--foil-rest, 0.18) + (var(--foil-peak, 0.65) - var(--foil-rest, 0.18)) * var(--foil-active, 0));
+  pointer-events: none;
+  opacity: var(--foil-rest, 0.38);
   background-image:
-    repeating-linear-gradient(
-      var(--foil-angle, 118deg),
-      transparent 0%,
-      color-mix(in srgb, var(--foil-hi) 46%, transparent) 9%,
-      color-mix(in srgb, var(--foil-mid) 44%, transparent) 19%,
-      color-mix(in srgb, var(--foil-warm) 44%, transparent) 29%,
-      color-mix(in srgb, var(--foil-hi) 30%, transparent) 38%,
-      transparent 48%
-    ),
     radial-gradient(
-      ellipse 70% 58% at var(--foil-px, 32%) var(--foil-py, 26%),
-      color-mix(in srgb, var(--foil-hi) 64%, transparent) 0%,
-      color-mix(in srgb, var(--foil-warm) 28%, transparent) 38%,
-      transparent 74%
-    );
-  background-size: 210% 210%, 100% 100%;
-  background-position:
-    calc(var(--foil-px, 36%) * 0.75 + 12%) calc(var(--foil-py, 30%) * 0.75 + 12%),
-    center;
-  transition: opacity 200ms var(--mb-ease-out);
-}
-
-/* Warm lamplight specular sweep across the varnished illustration. */
-.card-face.foil .foil-glare {
-  z-index: 3;
-  mix-blend-mode: soft-light;
-  opacity: calc(0.14 + 0.56 * var(--foil-active, 0));
-  background:
-    radial-gradient(
-      circle 68% at var(--foil-px, 32%) var(--foil-py, 24%),
-      rgba(255, 249, 224, 0.92) 0%,
-      rgba(255, 232, 178, 0.34) 36%,
+      ellipse 44% 36% at 50% 46%,
+      rgba(255, 250, 228, 0.48) 0%,
+      rgba(255, 226, 156, 0.2) 44%,
       transparent 72%
     ),
     linear-gradient(
-      var(--foil-angle, 118deg),
-      transparent 28%,
-      rgba(255, 244, 210, 0.28) 49%,
-      transparent 70%
+      122deg,
+      transparent 16%,
+      var(--foil-c1) 28%,
+      var(--foil-c2) 37%,
+      rgba(255, 252, 234, 0.48) 45%,
+      var(--foil-c3) 53%,
+      var(--foil-c4) 62%,
+      transparent 76%
     );
-  transition: opacity 200ms var(--mb-ease-out);
+  transition:
+    opacity 180ms var(--mb-ease-out),
+    transform 220ms var(--mb-ease-out);
 }
 
-/* Razor-thin embossed metallic specular rim around the physical card perimeter. */
+/* Secondary subtle diagonal lamplight streak (compact box, zero oversize paint cost). */
+.card-face.foil .foil-glare {
+  position: absolute;
+  inset: -24%;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0.14;
+  background-image: linear-gradient(
+    116deg,
+    transparent 41%,
+    rgba(255, 252, 238, 0.34) 49.5%,
+    transparent 58%
+  );
+  transition:
+    opacity 180ms var(--mb-ease-out),
+    transform 220ms var(--mb-ease-out);
+}
+
+/* Static embossed metallic perimeter highlight (zero mask-composite repaint). */
 .card-face.foil .foil-bevel {
+  position: absolute;
+  inset: 0;
   z-index: 5;
-  padding: 1.8px;
-  opacity: calc(0.42 + 0.54 * var(--foil-active, 0));
-  background:
-    radial-gradient(
-      circle 65% at var(--foil-px, 28%) var(--foil-py, 22%),
-      #fff7db 0%,
-      color-mix(in srgb, var(--foil-rim) 88%, #fff1c2) 32%,
-      color-mix(in srgb, var(--foil-mid) 52%, transparent) 62%,
-      color-mix(in srgb, var(--foil-rim) 28%, transparent) 100%
-    );
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  transition: opacity 200ms var(--mb-ease-out);
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0.55;
+  border: 1.5px solid color-mix(in srgb, var(--foil-rim) 72%, #fff6da);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 228, 0.48),
+    inset 0 0 10px color-mix(in srgb, var(--foil-rim) 22%, transparent);
+  transition: opacity 180ms var(--mb-ease-out);
 }
 
 /* Matte Commons and non-legendary Uncommons never tilt in 3D or carry foil sheen. */
@@ -146,51 +116,50 @@
   transform: none;
 }
 
+/* Keep card inspection backdrop and floating hover preview smooth at 60fps
+   without full-screen live Gaussian re-blur or an 85px shadow bleeding across tilting cards. */
+.modal:has(.inspect)::backdrop {
+  background: rgba(12, 13, 16, 0.62);
+  backdrop-filter: none;
+}
+.card-peek {
+  will-change: transform;
+  box-shadow:
+    0 8px 18px #07070824,
+    0 2px 6px #08080814;
+}
+
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .edition-showcase-card > .card-face.foil,
+  .reading-print > .card-face.foil {
+    will-change: transform;
+  }
+
   .card-face.foil {
     backface-visibility: hidden;
     transition:
-      transform 240ms var(--mb-ease-out),
-      box-shadow 220ms var(--mb-ease-out),
+      transform 220ms var(--mb-ease-out),
       opacity 130ms ease-out;
   }
 
   .card-face.foil[data-tilting='true'] {
     will-change: transform;
-    transition: box-shadow 140ms var(--mb-ease-out);
-    box-shadow:
-      var(--foil-sx, 0px) var(--foil-sy, 10px) 24px #02060c5e,
-      0 0 18px color-mix(in srgb, var(--foil-rim, var(--rarity)) 32%, transparent);
-  }
-
-  button:enabled > .card-face.foil[data-tilting='true'] {
-    transform: perspective(940px) translateY(-5px)
-      rotateX(var(--foil-rx, 0deg)) rotateY(var(--foil-ry, 0deg))
-      scale3d(1.022, 1.022, 1.022);
+    transition: none;
   }
 
   .reading-print > .card-face.foil {
     cursor: grab;
   }
-  .reading-print > .card-face.foil[data-tilting='true'] {
-    transform: perspective(980px)
-      rotateX(var(--foil-rx, 0deg)) rotateY(var(--foil-ry, 0deg))
-      scale3d(1.018, 1.018, 1.018);
-  }
 
-  /* Subtle art-layer parallax inside clipped .art container (zero edge gaps). */
   .card-face.foil .art > img,
   .card-face.foil .art.atlas > span {
-    transition: transform 260ms var(--mb-ease-out);
+    transition: transform 220ms var(--mb-ease-out);
   }
+
   .card-face.foil[data-tilting='true'] .art > img,
-  .card-face.foil[data-tilting='true'] .art.atlas > span {
-    transform: translate3d(var(--foil-art-x, 0px), var(--foil-art-y, 0px), 0) scale(1.06);
-    transition: none;
-  }
+  .card-face.foil[data-tilting='true'] .art.atlas > span,
   .card-face.foil[data-tilting='true'] .foil-sheen,
-  .card-face.foil[data-tilting='true'] .foil-glare,
-  .card-face.foil[data-tilting='true'] .foil-bevel {
+  .card-face.foil[data-tilting='true'] .foil-glare {
     transition: none;
   }
 }
@@ -215,7 +184,7 @@
     opacity: 0 !important;
   }
   .card-face.foil .foil-bevel {
-    opacity: 0.42 !important;
+    opacity: 0.48 !important;
   }
 }
 
@@ -312,9 +281,14 @@
 }
 
 @media (hover: hover) {
-  .edition-showcase-card:hover > .card-face {
+  .edition-showcase-card:hover > .card-face.matte,
+  .set-painting:hover > .card-face.matte {
     outline: 1px solid var(--gold);
     outline-offset: 2px;
+  }
+  .set-painting:hover > .card-face.foil,
+  .edition-showcase-card:hover > .card-face.foil {
+    outline: none;
   }
 }
 

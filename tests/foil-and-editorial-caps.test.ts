@@ -161,34 +161,79 @@ test('prefers-reduced-motion disables 3D tilt, art parallax, and foil sheen in b
     globalThis.matchMedia = prevMatchMedia
   }
 
-  // applyFoilStyle and clearFoilStyle cleanly set and tear down CSS custom properties + data-tilting
-  const props = new Map<string, string>()
-  const attrs = new Map<string, string>()
-  const fakeEl = {
-    style: {
-      setProperty(k: string, v: string) {
-        props.set(k, v)
+  // applyFoilStyle and clearFoilStyle cleanly set and tear down compositor-only transforms + data-tilting
+  function makeMockEl() {
+    const styles: Record<string, string> = {}
+    const attrs = new Map<string, string>()
+    const el = {
+      dataset: { foil: 'mythic' },
+      classList: { contains: () => false },
+      style: {
+        get transform() {
+          return styles.transform ?? ''
+        },
+        set transform(v: string) {
+          styles.transform = v
+        },
+        get opacity() {
+          return styles.opacity ?? ''
+        },
+        set opacity(v: string) {
+          styles.opacity = v
+        },
+        removeProperty(k: string) {
+          delete styles[k]
+        },
       },
-      removeProperty(k: string) {
-        props.delete(k)
+      setAttribute(k: string, v: string) {
+        attrs.set(k, v)
       },
-    },
-    setAttribute(k: string, v: string) {
-      attrs.set(k, v)
-    },
-    removeAttribute(k: string) {
-      attrs.delete(k)
-    },
-  } as unknown as HTMLElement
+      getAttribute(k: string) {
+        return attrs.get(k) ?? null
+      },
+      hasAttribute(k: string) {
+        return attrs.has(k)
+      },
+      removeAttribute(k: string) {
+        attrs.delete(k)
+      },
+      _styles: styles,
+      _attrs: attrs,
+    }
+    return el
+  }
+  const fakeFace = makeMockEl()
+  const fakeSheen = makeMockEl()
+  const fakeGlare = makeMockEl()
+  const fakeBevel = makeMockEl()
+  const fakeArt = makeMockEl()
+  const fakeLayers = {
+    sheen: fakeSheen as unknown as HTMLElement,
+    glare: fakeGlare as unknown as HTMLElement,
+    bevel: fakeBevel as unknown as HTMLElement,
+    art: fakeArt as unknown as HTMLElement,
+    liftY: -5,
+    scale: 1.024,
+    perspective: 920,
+    restSheen: 0.44,
+    peakSheen: 0.96,
+    lastSheenOp: '',
+    lastGlareOp: '',
+    lastBevelOp: '',
+  }
 
-  applyFoilStyle(fakeEl, computeFoilTilt(0.8, 0.2), 1)
-  assert.equal(attrs.get('data-tilting'), 'true')
-  assert.ok(props.get('--foil-rx')?.endsWith('deg'))
-  assert.ok(props.get('--foil-ry')?.endsWith('deg'))
-  assert.ok(props.get('--foil-art-x')?.endsWith('px'))
-  clearFoilStyle(fakeEl)
-  assert.equal(attrs.has('data-tilting'), false)
-  assert.equal(props.size, 0)
+  applyFoilStyle(fakeFace as unknown as HTMLElement, computeFoilTilt(0.8, 0.2), 1, fakeLayers)
+  assert.equal(fakeFace._attrs.get('data-tilting'), 'true')
+  assert.match(fakeFace._styles.transform, /perspective\(920px\).*rotateX\(.*deg\).*rotateY\(.*deg\)/)
+  assert.match(fakeArt._styles.transform, /translate3d\(.*px,.*px,0\) scale\(/)
+  assert.match(fakeSheen._styles.transform, /translate3d\(.*%,.*%,0\)/)
+  assert.match(fakeGlare._styles.transform, /translate3d\(.*%,.*%,0\)/)
+  clearFoilStyle(fakeFace as unknown as HTMLElement, fakeLayers)
+  assert.equal(fakeFace._attrs.has('data-tilting'), false)
+  assert.equal(fakeFace._styles.transform, undefined)
+  assert.equal(fakeSheen._styles.transform, undefined)
+  assert.equal(fakeGlare._styles.transform, undefined)
+  assert.equal(fakeArt._styles.transform, undefined)
 })
 
 test('Curated Free Set pages render INITIĀLIS editorial drop-cap leads and foil Featured cards showcase with Light/Dark Manaburn tokens', () => {

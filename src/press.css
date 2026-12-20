@@ -338,10 +338,10 @@ textarea {
   content: '';
   position: absolute;
   inset: 0;
-  color: var(--ink-mark);
-  background: var(--matrix);
-  opacity: 0.12;
-  mask-image: linear-gradient(155deg, #000, transparent 32%, transparent 74%, #000);
+  background:
+    radial-gradient(ellipse 46% 36% at 8% 10%, color-mix(in srgb, var(--ink-mark) 10%, transparent), transparent 72%),
+    radial-gradient(ellipse 44% 34% at 92% 90%, color-mix(in srgb, var(--ink-mark) 9%, transparent), transparent 72%);
+  pointer-events: none;
 }
 .on-title {
   position: relative;
