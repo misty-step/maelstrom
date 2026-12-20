@@ -1,6 +1,7 @@
 import type { Overview } from './signals'
 import type { Ticket } from './support'
 import { Appearance } from './Appearance'
+import { ManaburnSelect } from './ManaburnSelect'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowLeft,
@@ -471,7 +472,7 @@ function Register({ data, active, pick }: { data: Index; active?: string; pick: 
           />
         </label>
         <div>
-          <select aria-label="Filter sets" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <ManaburnSelect aria-label="Filter sets" value={filter} onValueChange={setFilter}>
             {[
               'All sets',
               'Paid sets',
@@ -486,7 +487,7 @@ function Register({ data, active, pick }: { data: Index; active?: string; pick: 
             ].map((f) => (
               <option key={f}>{f}</option>
             ))}
-          </select>
+          </ManaburnSelect>
           <span aria-live="polite">
             {shown.length} of {data.items.length}
           </span>
@@ -1172,13 +1173,13 @@ function Compare({ world: w, items, lock }: { world: World; items: LedgerItem[];
       <h3>Compare editions</h3>
       {options.length ? (
         <>
-          <select aria-label="Compare with" value={id} onChange={(e) => pick(e.target.value)}>
+          <ManaburnSelect aria-label="Compare with" value={id} onValueChange={pick}>
             {options.map((x) => (
               <option key={x.id} value={x.id}>
                 {x.title} · {date(x.finished)} · {x.id.slice(0, 5)}
               </option>
             ))}
-          </select>
+          </ManaburnSelect>
           {other ? <Overlap a={w} b={other} /> : <p>{error || 'Opening comparison…'}</p>}
         </>
       ) : (

@@ -743,20 +743,24 @@
   color: #dfd6c3;
   border-top: 1px solid #c6a77547;
 }
-.battle .wm-pace select {
+.battle .wm-pace .mb-select-field {
+  width: auto;
+}
+.battle .wm-pace .mb-select-trigger.pace-trigger {
   background: transparent;
   color: var(--gold);
   font: inherit;
   border: 0;
+  box-shadow: none;
   min-height: 36px;
-  padding-inline: 2px;
-  text-align: center;
+  min-block-size: 36px;
+  padding: 0 6px;
+  gap: 4px;
+  width: auto;
   cursor: pointer;
 }
-.battle .wm-pace option {
-  background: var(--ink);
-}
-.battle .wm-pace select:disabled {
+.battle .wm-pace .mb-select-trigger.pace-trigger:disabled {
+  background: transparent;
   opacity: 0.75;
   cursor: default;
 }
@@ -1026,11 +1030,12 @@
     border-left: 1px solid #c6a77547;
     padding-inline: 4px;
   }
-  .battle .wm-pace select {
+  .battle .wm-pace .mb-select-trigger.pace-trigger {
     min-height: 44px;
+    min-block-size: 44px;
     font-size: 15px;
   }
-  .battle .wm-pace span {
+  .battle .wm-pace > span:not(.mb-select-field) {
     display: none;
   }
   .battle .wm-commands {
@@ -1095,12 +1100,13 @@
   }
 }
 @media (max-width: 500px) {
-  .battle .wm-tools svg {
+  .battle .wm-tools > :is(button, a) svg,
+  .battle .wm-pace > svg {
     display: none;
   }
-  .battle .wm-pace select {
+  .battle .wm-pace .mb-select-trigger.pace-trigger {
     font-size: 14px;
-    padding: 0;
+    padding: 0 2px;
   }
 }
 @media (max-width: 620px) {
@@ -1309,13 +1315,15 @@
     border: 1px solid #c6a77599;
     border-radius: 5px;
   }
-  .battle .wm-pace select {
+  .battle .wm-pace .mb-select-trigger.pace-trigger {
     min-height: 30px;
+    min-block-size: 30px;
   }
-  .battle .wm-pace span {
+  .battle .wm-pace > span:not(.mb-select-field) {
     display: none;
   }
-  .battle .wm-tools svg {
+  .battle .wm-tools > :is(button, a) svg,
+  .battle .wm-pace > svg {
     display: none;
   }
   .battle .wm-commands {

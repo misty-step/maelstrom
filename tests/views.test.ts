@@ -108,7 +108,7 @@ test('A saved card keeps its painting and every illustrated slot has a local ass
     if (card.kind === 'spell' && !trait(card)) assert.ok(full.includes(card.text))
     if (trait(card)) assert.ok(cardRules(card).includes(trait(card)))
     if (card.art === 19 || card.art === 20) assert.ok(!cardRules(card).includes(card.text))
-    assert.match(full, /class="card-text [^"]+">[^<]+/)
+    assert.match(full, /class="card-text [^"]+">.+<\/span>/)
     assert.doesNotMatch(full, /undefined|NaN/)
   }
   const sample = featuredWorld().cards.find((c) => c.keyword)!
@@ -121,7 +121,7 @@ test('A saved card keeps its painting and every illustrated slot has a local ass
   )
   assert.ok(inspected.includes(sample.name))
   assert.ok(inspected.includes(keywordName(sample.keyword!)))
-  assert.match(inspected, /class="art-credit"/)
+  assert.doesNotMatch(inspected, /class="art-credit"|Art ·|Art:/)
 })
 
 test('The illustrated edition stays identical to its published card list', async () => {

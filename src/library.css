@@ -73,7 +73,7 @@
   background: color-mix(in srgb, var(--mb-surface) 50%, transparent);
 }
 .set-pager button:not(:disabled):hover,
-.set-controls select:hover,
+.set-controls .mb-select-trigger:hover,
 .set-controls input:hover {
   border-color: var(--gold);
 }
@@ -118,23 +118,30 @@
   pointer-events: none;
 }
 .set-controls input,
-.set-controls select {
+.set-controls .mb-select-trigger {
   font: inherit;
   min-width: 0;
   width: 100%;
   height: 44px;
+  min-block-size: 44px;
   padding: 0 11px;
   border: 1px solid var(--mb-line);
-  border-radius: 5px;
+  border-radius: 7px;
   background: var(--mb-surface);
+  box-shadow: none;
 }
-.set-controls select {
+.set-controls .mb-select-trigger {
   color: var(--ivory);
   cursor: pointer;
 }
-.set-controls select:focus-visible {
+.set-controls .mb-select-trigger:is(:hover, .mb-select-open) {
+  border-color: var(--gold);
+  box-shadow: none;
+}
+.set-controls .mb-select-trigger:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
+  box-shadow: none;
 }
 .set-controls input {
   padding-left: 40px;
@@ -261,7 +268,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 7px;
   }
-  .set-controls select {
+  .set-controls .mb-select-trigger {
     font-size: 16px;
   }
   .set-lookup {

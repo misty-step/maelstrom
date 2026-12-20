@@ -15,18 +15,23 @@
 .ld-next {
   color: var(--brass);
 }
-.wm-ledger :is(select, input) {
+.wm-ledger :is(input, .mb-select-trigger) {
   font: inherit;
   border: 1px solid var(--hair);
   border-radius: 7px;
   padding: 9px 12px;
   background: var(--sheet);
   color: var(--text);
+  box-shadow: none;
   max-width: 100%;
   min-width: 0;
 }
-.wm-ledger select {
+.wm-ledger .mb-select-trigger {
   cursor: pointer;
+}
+.wm-ledger .mb-select-trigger:is(:hover, .mb-select-open) {
+  border-color: var(--brass);
+  box-shadow: none;
 }
 .wm-ledger input::placeholder {
   color: var(--quiet);
@@ -174,13 +179,21 @@
   color: var(--quiet);
 }
 .ld-tools > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   margin-top: 10px;
   font-size: 15px;
   color: var(--quiet);
 }
-.ld-tools select {
+.ld-tools .mb-select-field {
+  width: auto;
+  min-width: 154px;
+}
+.ld-tools .mb-select-trigger {
   background: var(--surface);
-  padding: 6px 9px;
+  padding: 6px 10px;
 }
 .ld-list {
   max-height: max(390px, calc(100dvh - 175px));

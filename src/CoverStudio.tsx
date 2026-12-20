@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Copy, SlidersHorizontal, RotateCcw } from 'lucide-react'
 import { LivingCover } from './Appearance'
+import { ManaburnSelect } from './ManaburnSelect'
 import { CardContext, CardFace, Modal } from './ui'
 import type { Card } from './world'
 import './coverStudio.css'
@@ -203,26 +204,35 @@ export function OpeningPrint() {
               </button>
               <label>
                 Layout
-                <select value={cut} onChange={(e) => update({ cut: e.target.value as Study['cut'] })}>
+                <ManaburnSelect
+                  aria-label="Layout"
+                  placement="top-start"
+                  triggerClassName="study-select-trigger"
+                  value={cut}
+                  onValueChange={(v) => update({ cut: v as Study['cut'] })}
+                >
                   {Object.entries(cuts).map(([k, v]) => (
                     <option value={k} key={k}>
                       {v}
                     </option>
                   ))}
-                </select>
+                </ManaburnSelect>
               </label>
               <label>
                 Motion
-                <select
+                <ManaburnSelect
+                  aria-label="Motion"
+                  placement="top-start"
+                  triggerClassName="study-select-trigger"
                   value={motion}
-                  onChange={(e) => update({ motion: e.target.value as Study['motion'] })}
+                  onValueChange={(v) => update({ motion: v as Study['motion'] })}
                 >
                   {Object.entries(effects).map(([k, v]) => (
                     <option value={k} key={k}>
                       {v}
                     </option>
                   ))}
-                </select>
+                </ManaburnSelect>
               </label>
               <button className="btn" onClick={copy} aria-label="Copy gallery link">
                 <Copy size={15} />

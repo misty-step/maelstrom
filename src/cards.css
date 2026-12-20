@@ -108,11 +108,13 @@
 }
 .card-text {
   font:
-    400 7.65cqw/1.1 var(--mb-sans),
+    400 7.2cqw/1.28 var(--mb-sans),
     sans-serif;
   color: #eef4f1;
   display: block;
-  text-wrap: balance;
+  width: 100%;
+  text-align: left;
+  text-wrap: pretty;
 }
 .card-text b {
   font-weight: 700;
@@ -1036,6 +1038,8 @@ button > .card-face,
 }
 .pick-filters {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   align-items: center;
   margin: 10px 0 19px;
 }
@@ -1043,23 +1047,36 @@ button > .card-face,
   margin-left: auto;
   font-size: 16px;
 }
-.pick-filters select {
-  min-height: 42px;
-  border-radius: 5px;
-  padding: 4px 9px;
+.pick-filters > .mb-select-field {
+  width: auto;
+  min-width: 132px;
+}
+.pick-filters .mb-select-trigger {
+  min-height: 44px;
+  border-radius: 7px;
+  padding: 4px 10px;
   min-width: 0;
   border: 1px solid var(--mb-line);
+  box-shadow: none;
   font: inherit;
   color: var(--ivory);
   background: var(--mb-surface);
   cursor: pointer;
 }
-.pick-filters select:is(:focus-visible, :hover) {
+.pick-filters .mb-select-trigger:is(:focus-visible, :hover, .mb-select-open) {
   border-color: var(--gold);
+  box-shadow: none;
 }
 .pick-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--gold);
   min-width: 0;
+}
+.pick-sort .mb-select-field {
+  width: auto;
+  min-width: 124px;
 }
 .pick-empty {
   text-align: center;
@@ -1306,8 +1323,13 @@ button > .card-face,
     margin-left: 0;
     padding-top: 4px;
   }
-  .pick-filters select {
-    padding-inline: 4px;
+  .pick-filters > .mb-select-field,
+  .pick-sort .mb-select-field {
+    min-width: 0;
+    width: 100%;
+  }
+  .pick-filters .mb-select-trigger {
+    padding-inline: 8px;
     width: 100%;
   }
   .pick-sort {

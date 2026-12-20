@@ -3,6 +3,7 @@ import { colors, colorName } from './colors'
 import { memo, useContext, useDeferredValue, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Crown, Search } from 'lucide-react'
 import { cardType, legendary } from './edition'
+import { ManaburnSelect } from './ManaburnSelect'
 import { CardContext, CardFace, SchoolIcon, cardRules, costLabel, inkFor, keywordName } from './ui'
 import { KEYWORDS, SCHOOLS, type Card, type Keyword, type School, type World } from './world'
 
@@ -64,9 +65,7 @@ export function indexSet(
         name: card.name.toLowerCase(),
         tags: [
           ...new Set((card.symbols?.length ? card.symbols : [card.school]).map((s) => colors[s])),
-          ...reminders(card, world)
-            .filter((r) => !r.family)
-            .map((r) => r.name),
+          ...reminders(card, world).map((r) => r.name),
           type,
           card.rarity,
           card.keyword,
@@ -234,10 +233,10 @@ export function SetLibrary({ world, inspect }: Props) {
             </button>
           )}
         </div>
-        <select
+        <ManaburnSelect
           value={filters.kind}
           aria-label="Filter by card type"
-          onChange={(e) => filter({ kind: e.target.value })}
+          onValueChange={(kind) => filter({ kind })}
         >
           <option value="">All types</option>
           {world.design?.commission && tokens.length > 0 && (
@@ -259,11 +258,11 @@ export function SetLibrary({ world, inspect }: Props) {
           {(modern ? kinds : ['Creature', 'Spell']).map((kind) => (
             <option key={kind}>{kind}</option>
           ))}
-        </select>
-        <select
+        </ManaburnSelect>
+        <ManaburnSelect
           value={filters.rarity}
           aria-label="Filter by rarity"
-          onChange={(e) => filter({ rarity: e.target.value })}
+          onValueChange={(rarity) => filter({ rarity })}
         >
           <option value="">All rarities</option>
           {rarities.map((r) => (
@@ -271,7 +270,7 @@ export function SetLibrary({ world, inspect }: Props) {
               {r}
             </option>
           ))}
-        </select>
+        </ManaburnSelect>
       </div>
       <div
         className={'set-schools' + (factions ? ' by-faction' : '')}

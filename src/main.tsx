@@ -1,4 +1,5 @@
 import { Settings } from './Settings'
+import { SiteFooter } from './SiteFooter'
 import { FormatChoice } from './Sealed'
 import { formatName, type Format } from './formats'
 import { ruleLabel } from './bell/words'
@@ -27,6 +28,7 @@ import {
   KeyRound,
 } from 'lucide-react'
 import '@misty-step/manaburn/manaburn.css'
+import '@misty-step/manaburn/primitives.css'
 import { OpeningPrint } from './CoverStudio'
 import { Appearance, useEdition } from './Appearance'
 import './style.css'
@@ -1193,14 +1195,18 @@ function App() {
           </div>
         ) : null}
         {!game && (
-          <footer className="site-footer">
-            <span className="site-footer-brand">Maelstrom · Misty Step</span>
-            <nav className="site-footer-links" aria-label="Legal and support">
-              <a href="/privacy">Privacy</a>
-              <a href="/terms">Terms</a>
-              <a href="mailto:hello@mistystep.io">hello@mistystep.io</a>
-            </nav>
-          </footer>
+          <SiteFooter
+            signedIn={Boolean(account && !guest)}
+            onPlay={!loaded || busy ? undefined : () => start({ solo: true })}
+            onAccount={() => {
+              if (account && !guest) {
+                history.pushState(null, '', '/settings')
+                open('account')
+              } else {
+                sign()
+              }
+            }}
+          />
         )}
         {page === 'menu' && (
           <Modal title="Game menu" close={close}>

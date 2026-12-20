@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { createTheme } from '@misty-step/manaburn/theme.mjs'
 import { Monitor, Sun, Moon } from 'lucide-react'
+import { ManaburnSelect } from './ManaburnSelect'
 import { cutFor, engraving, isProcess, processOf, validSpot, type Process } from './printing'
 import type { World } from './world'
 
@@ -15,18 +16,21 @@ export function Appearance() {
   )
   const Icon = modes[mode]
   return (
-    <label className="appearance" title={'Appearance · ' + mode}>
-      <Icon size={19} aria-hidden="true" />
-      <select
+    <span className="appearance" title={'Appearance · ' + mode}>
+      <Icon size={19} aria-hidden="true" className="appearance-icon" />
+      <ManaburnSelect
         aria-label="Appearance"
+        placement="bottom-end"
+        triggerClassName="appearance-trigger"
+        wrapperClassName="appearance-field"
         value={mode}
-        onChange={(e) => theme?.set(e.target.value as keyof typeof modes)}
+        onValueChange={(next) => theme?.set(next as keyof typeof modes)}
       >
         <option value="system">System</option>
         <option value="light">Light</option>
         <option value="dark">Dark</option>
-      </select>
-    </label>
+      </ManaburnSelect>
+    </span>
   )
 }
 

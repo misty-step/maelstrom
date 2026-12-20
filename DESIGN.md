@@ -97,3 +97,7 @@ The signed-in name leads to a dedicated, left-aligned settings view. Group libra
 ## Finding legends
 
 A drafter can narrow the gallery to Legendary cards with the same crown seen on the paintings, then choose a type or color. Keep the name and complete gold type line together. Let long types wrap between words. Only creatures carry a combat crest; a land's color tells the reader what it produces, not a price to pay.
+
+## Reading cards, controls, and colophon
+
+Left-align printed card rules and inspection notes everywhere. Render each keyword, trigger, set mechanic, and activated ability on its own line from structured card data with bolded headers and school accent hierarchy. Show mana costs as inline visual pips (numeric generic medallion plus colored school symbols) with screen-reader labels instead of spelled-out prose. Lead hover and tap inspection with the full printed rules text, followed by a Mechanics & Keywords section limited strictly to implied game rules and created token stats, with optional italic flavor separated at the bottom and no art-style credit line. Enhance every select control across library, table, battle, settings, appearance, and studio views with Manaburn's top-layer select combobox (`mb-select` / `select.mjs`) so keyboard navigation, typeahead, and modal layering work consistently in Light and Dark themes. Anchor non-game pages with a left-aligned editorial Maelstrom footer carrying the mark, tabletop colophon, organized navigation, MIT source link, and live semver version tag below the opening viewport fold.

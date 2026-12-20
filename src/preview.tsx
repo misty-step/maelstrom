@@ -45,7 +45,7 @@ type Bounds = Pick<DOMRect, 'top' | 'bottom' | 'left' | 'right'>
 export function readingWidth(r: Bounds, width: number) {
   const room = Math.max(r.left, width - r.right) - 26
   return Math.floor(
-    Math.min(width - 24, room >= 475 ? Math.min(room, 640) : Math.min(360, Math.max(302, room))),
+    Math.min(width - 24, room >= 475 ? Math.min(room, 680) : Math.min(360, Math.max(302, room))),
   )
 }
 export function previewPosition(

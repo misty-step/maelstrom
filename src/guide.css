@@ -38,14 +38,14 @@
   margin-inline: auto;
 }
 .guide-mast > div,
-.guide footer {
+.guide article > footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   height: var(--mast);
 }
 .guide-mast a,
-.guide footer a {
+.guide article > footer a {
   display: inline-flex;
   align-items: center;
   gap: 9px;
@@ -558,7 +558,7 @@
   border: var(--rule);
   object-fit: cover;
 }
-.guide footer {
+.guide article > footer {
   border-top: var(--rule);
   margin-bottom: 48px;
   font-size: 1rem;

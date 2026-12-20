@@ -63,8 +63,12 @@ test('Each mechanic teaches its own trigger and effect on a distinct ordinary ca
     h(CardContext.Provider, { value: { world, modern: true } }, h(CardInspection, { card })),
   )
   assert.equal(detail.match(/class="law-name"/g)?.length, 2)
-  for (const f of families) assert.ok(detail.includes(f.story))
-  assert.doesNotMatch(detail, /Bottle|Crack/)
+  assert.equal(detail.match(/class="rule-mechanic"/g)?.length, 2)
+  const plainDetail = detail.replace(/<[^>]+>/g, '')
+  assert.match(plainDetail, /when you attack with exactly one creature, draw a card/)
+  assert.match(plainDetail, /when this blocks, if you have less life than your opponent, draw a card/)
+  for (const f of families) assert.ok(!detail.includes(f.story), 'lore story must not appear as mechanic rule')
+  assert.doesNotMatch(detail, /Bottle|Crack|class="art-credit"/)
 })
 
 test('A multi-ability card is discoverable under either mechanic, including the first', () => {

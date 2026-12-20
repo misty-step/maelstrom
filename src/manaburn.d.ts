@@ -26,3 +26,23 @@ declare module '@misty-step/manaburn/icons.mjs' {
     options?: { size?: number; label?: string; doc?: Document },
   ): SVGSVGElement
 }
+declare module '@misty-step/manaburn/select.mjs' {
+  export interface SelectHandle {
+    trigger: HTMLButtonElement
+    list: HTMLDivElement
+    sync(): void
+    open(): void
+    close(): void
+    isOpen(): boolean
+    destroy(): void
+  }
+  export function mountSelect(
+    select: HTMLSelectElement,
+    options?: {
+      placement?: string
+      onChange?: (value: string | string[], index: number) => void
+      placeholder?: string
+    },
+  ): SelectHandle
+}
+declare module '@misty-step/manaburn/primitives.css' {}

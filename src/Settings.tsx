@@ -6,6 +6,8 @@ import { Sigil } from './ui'
 import { Appearance } from './Appearance'
 import { PasskeyList } from './Identity'
 import { ApiKeys } from './ApiKeys'
+import { ManaburnSelect } from './ManaburnSelect'
+import { SiteFooter } from './SiteFooter'
 import './settings.css'
 
 type Api = <T>(
@@ -312,14 +314,7 @@ export function Settings({
             </section>
           </div>
         </div>
-        <footer className="settings-legal-footer">
-          <span>Maelstrom · Misty Step</span>
-          <nav aria-label="Legal and support">
-            <a href="/privacy">Privacy</a>
-            <a href="/terms">Terms</a>
-            <a href="mailto:hello@mistystep.io">hello@mistystep.io</a>
-          </nav>
-        </footer>
+        <SiteFooter signedIn embedded />
       </main>
     </div>
   )
@@ -377,11 +372,16 @@ function MailForm({ id, api }: { id: string; api: Api }) {
       >
         <label>
           Topic
-          <select name="topic">
+          <ManaburnSelect
+            name="topic"
+            aria-label="Topic"
+            defaultValue="help"
+            onValueChange={() => confirm(false)}
+          >
             <option value="help">I need help</option>
             <option value="bug">Report a bug</option>
             <option value="feedback">Share feedback</option>
-          </select>
+          </ManaburnSelect>
         </label>
         <label>
           Message

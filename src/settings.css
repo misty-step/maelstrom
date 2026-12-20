@@ -152,15 +152,21 @@
   width: 100%;
   font: 500 14px var(--mb-sans);
 }
-.settings-page main :is(input[type='text'], input[type='email'], select, textarea) {
+.settings-page main :is(input[type='text'], input[type='email'], textarea),
+.settings-page main .mb-select-trigger {
   padding: 10px 12px;
   border: 1px solid var(--edge);
   border-radius: 7px;
   background: var(--mb-surface);
   color: var(--mb-ink);
+  box-shadow: none;
   width: 100%;
   min-height: 44px;
   font: 400 16px / 1.4 var(--mb-sans);
+}
+.settings-page main .mb-select-trigger:is(:hover, .mb-select-open) {
+  border-color: var(--mb-accent-text);
+  box-shadow: none;
 }
 .settings-page main small {
   color: var(--muted);
@@ -333,37 +339,6 @@
 }
 .mail-list p {
   white-space: pre-wrap;
-}
-.settings-legal-footer {
-  margin-top: 40px;
-  padding-top: 16px;
-  border-top: 1px solid var(--mb-line);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  font-size: 0.88rem;
-  color: var(--muted);
-}
-.settings-legal-footer nav {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-}
-.settings-legal-footer a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--mb-ink);
-  text-decoration: none;
-  font-weight: 500;
-}
-.settings-legal-footer a:hover {
-  color: var(--mb-accent-text);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
 }
 @media (max-width: 780px) {
   .settings-grid {

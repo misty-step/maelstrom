@@ -63,6 +63,7 @@ import { battleHistory } from './history'
 import { cardType, hasUndertow, pips } from './edition'
 import { combatBonus, UNDERTOW } from './duel'
 import { ManaChoice } from './ManaChoice'
+import { ManaburnSelect } from './ManaburnSelect'
 import { useCardDrag } from './useCardDrag'
 import './battle.css'
 
@@ -1524,18 +1525,20 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
         <label className="wm-pace">
           <Gauge size={16} />
           <span>Replay</span>
-          <select
+          <ManaburnSelect
             value={pace}
             disabled={reduced}
             aria-label="Replay speed"
             aria-keyshortcuts="P"
-            onChange={(e) => changePace(e.target.value as Pace)}
+            placement="top-end"
+            triggerClassName="pace-trigger"
+            onValueChange={(v) => changePace(v as Pace)}
           >
             <option value="normal">Normal</option>
             <option value="quick">Quick</option>
             <option value="instant">Direct</option>
             <option value="detailed">Detailed</option>
-          </select>
+          </ManaburnSelect>
         </label>
       </nav>
       <aside className={'wm-commands ' + (myTurn ? 'priority' : '')} aria-live="polite">

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { ManaburnSelect } from './ManaburnSelect'
 import type { View } from './engine'
 
 export function DuelFeedback({ v }: { v: View }) {
@@ -52,14 +53,14 @@ function Reply({ code, seat, round }: { code: string; seat: string; round: numbe
         <small>Only the Maelstrom team can read this. Leave out names and invite codes.</small>
         <label className="row wrap space">
           How did the duel feel?
-          <select name="experience" required defaultValue="" style={{ font: 'inherit', padding: 8 }}>
+          <ManaburnSelect name="experience" aria-label="How did the duel feel?" required defaultValue="">
             <option value="" disabled>
               Choose one
             </option>
             <option value="smooth">Smooth</option>
             <option value="slow">Too slow</option>
             <option value="confusing">Confusing</option>
-          </select>
+          </ManaburnSelect>
         </label>
         <label>
           What stood out or got in the way? <small>Optional</small>

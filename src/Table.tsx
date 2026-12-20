@@ -31,6 +31,7 @@ import {
   CardRow,
   Chart,
   Detail,
+  ManaCost,
   Modal,
   Sigil,
   Rule,
@@ -44,6 +45,7 @@ import { chime } from './audio'
 import { Coronation, DraftLens } from './DraftNight'
 import { DuelFeedback } from './DuelFeedback'
 import { ChampionDeck } from './ChampionDeck'
+import { ManaburnSelect } from './ManaburnSelect'
 import type { View, Action } from './engine'
 export type TableProps = { v: View; act: (a: Action) => void; busy: boolean; inspect: (c: Card) => void }
 export function Bracket({ v }: { v: View }) {
@@ -563,10 +565,10 @@ function Pool({ v, plan }: { v: View; plan: Planner }) {
         </div>
       </div>
       <div className="pick-filters">
-        <select
+        <ManaburnSelect
           aria-label="Filter by color"
           value={filter.school}
-          onChange={(e) => setFilter({ ...filter, school: e.target.value as PickFilter['school'] })}
+          onValueChange={(school) => setFilter({ ...filter, school: school as PickFilter['school'] })}
         >
           <option value="All">All colors</option>
           {SCHOOLS.map((s) => (
@@ -574,30 +576,30 @@ function Pool({ v, plan }: { v: View; plan: Planner }) {
               {colorName(s)}
             </option>
           ))}
-        </select>
-        <select
+        </ManaburnSelect>
+        <ManaburnSelect
           aria-label="Filter by cost"
-          value={filter.cost}
-          onChange={(e) => setFilter({ ...filter, cost: Number(e.target.value) })}
+          value={String(filter.cost)}
+          onValueChange={(cost) => setFilter({ ...filter, cost: Number(cost) })}
         >
-          <option value={0}>Any cost</option>
+          <option value="0">Any cost</option>
           {costs.map((cost) => (
-            <option key={cost} value={cost}>
+            <option key={cost} value={String(cost)}>
               {costName(cost)}
             </option>
           ))}
-        </select>
+        </ManaburnSelect>
         <label className="pick-sort">
           <ArrowDownWideNarrow size={15} />
-          <select
+          <ManaburnSelect
             aria-label={sealed ? 'Sort cards by' : 'Sort picks by'}
             value={filter.sort}
-            onChange={(e) => setFilter({ ...filter, sort: e.target.value as Sort })}
+            onValueChange={(sort) => setFilter({ ...filter, sort: sort as Sort })}
           >
-            <option>Cost</option>
+            <option value="Cost">Cost</option>
             <option value="School">Color</option>
             <option value="Pick">{sealed ? 'Pack order' : 'Pick order'}</option>
-          </select>
+          </ManaburnSelect>
         </label>
         <small aria-live="polite">
           {choices.length} of {v.pool.length} {sealed ? 'cards' : 'picks'}
@@ -956,9 +958,7 @@ export function Draft({ v, act, busy, inspect }: TableProps) {
               <span className="pick-title">
                 <Eye size={18} />
                 <b>{card.name}</b>
-                <span style={{ color: inkFor(card.school) }}>
-                  {modern ? costLabel(card) : card.cost + ' mana'}
-                </span>
+                <ManaCost card={card} modern={modern} compact />
               </span>
               <span className="pick-ability" aria-live="polite">
                 {rules ||

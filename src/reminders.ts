@@ -1,7 +1,7 @@
 import type { Card, World } from './world'
 import { castOf, tokenText } from './bell/words'
 import { cardType, legendary } from './edition'
-import { keywordText } from './rules'
+import { keywordName, keywordText } from './rules'
 
 // A script lists a creature's own abilities. Printed text also includes
 // abilities that it grants, plus rules from editions predating scripts.
@@ -16,16 +16,23 @@ const abilities: Record<string, string> = {
     'After assigning lethal damage to every blocker, this attacker deals any excess to the defending player.',
   Vigilance: keywordText('Vigilance'),
   Venom: keywordText('Venom'),
+  Deathtouch: keywordText('Venom'),
   Lifesteal: keywordText('Lifesteal'),
+  Lifelink: keywordText('Lifesteal'),
   Shield:
     'Prevents all damage this creature would take at one time, then breaks. It doesn’t refresh next turn.',
   'Double strike': 'Deals combat damage before ordinary creatures and again with them if it survives.',
   Bequeath: 'When this dies, put that many +1/+1 counters on another creature you control.',
 }
-export type Reminder = { name: string; body: string; family?: boolean }
+export type Reminder = { name: string; body: string }
 export function reminders(card: Card, world?: World | null, extra: string[] = []): Reminder[] {
   const result: Reminder[] = []
-  const add = (name: string, body: string) => result.push({ name, body })
+  const seen = new Set<string>()
+  const add = (name: string, body: string) => {
+    if (seen.has(name)) return
+    seen.add(name)
+    result.push({ name, body })
+  }
   const keys = new Set([...(card.script?.keywords ?? []), ...extra])
   // A law such as “Shield Exchange” or a token named “Flying Fish” is not an ability.
   let text =
@@ -36,10 +43,13 @@ export function reminders(card: Card, world?: World | null, extra: string[] = []
     if (family === undefined) continue
     const mechanic = world?.design?.families?.[family]
     if (!mechanic) continue
+    // Strip the mechanic title before scanning so a set mechanic name never masquerades as a keyword.
+    // Never emit set-theme lore/story prose as a mechanic rule reminder.
     text = text.replace(mechanic.name + ' — ', '')
-    result.push({ name: mechanic.name, body: mechanic.story, family: true })
   }
-  // Classic creatures already have their keyword definition in cardRules.
+  if (!card.bell && card.keyword) {
+    add(keywordName(card.keyword), keywordText(card.keyword))
+  }
   for (const [name, body] of Object.entries(abilities)) {
     if (keys.has(name) || (card.bell && !card.script && new RegExp('\\b' + name + '\\b', 'i').test(text)))
       add(name, body)
@@ -51,6 +61,7 @@ export function reminders(card: Card, world?: World | null, extra: string[] = []
       'If you control two copies, choose one to keep. The other goes to your discard pile.',
     )
   const [resource, small, large] = castOf(world)
+  const scriptEffects = card.script?.rules.flatMap((r) => r.modes.flat().map((e) => e.effect)) ?? []
   const invokesBank =
     card.invocation &&
     (world?.bellLaw?.event === 'bottle' ||
@@ -59,7 +70,10 @@ export function reminders(card: Card, world?: World | null, extra: string[] = []
   if (
     card.bell !== 126 &&
     (!world?.design?.families?.length || world.extras?.some((t) => t.bell === 126)) &&
-    (invokesBank || /\bbottl(?:e|es|ed|ing)\b/i.test(text) || text.includes(resource))
+    (invokesBank ||
+      scriptEffects.includes('bottle') ||
+      /\bbottl(?:e|es|ed|ing)\b/i.test(text) ||
+      text.includes(resource))
   ) {
     add(
       'Bottle',
@@ -100,14 +114,16 @@ export function reminders(card: Card, world?: World | null, extra: string[] = []
     )
   if (/\bcounter (?:target|a |an )/i.test(text))
     add('Counter a spell', 'Stop the spell before it resolves. Its cost stays paid.')
-  if (/\+1\/\+1 counters?\b/i.test(text) || card.invocation === 'grow')
+  if (/\+1\/\+1 counters?\b/i.test(text) || card.invocation === 'grow' || scriptEffects.includes('grow'))
     add('+1/+1 counter', 'Adds 1 power and 1 health while the counter stays on the creature.')
   if (/\bexhaust(?:s|ed)?\b/i.test(text))
     add('Exhaust', 'An exhausted card can’t attack, block or pay another exhaust cost until it readies.')
   if (/\bupkeep\b/i.test(text))
     add('Upkeep', 'The part of your turn after your cards ready and before you draw.')
   for (const [i, name] of [small, large].entries()) {
+    const scriptedToken = i === 0 ? scriptEffects.includes('summon') : scriptEffects.includes('beast')
     if (
+      !scriptedToken &&
       !text.includes(name) &&
       !(
         i === 0 &&

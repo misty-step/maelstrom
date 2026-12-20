@@ -96,16 +96,13 @@ function defaultReward(world: World) {
       return 'the usual reward'
   }
 }
+export function invocationBody(card: Card, world: World) {
+  if (!card.invocation) return ''
+  return 'You may ' + alternateReward(card, world) + ' instead of ' + defaultReward(world) + '.'
+}
 export function invocationText(card: Card, world: World) {
   if (!card.invocation) return ''
-  return (
-    world.ruleName +
-    ' — You may ' +
-    alternateReward(card, world) +
-    ' instead of ' +
-    defaultReward(world) +
-    '.'
-  )
+  return world.ruleName + ' — ' + invocationBody(card, world)
 }
 export function lawExampleCard(world: World) {
   return (

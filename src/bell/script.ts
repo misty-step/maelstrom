@@ -41,6 +41,10 @@ const timings: Record<string, string> = {
   bottle: 'The first time you bottle each turn',
 }
 
+export function timingText(when: string): string {
+  return timings[when] ?? ''
+}
+
 type Target = 'enemy' | 'ally' | 'either' | 'grave' | 'spell'
 type Effect = { effect: keyof typeof actions; n: number }
 export type Script = { keywords: string[]; rules: { when: string; family?: number; modes: Effect[][] }[] }
