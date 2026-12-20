@@ -45,7 +45,7 @@ export function reminders(card: Card, world?: World | null, extra: string[] = []
       add(name, body)
   }
   if (!card.bell) return result
-  if (legendary(card) && ['Creature', 'Artifact', 'Enchantment'].includes(cardType(card)))
+  if (legendary(card) && ['Creature', 'Artifact', 'Enchantment', 'Land'].includes(cardType(card)))
     add(
       'Legendary',
       'If you control two copies, choose one to keep. The other goes to your discard pile.',

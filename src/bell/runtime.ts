@@ -1,4 +1,5 @@
 import { color } from '../colors'
+import { cardType } from '../edition'
 import { checkLaw, resolveLaw } from './law'
 import type { Card, School, World } from '../world'
 import type { Beat, BellDuel, Event, Group, Item, Option, Ref, Side, Unit } from './model'
@@ -37,6 +38,9 @@ export class Game {
   card(r: Ref | number): Card {
     return this.cards.get(typeof r === 'number' ? r : r.n)!
   }
+  isLand(r: Ref): boolean {
+    return basic(r) || cardType(this.card(r)) === 'Land'
+  }
   side(id: string) {
     return this.d.sides.find((s) => s.id === id)!
   }
@@ -70,7 +74,7 @@ export class Game {
       // The next turn can refresh these same sources before the client sees a
       // new board. Snapshot the meter while this specific payment is current.
       const p = this.side(beat.seat)
-      const sources = p.field.filter((u) => basic(u) || this.prism(u))
+      const sources = p.field.filter((u) => this.isLand(u) || this.prism(u))
       const { taps } = beat.payment
       beat.balance = {
         ready: p.mana + sources.filter((u) => !u.tapped && !taps.includes(u.id)).length,
@@ -415,11 +419,11 @@ export class Game {
 
   /** Enumerate distinct payment patterns by school, avoiding exponential subsets
    * of interchangeable basics. Reserve rainbow sources for missing symbols. */
-  plans(p: Side, cost: number, symbols: School[] = []): Payment[] {
+  plans(p: Side, cost: number, symbols: School[] = [], excludeId?: string): Payment[] {
     const groups = new Map<string, Unit[]>()
     let mana = p.mana
     for (const u of p.field)
-      if (!u.tapped && (basic(u) || this.prism(u))) {
+      if (!u.tapped && u.id !== excludeId && (this.isLand(u) || this.prism(u))) {
         const school = this.prism(u) ? 'Prism' : this.card(u).school
         const group = groups.get(school) ?? []
         group.push(u)

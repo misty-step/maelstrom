@@ -1,10 +1,38 @@
 [
   {
+    "id": "f1c49a7e-4b3b-4c49-9a13-0049c0a5a101",
+    "slug": "crossing-the-rubicon",
+    "title": "Crossing the Rubicon",
+    "cover": "/editions/crossing-the-rubicon.webp",
+    "hook": "Command Roman legions, Alexandrian courts, and Senate conspirators as the Republic fractures.",
+    "released": "Dec 20, 2026",
+    "size": 120
+  },
+  {
+    "id": "e2b1206d-8c4f-4d12-906e-120657e99202",
+    "slug": "under-the-eternal-sky",
+    "title": "Under the Eternal Sky",
+    "cover": "/editions/under-the-eternal-sky.webp",
+    "hook": "Ride with Genghis Khan, Subutai, and Yam couriers across sweeping steppes and Silk Road courts.",
+    "released": "Dec 20, 2026",
+    "size": 120
+  },
+  {
+    "id": "c3a4091b-6e7a-4409-8c09-0409c099e303",
+    "slug": "the-copper-canopy",
+    "title": "The Copper Canopy",
+    "cover": "/editions/the-copper-canopy.webp",
+    "hook": "Sail blown-glass gale-barges and tend lantern-moth bridges high among mile-tall copper redwoods.",
+    "released": "Dec 20, 2026",
+    "size": 120
+  },
+  {
     "id": "9b8d6878-1401-48de-8ea5-3a07d210018c",
     "slug": "saltglass-reach",
     "title": "Saltglass Reach",
     "cover": "/editions/saltglass-reach.webp",
     "hook": "Leap between glass whales to steal lightning from a rival orchard.",
+    "released": "Dec 16, 2026",
     "size": 120
   },
   {
@@ -13,6 +41,7 @@
     "title": "Sunken Cadence",
     "cover": "/editions/sunken-cadence.webp",
     "hook": "Save a drowning audience or finish the last movement.",
+    "released": "Dec 16, 2026",
     "size": 120
   },
   {
@@ -21,6 +50,7 @@
     "title": "The Mirror-Steeped Drift",
     "cover": "/editions/the-mirror-steeped-drift.webp",
     "hook": "Cast a second spell to bring a winged reflection to life.",
+    "released": "Dec 16, 2026",
     "size": 120
   }
 ]

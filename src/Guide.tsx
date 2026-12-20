@@ -30,7 +30,7 @@ function ExampleCard() {
         aria-label={'Inspect ' + hourEater.name}
         onClick={() => inspect(true)}
       >
-        <CardFace card={hourEater} />
+        <CardFace card={hourEater} full />
       </button>
       {open && <Detail card={hourEater} close={() => inspect(false)} />}
     </CardContext.Provider>

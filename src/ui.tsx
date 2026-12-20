@@ -1,3 +1,4 @@
+import { assignedHand } from './gamemasterScenes'
 import { colorName } from './colors'
 import { reminders } from './reminders'
 import { castOf, lawExampleCard, lawExample } from './bell/words'
@@ -35,6 +36,7 @@ import {
   ChevronRight,
   Swords,
   Shield,
+  ScrollText,
 } from 'lucide-react'
 import { SCHOOLS, type Card, type School, type World } from './world'
 import { featuredSeed } from './featured'
@@ -158,6 +160,20 @@ export const Art = memo(function Art({ card, full = false }: { card: Card; full?
     </span>
   )
 })
+export function artCredit(card: Card, world?: World | null): string {
+  const hands = world?.design?.illustrators
+  if (hands?.length && world && card.bell) {
+    const idx = card.bell < 125 && card.bell % 25 !== 0 ? assignedHand(card.bell, world.seed) : hands.length - 1
+    const brief = hands[idx] ?? hands[0]
+    const medium = brief?.split('.')[0]?.trim()
+    if (medium) return 'Art · ' + medium + (world?.name ? ' · ' + world.name : '')
+  }
+  if (world?.design?.style) {
+    const lead = world.design.style.split(/[.,]/)[0]?.trim()
+    if (lead && lead.length <= 72) return 'Art · ' + lead
+  }
+  return world?.name ? 'Art · ' + world.name + ' Illustrated Edition' : 'Art · Maelstrom Studio'
+}
 function typeLabel(c: Card, modern: boolean) {
   if (c.bell && c.kind === 'creature' && c.subtype)
     return c.subtype.startsWith('Legendary') ? c.subtype : 'Creature · ' + c.subtype
@@ -230,7 +246,8 @@ function CardNotes({
       {card.effect === 'frost' && type !== 'Artifact' && type !== 'Enchantment' && (
         <span className="timing">Frozen creatures cannot attack or block.</span>
       )}
-      {rules && (!compact || terms.length < 3) && flavor(card, world) && <em>{flavor(card, world)}</em>}
+      {flavor(card, world) && <em>{flavor(card, world)}</em>}
+      <span className="art-credit">{artCredit(card, world)}</span>
     </span>
   )
 }
@@ -329,12 +346,21 @@ export const CardFace = memo(function CardFace({
   const isLegend = modern && legendary(c)
   const generic = (cost ?? c.cost) - (modern ? pips(c) : 0)
   const text = printed(c, modern, responses)
+  const hasRules = Boolean(text && text.trim().length > 0)
   const type = typeLabel(c, modern)
   const isLand = modern && cardType(c) === 'Land'
+  const isBasicLand = isLand && !isLegend
+  const rarityText = isBasicLand ? 'Basic' : c.rarity[0].toUpperCase() + c.rarity.slice(1)
   return (
     <span
       ref={full ? undefined : preview}
-      className={'card-face ' + (c.bell ? 'authored ' : '') + c.rarity + (isLegend ? ' gilded' : '')}
+      className={
+        'card-face ' +
+        (full ? 'full ' : 'thumb ') +
+        (c.bell ? 'authored ' : '') +
+        c.rarity +
+        (isLegend ? ' gilded' : '')
+      }
       style={{ '--school': hues[c.school] } as CSSProperties}
     >
       <span className="portrait">
@@ -376,28 +402,43 @@ export const CardFace = memo(function CardFace({
           {type}
           <i />
         </span>
-        {text ? (
-          <span
-            className={
-              'card-text ' + (text.length > 42 ? 'dense' : c.kind === 'creature' ? 'ability' : 'effect')
-            }
-          >
-            {c.invocation && world && text.startsWith(world.ruleName) ? (
-              <>
-                <b className="law-name">{world.ruleName}</b>
-                {text.slice(world.ruleName.length)}
-              </>
+        {full ? (
+          <>
+            {text ? (
+              <span
+                className={
+                  'card-text ' + (text.length > 42 ? 'dense' : c.kind === 'creature' ? 'ability' : 'effect')
+                }
+              >
+                {c.invocation && world && text.startsWith(world.ruleName) ? (
+                  <>
+                    <b className="law-name">{world.ruleName}</b>
+                    {text.slice(world.ruleName.length)}
+                  </>
+                ) : (
+                  markAbilities(c, text, world)
+                )}
+              </span>
             ) : (
-              markAbilities(c, text, world)
+              <span className="card-text flavor">{flavor(c, world)}</span>
+            )}
+            <span className="rarity">
+              <Gem />
+              {rarityText}
+            </span>
+          </>
+        ) : (
+          <span className="thumb-pips">
+            <span className="rarity-pip" title={rarityText} aria-label={rarityText + ' rarity'}>
+              <Gem />
+            </span>
+            {hasRules && (
+              <span className="rules-pip" title="Has rules text — inspect to read" aria-label="Has rules text">
+                <ScrollText />
+              </span>
             )}
           </span>
-        ) : (
-          <span className="card-text flavor">{flavor(c, world)}</span>
         )}
-        <span className="rarity">
-          <Gem />
-          {isLand ? 'Basic' : c.rarity}
-        </span>
       </span>
     </span>
   )

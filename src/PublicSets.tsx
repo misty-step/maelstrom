@@ -28,22 +28,35 @@ export function Cover({ edition: e }: { edition: Listing }) {
   )
 }
 export function SetIndex() {
+  const totalCards = shelf.reduce((sum, entry) => sum + entry.size, 0)
   return (
     <main className="editions">
       <div className="edition-intro">
-        <h1>Free sets</h1>
-        <p>Explore every card. Play Draft or Sealed solo or with up to seven friends.</p>
+        <div>
+          <h1>Free sets</h1>
+          <p className="catalog-cadence">
+            {shelf.length} playable worlds · {totalCards.toLocaleString()} illustrated cards · New
+            editions join regularly
+          </p>
+        </div>
+        <p>
+          Explore every world in Maelstrom’s growing catalog. Browse every card, then launch a free
+          Draft or Sealed table solo or with up to seven friends.
+        </p>
       </div>
       <div className="shelf">
-        {shelf.map((e, i) => (
+        {shelf.map((e) => (
           <a className="folio-link" key={e.id} href={'/sets/' + e.slug}>
             <Cover edition={e} />
             <span className="folio-caption">
-              <small>
-                {String(i + 1).padStart(2, '0')} / {String(shelf.length).padStart(2, '0')} ·{e.size} cards
-              </small>
+              <span className="folio-meta">
+                <span className="free-badge">Free</span>
+                <span>{e.released}</span>
+                <span aria-hidden="true">·</span>
+                <span>{e.size} cards</span>
+              </span>
               <strong>{e.title}</strong>
-              <span>{e.hook}</span>
+              <span className="folio-pitch">{e.hook}</span>
             </span>
             <ArrowUpRight aria-hidden="true" />
           </a>
@@ -249,7 +262,12 @@ export function PublicBook({
       <section className="edition-cover">
         <Cover edition={edition} />
         <div>
-          <small>Free set · {edition.size} cards</small>
+          <div className="edition-meta">
+            <span className="free-badge">Free</span>
+            <span>Released {edition.released}</span>
+            <span aria-hidden="true">·</span>
+            <span>{edition.size} cards</span>
+          </div>
           <h1>{world.name}</h1>
           <p>{world.lore}</p>
           <div className="row wrap">

@@ -26,7 +26,7 @@ export function SchoolGuide() {
 }
 
 const perPage = 12
-const kinds = ['Creature', 'Reaction', 'Ritual', 'Artifact', 'Enchantment']
+const kinds = ['Creature', 'Reaction', 'Ritual', 'Artifact', 'Enchantment', 'Land']
 const rarities = ['Common', 'Uncommon', 'Rare', 'Mythic']
 // An exact query like Reach should find the creatures with that ability.
 // Their reminder text also mentions Flying, which is a different ability.

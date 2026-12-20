@@ -324,7 +324,7 @@ export function BellTable({
         b={b}
         paying={b === me ? paying : undefined}
         targets={targets}
-        details={(f) => read(f.id)}
+        details={(f) => (b === me && legal.some((m) => m.source === f.id) ? point(f) : read(f.id))}
         zone={() => show(b === me ? 'me' : 'foe')}
         guide={() => show('mana')}
       />

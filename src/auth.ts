@@ -285,65 +285,35 @@ async function recover(env: AuthEnv, req: Request, body: Body, old: string | nul
   const authUserId = await ensureBetterUserForLegacyAccount(db, pre)
   const useBetter = signInStatus(env).on
 
+  // Atomically consume the one-time recovery code before revoking sessions so a
+  // losing concurrent attempt cannot wipe the winner's freshly issued session.
+  const row = await db
+    .prepare(
+      `UPDATE accounts SET password=?, recovery_digest=NULL, auth_user_id=?
+       WHERE id=? AND recovery_digest=? RETURNING id, name`,
+    )
+    .bind(stored, authUserId, pre.id, codeHash)
+    .first<{ id: string; name: string }>()
+  if (!row) throw failed()
+
   const statements: D1PreparedStatement[] = [
-    db
-      .prepare(
-        `UPDATE accounts SET password=?, recovery_digest=NULL, auth_user_id=?
-         WHERE id=? AND recovery_digest=? RETURNING id, name`,
-      )
-      .bind(stored, authUserId, pre.id, codeHash),
-    db
-      .prepare(
-        `DELETE FROM sessions WHERE (digest=? OR user_id=?)
-         AND EXISTS (SELECT 1 FROM accounts WHERE id=? AND recovery_digest IS NULL)`,
-      )
-      .bind(old, pre.id, pre.id),
-    db
-      .prepare(
-        `DELETE FROM "session" WHERE "userId"=?
-         AND EXISTS (SELECT 1 FROM accounts WHERE id=? AND recovery_digest IS NULL)`,
-      )
-      .bind(authUserId, pre.id),
-    db
-      .prepare(
-        `UPDATE studio_hosts SET connection=NULL WHERE user_id=?
-         AND EXISTS (SELECT 1 FROM accounts WHERE id=? AND recovery_digest IS NULL)`,
-      )
-      .bind(pre.id, pre.id),
-    db
-      .prepare(
-        `DELETE FROM passkeys WHERE user_id=?
-         AND EXISTS (SELECT 1 FROM accounts WHERE id=? AND recovery_digest IS NULL)`,
-      )
-      .bind(pre.id, pre.id),
-    db
-      .prepare(
-        `DELETE FROM "passkey" WHERE "userId"=?
-         AND EXISTS (SELECT 1 FROM accounts WHERE id=? AND recovery_digest IS NULL)`,
-      )
-      .bind(authUserId, pre.id),
-    db
-      .prepare(
-        `DELETE FROM passkey_challenges WHERE owner=?
-         AND EXISTS (SELECT 1 FROM accounts WHERE id=? AND recovery_digest IS NULL)`,
-      )
-      .bind(pre.id, pre.id),
+    db.prepare('DELETE FROM sessions WHERE digest=? OR user_id=?').bind(old, pre.id),
+    db.prepare('DELETE FROM "session" WHERE "userId"=?').bind(authUserId),
+    db.prepare('UPDATE studio_hosts SET connection=NULL WHERE user_id=?').bind(pre.id),
+    db.prepare('DELETE FROM passkeys WHERE user_id=?').bind(pre.id),
+    db.prepare('DELETE FROM "passkey" WHERE "userId"=?').bind(authUserId),
+    db.prepare('DELETE FROM passkey_challenges WHERE owner=?').bind(pre.id),
   ]
 
   if (!useBetter) {
     statements.push(
       db
-        .prepare(
-          `INSERT INTO sessions(digest, user_id, expires)
-           SELECT ?, id, ? FROM accounts WHERE id=? AND recovery_digest IS NULL`,
-        )
-        .bind(await digest(raw), Date.now() + 30 * day, pre.id),
+        .prepare('INSERT INTO sessions(digest, user_id, expires) VALUES(?, ?, ?)')
+        .bind(await digest(raw), pre.id, Date.now() + 30 * day),
     )
   }
 
-  const [changed] = await db.batch<{ id: string; name: string }>(statements)
-  const row = changed.results[0]
-  if (!row) throw failed()
+  await db.batch(statements)
 
   const userRow = await db
     .prepare('SELECT email FROM "user" WHERE id=?')

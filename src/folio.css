@@ -80,12 +80,78 @@
   min-width: 0;
   flex-shrink: 1;
 }
+.card-face.thumb .portrait {
+  inset: 0 0 22%;
+}
+.card-face.thumb .card-frame {
+  inset: auto 0 0;
+  padding: 14cqw 5.5cqw 4.2cqw;
+  gap: 1.8cqw;
+  justify-content: flex-end;
+}
+.card-face.thumb .card-frame strong {
+  height: auto;
+  min-height: 0;
+  line-height: 1.05;
+  font-size: 10.6cqw;
+}
+.card-face.thumb .card-frame strong.long-name {
+  font-size: 9cqw;
+}
+.card-face.thumb .kind {
+  white-space: normal;
+  text-wrap: balance;
+  font-size: 6cqw;
+  line-height: 1.2;
+}
+.card-face.thumb .kind i {
+  display: none;
+}
+.thumb-pips {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 1.8cqw;
+  min-height: 11cqw;
+}
+.rarity-pip {
+  display: inline-grid;
+  place-items: center;
+  width: 11cqw;
+  height: 11cqw;
+  border-radius: 50%;
+  background: #0c1017e8;
+  border: 0.7cqw solid color-mix(in srgb, var(--rarity) 72%, #fff3d6);
+  color: var(--rarity);
+  box-shadow: 0 0.8cqw 2cqw #000a;
+}
+.rarity-pip svg {
+  width: 6.2cqw;
+  height: 6.2cqw;
+  color: var(--rarity);
+  fill: color-mix(in srgb, var(--rarity) 55%, transparent);
+}
+.rules-pip {
+  display: inline-grid;
+  place-items: center;
+  width: 11cqw;
+  height: 11cqw;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--school) 22%, #0c1017e8);
+  border: 0.7cqw solid color-mix(in srgb, var(--school) 68%, #fff4d8);
+  color: #fff6e0;
+  box-shadow: 0 0.8cqw 2cqw #000a;
+}
+.rules-pip svg {
+  width: 6cqw;
+  height: 6cqw;
+  stroke-width: 2.1;
+}
 .card-face .card-text {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-  line-height: 1.07;
+  display: block;
+  overflow: visible;
+  line-height: 1.14;
   padding-top: 0.6cqw;
   font-size: 7.2cqw;
 }
@@ -121,18 +187,22 @@
   z-index: 3;
   display: grid;
   place-items: center;
-  top: 1.8cqw;
-  left: 41cqw;
-  width: 18cqw;
-  height: 21cqw;
-  background: linear-gradient(#f8d680, #edb85bb0);
+  top: 3.3cqw;
+  right: 3.3cqw;
+  left: auto;
+  width: 12.6cqw;
+  height: 12.6cqw;
+  border-radius: 50%;
+  background: linear-gradient(#f8d680, #edb85be0);
   color: #311d16;
-  clip-path: polygon(0 0, 100% 0, 100% 73%, 50% 100%, 0 73%);
-  padding-bottom: 3cqw;
+  padding: 0;
+}
+.card-face:has(.stats) .legend-stamp {
+  top: 16.2cqw;
 }
 .legend-stamp svg {
-  width: 12cqw;
-  height: 12cqw;
+  width: 7.6cqw;
+  height: 7.6cqw;
 }
 .card-peek {
   position: fixed;
@@ -178,6 +248,12 @@
   color: var(--gold);
   padding-top: 8px;
   border-top: 1px solid var(--mb-line);
+}
+.art-credit {
+  font: 400 0.78em/1.35 var(--mb-mono);
+  color: var(--muted);
+  letter-spacing: 0.015em;
+  padding-top: 2px;
 }
 .codex-type {
   font-size: 0.94em;
@@ -678,13 +754,70 @@
   .card-peek .reading-print {
     max-width: min(275px, 33vh);
   }
-  .card-peek .reading .print-mark,
-  .card-peek .reading .card-notes em {
+  .card-peek .reading .print-mark {
     display: none;
   }
   .card-peek .reading .card-notes {
     gap: 6px;
-    font-size: 16px;
+    font-size: 15px;
+  }
+}
+@media (max-width: 680px) {
+  .modal.wide:has(.inspect) {
+    position: fixed;
+    inset: auto 0 0;
+    margin: auto 0 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 90dvh;
+    border-radius: 18px 18px 0 0;
+    border-inline: 0;
+    border-bottom: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .modal.wide:has(.inspect) .modal-box {
+    padding: 12px 16px max(20px, env(safe-area-inset-bottom));
+  }
+  .modal.wide:has(.inspect) .modal-top {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--mb-surface);
+    padding-top: 14px;
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
+  .modal.wide:has(.inspect) .modal-top::before {
+    content: '';
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 38px;
+    height: 4px;
+    border-radius: 99px;
+    background: var(--rim);
+  }
+  .modal.wide:has(.inspect) .modal-top h2 {
+    font-size: 1.45rem;
+  }
+  .modal.wide:has(.inspect) .inspect {
+    margin: 10px auto 14px;
+  }
+  .modal.wide:has(.inspect) .reading {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .modal.wide:has(.inspect) .reading-print {
+    width: min(232px, 60vw);
+    max-width: 232px;
+    margin: 0 auto;
+  }
+  .modal.wide:has(.inspect) .reading-notes {
+    width: 100%;
+    padding-right: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

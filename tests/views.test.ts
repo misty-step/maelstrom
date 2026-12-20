@@ -6,7 +6,7 @@ import { stat } from 'node:fs/promises'
 import { color } from '../src/colors'
 import { Lobby } from '../src/Party'
 import { Draft, Builder, Result, planFor, planKey, poolChoices, manaWarning } from '../src/Table'
-import { CardFace, artPath, coverArt, cardRules, keywordName, costLabel, CardContext } from '../src/ui'
+import { CardFace, CardInspection, artPath, coverArt, cardRules, keywordName, costLabel, CardContext } from '../src/ui'
 import { createRoom, act, view } from '../src/engine'
 import { generateWorld, SCHOOLS } from '../src/world'
 import { cardType, landCard, pips, trait } from '../src/edition'
@@ -91,18 +91,37 @@ test('A saved card keeps its painting and every illustrated slot has a local ass
     [...paths].map(async (path) => assert.ok((await stat('public' + path)).size > 1000, path)),
   )
   for (const card of featuredWorld().cards) {
-    const html = renderToStaticMarkup(h(CardFace, { card }))
-    assert.ok(html.includes(artPath(card)))
-    assert.ok(html.includes(card.name))
-    assert.ok(html.includes(costLabel(card)))
-    assert.ok(html.includes(cardType(card)))
-    if (card.keyword) assert.ok(html.includes(keywordName(card.keyword)))
-    if (card.kind === 'spell' && !trait(card)) assert.ok(html.includes(card.text))
+    const thumb = renderToStaticMarkup(h(CardFace, { card }))
+    assert.ok(thumb.includes(artPath(card)))
+    assert.ok(thumb.includes(card.name))
+    assert.ok(thumb.includes(costLabel(card)))
+    assert.ok(thumb.includes(cardType(card)))
+    assert.match(thumb, /class="card-face thumb /)
+    assert.match(thumb, /class="rarity-pip"/)
+    assert.doesNotMatch(thumb, /class="card-text/)
+    assert.doesNotMatch(thumb, /class="rarity"/)
+    if (cardRules(card)) assert.match(thumb, /class="rules-pip"/)
+    assert.doesNotMatch(thumb, /undefined|NaN/)
+
+    const full = renderToStaticMarkup(h(CardFace, { card, full: true }))
+    if (card.keyword) assert.ok(full.includes(keywordName(card.keyword)))
+    if (card.kind === 'spell' && !trait(card)) assert.ok(full.includes(card.text))
     if (trait(card)) assert.ok(cardRules(card).includes(trait(card)))
     if (card.art === 19 || card.art === 20) assert.ok(!cardRules(card).includes(card.text))
-    assert.match(html, /class="card-text [^"]+">[^<]+/)
-    assert.doesNotMatch(html, /undefined|NaN/)
+    assert.match(full, /class="card-text [^"]+">[^<]+/)
+    assert.doesNotMatch(full, /undefined|NaN/)
   }
+  const sample = featuredWorld().cards.find((c) => c.keyword)!
+  const inspected = renderToStaticMarkup(
+    h(
+      CardContext.Provider,
+      { value: { modern: true, responses: true, world: featuredWorld() } },
+      h(CardInspection, { card: sample }),
+    ),
+  )
+  assert.ok(inspected.includes(sample.name))
+  assert.ok(inspected.includes(keywordName(sample.keyword!)))
+  assert.match(inspected, /class="art-credit"/)
 })
 
 test('The illustrated edition stays identical to its published card list', async () => {

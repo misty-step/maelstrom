@@ -57,8 +57,9 @@ const interaction = (c: Card) =>
   )
 function bellMerit(c: Card) {
   const rarity = { common: 0, uncommon: 0.47, rare: 0.89, mythic: 1.2 }[c.rarity]
-  const body = c.kind === 'creature' ? 0.34 * (c.power + c.health) - 0.59 * c.cost : 0
-  const keyword = /flying|deathtouch|lifelink|double strike/i.test(c.text) ? 0.4 : 0
+  const isLand = cardType(c) === 'Land'
+  const body = c.kind === 'creature' ? 0.34 * (c.power + c.health) - 0.59 * c.cost : isLand ? 0.85 : 0
+  const keyword = /flying|deathtouch|lifelink|double strike|shield/i.test(c.text) ? 0.45 : 0
   return (
     2.3 +
     (c.invocation ? 0.33 : 0) +
@@ -79,7 +80,8 @@ function bellShortlist(pool: Card[], size: number) {
       for (const third of SCHOOLS.filter((s) => !pair.includes(s))) {
         const rank = pool
           .map((c, i) => {
-            const off = (c.symbols ?? []).filter((s) => !pair.includes(s))
+            const req = cardType(c) === 'Land' ? [c.school] : (c.symbols ?? [])
+            const off = req.filter((s) => !pair.includes(s))
             const penalty = off.some((s) => s !== third)
               ? 12
               : off.length

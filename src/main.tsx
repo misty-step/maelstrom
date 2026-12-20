@@ -4,7 +4,7 @@ import { formatName, type Format } from './formats'
 import { ruleLabel } from './bell/words'
 import { colorName } from './colors'
 import { AccountForm } from './Identity'
-import { listed, noonfall, premieres } from './catalog'
+import { listed, noonfall, premieres, shelf } from './catalog'
 import { PublicBook, SetIndex, Cover, findEdition } from './PublicSets'
 import { DuelFeedback } from './DuelFeedback'
 import { briefKey, saved, remember, checkoutKey, checkoutContext } from './briefStore'
@@ -1091,26 +1091,21 @@ function App() {
                 </div>
               </div>
             </div>
-            <button
-              className="portal-book"
-              aria-label="Explore The Thirteenth Bell"
-              disabled={busy || !loaded}
-              onClick={() => viewWorld('bell', true)}
-            >
+            <a className="portal-book" href="/sets">
               <span className="souvenirs" aria-hidden="true">
-                {['001', '022', '053'].map((id) => (
-                  <span key={id}>
-                    <img src={'/art/mini/bell/' + id + '.webp'} alt="" fetchPriority="low" />
+                {premieres.slice(0, 3).map((e) => (
+                  <span key={e.id}>
+                    <img src={e.cover} alt="" fetchPriority="low" />
                     <Sigil size={20} />
                   </span>
                 ))}
               </span>
               <span className="portal-book-name">
-                <small>120 cards · Featured set</small>
-                The Thirteenth Bell
+                <small>{shelf.length} playable worlds · Free</small>
+                Explore free sets
                 <ChevronRight size={17} />
               </span>
-            </button>
+            </a>
           </main>
         ) : game && tableProps ? (
           <div className={'table-stage stage-' + v.stage}>
@@ -1515,7 +1510,9 @@ function App() {
                     >
                       <Cover edition={e} />
                       <span>
-                        <small>Free · 120 cards</small>
+                        <small>
+                          Free · {e.size} cards · {e.released}
+                        </small>
                         {e.title}
                       </span>
                       <ChevronRight />
@@ -1528,7 +1525,7 @@ function App() {
                   >
                     <img alt="" src="/art/bell/night.webp" />
                     <span>
-                      <small>Free · 120 cards</small>The Thirteenth Bell
+                      <small>Free · 120 cards · Dec 15, 2026</small>The Thirteenth Bell
                     </span>
                     <ChevronRight />
                   </button>
@@ -1539,7 +1536,7 @@ function App() {
                   >
                     <img alt="" src={coverArt(featuredSeed)} />
                     <span>
-                      <small>Free · 115 cards</small>
+                      <small>Free · 115 cards · Dec 15, 2026</small>
                       {featuredName}
                     </span>
                     <ChevronRight />
@@ -1551,7 +1548,7 @@ function App() {
                   >
                     <i className="noon-cover" aria-hidden="true" />
                     <span>
-                      <small>Free · 120 cards</small>Noonfall
+                      <small>Free · 120 cards · Dec 15, 2026</small>Noonfall
                     </span>
                     <ChevronRight />
                   </button>

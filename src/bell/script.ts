@@ -1,3 +1,5 @@
+import { color } from '../colors'
+import { cardType } from '../edition'
 import { creatureOnly, familyText, familyTriggers } from '../families'
 import type { Card, World } from '../world'
 import type { Event, Item, Option, Ref, Side, Unit } from './model'
@@ -196,8 +198,10 @@ export function applyScript(card: Card, specString: string, world: World) {
   )
     throw Error('Invalid script or reserved card')
   const creature = card.kind === 'creature'
-  const instant = !creature && (card.subtype === 'Instant' || card.subtype === 'Sorcery')
-  if (!creature && !instant && card.subtype !== 'Artifact' && card.subtype !== 'Enchantment')
+  const type = cardType(card)
+  const instant = !creature && (type === 'Reaction' || type === 'Ritual')
+  const isLand = !creature && type === 'Land'
+  if (!creature && !instant && type !== 'Artifact' && type !== 'Enchantment' && !isLand)
     throw Error('Unknown permanent type')
   const script: Script = { keywords: [], rules: [] }
   const cast = castOf(world)
@@ -251,6 +255,7 @@ export function applyScript(card: Card, specString: string, world: World) {
     )
   }
   if (script.keywords.length) text.unshift(script.keywords.join(', ') + '.')
+  if (isLand) text.unshift('Exhaust → Add one ' + color(card.school) + ' mana.')
   card.script = script
   card.text = text.join(' ')
   delete card.keyword
@@ -284,6 +289,7 @@ function value(g: Game, p: Side, branch: Effect[], r?: Ref) {
       case 'wound':
       case 'burn':
         if (!u) return score + (q.life <= n ? 30 : 1)
+        if (g.has(u, 'Shield') && !u.used.includes('shield')) return score + 1
         return score + (g.health(u) - u.damage <= n ? 4 + g.card(u).cost : 0)
       case 'rescue':
         return score + (danger ? 10 : -6)

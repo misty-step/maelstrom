@@ -48,7 +48,8 @@
 .set-heading {
   justify-content: space-between;
   gap: 6px;
-  margin-bottom: 8px;
+  padding-top: 6px;
+  margin-bottom: 10px;
   scroll-margin-top: 12px;
 }
 .set-pager {
@@ -176,6 +177,20 @@
 @media (max-width: 800px) {
   .set-schools.by-faction {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 6px 0 12px;
+    border-bottom: 0;
+  }
+  .set-schools.by-faction button:not(.set-reset) {
+    justify-content: center;
+    padding: 8px 6px;
+    border: 1px solid var(--mb-line);
+    border-radius: 8px;
+    background: var(--mb-surface);
+  }
+  .set-schools.by-faction button[aria-pressed='true']:not(.set-reset) {
+    border-color: currentColor;
+    background: color-mix(in srgb, currentColor 12%, var(--mb-surface));
   }
 }
 .set-grid {

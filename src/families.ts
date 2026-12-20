@@ -1,3 +1,4 @@
+import { cardType } from './edition'
 import type { Event, Side, Unit } from './bell/model'
 import type { Game } from './bell/runtime'
 
@@ -102,7 +103,7 @@ const conditions: Record<string, Term> = {
   },
   relic: {
     text: 'you control an artifact',
-    matches: (g, p) => p.field.some((v) => v.n === 126 || g.card(v).subtype === 'Artifact'),
+    matches: (g, p) => p.field.some((v) => v.n === 126 || cardType(g.card(v)) === 'Artifact'),
   },
   veteran: {
     text: 'you control a creature with a +1/+1 counter',

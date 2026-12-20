@@ -136,6 +136,11 @@ class Match extends Game {
   override record(beat: Beat) {
     if (++this.events > 6000) throw Error('Event limit exceeded')
     if (beat.kind === 'ability' && this.card(beat.n).script) this.scriptActivations++
+    if (beat.kind === 'enter' && beat.n < 125 && beat.n % 25 !== 0 && this.isLand({ id: beat.id, n: beat.n, owner: beat.seat })) {
+      const slots = this.casts.get(beat.seat) ?? []
+      slots.push(beat.n)
+      this.casts.set(beat.seat, slots)
+    }
     if (beat.kind === 'cast' && beat.payment) {
       const slots = this.casts.get(beat.seat) ?? []
       slots.push(beat.n)

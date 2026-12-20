@@ -42,6 +42,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { Art, hues, SchoolIcon, useCardPreview } from './ui'
+import { legendary } from './edition'
 import { available, land, manaHint, prism, shortfall, source } from './bell/hand'
 import type { BellView, Face, Board, Phase, Spend } from './bell/model'
 import type { Card } from './world'
@@ -266,30 +267,36 @@ export function Seat({
           className="land-row"
           aria-label={lands.filter((f) => !f.tapped).length + ' available lands'}
         >
-          {lands.map((f) => (
-            <button
-              key={f.id}
-              data-piece={f.id}
-              data-drop-target={f.id}
-              data-drop-name={f.card.name}
-              data-school={f.card.school}
-              className={
-                'terrain ' +
-                (f.tapped ? 'spent ' : '') +
-                (paying?.taps.includes(f.id) ? 'using ' : '') +
-                (targets.includes(f.id) ? 'targeted' : '')
-              }
-              style={schoolStyle(f.card)}
-              onClick={() => details(f)}
-              aria-label={f.card.name + ' · ' + sourceStatus(f)}
-            >
-              <SourceArt f={f} />
-              <i>
-                <SchoolIcon school={f.card.school} size={17} />
-              </i>
-              {f.tapped && <RotateCw className="turned" size={12} />}
-            </button>
-          ))}
+          {lands.map((f) => {
+            const isLegend = legendary(f.card)
+            const activatable = own && d.legal.some((m) => m.source === f.id)
+            return (
+              <button
+                key={f.id}
+                data-piece={f.id}
+                data-drop-target={f.id}
+                data-drop-name={f.card.name}
+                data-school={f.card.school}
+                className={
+                  'terrain ' +
+                  (isLegend ? 'legendary ' : '') +
+                  (activatable ? 'ready ' : '') +
+                  (f.tapped ? 'spent ' : '') +
+                  (paying?.taps.includes(f.id) ? 'using ' : '') +
+                  (targets.includes(f.id) ? 'targeted' : '')
+                }
+                style={schoolStyle(f.card)}
+                onClick={() => details(f)}
+                aria-label={f.card.name + ' · ' + sourceStatus(f)}
+              >
+                <SourceArt f={f} />
+                <i>
+                  {isLegend ? <Crown size={14} /> : <SchoolIcon school={f.card.school} size={17} />}
+                </i>
+                {f.tapped && <RotateCw className="turned" size={12} />}
+              </button>
+            )
+          })}
           {sources
             .filter((f) => !land(f))
             .map((f) => (

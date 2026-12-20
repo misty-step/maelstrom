@@ -15,10 +15,13 @@ const blockers = (g: Game, a: Unit) =>
   g.foe(g.side(g.d.active)).field.filter((b) => b.blocks.includes(a.id))
 const lethal = (g: Game, u: Unit, t: Unit) =>
   g.has(u, 'Venom') ? 1 : Math.max(0, g.health(t) - t.damage)
+const shielded = (g: Game, u: Unit) => g.has(u, 'Shield') && !u.used.includes('shield')
 function favorable(g: Game, u: Unit, v: Unit) {
-  const kills = g.power(u) >= lethal(g, u, v) || g.has(u, 'Shield')
-  const dies = g.power(v) >= lethal(g, v, u) && !g.has(u, 'Shield')
-  return !dies ? 3 : kills ? (g.card(v).cost >= g.card(u).cost ? 1 : -1) : -2
+  const uShield = shielded(g, u)
+  const vShield = shielded(g, v)
+  const kills = !vShield && g.power(u) >= lethal(g, u, v)
+  const dies = !uShield && g.power(v) >= lethal(g, v, u)
+  return !dies ? (kills ? 3 : 2) : kills ? (g.card(v).cost >= g.card(u).cost ? 1 : -1) : -2
 }
 
 export function declare(g: Game, p: Side): Move[] {

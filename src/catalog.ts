@@ -6,6 +6,7 @@ export type Listing = {
   title: string
   cover: string
   hook: string
+  released: string
   size: number
 }
 export const premieres: Listing[] = editions
@@ -17,6 +18,7 @@ export const shelf: Listing[] = [
     title: 'The Thirteenth Bell',
     cover: '/art/bell/night.webp',
     hook: 'At midnight, bid for one hour of tomorrow.',
+    released: 'Dec 15, 2026',
     size: 120,
   },
   {
@@ -25,6 +27,7 @@ export const shelf: Listing[] = [
     title: 'Noonfall',
     cover: '/editions/noonfall.webp',
     hook: 'Save a city of silk kites when the wind falls still.',
+    released: 'Dec 15, 2026',
     size: 120,
   },
   {
@@ -33,6 +36,7 @@ export const shelf: Listing[] = [
     title: 'The Drowned Observatory',
     cover: '/art/observatory.webp',
     hook: 'A star-whale has swallowed the moon. Dive for its light.',
+    released: 'Dec 15, 2026',
     size: 115,
   },
 ]

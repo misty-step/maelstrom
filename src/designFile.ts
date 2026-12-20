@@ -254,7 +254,17 @@ export function compileFile(file: FileState, recent: World[] = []) {
       )
         throw Error('Require eight fields and concise original prose')
       if (used.has(designKey(name))) throw Error('Duplicate card name')
-      const permanent = !['Sorcery', 'Instant', 'Enchantment', 'Artifact'].includes(subtype)
+      const nonCreature = [
+        'Sorcery',
+        'Instant',
+        'Enchantment',
+        'Artifact',
+        'Legendary Enchantment',
+        'Legendary Artifact',
+        'Legendary Land',
+      ].includes(subtype)
+      const permanent = !nonCreature
+      const isLand = subtype === 'Legendary Land'
       const body = /^([0-9]|1[0-2])\s*\/\s*([1-9]|1[0-2])$/.exec(stats)
       if (permanent ? !body || subtype.includes('Basic land') : stats !== '-')
         throw Error('Creature needs P/T, other types need -')
@@ -266,9 +276,16 @@ export function compileFile(file: FileState, recent: World[] = []) {
         throw Error('Invalid pair for school' + (lane ? ' · expected ' + lane : ''))
       const school = SCHOOLS[i]
       const requiredPair = k >= 22 ? [...lane].map((ch) => SCHOOLS[letters.indexOf(ch)]) : undefined
-      const { cost, symbols } = authored
-        ? authoredPrice(mana, school, requiredPair)
-        : historicalPrice(mana, school, requiredPair)
+      if (isLand && requiredPair) throw Error('Signpost slot cannot be a land')
+      const { cost, symbols } = isLand
+        ? mana === '0' || mana === '-'
+          ? { cost: 0, symbols: [] as (typeof SCHOOLS)[number][] }
+          : (() => {
+              throw Error('Legendary Land must have cost 0 or -')
+            })()
+        : authored
+          ? authoredPrice(mana, school, requiredPair)
+          : historicalPrice(mana, school, requiredPair)
       const card: Card = {
         id: seed.toString(36) + '-' + bell,
         bell,
@@ -287,13 +304,15 @@ export function compileFile(file: FileState, recent: World[] = []) {
         text: '',
         art: permanent
           ? 0
-          : subtype === 'Artifact'
-            ? 19
-            : subtype === 'Enchantment'
-              ? 20
-              : subtype === 'Sorcery'
-                ? 22
-                : 21,
+          : isLand
+            ? 23
+            : subtype.includes('Artifact')
+              ? 19
+              : subtype.includes('Enchantment')
+                ? 20
+                : subtype === 'Sorcery'
+                  ? 22
+                  : 21,
       }
       const offer = p.ruleOptions ? /(?:^|;)\s*offer\s*:\s*(\w+)\s*$/i.exec(script) : null
       applyScript(card, offer ? script.slice(0, offer.index) : script, world)

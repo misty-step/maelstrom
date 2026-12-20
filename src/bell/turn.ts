@@ -143,14 +143,14 @@ function opening(g: Game, p: Side): Move[] {
     if (q.kept) startTurn(g, g.side(d.active))
     else d.priority = q.id
   }
-  const lands = p.hand.filter(basic)
-  const spells = p.hand.filter((r) => !basic(r))
+  const lands = p.hand.filter((r) => g.isLand(r))
+  const spells = p.hand.filter((r) => !g.isLand(r))
   if (p.kept)
     return p.hand.map((r) => ({
       kind: 'choice',
       label: 'Bottom ' + g.card(r).name,
       source: r.id,
-      score: basic(r) ? (lands.length >= 4 ? 10 : 0) : g.card(r).cost,
+      score: g.isLand(r) ? (lands.length >= 4 ? (basic(r) ? 10 : 6) : 0) : g.card(r).cost,
       go: () => {
         p.library.push(g.take(r.id))
         p.bottom--
@@ -193,7 +193,7 @@ export function costOf(g: Game, p: Side, r: Ref) {
 }
 
 function price(g: Game, p: Side, r: Ref, kind: 'ability' | 'spell', opt: Option) {
-  if (kind === 'ability') return g.plans(p, opt.cost ?? 0)
+  if (kind === 'ability') return g.plans(p, opt.cost ?? 0, [], opt.tap ? r.id : undefined)
   const c = g.card(r)
   const symbols = c.symbols ?? []
   return g.plans(p, costOf(g, p, r), symbols)
@@ -326,15 +326,15 @@ function actions(g: Game, p: Side, blocked?: Map<string, string>): Move[] {
   }
   for (const r of [...p.hand, ...p.exile.filter((r) => r.until !== undefined && r.until >= d.turn)]) {
     const c = g.card(r)
-    if (basic(r)) {
+    if (g.isLand(r)) {
       if (slow && !p.land) {
         const wanted = p.hand.filter((x) => g.card(x).symbols?.includes(c.school)).length
-        const newSchool = !p.field.some((u) => basic(u) && g.card(u).school === c.school)
+        const newSchool = !p.field.some((u) => g.isLand(u) && g.card(u).school === c.school)
         moves.push({
           kind: 'play',
           source: r.id,
           label: 'Play ' + c.name,
-          score: 20 + wanted + (newSchool ? 4 : 0),
+          score: 20 + wanted + (newSchool ? 4 : 0) + (basic(r) ? 0 : 2),
           go: () => {
             d.passed = false
             p.land = true
@@ -495,10 +495,7 @@ export function decision(g: Game, blocked?: Map<string, string>): Move[] {
       label:
         'Keep ' +
         g.card(u).name +
-        ' ' +
-        g.power(u) +
-        '/' +
-        g.health(u) +
+        (g.card(u).kind === 'creature' ? ' ' + g.power(u) + '/' + g.health(u) : '') +
         ' · #' +
         (p.field.indexOf(u) + 1),
       go: () => {
@@ -519,7 +516,7 @@ export function decision(g: Game, blocked?: Map<string, string>): Move[] {
       kind: 'choice',
       source: r.id,
       label: 'Discard ' + g.card(r).name,
-      score: basic(r) ? 8 : 7 - g.card(r).cost,
+      score: g.isLand(r) ? (basic(r) ? 8 : 5) : 7 - g.card(r).cost,
       go: () => {
         p.grave.push(g.take(r.id))
       },

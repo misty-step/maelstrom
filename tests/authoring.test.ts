@@ -48,7 +48,10 @@ test('Model choice is validated, printed and playable, with a visible signature 
   const c = w.cards.find((c) => c.signature === 'grow' && c.art < 13)!
   assert.match(cardRules(c), /When you trigger Fourth Footfall/)
   assert.ok(printed(c).includes('Fourth Footfall'))
-  assert.ok(html(h(CardFace, { card: c })).includes('Fourth Footfall'))
+  assert.ok(html(h(CardFace, { card: c, full: true })).includes('Fourth Footfall'))
+  assert.match(html(h(CardFace, { card: c })), /class="card-face thumb /)
+  assert.match(html(h(CardFace, { card: c })), /class="rules-pip"/)
+  assert.doesNotMatch(html(h(CardFace, { card: c })), /class="card-text/)
   const land = landCard(c.school, w.seed)
   const player = (id: string) => ({ id, name: id, deck: Array(20).fill(land) })
   const d = beginDuel(player('a'), player('b'), 'mist', 2, true, true, w.mechanic)

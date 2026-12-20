@@ -1502,7 +1502,8 @@ export function resolve(g: Game, item: Item): void {
       if (a && own(a)) {
         if (a.used.includes('shield')) {
           a.used = a.used.filter((use) => use !== 'shield')
-          if (g.card(a).keyword === 'Shield') a.used.push('temporaryShield')
+          if (g.card(a).keyword === 'Shield' || g.card(a).script?.keywords.includes('Shield'))
+            a.used.push('temporaryShield')
         }
         a.traits.push('Shield')
         if (a.counters) g.gain(p, 2)

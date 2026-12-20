@@ -34,12 +34,11 @@
 .card-face.authored .kind i {
   max-width: 10%;
 }
-.card-face.authored .card-frame {
+.card-face.authored.full .card-frame {
   inset: 43% 0 0;
 }
-.card-face.authored:where(:not(.reading *)) .card-text.dense {
-  font-size: 6cqw;
-  -webkit-line-clamp: 4;
+.card-face.authored.thumb .card-frame {
+  inset: auto 0 0;
 }
 .card-face.authored .stats {
   background: #101e26;
@@ -389,6 +388,21 @@
   color: #f0d3a1;
   background: #051422;
   border-radius: 50%;
+}
+.terrain.legendary .terrain-art {
+  border-color: #f0c975;
+  box-shadow:
+    inset 0 0 0 1px #f0c97566,
+    0 3px 8px #0008;
+}
+.terrain.legendary.ready .terrain-art {
+  box-shadow:
+    0 0 0 1.5px #f7df9d,
+    0 0 10px #f0c97566;
+}
+.terrain.legendary i {
+  border-color: #f0c975;
+  color: #ffd875;
 }
 .land-row .prism.spent {
   opacity: 0.5;

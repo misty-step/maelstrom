@@ -5,9 +5,9 @@ export type CardType = 'Creature' | 'Reaction' | 'Ritual' | 'Artifact' | 'Enchan
 export function cardType(c: Card): CardType {
   if (c.kind === 'creature') return 'Creature'
   if (c.bell) {
-    if (c.subtype === 'Basic land') return 'Land'
-    if (c.subtype?.includes('Artifact')) return 'Artifact'
-    if (c.subtype === 'Enchantment') return 'Enchantment'
+    if (/\bland\b/i.test(c.subtype ?? '')) return 'Land'
+    if (/\bartifact\b/i.test(c.subtype ?? '')) return 'Artifact'
+    if (/\benchantment\b/i.test(c.subtype ?? '')) return 'Enchantment'
     return c.subtype === 'Sorcery' ? 'Ritual' : 'Reaction'
   }
   if (c.art === 23) return 'Land'
