@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.6.0 · 2026-12-20
+
+- Serve true standalone plain-English Privacy Policy (`/privacy`) and Terms of Service (`/terms`) HTML documents built as multi-page Vite entries (`privacy.html`, `terms.html`, `src/legal.css`, `src/legal-page.ts`) and routed through `src/worker.ts` and `wrangler.jsonc` (`run_worker_first`) so direct HTTP requests never fall back to the 1KB root SPA shell.
+- Match Maelstrom's Manaburn Light and Dark themes across desktop and 390px phones with zero-flash theme initialization (`/theme-init.js`), a single drawn Manaburn theme control (`@misty-step/manaburn/icons.mjs`), and a collapsible mobile table of contents; identify Misty Step under Tennessee law with `hello@mistystep.io`, covering guest play, optional sign-in, saved decks and worlds, Stripe custom sets, and minimal telemetry.
+- Add Maelstrom footer links to `/privacy`, `/terms`, and `hello@mistystep.io` on the home screen, Free Sets, How to play, and Settings (`src/main.tsx`, `src/press.css`, `src/Guide.tsx`, `src/Settings.tsx`).
+- Report live deployed semver `version` and commit `sha` on `/api/health` (`src/worker.ts`, `package.json`), backed by Worker + D1 + built-assets integration tests (`tests/legal-and-health.test.ts`).
+
 ## v0.5.0 · 2026-12-20
 
 - Promote **Crossing the Rubicon** (Late Roman Republic), **Under the Eternal Sky** (Mongol Horde), and **The Copper Canopy** (original vertical copper-redwood world) to playable Free Sets in `src/published.json`, `src/shelf.json`, and `src/catalog.ts`, illustrated with 18 painted 6×4 WebP card atlases and 3 widescreen covers across Tabletop Oil Impasto, Unexpected Witness Gouache, and Monumental Fresco styles (zero woodblock/vermilion spot print).
