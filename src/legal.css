@@ -168,7 +168,6 @@ a:hover {
 }
 
 .legal-header {
-  max-width: 68ch;
   padding-bottom: 24px;
   border-bottom: 1px solid var(--mb-line);
 }
@@ -215,7 +214,7 @@ a:hover {
 
 .legal-body {
   display: grid;
-  grid-template-columns: 220px minmax(0, 66ch);
+  grid-template-columns: 220px minmax(0, 1fr);
   align-items: start;
   gap: 40px;
   margin-top: 32px;
@@ -268,6 +267,7 @@ a:hover {
 /* Document article */
 .legal-article {
   min-width: 0;
+  max-width: 68ch;
 }
 
 .legal-summary {
@@ -423,30 +423,49 @@ a:hover {
 @media (max-width: 860px) {
   .legal-body {
     grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
-    margin-top: 24px;
+    gap: 20px;
+    margin-top: 20px;
   }
 
   .legal-toc {
     position: static;
-    padding: 16px;
-    background: var(--mb-surface);
-    border: 1px solid var(--mb-line);
-    border-radius: var(--mb-card-radius);
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .legal-toc-title {
+    margin: 0 0 8px;
   }
 
   .legal-toc ol {
     border-left: 0;
     display: flex;
-    flex-wrap: wrap;
-    gap: 4px 16px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+  }
+
+  .legal-toc li {
+    flex: none;
   }
 
   .legal-toc a {
-    padding: 6px 0;
-    border-left: 0;
+    padding: 0 14px;
+    border: 1px solid var(--mb-line);
+    border-radius: var(--mb-pill-radius);
+    background: var(--mb-surface);
+    color: var(--mb-ink);
     margin-left: 0;
     min-height: var(--mb-tap);
+    white-space: nowrap;
+  }
+
+  .legal-toc a[aria-current='location'] {
+    border-color: var(--mb-ink);
   }
 }
 

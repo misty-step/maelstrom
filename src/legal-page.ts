@@ -42,6 +42,7 @@ if (sections.length && 'IntersectionObserver' in window) {
       else link.removeAttribute('aria-current')
     }
   }
+  mark(sections[0].section.id)
   const observer = new IntersectionObserver(
     (entries) => {
       const visible = entries
