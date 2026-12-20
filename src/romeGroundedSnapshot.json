@@ -1,0 +1,842 @@
+{
+  "A": {
+    "world": "Ides of the Republic",
+    "medianMs": 10394,
+    "p95Ms": 16055,
+    "history": [
+      {
+        "turn": 1,
+        "offered": [
+          94,
+          117,
+          63,
+          24,
+          8,
+          108,
+          112,
+          58,
+          59,
+          7,
+          33,
+          29,
+          103,
+          79,
+          87
+        ],
+        "pick": 7,
+        "story": "Dawn over the Forum: the augur's sparrows wheel left, and the crowd hushes. In a shadowed colonnade a quiet clerk smooths a fresh wax tablet and begins copying names. The Republic's first Ember pick is a 2/1 who does not make the list, only spells it correctly.",
+        "advice": "Informer (1R, 2/1): once per turn, when another creature you control dies while your life is below your opponent's, deal 2 to them or their creature. Giver of Games (3BB) is the strong pass; its first-death-each-turn Sparrow feeds Informer. Plan red-black: cheap bodies plus Marching Cohort.",
+        "callback": null,
+        "card": "Informer"
+      },
+      {
+        "turn": 2,
+        "offered": [
+          45,
+          49,
+          18,
+          51,
+          112,
+          79,
+          103,
+          32,
+          30,
+          3,
+          55,
+          27,
+          86,
+          9
+        ],
+        "pick": 3,
+        "story": "Torches gutter in the Subura as a hooded man pockets his coin, paid in advance. In the colonnade, the clerk from the first dawn adds the man's name to the wax tablet. If he falls, the list grows longer. If the forum turns, the embers spread. Overhead, the birds circle left again.",
+        "advice": "Hired Torch (1R 2/1): when it dies, 1 damage to target opponent or their creature. If you're behind on life, that death also fires Informer's Proscription for 2. Pass: Tribune (3R, 2 Sparrows), Carrion Crows (2B drain). Cutpurse may wheel. Go red-black: cheap trades, Proscription reach.",
+        "callback": 1,
+        "card": "Hired Torch"
+      },
+      {
+        "turn": 3,
+        "offered": [
+          114,
+          15,
+          99,
+          10,
+          56,
+          87,
+          28,
+          62,
+          29,
+          103,
+          2,
+          76,
+          108
+        ],
+        "pick": 15,
+        "story": "Third dawn: a centurion lines a broken cohort on the arena sand and counts to ten. The clerk from the first dawn, wax tablet in hand, spells each name correctly. The crowd roars, the birds wheel left, and the Ember of the Republic burns hotter. Discipline is a number.",
+        "advice": "Decimate (3R sorcery): 4 to a creature an opponent controls, or 3 to them or their creature. It clears blockers for Informer and Hired Torch; mode two is reach. Passing Spectator (1RB, not hybrid) and Flare (R) hurts. Red-black: 2-drop trades, Proscription, Conspirator drain.",
+        "callback": 1,
+        "card": "Decimate"
+      },
+      {
+        "turn": 4,
+        "offered": [
+          69,
+          98,
+          87,
+          62,
+          2,
+          102,
+          4,
+          112,
+          78,
+          9,
+          29,
+          56
+        ],
+        "pick": 2,
+        "story": "Fourth dawn: the birds wheel left and a spark leaps from the augur's brazier. The omen was clear; his eyebrows were not so lucky. On the arena sand where the cohort was counted at the third dawn, the clerk adds one more name in soot. The Ember of the Republic now burns four deep.",
+        "advice": "Flare (R instant): 2 to target opponent or their creature. Clears X/2 blockers for Informer and Hired Torch, and adds reach next to Decimate's 3-to-face mode. Passing Call to Arms (1R, 2 Sparrows) hurts, since deaths feed Proscription. Mourner (3B) may wheel. Go red-black.",
+        "callback": 3,
+        "card": "Flare"
+      },
+      {
+        "turn": 5,
+        "offered": [
+          120,
+          91,
+          40,
+          29,
+          9,
+          5,
+          31,
+          108,
+          11,
+          53,
+          60
+        ],
+        "pick": 11,
+        "wildcard": "A stone falls out of the aqueduct during the grain dole.",
+        "story": "Fifth dawn: at the grain dole a stone drops from the aqueduct arch and splits a bread cart. Nobody planned the riot; that made it impossible to stop. The clerk from the first dawn, wax tablet in hand, stops counting names and starts counting heads. The Ember now burns five deep.",
+        "advice": "Mob (3R 4/3 menace): Flare and Decimate kill one of two blockers, so it often connects. Undefeated (3BB 4/4 menace, Proscription counters) is the red-black alternative; Betrayal (2R, 3 dmg instant) also tempts. Mob isn't a token, so no Acclaim. Plan red-black: trade 2-drops, burn, swing.",
+        "callback": 1,
+        "card": "Mob"
+      },
+      {
+        "turn": 6,
+        "offered": [
+          43,
+          118,
+          105,
+          51,
+          87,
+          55,
+          62,
+          10,
+          28,
+          84
+        ],
+        "pick": 10,
+        "story": "Sixth dawn: engineers wheel a ballista onto the forum steps. The sparrows learned; the augurs frowned. Beside it the clerk from the first dawn sharpens a stylus over the wax tablet. Each bolt spells one more name correctly. The Ember burns six deep.",
+        "advice": "Ballista (4 generic artifact; pay 2, exhaust: 1 damage to target opponent or creature they control) shoots down Augural Sparrows and joins Flare to kill X/3s. Passing Lanista (3B, 2 Sparrows to fuel Informer's Proscription) stings; Shade may wheel. Stay red-black.",
+        "callback": 1,
+        "card": "Ballista"
+      },
+      {
+        "turn": 7,
+        "offered": [
+          118,
+          73,
+          31,
+          86,
+          79,
+          59,
+          58,
+          111,
+          11
+        ],
+        "pick": 11,
+        "story": "Seventh dawn: the riot from the fifth dawn's grain dole finds a second street. Torches pass hand to hand, and nobody planned any of it. On the forum steps, the clerk from the first dawn writes 'Mob' twice on the wax tablet, then underlines it. The Ember burns seven deep.",
+        "advice": "Second Mob (3R 4/3 menace) joins turn 5's copy; Flare, Ballista and Decimate pick off a blocker so menace connects. If it dies while you trail on life, Informer deals 2. Passing Carrion Crows (2B flier, drain) and Cutpurse (B) hurts; 4-slot is full, so take 2-3 drops. Red-black.",
+        "callback": 5,
+        "card": "Mob"
+      },
+      {
+        "turn": 8,
+        "offered": [
+          49,
+          68,
+          35,
+          61,
+          111,
+          62,
+          12,
+          8
+        ],
+        "pick": 12,
+        "story": "Eighth dawn: the arena gates groan open and a scarred gladiator strides onto the sand where the cohort was counted at the third dawn. One blow, and the emperor's thumb never had time to move. The clerk from the first dawn writes a new name in soot. The Ember burns eight deep.",
+        "advice": "Arena Champion (4R 5/4 trample) tops a curve of two Mobs. Flare, Ballista and Decimate clear blockers so trample pushes damage. Passing Marching Cohort (3R haste) is fine: no +1/+1 counters for Triumph, and the 4-slot is full. Rout needs 2GG. Stay red-black; seek 2-3 drops.",
+        "callback": 3,
+        "card": "Arena Champion"
+      },
+      {
+        "turn": 9,
+        "offered": [
+          117,
+          63,
+          24,
+          112,
+          59,
+          29,
+          87
+        ],
+        "pick": 63,
+        "story": "Ninth dawn: a demagogue climbs the rostra with bread in both fists. He promised them bread; they gave him everything else. Below, the two Mobs from the seventh dawn fall silent to listen. The clerk from the first dawn writes a green name among the red. The birds wheel left.",
+        "advice": "Demagogue (2GG 3/4 vigilance): Acclaim needs any creature token entering while you control 3+ creatures; your red pool makes none yet. Passing Field Legate (2RG, not hybrid) hurts: its counter enables Triumph Citizens that feed Acclaim. Pivot red-green; Harvest may wheel. Seek token makers.",
+        "callback": 7,
+        "card": "Demagogue"
+      },
+      {
+        "turn": 10,
+        "offered": [
+          45,
+          49,
+          51,
+          55,
+          27,
+          86
+        ],
+        "pick": 51,
+        "wildcard": "The augurs retract their reading before the games.",
+        "story": "Tenth dawn: before the games, the augurs retract their reading; no one knows which way the birds flew. The baker never asks. Two loaves, two votes. Beside the demagogue from the ninth dawn, two sparrows rise from the bread line, and the clerk from the first dawn writes both names.",
+        "advice": "Bread Line (2G sorcery): two 1/1 flying Sparrows. With Demagogue out and 3+ creatures, a token entering fires Acclaim (once per turn): 2 +1/+1 counters on your creature. Sparrow deaths feed Informer while you trail on life. Passing Muster (G) hurts. Go red-green: burn, Mobs, more tokens.",
+        "callback": 9,
+        "card": "Bread Line"
+      },
+      {
+        "turn": 11,
+        "offered": [
+          56,
+          87,
+          62,
+          29,
+          2
+        ],
+        "pick": 2,
+        "story": "Eleventh dawn: the augur's brazier sparks again, as at the fourth dawn, and a second Flare leaps across the forum. The omen was clear; the eyebrows grow back slowly. The clerk from the first dawn writes the name twice. Bread, birds, embers: the Ember burns eleven deep.",
+        "advice": "Second Flare (R instant): 2 to target opponent or creature they control. With turn 4's Flare or Ballista it kills X/3 blockers so both Mobs' menace connects. Bull (4G 5/4 trample) or Oxen (5G 6/6) may wheel; Foresight is blue. Red-green: burn, Mobs, Demagogue + Bread Line.",
+        "callback": 4,
+        "card": "Flare"
+      },
+      {
+        "turn": 12,
+        "offered": [
+          62,
+          102,
+          78,
+          56
+        ],
+        "pick": 62,
+        "story": "Twelfth dawn: as the eleventh dawn's sparks foretold, oxen lumber into the forum hauling the aqueduct stone that fell at the fifth. Slow, patient, impossible to argue with. Even the two Mobs step aside. The clerk from the first dawn writes a heavy green name.",
+        "advice": "Oxen (5G 6/6 trample) tops the curve over Arena Champion (4R 5/4 trample); burn clears blockers so trample hits. Demagogue's Acclaim can add 2 +1/+1 counters to it. Bull (4G 5/4 trample) is cheaper; Mourner (3B), Sanctuary (1W) are off-plan. Red-green; top end is full, take 2-3 drops.",
+        "callback": 11,
+        "card": "Oxen"
+      },
+      {
+        "turn": 13,
+        "offered": [
+          29,
+          53,
+          60
+        ],
+        "pick": 53,
+        "story": "Thirteenth dawn: a ward boss works the Subura, knowing every name on the street and what each one costs. Beside the demagogue of the ninth dawn he tallies the sparrows from the tenth's bread line. The clerk from the first dawn copies his prices. Ember and Bloom burn thirteen deep.",
+        "advice": "Ward Boss (1G 2/1): Acclaim, once per turn when any creature token enters and you control 3+ creatures, +1/+1 counter on your creature. Stacks with Demagogue off Bread Line's Sparrows. Ringleader (2G 2/3, team +1/+0) is the pass; Foresight is blue. Red-green: burn, Mobs, tokens.",
+        "callback": 10,
+        "card": "Ward Boss"
+      },
+      {
+        "turn": 14,
+        "offered": [
+          51,
+          55
+        ],
+        "pick": 55,
+        "story": "Fourteenth dawn: neighbors at first light, a cohort by noon. The demagogue arms them while the ward boss counts heads. A bread line like the tenth dawn's waits unclaimed; the clerk from the first dawn writes one green name. Ember and Bloom burn fourteen deep.",
+        "advice": "Muster (G instant): put 2 +1/+1 counters on target creature you control, mid-combat or to survive damage. Best on Mob (4/3 menace) or Oxen (6/6 trample). Passing the second Bread Line costs Sparrow fuel for Demagogue and Ward Boss Acclaim. Red-green: burn, Mobs, tokens.",
+        "callback": 10,
+        "card": "Muster"
+      },
+      {
+        "turn": 15,
+        "offered": [
+          59
+        ],
+        "pick": 59,
+        "wildcard": "Two legions swear allegiance to different consuls.",
+        "story": "Fifteenth dawn: two legions swear to different consuls, and the forum splits like a furrow. In the stubble a farmer gathers what the field remembers, as the ninth dawn foretold. The clerk from the first dawn writes one name for both camps. Ember and Bloom burn fifteen deep.",
+        "advice": "Harvest (1G sorcery): mill 2, then return target creature card from your discard pile to hand. Rebuy a traded Mob, Oxen or Arena Champion. Last pick, no tradeoff; it wheeled as turn 9 hoped. Red-green: burn clears blockers, Bread Line Sparrows fire Acclaim, Muster grows.",
+        "callback": 9,
+        "card": "Harvest"
+      }
+    ]
+  },
+  "B": {
+    "world": "Rome Divided",
+    "medianMs": 7253,
+    "p95Ms": 11714,
+    "history": [
+      {
+        "turn": 1,
+        "offered": [
+          94,
+          117,
+          63,
+          24,
+          8,
+          108,
+          112,
+          58,
+          59,
+          7,
+          33,
+          29,
+          103,
+          79,
+          87
+        ],
+        "pick": 29,
+        "story": "Twelve vultures split the sky. Two consuls demand the water gate. You whisper four words to the centurion barring your way. “Your mother sent me.” He pales, gathers his cloak and leaves. The auctioneer barely misses a beat.",
+        "advice": "Go Home costs 1 generic + 1 blue. Return an opposing blocker to its owner’s hand before blocks. You pass Cliff Swallow’s 1/1 flying body and entry draw for tempo. Start blue-red and seek Raise the Alarm for two vigilant 1/1 Heralds, then draft Acclaim payoffs for solo attacks.",
+        "callback": null,
+        "card": "Go Home"
+      },
+      {
+        "turn": 2,
+        "offered": [
+          45,
+          49,
+          18,
+          51,
+          112,
+          79,
+          103,
+          32,
+          30,
+          3,
+          55,
+          27,
+          86,
+          9
+        ],
+        "pick": 51,
+        "story": "The centurion’s mother arrives at the well with her sleeves rolled up. She’s the midwife. “Good lad. He remembered.” She slips the gate key from beneath a folded blanket. Before the auctioneer can take another bid, water sings in the pipes.",
+        "advice": "Pivot to blue-green. Wellside Midwife costs 1 green for a 1/2 that gains you 2 life on entry. Flour Inspector offers the same healing on a 1/4 for 2 generic + 1 blue. Draft Water Ration payoffs, then big finishers. Turn 1’s Go Home can clear an opposing blocker but can’t return your Midwife.",
+        "callback": 1,
+        "card": "Wellside Midwife"
+      },
+      {
+        "turn": 3,
+        "offered": [
+          96,
+          114,
+          99,
+          10,
+          56,
+          87,
+          28,
+          62,
+          29,
+          37,
+          103,
+          2,
+          108
+        ],
+        "pick": 114,
+        "story": "Water turns the millwheel. By dusk the bread queue curls twice round the Forum. The midwife spots her son’s name on the Breadline Patron’s wax tablet. “He’s gone home,” she says. The Patron smooths the wax with his thumb. “Then whose name shall I put down?”",
+        "advice": "Go green-white. Breadline Patron is a 2/4 for 3 generic + 1 white. If turn 2’s Midwife dies attacking, target her in your discard pile as your end step begins. Return her to hand, then recast next turn for 1 green to gain 2 life. Reclaim costs 1 green but lacks Patron’s repeatability.",
+        "callback": 2,
+        "card": "Breadline Patron"
+      },
+      {
+        "turn": 4,
+        "offered": [
+          69,
+          98,
+          115,
+          26,
+          87,
+          62,
+          2,
+          102,
+          112,
+          78,
+          9,
+          56
+        ],
+        "pick": 69,
+        "story": "“Put down the people of Rome.” The midwife plants a turnip in the Patron’s open palm. Up on the hill, water spills into a hundred fresh furrows. By sundown a legionary stands guard over the seedlings. Both consuls send orders. He hands each messenger a hoe.",
+        "advice": "Stay green-white. Gardens costs 3 generic + 2 green. If turn 3’s Patron recovers Midwife, recast her for 1 green as your first creature entry next turn. Gain 4 life total and make one 2/2 Legionary as your end step begins. Take lasting bodies over All Together’s temporary +3/+0.",
+        "callback": 3,
+        "card": "The People's Gardens"
+      },
+      {
+        "turn": 5,
+        "offered": [
+          120,
+          40,
+          41,
+          76,
+          81,
+          9,
+          5,
+          31,
+          108,
+          103,
+          60
+        ],
+        "pick": 40,
+        "wildcard": "A stone falls out of the aqueduct during the grain dole.",
+        "story": "A stone drops from the aqueduct into the grain dole. Wheat sprays across the Forum. Through the breach slides a serpent thick as a siege tower. Both consuls’ chariot teams bolt. The legionary from the gardens plants his hoe. “Who’s got the key?”",
+        "advice": "Pivot to blue-green. Quarry Ox costs one less, but Breaker is a 5/6 for 5 generic + 2 blue that bounces an opposing creature on entry. Make it your first creature entry this turn so turn 4’s Gardens gains you 2 life and makes a 2/2 Legionary as your end step begins. Draft cheap blockers.",
+        "callback": 4,
+        "card": "Breaker of Teams"
+      },
+      {
+        "turn": 6,
+        "offered": [
+          120,
+          43,
+          118,
+          99,
+          105,
+          34,
+          62,
+          10,
+          28,
+          84
+        ],
+        "pick": 105,
+        "story": "“Catch!” The midwife flings the key. A spare driver vaults from his stool onto a runaway chariot, snatches it from the air and takes the turn so tight his wheel shaves the legionary’s hoe. The crowd roars. For once, both consuls have backed the same man.",
+        "advice": "Return to green-white. Spare Driver gives you an early 2/1 for 1 generic + 1 white over Aventine Giant’s seven-mana finish. Trade Midwife on your turn. As your end step begins, Driver can put a +1/+1 counter on itself and turn 3’s Patron can return Midwife from your discard pile to hand.",
+        "callback": 3,
+        "card": "Spare Driver"
+      },
+      {
+        "turn": 7,
+        "offered": [
+          96,
+          118,
+          93,
+          30,
+          7,
+          86,
+          79,
+          59,
+          58
+        ],
+        "pick": 59,
+        "story": "The driver skids to a halt at the sluice. The captain takes the key between two fingers. “Which consul paid you?” The driver points to the crowd. The captain grins and opens the gates. A herald races downhill ahead of the flood, shouting, “Fetch your buckets!”",
+        "advice": "Stay green-white. Sluice Captain is a 2/3 for 2 generic + 1 green. Make it your first creature entry this turn with turn 4’s Gardens out. Gain 2 life, then make a vigilant 1/1 Herald and a 2/2 Legionary as your end step begins. Pass Roof Patrol’s flying for repeatable recruits. Draft healers.",
+        "callback": 4,
+        "card": "Sluice Captain"
+      },
+      {
+        "turn": 8,
+        "offered": [
+          96,
+          49,
+          35,
+          106,
+          83,
+          62,
+          29,
+          8
+        ],
+        "pick": 29,
+        "story": "The flood rounds the bend. There stands the centurion again, shield braced against the torrent. The herald cups his hands. “YOUR MOTHER SENT ME!” This time the whole legion goes home. From an upstairs window the midwife calls down, “Wipe your feet!”",
+        "advice": "Pivot to blue-green. Your second Go Home, after turn 1’s, costs 1 generic + 1 blue. Return an opposing blocker to its owner’s hand before blocks so Breaker can get through. You pass Keeper of the Spring’s Water Ration draw for tempo. Draft cheap healers for Captain and Gardens.",
+        "callback": 1,
+        "card": "Go Home"
+      },
+      {
+        "turn": 9,
+        "offered": [
+          117,
+          63,
+          112,
+          58,
+          7,
+          103,
+          87
+        ],
+        "pick": 63,
+        "story": "The flood recedes. The Patron of the Bereaved fishes a wax tablet from the muck. “The entire legion, drowned?” Upstairs, a thousand sandals clatter on the tiles. The midwife leans out. “Try next door.”",
+        "advice": "Go green-white. Patron is a 3/4 for 4 generic + 1 green. If your Herald dies this turn, both Patrons, including turn 3’s, can each return a different target creature card from your discard pile to hand as your end step begins. Pass Hold Fast’s temporary +3/+3 for repeatable recovery.",
+        "callback": 3,
+        "card": "Patron of the Bereaved"
+      },
+      {
+        "turn": 10,
+        "offered": [
+          49,
+          79,
+          103,
+          32,
+          27,
+          9
+        ],
+        "pick": 27,
+        "wildcard": "The augurs retract their reading before the games.",
+        "story": "Before the games, the augurs retract their reading. “Those twelve vultures were after the sausages.” Both consuls leap to protest. “Stand still!” cries the midwife. A thousand wet sandals fall silent overhead. Even the serpent stops chewing.",
+        "advice": "Go blue-green. For 1 blue, Stand Still exhausts target opposing creature and keeps it from readying during its controller’s next ready step. Clear one blocker before combat and let turn 5’s Breaker exhaust another when it attacks. Pass Census Clerk’s 2/3 body for tempo. Draft cheap healers.",
+        "callback": 5,
+        "card": "Stand Still"
+      },
+      {
+        "turn": 11,
+        "offered": [
+          99,
+          28,
+          62,
+          37,
+          108
+        ],
+        "pick": 62,
+        "story": "The ceiling groans. “All together now,” whispers the midwife. A thousand wet sandals stamp once. The floor gives way. Down comes the legion, right between the consuls. The serpent swallows its sausage. From beneath a heap of shields comes a muffled bid for the water gate.",
+        "advice": "Stay blue-green. Cast All Together for 3 generic + 1 green before combat. Your creatures get +3/+0 until end of turn, making turn 7’s Captain’s Herald a 4/1 and Gardens’ Legionary a 5/2. Pass Reconsider’s two cards for a wide finish. Draft cheap healers to fuel both token makers.",
+        "callback": 7,
+        "card": "All Together"
+      },
+      {
+        "turn": 12,
+        "offered": [
+          98,
+          115,
+          112,
+          56
+        ],
+        "pick": 56,
+        "story": "“Sold!” cries the auctioneer. The midwife digs through the shields and reclaims her son by the ear. “What did you bid?” The centurion spits out a tooth. “One denarius.” She holds out her palm. “Then you owe me two.”",
+        "advice": "Stay blue-green. For 1 green, Reclaim returns target Midwife from your discard pile to hand. Recast for 1 green to gain 2 life. At your end step’s start, Captain and Gardens make a Herald and Legionary for turn 11’s All Together. Pass Ration Scales’ repeatable healing to avoid white.",
+        "callback": 11,
+        "card": "Reclaim"
+      },
+      {
+        "turn": 13,
+        "offered": [
+          41,
+          9,
+          103
+        ],
+        "pick": 41,
+        "story": "The centurion drops two denarii into his mother’s palm. At the circus, the lap counter clicks twice. “Who’s racing?” asks the auctioneer. Round the bend comes the spare driver, reins in his teeth, with both consuls hanging from the axle.",
+        "advice": "Stay blue-green. Lap Counter costs 2 generic + 1 blue. Pay 2 mana and exhaust it to make your opponent mill 3 cards. Let turn 4’s Gardens supply 2/2 Legionaries to hold the ground. Pass Reckless Leap and Forward! as off-color tricks. Draft cheap blockers for a long game.",
+        "callback": 4,
+        "card": "Lap Counter"
+      },
+      {
+        "turn": 14,
+        "offered": [
+          62,
+          28
+        ],
+        "pick": 62,
+        "story": "“All together!” roars the midwife. A thousand hands seize the reins. The chariot stops dead. Both consuls sail over the finish line into the same trough. The lap counter clicks once. “A dead heat,” declares the auctioneer.",
+        "advice": "Stay blue-green. Cast both copies of All Together, including turn 11’s, for 6 generic + 2 green before combat. Your creatures get +6/+0 until end of turn. Captain’s Herald becomes 7/1 and Gardens’ Legionary 8/2. Pass Reconsider’s two cards for a second finisher. Draft cheap creatures now.",
+        "callback": 11,
+        "card": "All Together"
+      },
+      {
+        "turn": 15,
+        "offered": [
+          86
+        ],
+        "pick": 86,
+        "wildcard": "Two legions swear allegiance to different consuls.",
+        "story": "Two legions kneel at opposite ends of the trough. Each swears allegiance to a different consul. A carrion kite swoops down and plucks three names from the muster roll. The auctioneer eyes the bird. “At last, somebody who knows how to break a tie.”",
+        "advice": "Last card, no alternative. Carrion Kite is a 3/2 flyer for 3 generic + 1 black. On entry your opponent mills 3. Turn 13’s Lap Counter mills another 3 for 2 mana and exhausting it. Consider blue-black if more mill arrives. For now, keep blue-green and leave Kite out.",
+        "callback": 13,
+        "card": "Carrion Kite"
+      }
+    ]
+  },
+  "C": {
+    "world": "The Sundered Laurel",
+    "medianMs": 20331,
+    "p95Ms": 23703,
+    "history": [
+      {
+        "turn": 1,
+        "offered": [
+          94,
+          117,
+          63,
+          24,
+          8,
+          108,
+          112,
+          58,
+          59,
+          7,
+          33,
+          29,
+          103,
+          79,
+          87
+        ],
+        "pick": 94,
+        "story": "Dry aqueducts hiss above the marble table as you crack pack one under a blood-orange sky. You slam Corvus, Iron Censor onto the ledger—his bronze stylus already tallying senate debts while rival drafters murmur over bread riots and restless legions.",
+        "advice": "Corvus (2BB, 3/4 Menace) anchors Black-White or Red-Black; once per turn when another creature you control dies, Vendetta drains 2 and deals 1 to an opponent's creature. Passing Scorch (R) and Sanctuary (3W) hurts, so watch if Blackmailer (2B) wheels to fuel death triggers.",
+        "callback": null,
+        "card": "Corvus, Iron Censor"
+      },
+      {
+        "turn": 2,
+        "offered": [
+          45,
+          49,
+          18,
+          51,
+          112,
+          79,
+          103,
+          32,
+          30,
+          3,
+          55,
+          27,
+          86,
+          9
+        ],
+        "pick": 103,
+        "story": "Rain patters on the marble as you pass the first pack and pull Watchman beside Corvus, Iron Censor from turn one. While senators whisper over dry aqueducts and bread lines, your lone guard plants his spear at the censor's heels, ready to lock shields and march through the dusk.",
+        "advice": "Watchman (1W, 2/2) leans Black-White with turn-one Corvus (2BB, 3/4 Menace): attacking with both triggers March (+1/+1) and forces trades for Vendetta. Passing Blackmailer (2B, 2/1, returns a creature on death) and Dusk Haruspex (2UB) hurts; prioritize cheap bodies next.",
+        "callback": 1,
+        "card": "Watchman"
+      },
+      {
+        "turn": 3,
+        "offered": [
+          96,
+          114,
+          15,
+          10,
+          56,
+          87,
+          28,
+          62,
+          29,
+          37,
+          103,
+          76,
+          108
+        ],
+        "pick": 96,
+        "story": "Dark stones clink inside Ballot Urn as you set the bronze bowl beside turn-one Corvus, Iron Censor and your lone Watchman. Across the marble table, rivals eye dry aqueducts and empty grain carts while your ledger tallies quiet funerals before the senate votes.",
+        "advice": "Ballot Urn (2B) stacks Vendetta with turn-1 Corvus (2BB): when another creature you control dies, draw a card, drain 2, and deal 1 to a foe's creature, plus pay 2 to mill 3. Passing Vanguard (2W, March makes 1/1 Courier) and Informer (B) hurts; lock Black-White and take cheap bodies next.",
+        "callback": 1,
+        "card": "Ballot Urn"
+      },
+      {
+        "turn": 4,
+        "offered": [
+          69,
+          98,
+          26,
+          87,
+          62,
+          102,
+          4,
+          112,
+          78,
+          9,
+          29,
+          56
+        ],
+        "pick": 78,
+        "story": "Coin clinks on marble as you slide Sellsword beside your turn-two Watchman, locking two cheap spears beneath Corvus's gaze. Around the table, rivals mutter over dry aqueducts and stolen grain while your hired blade eyes the senate vote—and the funeral after.",
+        "advice": "Sellsword (1B, 2/2) curves with turn-2 Watchman (1W, 2/2): attacking together triggers both March effects (drain 1, +1/+1) and forces trades for Corvus and Ballot Urn's Vendetta. Passing Tithe Warden (2BW, 2/3 Lifesteal, 1/1 Courier, Vendetta drain 1) hurts; stay Black-White.",
+        "callback": 2,
+        "card": "Sellsword"
+      },
+      {
+        "turn": 5,
+        "offered": [
+          120,
+          40,
+          76,
+          81,
+          9,
+          5,
+          31,
+          108,
+          11,
+          53,
+          60
+        ],
+        "pick": 120,
+        "wildcard": "A stone falls out of the aqueduct during the grain dole.",
+        "story": "A stone crashes from the aqueduct into the grain dole, scattering bread as you slam Oathkeeper beside turn-three Ballot Urn. Dust settles on marble while rivals flinch; your spirit hovers over Corvus's ledger, weighing every broken vow in bronze.",
+        "advice": "Oathkeeper (3WW, 4/4 Flying, Lifesteal) locks Black-White: its Vendetta puts two +1/+1 counters on a creature you control alongside turn-3 Ballot Urn's draw and Corvus's drain. Passing Informer (B) and Bailiff (3B) hurts, and 3WW plus 2BB strains mana, so prioritize cheap bodies.",
+        "callback": 3,
+        "card": "Oathkeeper"
+      },
+      {
+        "turn": 6,
+        "offered": [
+          118,
+          105,
+          34,
+          51,
+          102,
+          87,
+          55,
+          62,
+          10,
+          7
+        ],
+        "pick": 87,
+        "story": "Spite slides onto the marble beside your turn-four Sellsword, a bitter edge tucked behind hired steel. Across the table, rivals eye the dry aqueducts and empty grain carts while your senate ledger prepares to drag anyone on these steps down with you.",
+        "advice": "Spite (1B Instant, +2/+2, drain 1) wins combat for turn-4 Sellsword (2/2) and Watchman (2/2) or boosts Oathkeeper (4/4 Flying, Lifesteal). Passing Ration (1W, gain 2 + 1/1 Courier) and Mourner (1W, 1/3) hurts with only 4 creatures; stay Black-White and take cheap bodies.",
+        "callback": 4,
+        "card": "Spite"
+      },
+      {
+        "turn": 7,
+        "offered": [
+          96,
+          118,
+          73,
+          86,
+          79,
+          102,
+          59,
+          58,
+          11
+        ],
+        "pick": 96,
+        "story": "A second Ballot Urn clinks beside your turn-three bowl as dark stones rattle across the marble table. Rival senators mutter over dry aqueducts and thin grain rations while your twin ledgers prepare to tally twice the quiet funerals before the senate votes.",
+        "advice": "A second Ballot Urn (2B) doubles turn-3 Urn's Vendetta draw alongside Corvus and Oathkeeper and adds 2-mana mill 3, but with only 4 creatures in Black-White, passing Blackmailer (2B, 2/1, recurs on death) and Ration (1W, 1/1 Courier) is risky; prioritize cheap bodies next.",
+        "callback": 3,
+        "card": "Ballot Urn"
+      },
+      {
+        "turn": 8,
+        "offered": [
+          49,
+          68,
+          35,
+          61,
+          106,
+          111,
+          62,
+          8
+        ],
+        "pick": 111,
+        "story": "Iron chains rattle across the marble as you drop Arrest beside turn-five Oathkeeper. Rival senators whisper over dry aqueducts and dwindling grain carts while your bronze-scaled spirit watches grievances silenced in links—though your growing docket still hungers for loyal spears.",
+        "advice": "Arrest (3W Sorcery) destroys an opponent's creature, clearing blockers for turn-5 Oathkeeper (4/4 Flying, Lifesteal) and buying time for twin Ballot Urns. Easy over Truce (2W) and off-color Dusk Haruspex (2UB). Stay Black-White; with only 4 creatures, prioritize cheap bodies next.",
+        "callback": 5,
+        "card": "Arrest"
+      },
+      {
+        "turn": 9,
+        "offered": [
+          117,
+          24,
+          108,
+          58,
+          59,
+          33,
+          87
+        ],
+        "pick": 117,
+        "story": "Sanctuary wheels all the way from turn one, sliding under marble eaves beside Corvus, Iron Censor. Across the table, rivals squabble over dry aqueducts and thin grain while your senate house shelters every fallen ally—ready to return them from the ashes for another debt.",
+        "advice": "Sanctuary (3W) wheels from turn 1: Vendetta returns a creature from discard to hand alongside Corvus, Oathkeeper, and twin Ballot Urns, plus gains 1 life on your first creature entry each turn. Easy over Triumph (2W) or Spite (1B) in Black-White; with only 4 creatures, draft bodies next.",
+        "callback": 1,
+        "card": "Sanctuary"
+      },
+      {
+        "turn": 10,
+        "offered": [
+          112,
+          30,
+          55,
+          27,
+          86,
+          9
+        ],
+        "pick": 112,
+        "wildcard": "The augurs retract their reading before the games.",
+        "story": "Before the games begin, the augurs retract their reading, sending whispers across the marble table. You plant Shieldbearer beside turn-nine Sanctuary anyway—a steady arm under marble eaves while rival senators argue over dry aqueducts and empty grain carts.",
+        "advice": "Shieldbearer (4W, 3/5 Vigilance, gain 2 life on entry) is a vital 5th creature in Black-White: it triggers turn-9 Sanctuary for 1 life, stabilizes, and attacks for March while blocking. Easy over Exhume (2B, mill 3, recur) since Sanctuary recurs; draft cheap creatures next.",
+        "callback": 9,
+        "card": "Shieldbearer"
+      },
+      {
+        "turn": 11,
+        "offered": [
+          56,
+          87,
+          62,
+          103,
+          108
+        ],
+        "pick": 103,
+        "story": "A second Watchman steps out of the rain to lock shields beside your turn-two guard. Around the marble table, rival senators mutter over dry aqueducts and empty grain carts while your twin spears brace beneath Corvus's ledger, ready to march through the gathering civil war.",
+        "advice": "A second Watchman (1W, 2/2) gives Black-White a vital 6th creature: attacking with turn-2 Watchman or Sellsword triggers March (+1/+1) and forces trades for Corvus, Oathkeeper, Sanctuary, and twin Ballot Urns. Right over Spite (1B) or Triumph (2W); keep drafting cheap bodies.",
+        "callback": 2,
+        "card": "Watchman"
+      },
+      {
+        "turn": 12,
+        "offered": [
+          98,
+          62,
+          102,
+          56
+        ],
+        "pick": 98,
+        "story": "Tithe Warden wheels all the way from turn four, gliding beside Sellsword with a courier at her heels. Across the marble table, rivals bicker over dry aqueducts and thin grain while your noble tallies mercy as a loan—every fallen ally paying interest into Corvus's ledger.",
+        "advice": "Tithe Warden (2BW, 2/3 Lifesteal) wheels from turn 4! Its 1/1 Haste Courier enables March and dies to trigger Vendetta on itself (drain 1), Corvus, Oathkeeper, Sanctuary, and twin Ballot Urns. Easily beats Ration (1W) and green cards in Black-White; add cheap bodies next.",
+        "callback": 4,
+        "card": "Tithe Warden"
+      },
+      {
+        "turn": 13,
+        "offered": [
+          81,
+          9,
+          60
+        ],
+        "pick": 81,
+        "story": "Bailiff wheels from turn five, marching onto the marble beside Oathkeeper with a bronze tally rod. Across the table, rival senators mutter over dry aqueducts and thin grain while your soldier balances the ledger before sundown—collecting coin, grain, or blood for Corvus's growing docket.",
+        "advice": "Bailiff (3B, 3/3 Lifesteal, drain 1 on entry) wheels from turn 5 as an easy Black-White pick over off-color Muster (1R) and Reclaim (1G). It joins Oathkeeper for life swings, triggers Sanctuary, and gives an 8th body for Vendetta; with five 4-drops, prioritize cheap creatures next.",
+        "callback": 5,
+        "card": "Bailiff"
+      },
+      {
+        "turn": 14,
+        "offered": [
+          118,
+          102
+        ],
+        "pick": 118,
+        "story": "Carved stone wakes with a scrape of wings as Marble Griffin wheels from turn six, perching beside Spite on the senate ledger. While rivals eye dry aqueducts and thin grain, your forum guardian watches from above, ready to swoop over a city edging toward civil war.",
+        "advice": "Marble Griffin (3WW, 3/4 Flying, Vigilance) wheels from turn 6 as your 9th Black-White creature, attacking for March while blocking; turn-6 Spite, Watchmen, and Sellsword trigger Dole (+1/+0 team) with 3+ creatures. Passing Ration (1W, gain 2, 1/1 Haste Courier) hurts a heavy 4-5 curve.",
+        "callback": 6,
+        "card": "Marble Griffin"
+      },
+      {
+        "turn": 15,
+        "offered": [
+          59
+        ],
+        "pick": 59,
+        "wildcard": "Two legions swear allegiance to different consuls.",
+        "story": "Two legions swear allegiance to different consuls, splitting the avenue as pack one ends with Levy. Passed since turn one, the green conscript banner falls onto your marble ledger beside Corvus, Iron Censor—an orphan shield in a city already braced for civil war.",
+        "advice": "Last-pick Levy (3G Sorcery: 2/2 Legionary token, +1/+1 counter on your creature) has no pack tradeoffs; leave it sideboarded. Stay strictly Black-White: turn-1 Corvus (2BB), Oathkeeper (3WW), and Marble Griffin (3WW) bar a Green splash, and 4-drops are full. Draft cheap bodies next.",
+        "callback": 1,
+        "card": "Levy"
+      }
+    ]
+  }
+}

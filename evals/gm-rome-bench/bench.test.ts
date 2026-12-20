@@ -266,3 +266,37 @@ test('a different exhibit cannot inherit a stored grade or spend a call', async 
   const call = reuseReviews(saved, [], async () => assert.fail('provider invoked'))
   await assert.rejects(call('C', 'review-AB-0', 'changed'), /exhibits changed/)
 })
+
+test('grounded Draft Night prompt feeds draftedPool and rejects hybrid-mana hallucinations', async () => {
+  const checks: Check[] = []
+  let sawDraftedPool = false
+  const history = await play(
+    world,
+    async (key, prompt) => {
+      const turn = Number(key.slice(4).split('-')[0])
+      if (key === 'turn2-0') {
+        const payload = JSON.parse(prompt.split('\n').at(-1)!)
+        assert.equal(payload.draftedPool.length, 1)
+        assert.ok(payload.pickedCard.rules.length > 0)
+        assert.ok(!payload.pickedCard.manaCost.includes('/'))
+        sawDraftedPool = true
+        return JSON.stringify({
+          turn: 2,
+          story: 'The pack moves on.',
+          advice: 'Great hybrid mana pick here.',
+          callback: 1,
+        })
+      }
+      return JSON.stringify({
+        turn,
+        story: 'The pack moves on.',
+        advice: 'Clean grounded pick for your curve.',
+        callback: turn === 1 ? null : turn - 1,
+      })
+    },
+    checks,
+  )
+  assert.ok(sawDraftedPool)
+  assert.equal(history.length, 15)
+  assert.equal(checks.filter((c) => c.error).length, 1)
+})

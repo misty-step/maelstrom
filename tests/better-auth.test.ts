@@ -323,14 +323,27 @@ test('Scoped personal API keys let an AI assistant read worlds, drafts, pools an
   assert.equal(worldDetail.card_count, 120)
   assert.equal(worldDetail.cards.length, 120)
   assert.ok(worldDetail.cards[0].name && worldDetail.cards[0].cost)
+  assert.match(worldDetail.mana_rule, /no hybrid mana/i)
+  assert.ok(worldDetail.cards[0].mana_code && worldDetail.cards[0].mana_requirement)
+  assert.ok(!worldDetail.cards[0].mana_requirement.includes('/'))
+  assert.ok(Array.isArray(worldDetail.tokens))
+
+  // Active draft exposes ONLY the seated player's own open pack + grounded rules context.
+  const activeDraft = await ana.json('/api/rooms', 'POST', { solo: true, format: 'draft', worldId: 'bell' })
+  assert.equal(activeDraft.view.stage, 'draft')
+  const activeDetail = (await (await site.agent('/api/v1/drafts/' + activeDraft.code, narrow.key)).json()) as any
+  assert.equal(activeDetail.stage, 'draft')
+  assert.equal(activeDetail.current_pack.length, 15)
+  assert.ok(activeDetail.current_pack[0].rules_text && activeDetail.current_pack[0].mana_requirement)
+  assert.match(activeDetail.mana_rule, /no hybrid mana/i)
+  assert.equal(activeDetail.pool.length, 0)
 
   // Drafts & Sealed card pool endpoints (`drafts` scope).
   const drafts = (await (await site.agent('/api/v1/drafts', narrow.key)).json()) as any
-  assert.equal(drafts.total, 1)
-  assert.equal(drafts.drafts[0].code, sealed.code)
-  assert.equal(drafts.drafts[0].format, 'sealed')
-  assert.equal(drafts.drafts[0].pool_size, 90)
+  assert.equal(drafts.total, 2)
+  assert.ok(drafts.drafts.some((d: any) => d.code === sealed.code && d.format === 'sealed' && d.pool_size === 90))
   const draftDetail = (await (await site.agent('/api/v1/drafts/' + sealed.code, narrow.key)).json()) as any
+  assert.equal(draftDetail.current_pack, null)
   assert.equal(draftDetail.pool.length, 90)
   assert.equal(draftDetail.deck.length, 23)
   assert.equal(draftDetail.bench.length, 67)

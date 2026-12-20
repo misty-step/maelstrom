@@ -24,12 +24,16 @@ import type { Room, Action } from './engine'
 import { createWorld } from './generation'
 import { FEATURED_ID, featuredWorld } from './featured'
 import { SCHOOLS, type World } from './world'
+import { coachLiveDraft, isLiveCoachUnavailable } from './draftCoachLive'
+import { getRomeSpotlightContext, runRomeCoachingAudit } from './romeCoachingProof'
+import type { DraftTurnHistory } from './draftCoaching'
 
 import { advanceWork, painting, workStage, type Work, type StudioEnv } from './commission'
 interface Env extends StudioEnv, Destinations, AuthEnv {
   DB: D1Database
   ASSETS: Fetcher
   CHECKOUT?: Fetcher
+  COACH_KEY?: string
   local?: boolean
   operator?: boolean
 }
@@ -932,6 +936,7 @@ async function handle(req: Request, env: Env) {
       EMAIL: env.EMAIL,
       EMAIL_FROM: env.EMAIL_FROM,
       ORIGIN: env.ORIGIN,
+      COACH_KEY: env.COACH_KEY ?? env.NEON_KEY,
       local: ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname),
     }
   if (/^\/admin\/?$/.test(url.pathname)) {
@@ -947,7 +952,7 @@ async function handle(req: Request, env: Env) {
     headers.set('cache-control', 'private, no-store')
     return new Response(page.body, { status: page.status, headers })
   }
-  if (/^\/(how-to-play|sign-in|settings)\/?$/.test(url.pathname)) {
+  if (/^\/(how-to-play|sign-in|settings|coaching-check)\/?$/.test(url.pathname)) {
     return env.ASSETS.fetch(new Request(new URL('/', url), req))
   }
   if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req)
@@ -1001,6 +1006,37 @@ async function handle(req: Request, env: Env) {
   if (post && ['login', 'signup', 'guest', 'logout', 'recover'].includes(route)) {
     const result = await authenticate(env, req, route, body)
     return home(env, result.user, result.cookies)
+  }
+  if (!post && !del && route === 'coaching-check') {
+    const hasKey = Boolean(env.COACH_KEY || env.NEON_KEY)
+    const quotaExhausted = hasKey && isLiveCoachUnavailable()
+    return json({
+      ...runRomeCoachingAudit(),
+      liveCoachAvailable: hasKey && !quotaExhausted,
+      liveCoachStatus: !hasKey ? 'offline' : quotaExhausted ? 'quota_exhausted' : 'ready',
+    })
+  }
+  if (post && route === 'coaching-check/live') {
+    await throttle(db, req, 'coach-check', 20)
+    const caseId = typeof body.caseId === 'string' ? body.caseId : ''
+    const spot = getRomeSpotlightContext(caseId)
+    if (!spot) throw new RequestError(400, 'Choose demagogue, go-home, or tithe-warden.')
+    const question =
+      typeof body.question === 'string' && body.question.trim()
+        ? body.question
+        : spot.config.suggestedQuestion
+    const result = await coachLiveDraft(spot.world, spot.input, {
+      apiKey: env.COACH_KEY || env.NEON_KEY,
+      question,
+      mode: 'evaluate',
+    })
+    return json({
+      caseId: spot.config.id,
+      setName: spot.world.name,
+      ruleFocus: spot.config.ruleFocus,
+      question: question.trim().slice(0, 240),
+      ...result,
+    })
   }
   if (!post && !del && route.startsWith('worlds/') && listed(route.slice(7)))
     return json({ world: await archived(db, '', route.slice(7)) })
@@ -1066,6 +1102,72 @@ async function handle(req: Request, env: Env) {
   if (post && route === 'recovery-code') return json(await recoveryCode(db, req, body, user))
   if (!post && !del && route.startsWith('worlds/')) {
     return json({ world: await archived(db, user.id, route.slice(7)) })
+  }
+  const coach = route.match(/^rooms\/([A-Z2-9]{6})\/coach$/i)
+  if (post && coach) {
+    checkSeat(req, user.id)
+    await throttle(db, req, 'coach', 30)
+    const table = await loadTable(db, coach[1].toUpperCase(), user.id)
+    const world = table.room.world
+    const me = table.room.players.find((p) => p.id === user.id && !p.bot)
+    if (!world || !me || table.room.stage !== 'draft' || me.picked || !me.pack.length) {
+      throw new RequestError(409, 'Draft Night coaching is available while choosing from an open pack.')
+    }
+    const byId = new Map(world.cards.map((c) => [c.id, c]))
+    const packCards = me.pack.map((id) => byId.get(id)).filter((c): c is World['cards'][number] => !!c)
+    const draftedCards = me.pool
+      .map((id, idx) => ({ turn: idx + 1, card: byId.get(id) }))
+      .filter((entry): entry is { turn: number; card: World['cards'][number] } => !!entry.card)
+    if (!packCards.length) throw new RequestError(409, 'No cards left in this pack.')
+    const rawIdx = body.candidateIndex
+    const hasCandidate =
+      typeof rawIdx === 'number' && Number.isInteger(rawIdx) && rawIdx >= 0 && rawIdx < packCards.length
+    const focused = hasCandidate ? packCards[rawIdx] : packCards[0]
+    const rawHistory = Array.isArray(body.history) ? body.history.slice(-14) : []
+    const history: DraftTurnHistory[] = rawHistory.flatMap((item) => {
+      if (!item || typeof item !== 'object') return []
+      const h = item as Record<string, unknown>
+      if (
+        typeof h.turn !== 'number' ||
+        !Number.isInteger(h.turn) ||
+        h.turn < 1 ||
+        h.turn > draftedCards.length ||
+        typeof h.card !== 'string' ||
+        typeof h.story !== 'string' ||
+        typeof h.advice !== 'string'
+      ) {
+        return []
+      }
+      return [
+        {
+          turn: h.turn,
+          pick: h.turn,
+          card: h.card.slice(0, 80),
+          story: h.story.slice(0, 320),
+          advice: h.advice.slice(0, 420),
+          callback:
+            typeof h.callback === 'number' && Number.isInteger(h.callback) && h.callback >= 1 && h.callback < h.turn
+              ? h.callback
+              : null,
+        },
+      ]
+    })
+    const result = await coachLiveDraft(
+      world,
+      {
+        turn: draftedCards.length + 1,
+        picked: focused,
+        drafted: draftedCards,
+        pack: packCards,
+        history,
+      },
+      {
+        apiKey: env.COACH_KEY || env.NEON_KEY,
+        question: typeof body.question === 'string' ? body.question : undefined,
+        mode: hasCandidate ? 'evaluate' : 'recommend',
+      },
+    )
+    return json(result)
   }
   const feedback = route.match(/^rooms\/([A-Z2-9]{6})\/feedback$/i)
   if (post && feedback) {

@@ -108,9 +108,11 @@ present), and the complete card list. Requires `worlds`.
   "edition_rules": "bell",
   "rule_name": "Borrowed Time",
   "rule_text": "…",
+  "mana_rule": "Every colored mana symbol is strictly required (joined with +); Maelstrom has no hybrid mana.",
   "ideas": [],
   "draft_plans": [],
   "mechanics": null,
+  "tokens": [],
   "card_count": 120,
   "cards": [
     {
@@ -118,7 +120,9 @@ present), and the complete card list. Requires `worlds`.
       "name": "Clockwork Usher",
       "color": "White",
       "school": "Dawn",
-      "cost": "2 mana (1 White)",
+      "cost": "2 mana · 1 white + 1 of any kind",
+      "mana_code": "1W",
+      "mana_requirement": "2 mana: 1 generic + 1 White (Dawn)",
       "mana_value": 2,
       "mana_symbols": ["White"],
       "rarity": "common",
@@ -171,9 +175,10 @@ Tables where the player holds a seat (Draft and Sealed), newest first. Requires
 
 ### `GET /api/v1/drafts/{code}`
 
-The player's own card pool, locked main deck, basic land split, and bench cards
-for one Draft or Sealed table. Other players' unopened packs and hidden pools
-are never exposed. Requires `drafts`.
+The player's own card pool, current open pack (during an active draft before
+locking a pick), compiled set mechanics (`printed_rule`) and tokens, locked main
+deck, basic land split, and bench cards for one Draft or Sealed table. Other
+players' unopened packs and hidden pools are never exposed. Requires `drafts`.
 
 ```json
 {
@@ -246,6 +251,22 @@ Errors are JSON with an explanation in `error` and a link back here in `docs`.
 | `404`  | Unknown endpoint, or no world/table with that id in your account |
 | `405`  | Non-`GET` method (this API is strictly read-only).               |
 | `429`  | More than 120 requests in a minute on this key.                  |
+
+## Draft Night Game Master coaching & rules check
+
+Maelstrom’s live Game Master coaches active Draft Night picks strictly from the
+canonical printed rules of your drafted pool, open pack, set mechanics, and
+tokens:
+
+- `POST /api/rooms/{code}/coach` (table session cookie + `X-WM-Seat`): live
+  grounded Game Master advice and synergy evaluation during Draft Night.
+- `GET /api/coaching-check` (public, no key required): live card-rule grounding
+  audit across all 45 Draft Night picks in the three compiled Ancient Rome sets
+  (including **Demagogue**, **Go Home**, and **Tithe Warden**).
+- `POST /api/coaching-check/live` (public, rate-limited): test the live Game
+  Master on any compiled Ancient Rome spotlight pick (`caseId`: `"demagogue"`,
+  `"go-home"`, or `"tithe-warden"`, plus optional `question`).
+- Interactive browser view: `https://maelstrom.mistystep.io/coaching-check`.
 
 ## For an agent reading this
 

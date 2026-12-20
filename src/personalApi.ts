@@ -3,6 +3,13 @@
 // Documented in public/agents.md.
 import { colorName } from './colors'
 import { autoLands, cardType } from './edition'
+import {
+  canonicalMechanics,
+  canonicalTokens,
+  formatManaCost,
+  MANA_RULE,
+  manaCode,
+} from './draftCoaching'
 import type { Room } from './engine'
 import { FEATURED_ID, featuredWorld } from './featured'
 import { noonfall } from './catalog'
@@ -177,6 +184,8 @@ function discovery(origin: string) {
         'Your tournament and duel history, newest first. Query: limit (1-100, default 20), cursor. Requires scope: matches.',
       'GET /api/v1/matches/{code}':
         'Tournament bracket, your duel outcomes and champion decklist (once complete). Requires scope: matches.',
+      'GET /api/coaching-check':
+        'Public card-rule grounding check over the three compiled Ancient Rome sets (Demagogue, Go Home, Tithe Warden). No key required.',
     },
   }
 }
@@ -189,6 +198,8 @@ function serializeCard(c: Card, world: World) {
     color: colorName(c.school),
     school: c.school,
     cost: costLabel(c),
+    mana_code: manaCode(c),
+    mana_requirement: formatManaCost(c),
     mana_value: c.cost,
     mana_symbols: c.symbols ? c.symbols.map(colorName) : null,
     rarity: c.rarity,
@@ -202,6 +213,18 @@ function serializeCard(c: Card, world: World) {
     flavor: c.flavor ?? null,
     mechanic: c.signature || c.invocation ? world.ruleName : null,
   }
+}
+
+function serializeMechanics(world: World) {
+  const list = canonicalMechanics(world)
+  if (!list.length) return null
+  return list.map((m) => ({
+    name: m.name,
+    when: m.when,
+    condition: m.condition,
+    printed_rule: m.printedRule,
+    story: m.flavorStory,
+  }))
 }
 
 async function resolveWorldForPlayer(
@@ -421,9 +444,11 @@ export async function handlePersonalApi(
       edition_rules: world.bell ? 'bell' : 'classic',
       rule_name: world.ruleName,
       rule_text: normalizeRules(world.ruleText),
+      mana_rule: MANA_RULE,
       ideas: world.ideas ?? [],
       draft_plans: world.design?.lanes ?? null,
-      mechanics: world.design?.families ?? null,
+      mechanics: serializeMechanics(world),
+      tokens: canonicalTokens(world),
       card_count: world.cards.length,
       cards: world.cards.map((c) => serializeCard(c, world)),
       extras: (world.extras ?? []).map((c) => serializeCard(c, world)),
@@ -508,6 +533,8 @@ export async function handlePersonalApi(
       return card && world ? serializeCard(card, world) : { id }
     }
     const poolCards = me.pool.map(resolveCard)
+    const currentPack =
+      row.phase === 'draft' && !me.picked && me.pack.length ? me.pack.map(resolveCard) : null
     const deckIndices = me.deck ? new Set(me.deck) : null
     const deckCards = me.deck ? me.deck.map((i) => resolveCard(me.pool[i])) : null
     const benchCards = deckIndices
@@ -551,6 +578,10 @@ export async function handlePersonalApi(
         row.phase === 'draft'
           ? { pack_number: room.round, pick_number: room.pick, picked_this_turn: me.picked }
           : null,
+      mana_rule: MANA_RULE,
+      mechanics: world ? serializeMechanics(world) : null,
+      tokens: world ? canonicalTokens(world) : [],
+      current_pack: currentPack,
       pool_size: poolCards.length,
       pool: poolCards,
       deck_locked: !!deckCards,

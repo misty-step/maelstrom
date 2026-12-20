@@ -32,7 +32,12 @@ export function SetIndex() {
     <main className="editions">
       <div className="edition-intro">
         <h1>Free sets</h1>
-        <p>Explore every card. Play Draft or Sealed solo or with up to seven friends.</p>
+        <p>
+          Explore every card. Play Draft or Sealed solo or with up to seven friends.{' '}
+          <a className="link" href="/coaching-check">
+            Draft Night rules check →
+          </a>
+        </p>
       </div>
       <div className="shelf">
         {shelf.map((e, i) => (
