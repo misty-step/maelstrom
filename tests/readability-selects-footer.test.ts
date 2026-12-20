@@ -81,35 +81,62 @@ test('Spartacus, Breaker of Chains inspection renders structured rules, visual m
   }
 })
 
-test('All three premiere modern sets render full rules, visual mana pips, zero lore-as-rules, and zero art credits on verbose legends', () => {
-  const targets = [
-    ['Crossing the Rubicon', 'Cicero, Voice of the Forum'],
-    ['Crossing the Rubicon', 'Cleopatra, Queen of the Nile'],
-    ['Crossing the Rubicon', 'The Rubicon'],
-    ['Crossing the Rubicon', 'Standard of the Thirteenth Legion'],
-    ['Under the Eternal Sky', 'Genghis Khan, Unifier of the Steppe'],
-    ['Under the Eternal Sky', 'Karakorum'],
-    ['The Copper Canopy', 'Vespera, Kiln-Crown Sovereign'],
-    ['The Copper Canopy', 'Grand Keystone Loom'],
-    ['The Copper Canopy', 'Moth-Sanctuary Loom'],
-  ] as const
-
-  for (const [worldName, cardName] of targets) {
+test('Every card across all three premiere modern sets renders full Oracle rules, visual mana pips, zero lore-as-rules, and zero art credits', () => {
+  const premiereNames = ['Crossing the Rubicon', 'Under the Eternal Sky', 'The Copper Canopy']
+  let checked = 0
+  for (const worldName of premiereNames) {
     const world = [...curated.values()].find((w) => w.name === worldName)!
-    const card = world.cards.find((c) => c.name === cardName)!
-    assert.ok(card, `${worldName} missing ${cardName}`)
-    const html = render(
-      h(CardContext.Provider, { value: { world, modern: true } }, h(CardInspection, { card })),
-    )
-    const text = visibleText(html)
-    assert.match(html, /class="inspect-rules"/, `${cardName} missing full rules block`)
-    assert.match(html, /class="mana-cost-inline"/, `${cardName} missing visual mana pips`)
-    assert.doesNotMatch(text, /of any kind/i, `${cardName} leaked verbose mana text`)
-    assert.doesNotMatch(html, /class="art-credit"|Gouache|Impasto|Fresco|Art ·/i, `${cardName} leaked art credit`)
-    for (const fam of world.design?.families ?? []) {
-      assert.ok(!html.includes(fam.story), `${cardName} leaked lore story for ${fam.name}`)
+    assert.ok(world, `Missing premiere set ${worldName}`)
+    const stories = (world.design?.families ?? []).map((f) => f.story).filter(Boolean)
+    assert.ok(stories.length > 0, `${worldName} should have family lore stories to test against leaks`)
+    for (const card of [...world.cards, ...(world.extras ?? [])]) {
+      checked++
+      for (const compact of [true, false]) {
+        const html = render(
+          h(CardContext.Provider, { value: { world, modern: true } }, h(CardInspection, { card, compact })),
+        )
+        const text = visibleText(html)
+        assert.match(html, /class="mana-cost-inline/, `${worldName} / ${card.name} missing visual mana pips`)
+        if (card.text.trim()) {
+          assert.match(html, /class="inspect-rules"/, `${worldName} / ${card.name} missing full rules block`)
+        }
+        assert.doesNotMatch(
+          text,
+          /of any kind|plus .* of any kind|\d+\s+mana\s*·/i,
+          `${worldName} / ${card.name} leaked verbose mana text: ${text}`,
+        )
+        assert.doesNotMatch(
+          html,
+          /class="art-credit"|Unexpected Witness|Art ·|Art:/i,
+          `${worldName} / ${card.name} leaked art credit`,
+        )
+        for (const story of stories) {
+          assert.ok(
+            !html.includes(story),
+            `${worldName} / ${card.name} leaked set-theme lore story into inspection`,
+          )
+        }
+      }
     }
   }
+  assert.ok(checked >= 360, `Expected at least 360 cards checked, got ${checked}`)
+})
+
+test('Card face stylesheets left-align all card face typography with zero centered rules or flanking dashes', () => {
+  const cardsCss = readFileSync('src/cards.css', 'utf8')
+  const cardFaceBlock = cardsCss.match(/\.card-face\s*\{[^}]*\}/)?.[0] ?? ''
+  assert.match(cardFaceBlock, /text-align:\s*left/)
+  assert.doesNotMatch(cardFaceBlock, /text-align:\s*center/)
+  const cardFrameBlock = cardsCss.match(/\.card-frame\s*\{[^}]*\}/)?.[0] ?? ''
+  assert.match(cardFrameBlock, /align-items:\s*flex-start/)
+  assert.doesNotMatch(cardFrameBlock, /align-items:\s*center/)
+  const cardFrameStrongBlock = cardsCss.match(/\.card-frame strong\s*\{[^}]*\}/)?.[0] ?? ''
+  assert.match(cardFrameStrongBlock, /justify-content:\s*flex-start/)
+  assert.match(cardFrameStrongBlock, /text-align:\s*left/)
+  const kindBlock = cardsCss.match(/\.kind\s*\{[^}]*\}/)?.[0] ?? ''
+  assert.match(kindBlock, /justify-content:\s*flex-start/)
+  assert.match(kindBlock, /text-align:\s*left/)
+  assert.doesNotMatch(cardsCss, /\.kind i\b/)
 })
 
 test('All view select menus use ManaburnSelect (zero raw native <select> outside ManaburnSelect)', () => {

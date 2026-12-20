@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.8.0 · 2026-12-20
+
+- Left-align card titles, type lines, rules text, and inspection typography across all card faces (thumbnails, full prints, hover popovers, and mobile detail sheets) and render structured `cardRuleSegments` on separate lines with bolded mechanics, triggers, activated costs, and keyword badges (`src/rules.ts`, `src/ui.tsx`, `src/cards.css`, `src/folio.css`, `src/press.css`).
+- Replace spelled-out hover mana prose with inline visual mana symbol medallions matching the card face (keeping accessible `aria-label` text for screen readers), display full Oracle rules text above concise implied **Mechanics & Keywords** reminders (including token stats and card timing), stop mislabeling set-theme lore blurbs as mechanic rules, and remove verbose art-style credit lines (`src/reminders.ts`, `src/ui.tsx`, `src/Table.tsx`).
+- Refresh `@misty-step/manaburn` to `0.7.0` (`master`) and upgrade every `<select>` menu across Appearance, Set Library, Table, Settings, Battle, Duel Feedback, Cover Studio, and Admin Desk to Manaburn's top-layer custom select combobox (`src/ManaburnSelect.tsx`, `@misty-step/manaburn/select.mjs`) with React controlled-state sync and full keyboard/mobile parity.
+- Replace the minimal footer with a left-aligned editorial `SiteFooter` featuring the Maelstrom mark, tabletop colophon, organized navigation, MIT License / Source link, and live `v0.8.0` version tag (`src/SiteFooter.tsx`, `src/main.tsx`, `src/Settings.tsx`, `src/Guide.tsx`).
+
 ## v0.7.0 · 2026-12-20
 
 - Assign rare or mythic legends across color chapters in new commissions. Reject revisions missing a Legendary Artifact, Land, Enchantment or Creature before playtesting. Preserve older commissions and published sets.

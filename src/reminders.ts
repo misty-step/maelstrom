@@ -21,6 +21,7 @@ const abilities: Record<string, string> = {
   Lifelink: keywordText('Lifesteal'),
   Shield:
     'Prevents all damage this creature would take at one time, then breaks. It doesn’t refresh next turn.',
+  'First strike': 'Deals combat damage before creatures without first strike.',
   'Double strike': 'Deals combat damage before ordinary creatures and again with them if it survives.',
   Bequeath: 'When this dies, put that many +1/+1 counters on another creature you control.',
 }

@@ -31,9 +31,6 @@
   letter-spacing: 0.035em;
   gap: 2cqw;
 }
-.card-face.authored .kind i {
-  max-width: 10%;
-}
 .card-face.authored.full .card-frame {
   inset: 43% 0 0;
 }

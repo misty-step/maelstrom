@@ -207,7 +207,7 @@ export function ManaCost({
           style={{ '--school': hues[card.school] } as CSSProperties}
           aria-hidden="true"
         >
-          <SchoolIcon school={card.school} size={compact ? 11 : 13} bright />
+          <SchoolIcon school={card.school} size={compact ? 11 : 14} bright />
         </span>
         <span className="mana-land-label" aria-hidden="true">
           Land
@@ -238,7 +238,7 @@ export function ManaCost({
           style={{ '--school': hues[s] } as CSSProperties}
           aria-hidden="true"
         >
-          <SchoolIcon school={s} size={compact ? 11 : 13} bright />
+          <SchoolIcon school={s} size={compact ? 11 : 14} bright />
         </span>
       ))}
     </span>
@@ -523,11 +523,7 @@ export const CardFace = memo(function CardFace({
       )}
       <span className="card-frame">
         <strong className={c.name.length > 19 ? 'long-name' : ''}>{c.name}</strong>
-        <span className={'kind ' + (isLegend ? 'regal' : '')}>
-          <i />
-          {type}
-          <i />
-        </span>
+        <span className={'kind ' + (isLegend ? 'regal' : '')}>{type}</span>
         {full ? (
           <>
             {segments.length > 0 ? (
@@ -903,7 +899,7 @@ export function CardRow({
       <span className="mini" ref={preview}>
         <Art card={card} />
       </span>
-      <b title={modern ? costLabel(card) : undefined}>{card.cost || '–'}</b>
+      <b aria-label={modern ? costLabel(card) : card.cost + ' mana'}>{card.cost || '–'}</b>
       <SchoolIcon school={card.school} />
       <span>{card.name}</span>
       <small>

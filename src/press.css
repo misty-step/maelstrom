@@ -1184,13 +1184,12 @@ textarea {
 .card-face .kind {
   font: 500 5.35cqw/1.4 var(--mb-mono);
   letter-spacing: 0.025em;
+  text-align: left;
 }
 .card-face.thumb .kind {
   font: 600 6cqw/1.2 var(--mb-sans);
   letter-spacing: 0.03em;
-}
-.card-face .kind i {
-  height: 0.4cqw;
+  text-align: left;
 }
 .card-face .card-text {
   font-size: 6.35cqw;

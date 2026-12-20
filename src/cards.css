@@ -9,7 +9,7 @@
   background: #0e1b24;
   box-shadow: 0 5px 13px #0109109e;
   overflow: hidden;
-  text-align: center;
+  text-align: left;
   text-shadow: none;
   color: var(--ivory);
   --rarity: #cfcbc2;
@@ -65,7 +65,8 @@
   padding: 8% 6% 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
+  text-align: left;
   background: linear-gradient(
     transparent,
     #061119ee 19%,
@@ -77,8 +78,10 @@
   font: 600 9.7cqw/0.99 var(--serif);
   display: flex;
   align-items: center;
-  justify-content: center;
-  text-wrap: balance;
+  justify-content: flex-start;
+  width: 100%;
+  text-align: left;
+  text-wrap: pretty;
   height: 20cqw;
   letter-spacing: -0.02em;
   color: #fff7e7;
@@ -92,19 +95,14 @@
   display: flex;
   align-items: center;
   width: 100%;
-  gap: 3cqw;
-  justify-content: center;
+  gap: 2cqw;
+  justify-content: flex-start;
+  text-align: left;
   color: var(--school);
   font-size: 6cqw;
   letter-spacing: 0.1em;
   line-height: 1.45;
   font-weight: 700;
-}
-.kind i {
-  width: 20%;
-  height: 0.45cqw;
-  background: var(--school);
-  opacity: 0.5;
 }
 .card-text {
   font:
