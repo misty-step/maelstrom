@@ -7,15 +7,8 @@ From the repository root, install with `npm ci`. The control suite and replay ne
 ```sh
 npx tsc -p evals/gm-rome-bench
 node --import tsx --test evals/gm-rome-bench/bench.test.ts
-node --import tsx evals/gm-rome-bench/coaching-eval.mts audit
 node --import tsx evals/gm-rome-bench/run.mts replay /path/to/private-receipts
 ```
-
-Use `coaching-eval.mts` to verify card-rule grounding over the three compiled Rome sets:
-
-- `audit [DIR]` runs deterministic mechanical invariant checks offline over either the v0.1.0 baseline or a grounded run directory.
-- `decision [DIR]` adds calibrated System 1 (`liquid/d1.3-ultra`, `output_tokens = 0`) verification using `OPENROUTER_DECISIONS_API_KEY`.
-- `live DIR [A B C]` runs all 15 grounded Draft Night picks per arm against the compiled Rome sets and writes `coaching-report.md` and `coaching-report.json` inside `DIR`.
 
 Replay rebuilds the prompts, compiles the returned rows again, deals and plays again, and checks both orders. It does not start a provider. Read `report.md` and `results.json` in the receipt directory. Keep that directory private and outside the checkout: it includes model outputs and can contain diagnostics. An incomplete report exits nonzero.
 

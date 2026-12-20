@@ -42,7 +42,6 @@ export async function restore({ file, history, checks, usage }: Edition, arm: Ar
       return JSON.stringify(history[i++])
     },
     [],
-    { legacy: true },
   )
   assert.deepEqual(JSON.parse(JSON.stringify(replayed)), JSON.parse(JSON.stringify(history)))
   return { checks, calls: usage, entry: { world, history: replayed } }

@@ -531,6 +531,9 @@ test('Maelstrom API with an isolated Workers runtime and real local D1 migration
       )
       assert.deepEqual(moves.map((r) => r.status).sort(), [200, 409])
       assert.equal((await a.table(initial.code)).view.pool.length, 1)
+      await a.call('coaching-check', undefined, 404)
+      await a.call('coaching-check/live', { caseId: 'demagogue' }, 404)
+      await a.call('rooms/' + initial.code + '/coach', { candidateIndex: 0 }, 404)
     },
   )
 })

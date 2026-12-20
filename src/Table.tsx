@@ -41,7 +41,7 @@ import {
   inkFor,
 } from './ui'
 import { chime } from './audio'
-import { Coronation, DraftCoach, DraftLens } from './DraftNight'
+import { Coronation, DraftLens } from './DraftNight'
 import { DuelFeedback } from './DuelFeedback'
 import { ChampionDeck } from './ChampionDeck'
 import type { View, Action } from './engine'
@@ -707,7 +707,6 @@ function Pile({ v, close }: { v: View; close: () => void }) {
 const packKeys = '1234567890qwert'
 export function Draft({ v, act, busy, inspect }: TableProps) {
   const [guide, setGuide] = useState(false)
-  const [coachOpen, setCoachOpen] = useState(false)
   const [flight, setFlight] = useState<{ card: Card; style: CSSProperties } | null>(null)
   const last = v.pool.at(-1)
   const packId = v.round + '-' + v.pick
@@ -766,7 +765,6 @@ export function Draft({ v, act, busy, inspect }: TableProps) {
         return
       const k = e.key.toLowerCase()
       if (k === 'p') showPile(true)
-      if (k === 'g') setCoachOpen((o) => !o)
       if (k === 'i' && card) more(true)
       if (k === 'escape') choose({ packId, index: -1 })
       if (
@@ -892,15 +890,6 @@ export function Draft({ v, act, busy, inspect }: TableProps) {
             ) : (
               <span className="ribbon-rule">{v.world?.ruleName}</span>
             )}
-            <button
-              type="button"
-              className="read-law gm-toggle"
-              aria-expanded={coachOpen}
-              aria-keyshortcuts="G"
-              onClick={() => setCoachOpen((o) => !o)}
-            >
-              <Sparkles size={14} /> {coachOpen ? 'Hide Game Master' : 'Ask Game Master'}
-            </button>
             {guide && v.world && (
               <Modal title={v.world.ruleName} close={() => setGuide(false)}>
                 <Rule world={v.world} inspect={inspect} />
@@ -915,14 +904,6 @@ export function Draft({ v, act, busy, inspect }: TableProps) {
           </div>
           <ReadyCount v={v} />
         </div>
-        {coachOpen && (
-          <DraftCoach
-            v={v}
-            candidateIndex={index}
-            onSelectCard={(i) => select(i)}
-            close={() => setCoachOpen(false)}
-          />
-        )}
         <div
           key={packId}
           className={v.pick === 1 ? 'pack opening' : 'pack'}

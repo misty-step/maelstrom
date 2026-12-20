@@ -27,6 +27,7 @@ test('The draft and builder present all and only the local seat’s available ch
     const pack = props().v.pack
     assert.equal(pack.length, 15 - (pick % 15))
     assert.equal(html.match(/aria-keyshortcuts="[0-9qwert]"/g)?.length, pack.length)
+    assert.doesNotMatch(html, /Ask Game Master|Hide Game Master|gm-coach|gm-toggle|aria-keyshortcuts="G"/i)
     assert.match(html, /Pick <b>\d+<\/b> \/ 15/)
     if (pack.length === 1) {
       const [only] = pack

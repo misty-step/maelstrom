@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.0 · 2026-12-20
+
+- Remove Draft Night coaching completely from Maelstrom (`DraftCoach` inline UI and `G` shortcut in Draft Night, `/coaching-check` route and page, `POST /api/rooms/:code/coach`, `GET /api/coaching-check`, `POST /api/coaching-check/live`, coaching prompt/LLM modules `src/draftCoaching.ts`, `src/draftCoachLive.ts`, `src/romeCoachingProof.ts`, `src/romeGroundedSnapshot.json`, `evals/gm-rome-bench/coaching-eval.mts`, `tests/draft-coaching.test.ts`, and `intent/gm-card-rule-coaching-accuracy.md`).
+- Keep core Game Master set creation, Draft Night pack opening, picking, mana curve & card interactions lens, Sealed, deckbuilding, rules-enforced duels, Better Auth sign-in, and the read-only `/api/v1/*` Personal API intact.
+
 ## v0.3.0 · 2026-12-20
 
 - Ground live Draft Night Game Master coaching (`POST /api/rooms/:code/coach`, `src/draftCoaching.ts`, `src/draftCoachLive.ts`) in the exact printed card rules, printed types (`Ritual`, `Reaction`, `Creature`), compiled mechanic triggers, tokens, and unambiguous non-hybrid `+` mana costs of every drafted and pack card.

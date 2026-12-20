@@ -2,14 +2,9 @@
 // read-only /api/v1/* endpoints for a player's personal AI assistant.
 // Documented in public/agents.md.
 import { colorName } from './colors'
-import { autoLands, cardType } from './edition'
-import {
-  canonicalMechanics,
-  canonicalTokens,
-  formatManaCost,
-  MANA_RULE,
-  manaCode,
-} from './draftCoaching'
+import { autoLands, cardType, pips } from './edition'
+import { familyText } from './families'
+import { manaLetter } from './manaCost'
 import type { Room } from './engine'
 import { FEATURED_ID, featuredWorld } from './featured'
 import { noonfall } from './catalog'
@@ -17,7 +12,7 @@ import { normalizeRules, readEdition } from './originality'
 import { curated } from './publicEditions'
 import { bellWorld } from './bellSet'
 import { costLabel, cardRules } from './rules'
-import type { Card, World } from './world'
+import type { Card, School, World } from './world'
 import { RequestError, type Body, type User } from './auth'
 import {
   apiScopeList,
@@ -33,6 +28,50 @@ import { ensureBetterUserForLegacyAccount } from './continuity'
 
 const DOCS_PATH = '/agents.md'
 const MAX_KEYS = 10
+const MANA_RULE =
+  'Every colored mana symbol is strictly required (joined with +); Maelstrom has no hybrid mana.'
+
+function requiredManaSchools(card: Card): School[] {
+  if (cardType(card) === 'Land' || (card.bell && card.bell > 125)) return []
+  return card.symbols ? [...card.symbols] : Array.from({ length: pips(card) }, () => card.school)
+}
+
+function manaCode(card: Card): string {
+  if (cardType(card) === 'Land' || (card.bell && card.bell > 125)) return '0'
+  const required = requiredManaSchools(card)
+  const generic = Math.max(0, card.cost - required.length)
+  const letters = required.map((s) => manaLetter[s]).join('')
+  return (generic > 0 || !letters ? String(generic) : '') + letters
+}
+
+function formatManaCost(card: Card): string {
+  if (cardType(card) === 'Land') return 'Land (free)'
+  if (card.bell && card.bell > 125) return 'Token'
+  if (!card.cost) return '0 mana'
+  const required = requiredManaSchools(card)
+  const counts = new Map<School, number>()
+  for (const s of required) counts.set(s, (counts.get(s) ?? 0) + 1)
+  const parts: string[] = []
+  const generic = Math.max(0, card.cost - required.length)
+  if (generic > 0) parts.push(generic + ' generic')
+  for (const [school, count] of counts) {
+    parts.push(`${count} ${colorName(school)} (${school})`)
+  }
+  const suffix = counts.size > 1 ? ' [all listed colors required, not hybrid]' : ''
+  return `${card.cost} mana: ${parts.join(' + ')}${suffix}`
+}
+
+function serializeTokens(world: World) {
+  return (world.extras ?? [])
+    .filter((c) => !!c.bell && c.bell >= 126 && !!c.name.trim())
+    .map((c) => ({
+      slot: c.bell!,
+      name: c.name,
+      kind: c.kind === 'creature' ? 'creature' : 'artifact',
+      stats: c.kind === 'creature' ? `${c.power}/${c.health}` : null,
+      rules: c.text,
+    }))
+}
 
 const prettyJson = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data, null, 2) + '\n', {
@@ -184,8 +223,6 @@ function discovery(origin: string) {
         'Your tournament and duel history, newest first. Query: limit (1-100, default 20), cursor. Requires scope: matches.',
       'GET /api/v1/matches/{code}':
         'Tournament bracket, your duel outcomes and champion decklist (once complete). Requires scope: matches.',
-      'GET /api/coaching-check':
-        'Public card-rule grounding check over the three compiled Ancient Rome sets (Demagogue, Go Home, Tithe Warden). No key required.',
     },
   }
 }
@@ -216,14 +253,14 @@ function serializeCard(c: Card, world: World) {
 }
 
 function serializeMechanics(world: World) {
-  const list = canonicalMechanics(world)
+  const list = world.design?.families ?? []
   if (!list.length) return null
-  return list.map((m) => ({
-    name: m.name,
-    when: m.when,
-    condition: m.condition,
-    printed_rule: m.printedRule,
-    story: m.flavorStory,
+  return list.map((f) => ({
+    name: f.name,
+    when: f.when,
+    condition: f.condition,
+    printed_rule: familyText(f),
+    story: f.story,
   }))
 }
 
@@ -448,7 +485,7 @@ export async function handlePersonalApi(
       ideas: world.ideas ?? [],
       draft_plans: world.design?.lanes ?? null,
       mechanics: serializeMechanics(world),
-      tokens: canonicalTokens(world),
+      tokens: serializeTokens(world),
       card_count: world.cards.length,
       cards: world.cards.map((c) => serializeCard(c, world)),
       extras: (world.extras ?? []).map((c) => serializeCard(c, world)),
@@ -580,7 +617,7 @@ export async function handlePersonalApi(
           : null,
       mana_rule: MANA_RULE,
       mechanics: world ? serializeMechanics(world) : null,
-      tokens: world ? canonicalTokens(world) : [],
+      tokens: world ? serializeTokens(world) : [],
       current_pack: currentPack,
       pool_size: poolCards.length,
       pool: poolCards,

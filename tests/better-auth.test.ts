@@ -300,6 +300,7 @@ test('Scoped personal API keys let an AI assistant read worlds, drafts, pools an
   const idx = (await idxRes.json()) as { docs: string; endpoints: Record<string, string> }
   assert.equal(idx.docs, origin + '/agents.md')
   assert.ok(idx.endpoints['GET /api/v1/worlds'])
+  assert.equal(idx.endpoints['GET /api/coaching-check'], undefined)
 
   // Missing key -> 401, forged key -> 401 with docs link, POST -> 405.
   assert.equal((await site.agent('/api/v1/me')).status, 401)

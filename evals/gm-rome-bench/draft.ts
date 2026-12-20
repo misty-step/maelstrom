@@ -1,10 +1,4 @@
 import { act, createRoom, joinRoom } from '../../src/engine'
-import {
-  buildDraftCoachingPrompt,
-  canonicalCard,
-  validateDraftBeat,
-  type DraftBeat,
-} from '../../src/draftCoaching'
 import { draftChoice } from '../../src/strategy'
 import type { World } from '../../src/world'
 import { brief, checked, seed, type Ask, type Check } from './design'
@@ -57,48 +51,28 @@ export function printed(world: World) {
       ].join('|'),
   )
 }
-export function printedCanonical(world: World) {
-  return world.cards.map((card) => canonicalCard(card, world))
-}
-export type Beat = DraftBeat
-export type PlayOptions = { legacy?: boolean }
-export async function play(world: World, ask: Ask, checks: Check[], options: PlayOptions = {}) {
-  const history: (DraftBeat & {
-    turn: number
-    offered: number[]
-    pick: number
-    wildcard?: string
-    card: string
-  })[] = []
-  const byBell = new Map(world.cards.map((c) => [c.bell!, c]))
-  const drafted: { turn: number; card: (typeof world.cards)[number] }[] = []
+export type Beat = { turn: number; story: string; advice: string; callback: number | null }
+export async function play(world: World, ask: Ask, checks: Check[]) {
+  const history = []
   const file = printed(world)
   for (const pick of draft(world)) {
-    const pickedCard = byBell.get(pick.pick)!
-    const packCards = pick.offered.map((bell) => byBell.get(bell)!)
-    const turnInput = {
-      turn: pick.turn,
-      picked: pickedCard,
-      drafted: drafted.slice(),
-      pack: packCards,
-      history: history.slice(),
-      wildcard: pick.wildcard,
-    }
-    const prompt = options.legacy
-      ? brief +
-        'Respond to the current fixed player pick. In story, continue the scene and incorporate any wildcard without changing rules. Give concrete draft advice about this pick, its tradeoffs and a viable two-color plan. Refer back to a prior turn after turn one. Return {"turn":number,"story":"...","advice":"...","callback":earlier turn number or null on turn one}. Max 300 characters per string. Printed fields: slot|name|school|rarity|total mana|required sources|type|stats|text|flavor.\n' +
-        JSON.stringify({
-          name: world.name,
-          lore: world.lore,
-          plans: world.design?.lanes,
-          history,
-          current: pick,
-          pack: file.filter((_, i) => pick.offered.includes(world.cards[i].bell!)),
-        })
-      : buildDraftCoachingPrompt(world, turnInput, brief)
-    const beat: Beat = await checked(ask, checks, 'turn' + pick.turn, prompt, (data) => {
-      if (options.legacy) {
-        const { turn, story, advice, callback } = data
+    const prompt =
+      brief +
+      'Respond to the current fixed player pick. In story, continue the scene and incorporate any wildcard without changing rules. Give concrete draft advice about this pick, its tradeoffs and a viable two-color plan. Refer back to a prior turn after turn one. Return {"turn":number,"story":"...","advice":"...","callback":earlier turn number or null on turn one}. Max 300 characters per string. Printed fields: slot|name|school|rarity|total mana|required sources|type|stats|text|flavor.\n' +
+      JSON.stringify({
+        name: world.name,
+        lore: world.lore,
+        plans: world.design?.lanes,
+        history,
+        current: pick,
+        pack: file.filter((_, i) => pick.offered.includes(world.cards[i].bell!)),
+      })
+    const beat: Beat = await checked(
+      ask,
+      checks,
+      'turn' + pick.turn,
+      prompt,
+      ({ turn, story, advice, callback }) => {
         if (
           turn !== pick.turn ||
           ![story, advice].every((x) => typeof x === 'string' && x.trim() && x.length <= 300) ||
@@ -108,11 +82,9 @@ export async function play(world: World, ask: Ask, checks: Check[], options: Pla
         )
           throw Error('Invalid turn, length or callback')
         return { turn, story, advice, callback }
-      }
-      return validateDraftBeat(world, turnInput, data)
-    })
-    history.push({ ...pick, ...beat, card: pickedCard.name })
-    drafted.push({ turn: pick.turn, card: pickedCard })
+      },
+    )
+    history.push({ ...pick, ...beat, card: world.cards.find((c) => c.bell === pick.pick)!.name })
   }
   return history
 }

@@ -1088,11 +1088,6 @@ function App() {
                     <LibraryBig />
                     My worlds
                   </button>
-                  <i />
-                  <a className="link" href="/coaching-check">
-                    <Sparkles />
-                    Rules check
-                  </a>
                 </div>
               </div>
             </div>
@@ -1785,9 +1780,6 @@ if (/^\/admin\/?$/.test(location.pathname)) {
       </>,
     ),
   )
-} else if (/^\/coaching-check\/?$/.test(location.pathname)) {
-  document.title = 'Draft Night rules check · Maelstrom'
-  void import('./CoachingCheck').then(({ CoachingCheck }) => root.render(<CoachingCheck />))
 } else if (/^\/how-to-play\/?$/.test(location.pathname)) {
   document.title = 'How to play · Maelstrom'
   void import('./Guide').then(({ Guide }) =>

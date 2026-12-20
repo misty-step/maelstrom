@@ -252,22 +252,6 @@ Errors are JSON with an explanation in `error` and a link back here in `docs`.
 | `405`  | Non-`GET` method (this API is strictly read-only).               |
 | `429`  | More than 120 requests in a minute on this key.                  |
 
-## Draft Night Game Master coaching & rules check
-
-Maelstrom’s live Game Master coaches active Draft Night picks strictly from the
-canonical printed rules of your drafted pool, open pack, set mechanics, and
-tokens:
-
-- `POST /api/rooms/{code}/coach` (table session cookie + `X-WM-Seat`): live
-  grounded Game Master advice and synergy evaluation during Draft Night.
-- `GET /api/coaching-check` (public, no key required): live card-rule grounding
-  audit across all 45 Draft Night picks in the three compiled Ancient Rome sets
-  (including **Demagogue**, **Go Home**, and **Tithe Warden**).
-- `POST /api/coaching-check/live` (public, rate-limited): test the live Game
-  Master on any compiled Ancient Rome spotlight pick (`caseId`: `"demagogue"`,
-  `"go-home"`, or `"tithe-warden"`, plus optional `question`).
-- Interactive browser view: `https://maelstrom.mistystep.io/coaching-check`.
-
 ## For an agent reading this
 
 Start with `GET /api/v1/me` to see how many worlds, drafts, and tournaments the
