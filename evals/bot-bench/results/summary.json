@@ -1,0 +1,410 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-20T22:45:11.105Z",
+  "seed": 20261220,
+  "gamesPerArm": 36,
+  "curatedSets": [
+    {
+      "id": "f1c49a7e-4b3b-4c49-9a13-0049c0a5a101",
+      "name": "Crossing the Rubicon",
+      "engineType": "scripted-families"
+    },
+    {
+      "id": "e2b1206d-8c4f-4d12-906e-120657e99202",
+      "name": "Under the Eternal Sky",
+      "engineType": "scripted-families"
+    },
+    {
+      "id": "c3a4091b-6e7a-4409-8c09-0409c099e303",
+      "name": "The Copper Canopy",
+      "engineType": "scripted-families"
+    },
+    {
+      "id": "9b8d6878-1401-48de-8ea5-3a07d210018c",
+      "name": "Saltglass Reach",
+      "engineType": "bell-law"
+    },
+    {
+      "id": "9a900f2b-649d-418c-8e3a-eb42822ae4b4",
+      "name": "Sunken Cadence",
+      "engineType": "bell-law"
+    },
+    {
+      "id": "24c444c4-d377-4893-93ba-41c74d5a3a16",
+      "name": "The Mirror-Steeped Drift",
+      "engineType": "bell-law"
+    }
+  ],
+  "arms": {
+    "A": {
+      "armId": "A",
+      "label": "Control (stepBellBot)",
+      "model": null,
+      "servedModels": [],
+      "providers": [],
+      "winStats": {
+        "wins": 18,
+        "losses": 18,
+        "draws": 0,
+        "games": 36,
+        "points": 18,
+        "rate": 0.5,
+        "ci95Low": 0.3447,
+        "ci95High": 0.6553
+      },
+      "illegalMoves": 0,
+      "illegalMoveRate": 0,
+      "totalEngineSteps": 1499,
+      "macroDecisions": 519,
+      "deterministicBypasses": 629,
+      "bypassRate": 0.5479,
+      "liveApiCalls": 0,
+      "fallbackCalls": 0,
+      "fallbackRate": 0,
+      "blundersTotal": 2,
+      "blundersPerGame": 0.06,
+      "blundersByKind": {
+        "missed_lethal_attack": 0,
+        "missed_lethal_burn": 0,
+        "lethal_non_block": 1,
+        "suicidal_free_loss_attack": 1,
+        "wasted_creature_pass": 0,
+        "extreme_mulligan_blunder": 0
+      },
+      "addedLatencyPerBotTurnMs": {
+        "n": 296,
+        "meanMs": 0,
+        "p50Ms": 0,
+        "p95Ms": 0,
+        "maxMs": 0
+      },
+      "addedLatencyPerActiveCallTurnMs": {
+        "n": 0,
+        "meanMs": 0,
+        "p50Ms": 0,
+        "p95Ms": 0,
+        "maxMs": 0
+      },
+      "latencyPerCallMs": {
+        "n": 0,
+        "meanMs": 0,
+        "p50Ms": 0,
+        "p95Ms": 0,
+        "maxMs": 0
+      },
+      "totalLatencyPerGameMs": {
+        "n": 36,
+        "meanMs": 0,
+        "p50Ms": 0,
+        "p95Ms": 0,
+        "maxMs": 0
+      },
+      "totalCostUsd": 0,
+      "costPerGameUsd": 0,
+      "totalInputTokens": 0,
+      "totalOutputTokens": 0,
+      "avgGameTurns": 16.5,
+      "pairedVsControl": null
+    },
+    "B": {
+      "armId": "B",
+      "label": "System 1 · liquid/d1.3-ultra",
+      "model": "liquid/d1.3-ultra",
+      "servedModels": [
+        "liquid/d1.3-ultra-20261130"
+      ],
+      "providers": [
+        "Liquid"
+      ],
+      "winStats": {
+        "wins": 19,
+        "losses": 17,
+        "draws": 0,
+        "games": 36,
+        "points": 19,
+        "rate": 0.5278,
+        "ci95Low": 0.3701,
+        "ci95High": 0.6801
+      },
+      "illegalMoves": 0,
+      "illegalMoveRate": 0,
+      "totalEngineSteps": 1696,
+      "macroDecisions": 608,
+      "deterministicBypasses": 693,
+      "bypassRate": 0.5327,
+      "liveApiCalls": 608,
+      "fallbackCalls": 0,
+      "fallbackRate": 0,
+      "blundersTotal": 4,
+      "blundersPerGame": 0.11,
+      "blundersByKind": {
+        "missed_lethal_attack": 0,
+        "missed_lethal_burn": 0,
+        "lethal_non_block": 0,
+        "suicidal_free_loss_attack": 3,
+        "wasted_creature_pass": 0,
+        "extreme_mulligan_blunder": 1
+      },
+      "addedLatencyPerBotTurnMs": {
+        "n": 331,
+        "meanMs": 328.59,
+        "p50Ms": 250.25,
+        "p95Ms": 722.32,
+        "maxMs": 1196.19
+      },
+      "addedLatencyPerActiveCallTurnMs": {
+        "n": 426,
+        "meanMs": 350.35,
+        "p50Ms": 250.25,
+        "p95Ms": 705.08,
+        "maxMs": 1196.19
+      },
+      "latencyPerCallMs": {
+        "n": 608,
+        "meanMs": 245.47,
+        "p50Ms": 238.29,
+        "p95Ms": 285.54,
+        "maxMs": 574.67
+      },
+      "totalLatencyPerGameMs": {
+        "n": 36,
+        "meanMs": 4145.79,
+        "p50Ms": 3370.43,
+        "p95Ms": 11332.87,
+        "maxMs": 12706.71
+      },
+      "totalCostUsd": 0.032084262,
+      "costPerGameUsd": 0.0008912,
+      "totalInputTokens": 763911,
+      "totalOutputTokens": 0,
+      "avgGameTurns": 18.42,
+      "pairedVsControl": {
+        "games": 36,
+        "armPoints": 19,
+        "controlPoints": 18,
+        "deltaRate": 0.0278,
+        "flippedLossToWin": 5,
+        "flippedWinToLoss": 4,
+        "unchanged": 27,
+        "exactSignTestP": 1,
+        "bootstrapCi95Low": -0.1389,
+        "bootstrapCi95High": 0.1944
+      }
+    },
+    "C": {
+      "armId": "C",
+      "label": "System 1 · google/gemini-decision-2",
+      "model": "google/gemini-decision-2",
+      "servedModels": [
+        "google/gemini-decision-2-20261215"
+      ],
+      "providers": [
+        "Google",
+        "Google AI Studio"
+      ],
+      "winStats": {
+        "wins": 21,
+        "losses": 15,
+        "draws": 0,
+        "games": 36,
+        "points": 21,
+        "rate": 0.5833,
+        "ci95Low": 0.422,
+        "ci95High": 0.7286
+      },
+      "illegalMoves": 0,
+      "illegalMoveRate": 0,
+      "totalEngineSteps": 1417,
+      "macroDecisions": 503,
+      "deterministicBypasses": 579,
+      "bypassRate": 0.5351,
+      "liveApiCalls": 503,
+      "fallbackCalls": 0,
+      "fallbackRate": 0,
+      "blundersTotal": 6,
+      "blundersPerGame": 0.17,
+      "blundersByKind": {
+        "missed_lethal_attack": 1,
+        "missed_lethal_burn": 0,
+        "lethal_non_block": 0,
+        "suicidal_free_loss_attack": 3,
+        "wasted_creature_pass": 0,
+        "extreme_mulligan_blunder": 2
+      },
+      "addedLatencyPerBotTurnMs": {
+        "n": 282,
+        "meanMs": 249.57,
+        "p50Ms": 220.98,
+        "p95Ms": 578.19,
+        "maxMs": 916.22
+      },
+      "addedLatencyPerActiveCallTurnMs": {
+        "n": 340,
+        "meanMs": 277.52,
+        "p50Ms": 247.52,
+        "p95Ms": 559.67,
+        "maxMs": 916.22
+      },
+      "latencyPerCallMs": {
+        "n": 503,
+        "meanMs": 187.59,
+        "p50Ms": 158.97,
+        "p95Ms": 352.52,
+        "maxMs": 462.24
+      },
+      "totalLatencyPerGameMs": {
+        "n": 36,
+        "meanMs": 2621.03,
+        "p50Ms": 2466.28,
+        "p95Ms": 4875.82,
+        "maxMs": 6160.66
+      },
+      "totalCostUsd": 0.0603384,
+      "costPerGameUsd": 0.0016761,
+      "totalInputTokens": 603384,
+      "totalOutputTokens": 0,
+      "avgGameTurns": 15.61,
+      "pairedVsControl": {
+        "games": 36,
+        "armPoints": 21,
+        "controlPoints": 18,
+        "deltaRate": 0.0833,
+        "flippedLossToWin": 5,
+        "flippedWinToLoss": 2,
+        "unchanged": 29,
+        "exactSignTestP": 0.4531,
+        "bootstrapCi95Low": -0.0556,
+        "bootstrapCi95High": 0.2222
+      }
+    }
+  },
+  "bySet": [
+    {
+      "worldId": "f1c49a7e-4b3b-4c49-9a13-0049c0a5a101",
+      "worldName": "Crossing the Rubicon",
+      "gamesPerArm": 6,
+      "armAWinRate": 0.5,
+      "armBWinRate": 0.5,
+      "armCWinRate": 0.5,
+      "armBDelta": 0,
+      "armCDelta": 0,
+      "armABlunders": 0,
+      "armBBlunders": 0,
+      "armCBlunders": 1
+    },
+    {
+      "worldId": "e2b1206d-8c4f-4d12-906e-120657e99202",
+      "worldName": "Under the Eternal Sky",
+      "gamesPerArm": 6,
+      "armAWinRate": 0.5,
+      "armBWinRate": 0.5,
+      "armCWinRate": 0.8333,
+      "armBDelta": 0,
+      "armCDelta": 0.3333,
+      "armABlunders": 0,
+      "armBBlunders": 1,
+      "armCBlunders": 1
+    },
+    {
+      "worldId": "c3a4091b-6e7a-4409-8c09-0409c099e303",
+      "worldName": "The Copper Canopy",
+      "gamesPerArm": 6,
+      "armAWinRate": 0.5,
+      "armBWinRate": 0.6667,
+      "armCWinRate": 0.5,
+      "armBDelta": 0.1667,
+      "armCDelta": 0,
+      "armABlunders": 0,
+      "armBBlunders": 0,
+      "armCBlunders": 1
+    },
+    {
+      "worldId": "9b8d6878-1401-48de-8ea5-3a07d210018c",
+      "worldName": "Saltglass Reach",
+      "gamesPerArm": 6,
+      "armAWinRate": 0.5,
+      "armBWinRate": 0.3333,
+      "armCWinRate": 0.5,
+      "armBDelta": -0.1667,
+      "armCDelta": 0,
+      "armABlunders": 2,
+      "armBBlunders": 0,
+      "armCBlunders": 1
+    },
+    {
+      "worldId": "9a900f2b-649d-418c-8e3a-eb42822ae4b4",
+      "worldName": "Sunken Cadence",
+      "gamesPerArm": 6,
+      "armAWinRate": 0.5,
+      "armBWinRate": 0.5,
+      "armCWinRate": 0.6667,
+      "armBDelta": 0,
+      "armCDelta": 0.1667,
+      "armABlunders": 0,
+      "armBBlunders": 2,
+      "armCBlunders": 2
+    },
+    {
+      "worldId": "24c444c4-d377-4893-93ba-41c74d5a3a16",
+      "worldName": "The Mirror-Steeped Drift",
+      "gamesPerArm": 6,
+      "armAWinRate": 0.5,
+      "armBWinRate": 0.6667,
+      "armCWinRate": 0.5,
+      "armBDelta": 0.1667,
+      "armCDelta": 0,
+      "armABlunders": 0,
+      "armBBlunders": 1,
+      "armCBlunders": 0
+    }
+  ],
+  "verdict": {
+    "recommendation": "HOLD",
+    "recommendedArm": "C",
+    "latencyBarMs": 400,
+    "criteria": [
+      {
+        "armId": "B",
+        "model": "liquid/d1.3-ultra",
+        "zeroIllegalMoves": true,
+        "lowFallbackRate": true,
+        "beatsControlWinRate": false,
+        "ciExcludesFifty": false,
+        "blundersNotWorse": false,
+        "meetsP50LatencyBar": true,
+        "meetsP95LatencyBar": false,
+        "costWithinBudget": true,
+        "armVerdict": "HOLD",
+        "reason": "Competitive or promising signal, but blocked from live wiring: p95 tail latency 722.32ms exceeds 400ms bar; win rate 52.8% (95% CI 37.0–68.0%) does not decisively beat Control (50.0%); more obvious blunders than Control (4 vs 2)."
+      },
+      {
+        "armId": "C",
+        "model": "google/gemini-decision-2",
+        "zeroIllegalMoves": true,
+        "lowFallbackRate": true,
+        "beatsControlWinRate": true,
+        "ciExcludesFifty": false,
+        "blundersNotWorse": false,
+        "meetsP50LatencyBar": true,
+        "meetsP95LatencyBar": false,
+        "costWithinBudget": true,
+        "armVerdict": "HOLD",
+        "reason": "Competitive or promising signal, but blocked from live wiring: p95 tail latency 578.19ms exceeds 400ms bar; win rate 58.3% (95% CI 42.2–72.9%) does not decisively beat Control (50.0%); more obvious blunders than Control (6 vs 2)."
+      }
+    ],
+    "headline": "Keep deterministic stepBellBot live; Arm C (google/gemini-decision-2) shows partial parity but needs tighter macro gating or stronger gameplay edge before live wiring",
+    "rationale": [
+      "Arm B (liquid/d1.3-ultra) -> HOLD: Competitive or promising signal, but blocked from live wiring: p95 tail latency 722.32ms exceeds 400ms bar; win rate 52.8% (95% CI 37.0–68.0%) does not decisively beat Control (50.0%); more obvious blunders than Control (4 vs 2).",
+      "Arm C (google/gemini-decision-2) -> HOLD: Competitive or promising signal, but blocked from live wiring: p95 tail latency 578.19ms exceeds 400ms bar; win rate 58.3% (95% CI 42.2–72.9%) does not decisively beat Control (50.0%); more obvious blunders than Control (6 vs 2)."
+    ]
+  },
+  "receiptAudit": {
+    "totalLiveReceipts": 1111,
+    "uniqueRequestIds": 1111,
+    "allZeroOutputTokens": true,
+    "allNonEmptyRequestIds": true,
+    "totalFallbackCalls": 0,
+    "totalCostUsd": 0.092422662,
+    "rawGamesSha256": "35f59fe71c9bceaf21a262501067a514a18d40556529593735a022b4fbcf1676"
+  }
+}

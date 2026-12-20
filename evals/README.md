@@ -1,6 +1,6 @@
 # Evaluating the Game Master
 
-[Compare three Game Masters in Ancient Rome](../docs/gm-ancient-rome-eval.md) · [Headless protocol and replay](gm-rome-bench/README.md)
+[Compare three Game Masters in Ancient Rome](../docs/gm-ancient-rome-eval.md) · [Headless protocol and replay](gm-rome-bench/README.md) · [Offline System-1 bot eval](bot-bench/results/summary.md) ([protocol](bot-bench/README.md))
 
 The [design study](research/README.md) covers 35 historical sets, the causes of repetition and the current experiment. New writing trials start with the same card-driven designer as production. An explicit saved pitch or the legacy pitch experiment still uses the older contract. Run `node --import tsx evals/audit.mts` to check the published examples or pass JSON paths to compare actual triggers and effects across complete editions. The audit never commissions writing or art.
 
