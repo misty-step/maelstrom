@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.5.0 · 2026-12-20
+
+- Promote **Crossing the Rubicon** (Late Roman Republic), **Under the Eternal Sky** (Mongol Horde), and **The Copper Canopy** (original vertical copper-redwood world) to playable Free Sets in `src/published.json`, `src/shelf.json`, and `src/catalog.ts`, illustrated with 18 painted 6×4 WebP card atlases and 3 widescreen covers across Tabletop Oil Impasto, Unexpected Witness Gouache, and Monumental Fresco styles (zero woodblock/vermilion spot print).
+- Add full compiler, engine, duel UI, and Game Master authoring support for **Legendary Artifacts**, **Legendary Lands**, and **Legendary Enchantments** (`src/edition.ts`, `src/designFile.ts`, `src/bell/*`, `src/BellPieces.tsx`, `src/BellTable.tsx`, `src/SetLibrary.tsx`, `src/director.ts`), preserving iconic named historical and world characters, relics, and landmarks across all three signature sets.
+- Audit `Shield` balance across 1,536 real-engine playtests and 584 paired counterfactual duels, fixing four Bell-engine Shield AI/renewal bugs (`src/bell/combat.ts`, `src/bell/script.ts`, `src/bell/effects.ts`, `src/strategy.ts`) and tuning `Silver-Tablet Envoy` from `2/2` to `1/2`.
+- Redesign card thumbnails (`src/ui.tsx`, `src/folio.css`, `src/press.css`) to eliminate truncated inline rules text—displaying artwork, mana cost, card name, type line, power/toughness, a subtle colored rarity gem badge, and a crisp rules-text indicator pip—with complete rules text, keyword reminders, flavor text, and art credit on desktop hover popover (`CardPreview`) and mobile bottom sheet (`Detail`).
+- Upgrade the Living Free Sets catalog (`src/PublicSets.tsx`, `src/main.tsx`) to showcase release dates, card counts, world pitches, and `Free` badges with zero empty player-count metrics, add an MIT `LICENSE` at repo root, refresh `@misty-step/manaburn` to latest `master`, and fix a concurrent one-time recovery code race in `src/auth.ts`.
+
 ## v0.4.0 · 2026-12-20
 
 - Remove Draft Night coaching completely from Maelstrom (`DraftCoach` inline UI and `G` shortcut in Draft Night, `/coaching-check` route and page, `POST /api/rooms/:code/coach`, `GET /api/coaching-check`, `POST /api/coaching-check/live`, coaching prompt/LLM modules `src/draftCoaching.ts`, `src/draftCoachLive.ts`, `src/romeCoachingProof.ts`, `src/romeGroundedSnapshot.json`, `evals/gm-rome-bench/coaching-eval.mts`, `tests/draft-coaching.test.ts`, and `intent/gm-card-rule-coaching-accuracy.md`).
