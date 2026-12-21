@@ -45,6 +45,7 @@ type Bounds = Pick<DOMRect, 'top' | 'bottom' | 'left' | 'right'>
 // Fit the print and its marginal notes into the larger free side. On
 // compact displays stack them; measure after the actual words have wrapped.
 export function readingWidth(r: Bounds, width: number) {
+  if (width <= 460) return width - 24
   const room = Math.max(r.left, width - r.right) - 26
   return Math.floor(
     Math.min(width - 24, room >= 475 ? Math.min(room, 680) : Math.min(360, Math.max(302, room))),
@@ -140,9 +141,11 @@ export function CardPreview() {
     }
     const intent = previewIntent<HTMLButtonElement>((slot) => {
       cancelAnimationFrame(frame)
+      frame = 0
       release()
       if (!slot) return show(null)
       frame = requestAnimationFrame(() => {
+        frame = 0
         const content = slots.get(slot)
         if (!content || !slot.isConnected || slot.disabled) return intent.dismiss()
         const dialog = slot.closest('dialog')
@@ -191,7 +194,13 @@ export function CardPreview() {
     )
     document.addEventListener('focusin', move, options)
     document.addEventListener('focusout', move, options)
-    for (const name of ['pointerdown', 'pointercancel', 'keydown', 'scroll', 'resize'])
+    // Tabbing to an offscreen card scrolls it into view before the next
+    // paint. Let that pending frame measure the new position. Later user
+    // scrolls must still close the fixed overlay.
+    window.addEventListener('scroll', () => {
+      if (!frame) intent.dismiss()
+    }, options)
+    for (const name of ['pointerdown', 'pointercancel', 'keydown', 'resize'])
       window.addEventListener(name, intent.dismiss, options)
     window.addEventListener('blur', intent.dismiss, { signal: scope.signal })
     return () => {

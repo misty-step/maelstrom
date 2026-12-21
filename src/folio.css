@@ -929,6 +929,15 @@
 .family-guide button:is(:hover, :focus-visible) {
   color: var(--accent);
 }
+/* The adjacent Oracle column has the complete rules at reading size.
+   Keep the illustration, title and type, not a second small-print copy. */
+.card-peek .reading .card-face .card-frame .card-text {
+  display: none;
+}
+.card-peek .reading .timing,
+.modal.wide:has(.inspect) .reading .timing {
+  color: color-mix(in srgb, var(--mb-ink) 70%, var(--muted));
+}
 @container (max-width:445px) {
   .reading {
     display: flex;
@@ -998,7 +1007,9 @@
     background: var(--rim);
   }
   .modal.wide:has(.inspect) .modal-top h2 {
-    font-size: 1.45rem;
+    color: var(--mb-ink);
+    text-align: left;
+    font-size: 1.65rem;
   }
   .modal.wide:has(.inspect) .inspect {
     margin: 10px auto 14px;
@@ -1020,7 +1031,14 @@
     top: -50%;
     bottom: auto;
   }
-  .modal.wide:has(.inspect) .reading .payment-seal,
+  .modal.wide:has(.inspect) .reading .payment-seal {
+    flex-direction: row;
+  }
+  .modal.wide:has(.inspect) .reading .payment-seal .mana-symbol {
+    height: 8cqw;
+    width: 8cqw;
+  }
+  .modal.wide:has(.inspect) .reading .stats,
   .modal.wide:has(.inspect) .reading .card-frame {
     display: none;
   }
