@@ -182,21 +182,13 @@ test('Better Auth passkeys support passwordless signup, enrollment, removal, and
     'DELETE',
   )
   assert.equal(afterRemove.keys.length, 1)
-  // Revoked legacy passkey can no longer sign in through Better Auth OR the legacy endpoint.
+  // Revoked legacy passkey can no longer sign in through Better Auth.
   const fresh = browser('203.0.113.12')
   const retryOpts = await fresh.json('/api/auth/passkey/generate-authenticate-options', 'GET')
   const rejected = await fresh.send('/api/auth/passkey/verify-authentication', 'POST', {
     response: legacyCred.assertion(retryOpts.challenge),
   })
   assert.equal(rejected.status, 401)
-  const legacyStart = await fresh.json('/api/passkeys/login/start', 'POST', {})
-  await fresh.json(
-    '/api/passkeys/login/finish',
-    'POST',
-    { challenge: legacyStart.challenge, response: legacyCred.assertion(legacyStart.challenge) },
-    401,
-  )
-
   // 4. Second Better Auth passkey signs in cleanly on a fresh browser!
   const secondOpts = await fresh.json('/api/auth/passkey/generate-authenticate-options', 'GET')
   await fresh.json('/api/auth/passkey/verify-authentication', 'POST', {

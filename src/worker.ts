@@ -2,7 +2,7 @@ import { capture, report, trafficSource, type Destinations, type Traffic } from 
 import { support } from './support'
 import { CommissionError } from './commissionError'
 import { validateIdea } from './ideas'
-import { signInWithKey, listPasskeys, removePasskey } from './passkeys'
+import { listPasskeys, removePasskey } from './passkeys'
 import { manageApiKeys, handlePersonalApi } from './personalApi'
 import { authFor, browserAuth, signInStatus, type AuthEnv } from './betterAuth'
 import { resolveSession, startLinkEmail, updateDisplayName, verifyLinkEmail } from './continuity'
@@ -994,7 +994,7 @@ async function handle(req: Request, env: Env) {
     return env.ASSETS.fetch(new Request(new URL('/editions/' + art[1] + '.webp', url), req))
   if (art && !post && !del) return painting(db, art[1])
   if (del) checkSameOrigin(req, env)
-  const body = post ? await readBody(req, route === 'passkeys/enroll/finish' ? 32768 : 8192, env) : {}
+  const body = post ? await readBody(req, 8192, env) : {}
   if (post && route === 'visit') {
     const name = body.event
     if (
@@ -1010,10 +1010,6 @@ async function handle(req: Request, env: Env) {
     return json({ ok: true })
   }
   if (route === 'admin' || route.startsWith('admin/')) return admin(env, req, route, body, json)
-  if (post && (route === 'passkeys/login/start' || route === 'passkeys/login/finish')) {
-    const result = await signInWithKey(env, req, body, route.endsWith('/finish'))
-    return result.options ? json(result.options) : home(env, result.user!, result.cookies)
-  }
   if (post && ['login', 'signup', 'guest', 'logout', 'recover'].includes(route)) {
     const result = await authenticate(env, req, route, body)
     return home(env, result.user, result.cookies)

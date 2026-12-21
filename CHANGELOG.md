@@ -6,6 +6,7 @@
 - Re-check the signed-in player when Settings opens or a tab returns to view, so signing in or out in another tab no longer leaves a stale account on screen.
 - Tell a signed-in player who reopens a used email link that they are already signed in, send a rate-limited link back to sign-in instead of raw JSON, and return to the top of the home page after sign-out.
 - Run the Rome benchmark's Claude arm on Opus 5.6. Published observations keep the model that produced them.
+- Remove the unused pre-migration passkey sign-in route (production holds no old-style passkeys).
 - Refresh Manaburn from master.
 
 ## v0.9.2 · 2026-12-21
