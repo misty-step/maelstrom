@@ -1756,6 +1756,17 @@ function App() {
     </CardContext.Provider>
   )
 }
+// One random ID per browser-tab visit lets reloads count as one visitor. It ends with the tab.
+let visitId = ''
+function currentVisit() {
+  try {
+    visitId ||= sessionStorage.getItem('maelstrom-visit') || crypto.randomUUID()
+    sessionStorage.setItem('maelstrom-visit', visitId)
+  } catch {
+    visitId ||= crypto.randomUUID()
+  }
+  return visitId
+}
 // Observe public page entries only. No URL, identity, stack, form or route parameters.
 function visit(event: string) {
   void fetch('/api/visit', {
@@ -1763,7 +1774,7 @@ function visit(event: string) {
     credentials: 'omit',
     redirect: 'error',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ event }),
+    body: JSON.stringify({ event, visit: currentVisit() }),
   })
     .then((r) => {
       if (!r.ok) throw Error('Rejected product measurement')

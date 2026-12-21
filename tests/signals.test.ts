@@ -97,7 +97,8 @@ test('Every PostHog event carries the product scope, page opens add a pageview a
   const { sql, db } = memoryDb()
   t.after(() => sql.close())
   const now = Date.now()
-  await capture(db, 'home_opened')
+  const visitor = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+  await capture(db, 'home_opened', null, visitor)
   await capture(db, 'guide_opened', 'qa')
   await capture(db, 'checkout_started')
   sql.exec(`INSERT INTO rooms(code,phase,title,players,setup,state,updated) VALUES
@@ -150,6 +151,13 @@ test('Every PostHog event carries the product scope, page opens add a pageview a
       .map((e) => e.properties.traffic_source ?? 'person')
       .sort()
   assert.deepEqual(source('home_opened'), ['person'])
+  // A visit's page opens and their pageviews share one anonymous visitor.
+  assert.deepEqual(
+    sent.batch
+      .filter((e) => e.properties.$pathname === '/' || e.event === 'home_opened')
+      .map((e) => e.properties.distinct_id),
+    [visitor, visitor],
+  )
   assert.deepEqual(source('guide_opened'), ['qa'])
   assert.deepEqual(source('$pageview', '/how-to-play'), ['qa'])
   assert.deepEqual(source('table_opened'), ['person', 'simulacra'])

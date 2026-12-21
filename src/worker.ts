@@ -1003,7 +1003,10 @@ async function handle(req: Request, env: Env) {
     )
       throw invalid()
     await throttle(db, req, 'visit', 100)
-    await capture(db, name, trafficSource(req.headers.get('User-Agent')))
+    const id = body.visit
+    const series =
+      typeof id === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id) ? id : null
+    await capture(db, name, trafficSource(req.headers.get('User-Agent')), series)
     return json({ ok: true })
   }
   if (route === 'admin' || route.startsWith('admin/')) return admin(env, req, route, body, json)

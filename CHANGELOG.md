@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.9.1 · 2026-12-21
+
+- Fix PostHog and Sentry delivery from the Worker: `src/signals.ts` used `fetch(..., { redirect: 'error' })`, which the Workers runtime rejects without the `fetch_redirect_error` compatibility flag, so every export threw and production had queued events but zero deliveries. Deliveries now use `redirect: 'manual'` and treat any non-2xx as a refusal; failures log their short reason.
+- Accept `POSTHOG_API_KEY` (falling back to `POSTHOG_KEY`), default `POSTHOG_REGION` to `us`, and stamp every PostHog event with `$host: maelstrom.mistystep.io`, `project`, `repo` and `environment`.
+- Send a `$pageview` (fixed public path, never a table code) alongside each home, sets, guide, settings and table opening; a random per-visit ID in `sessionStorage` keeps reloads to one visitor.
+- Label `MistyStep-Simulacra` and `MistyStep-QA` User-Agents with `traffic_source` on visits, games (migration `0015_traffic.sql`) and Worker errors.
+- Sentry envelopes carry `sent_at`, `sdk`, item `length`, `X-Sentry-Auth`, the deployed release and scope tags.
+
 ## v0.9.0 · 2026-12-20
 
 - Add a delegated 60fps tactile 3D tilt-parallax foil engine (`src/foil.ts`, `src/foil.css`) strictly for Rare, Mythic, and Legendary cards (`rare`, `mythic`, and `legendary` tiers including uncommon Legendary artifacts and enchantments) across card inspection views, featured set showcases, and card galleries (`src/ui.tsx`, `src/preview.tsx`), keeping Common and non-legendary Uncommon cards in crisp matte tabletop print finish with subtle hover lift only.

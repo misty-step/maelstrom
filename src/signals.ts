@@ -138,9 +138,18 @@ export async function signals(db: D1Database, env: Destinations, now = Date.now(
   return { ...info, rows, baseline, alerts, links, last }
 }
 export type Overview = Awaited<ReturnType<typeof signals>>
-export async function capture(db: D1Database, event: string, traffic: Traffic = null) {
+// series is a random per-game or per-visit UUID; it groups events without naming anyone.
+export async function capture(
+  db: D1Database,
+  event: string,
+  traffic: Traffic = null,
+  series: string | null = null,
+) {
   if (!known.has(event)) throw Error('Unknown product signal')
-  await db.prepare('INSERT INTO product_events(event,traffic) VALUES(?,?)').bind(event, traffic).run()
+  await db
+    .prepare('INSERT INTO product_events(event,traffic,series) VALUES(?,?,?)')
+    .bind(event, traffic, series)
+    .run()
 }
 const sdk = { name: 'maelstrom.worker', version: '1.0.0' }
 const utf8 = new TextEncoder()
