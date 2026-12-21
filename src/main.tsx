@@ -399,17 +399,19 @@ function App() {
                 ? 'Too many sign-in attempts. Wait a minute, then open your email link again.'
                 : 'That sign-in link expired or was already used. Request a fresh link below.'
           const saved = !!a.user && !a.user.guest
-          if (saved && isSettings()) {
-            open('account')
-            setErr(message)
-          } else if (saved && signInError === 'expired') {
+          if (saved && !isSettings() && signInError !== 'taken') {
             // A second tap on a used link. They are already in, so say so.
-            msg('You’re already signed in as ' + a.user!.name + '.')
+            setSettingsBanner(
+              signInError === 'expired'
+                ? 'You’re already signed in. That email link had already been used.'
+                : message,
+            )
+            open('account')
           } else {
-            open('login')
+            open(saved && isSettings() ? 'account' : 'login')
             setErr(message)
           }
-          if (!saved || isSettings()) return
+          return
         }
         if (justSignedIn && a.user && !a.user.guest) {
           msg('Signed in as ' + a.user.name + '. Your seats and saved worlds are ready.')
