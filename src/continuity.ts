@@ -235,8 +235,15 @@ export async function resolveSession(env: AuthEnv, req: Request): Promise<Resolv
 
   if (caps.on) {
     const better = authFor(req, env)
-    const found = await better.api.getSession({ headers: req.headers }).catch(() => null)
+    // Better Auth renews a session by extending the row and re-issuing the
+    // cookie. Only /api/me returns cookies for that, so no other route may renew.
+    const renews = new URL(req.url).pathname === '/api/me'
+    const got = await better.api
+      .getSession({ headers: req.headers, query: { disableRefresh: !renews }, returnHeaders: true })
+      .catch(() => null)
+    const found = got?.response
     if (found?.user && found?.session) {
+      if (renews) setCookies.push(...got!.headers.getSetCookie())
       let betterUser = found.user
       const betterSession = found.session
       const guest = await readGuestFromCookie(db, req)

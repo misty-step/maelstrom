@@ -2,7 +2,7 @@ import { hash, type Arm, type Usage } from './cli'
 import { initial, ideas, seed, type Check } from './design'
 import { arms, axes, paired, type Entry, type Review } from './judge'
 
-const names = { A: 'Opus 5.5', B: 'GPT-6.3 Astra', C: 'Gemini 4 Neon' }
+const names = { A: 'Opus 5.6', B: 'GPT-6.3 Astra', C: 'Gemini 4 Neon' }
 
 function explain(c: Check) {
   const label = c.step.startsWith('school')
@@ -50,7 +50,7 @@ export function report(runs: Record<Arm, Run>, reviews: Review[], judging: Usage
     '',
     'One player policy, one opening pack, 15 picks. The table brief: “' + ideas[0] + '”.',
     '',
-    '| Measure | Opus 5.5 | GPT-6.3 Astra | Neon + Helium |',
+    '| Measure | Opus 5.6 | GPT-6.3 Astra | Neon + Helium |',
     '|---|---|---|---|',
   ]
   function row(label: string, cell: (r: Run, a: Arm) => string | number | null | undefined) {

@@ -224,6 +224,17 @@ export async function browserAuth(req: Request, env: AuthEnv) {
   const route = new URL(req.url).pathname.slice('/api/auth/'.length)
   if (!browserRoutes.has(route)) return new Response(null, { status: 404 })
   const response = await authFor(req, env).handler(req)
+  // An email link is a page visit, so a rate limit must not end on raw JSON.
+  // The link is not used up and works again after the wait.
+  if (route === 'magic-link/verify' && response.status === 429)
+    return new Response(null, {
+      status: 302,
+      headers: {
+        location: '/sign-in?sign-in-error=busy',
+        'cache-control': 'no-store',
+        'referrer-policy': 'no-referrer',
+      },
+    })
   const headers = new Headers(response.headers)
   headers.set('Cache-Control', 'private, no-store')
   headers.set('Referrer-Policy', 'no-referrer')

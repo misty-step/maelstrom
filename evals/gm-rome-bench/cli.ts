@@ -7,7 +7,7 @@ import { json } from './design'
 import { createHash } from 'node:crypto'
 
 export const models = {
-  A: 'claude/opus-5-5',
+  A: 'claude/opus-5-6',
   B: 'codex/gpt-6.3-astra',
   C: 'antigravity/gemini-4-neon',
   H: 'google/gemini-helium',
@@ -43,7 +43,7 @@ export function decode(model: Model, out: string) {
   }
   if (result.is_error || typeof result.result !== 'string') throw Error('Missing CLI result')
   const u = result.usage
-  if (model === 'A' && !Object.keys(result.modelUsage ?? {}).some((k) => k.includes('opus-5-5')))
+  if (model === 'A' && !Object.keys(result.modelUsage ?? {}).some((k) => k.includes('opus-5-6')))
     throw Error('Opus identity unconfirmed')
   return {
     text: result.result as string,
@@ -99,7 +99,7 @@ export function client(dir: string, live: boolean, helium = false) {
               '--safe-mode',
               '--strict-mcp-config',
               '--model',
-              'claude-opus-5-5',
+              'claude-opus-5-6',
               '--effort',
               'medium',
               '--tools',

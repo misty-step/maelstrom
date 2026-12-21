@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.9.3 · 2026-12-21
+
+- Send the renewed session cookie with `/api/me`, and let no other route renew, so active players are no longer signed out 90 days after signing in.
+- Tell a signed-in player who reopens a used email link that they are already signed in, send a rate-limited link back to sign-in instead of raw JSON, and return to the top of the home page after sign-out.
+- Run the Rome benchmark's Claude arm on Opus 5.6. Published observations keep the model that produced them.
+- Refresh Manaburn from master.
+
 ## v0.9.2 · 2026-12-21
 
 - Render ordered SVG mana and tap symbols on prints, rules, payment choices and previews. Keep full left-aligned rules ahead of flavor and show a single readable rules column on narrow displays.

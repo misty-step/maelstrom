@@ -410,3 +410,45 @@ test('Magic-link requests are rate-limited per IP and stand-in addresses stay hi
   assert.equal(realEmail('abc@legacy.invalid'), null)
   assert.equal(realEmail('player@example.com'), 'player@example.com')
 })
+
+test('An active player keeps their session: the browser gets the renewed cookie, not just the database row', async (t) => {
+  t.mock.method(console, 'error', () => {})
+  const site = createSite()
+  const player = site.browser()
+  await player.magicSignIn('active@example.com')
+  const first = await player.json('/api/me')
+  const day = 86_400_000
+  const age = () =>
+    site.raw
+      .prepare('UPDATE "session" SET "expiresAt"=?')
+      .run(new Date(Date.now() + 10 * day).toISOString())
+  const expires = () =>
+    Date.parse((site.raw.prepare('SELECT "expiresAt" FROM "session"').get() as { expiresAt: string }).expiresAt)
+
+  // A route that cannot hand back a cookie must not use up the renewal.
+  age()
+  await player.json('/api/passkeys')
+  assert.ok(expires() < Date.now() + 11 * day)
+
+  const res = await player.send('/api/me')
+  assert.equal(((await res.json()) as { user: { id: string } }).user.id, first.user.id)
+  const renewed = res.headers.getSetCookie().find((c) => c.includes('better-auth.session_token='))
+  assert.match(renewed ?? '', /Max-Age=7776000/)
+  assert.match(renewed!, /HttpOnly/)
+  assert.ok(expires() > Date.now() + 89 * day)
+})
+
+test('A rate-limited email link returns the player to sign-in and still works afterwards', async (t) => {
+  t.mock.method(console, 'error', () => {})
+  const site = createSite()
+  const player = site.browser()
+  await player.send('/api/auth/sign-in/magic-link', 'POST', { email: 'busy@example.com', callbackURL: '/' })
+  const link = site.inbox.at(-1)!.text.match(/https:\/\/\S+/)![0].slice(origin.length)
+  for (let i = 0; i < 3; i++) await site.browser().send('/api/auth/magic-link/verify?token=wrong')
+  const limited = await player.send(link)
+  assert.equal(limited.status, 302)
+  assert.equal(limited.headers.get('location'), '/sign-in?sign-in-error=busy')
+  site.raw.exec('DELETE FROM "rateLimit"')
+  await player.send(link)
+  assert.equal((await player.json('/api/me')).user.guest, false)
+})

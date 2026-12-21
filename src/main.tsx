@@ -395,15 +395,21 @@ function App() {
           const message =
             signInError === 'taken'
               ? 'That email is already linked to another Maelstrom account.'
-              : 'That sign-in link expired or was already used. Request a fresh link below.'
-          if (a.user && !a.user.guest && isSettings()) {
+              : signInError === 'busy'
+                ? 'Too many sign-in attempts. Wait a minute, then open your email link again.'
+                : 'That sign-in link expired or was already used. Request a fresh link below.'
+          const saved = !!a.user && !a.user.guest
+          if (saved && isSettings()) {
             open('account')
             setErr(message)
+          } else if (saved && signInError === 'expired') {
+            // A second tap on a used link. They are already in, so say so.
+            msg('You’re already signed in as ' + a.user!.name + '.')
           } else {
             open('login')
             setErr(message)
           }
-          return
+          if (!saved || isSettings()) return
         }
         if (justSignedIn && a.user && !a.user.guest) {
           msg('Signed in as ' + a.user.name + '. Your seats and saved worlds are ready.')
@@ -933,6 +939,7 @@ function App() {
                   setGame(null)
                   open(null)
                   history.replaceState(null, '', '/')
+                  window.scrollTo(0, 0)
                 })
               }
             >

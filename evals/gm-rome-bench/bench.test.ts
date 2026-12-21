@@ -183,7 +183,7 @@ test('Gemini counts thinking once, Codex counts cached input once, Claude includ
   assert.equal(
     decode(
       'A',
-      '{"result":"ok","modelUsage":{"claude-opus-5-5":{}},"usage":{"input_tokens":4,"cache_read_input_tokens":10,"cache_creation_input_tokens":3,"output_tokens":6}}',
+      '{"result":"ok","modelUsage":{"claude-opus-5-6":{}},"usage":{"input_tokens":4,"cache_read_input_tokens":10,"cache_creation_input_tokens":3,"output_tokens":6}}',
     ).tokens,
     23,
   )
