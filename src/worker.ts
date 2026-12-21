@@ -1,4 +1,4 @@
-import { capture, report, type Destinations } from './signals'
+import { capture, report, trafficSource, type Destinations, type Traffic } from './signals'
 import { support } from './support'
 import { CommissionError } from './commissionError'
 import { validateIdea } from './ideas'
@@ -38,6 +38,7 @@ interface Env extends StudioEnv, Destinations, AuthEnv {
 }
 interface Setup extends Night {
   playthrough?: string
+  traffic?: Traffic
   sponsor?: Sponsor
   creditReleased?: boolean
   failure?: string
@@ -587,7 +588,7 @@ function tablePlayer(user: User, nickname: unknown, room?: Room) {
   return { id: user.id, name: label }
 }
 
-async function newTable(env: Env, user: User, body: Body, presence: boolean) {
+async function newTable(env: Env, user: User, body: Body, presence: boolean, traffic: Traffic) {
   if (!env.local && !body.worldId) {
     if (body.remixIds || !body.studio)
       throw new RequestError(402, 'Choose an edition or commission a custom set.')
@@ -598,6 +599,7 @@ async function newTable(env: Env, user: User, body: Body, presence: boolean) {
   const { setup, parents } = await sources(env.DB, user.id, body)
   if (body.rehearsal === true) setup.rehearsal = true
   else setup.playthrough = crypto.randomUUID()
+  if (traffic) setup.traffic = traffic
   if (setup.studio) {
     const error = validateIdea(body.idea)
     if (error) throw new RequestError(400, error)
@@ -1001,7 +1003,7 @@ async function handle(req: Request, env: Env) {
     )
       throw invalid()
     await throttle(db, req, 'visit', 100)
-    await capture(db, name)
+    await capture(db, name, trafficSource(req.headers.get('User-Agent')))
     return json({ ok: true })
   }
   if (route === 'admin' || route.startsWith('admin/')) return admin(env, req, route, body, json)
@@ -1087,7 +1089,13 @@ async function handle(req: Request, env: Env) {
   }
   if (post && route === 'rooms') {
     await throttle(db, req, 'create', 40)
-    return newTable(env, user, body, checkSeat(req, user.id))
+    return newTable(
+      env,
+      user,
+      body,
+      checkSeat(req, user.id),
+      trafficSource(req.headers.get('User-Agent')),
+    )
   }
   if (!match) throw missing()
   const code = match[1].toUpperCase()
@@ -1130,7 +1138,9 @@ export default {
         'Maelstrom request failed',
         err instanceof Error ? err.name + ': ' + err.message.slice(0, 160) : 'Error',
       )
-      await capture(env.DB, 'worker_error').catch(() => console.error('Could not record worker error'))
+      await capture(env.DB, 'worker_error', trafficSource(req.headers.get('User-Agent'))).catch(() =>
+        console.error('Could not record worker error'),
+      )
       return json({ error: 'The table is unavailable. Please try again.' }, 500)
     }
   },
