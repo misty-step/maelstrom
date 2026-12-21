@@ -170,6 +170,8 @@ test('Worker errors reach Sentry as a well-formed envelope', async (t) => {
   const seen: { url: string; body: string; headers: Record<string, string> }[] = []
   t.mock.method(globalThis, 'fetch', async (url: string, params: RequestInit) => {
     seen.push({ url, body: String(params.body), headers: params.headers as Record<string, string> })
+    // The Workers runtime throws on redirect:'error' unless a compatibility flag is set.
+    assert.notEqual(params.redirect, 'error')
     return new Response('', { status: 200 })
   })
   const dsn = 'https://abc123@o12.ingest.us.sentry.io/4507'
