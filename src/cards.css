@@ -204,7 +204,7 @@
   min-height: 50px;
   border-bottom: 1px solid var(--mb-line);
 }
-.card-row span:nth-child(4) {
+.card-row .row-name {
   font-family: var(--serif);
   font-weight: 600;
   flex: 1;
@@ -891,6 +891,11 @@ button > .card-face,
     margin-left: 10px;
     color: var(--gold);
   }
+}
+.pick-reading,
+.pick-ability,
+.card-row {
+  text-align: left;
 }
 .pick-reading {
   max-width: 660px;

@@ -1,3 +1,4 @@
+import { manaLetter } from '../src/manaCost'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createElement as h } from 'react'
@@ -105,7 +106,9 @@ test('A saved card keeps its painting and every illustrated slot has a local ass
 
     const full = renderToStaticMarkup(h(CardFace, { card, full: true }))
     if (card.keyword) assert.ok(full.includes(keywordName(card.keyword)))
-    if (card.kind === 'spell' && !trait(card)) assert.ok(full.includes(card.text))
+    if (card.kind === 'spell' && !trait(card) && !cardRules(card).includes('Undertow'))
+      assert.ok(full.includes(cardRules(card)), card.name)
+    if (cardRules(card).includes('Undertow')) assert.match(full, /Instead of freezing a creature/)
     if (trait(card)) assert.ok(cardRules(card).includes(trait(card)))
     if (card.art === 19 || card.art === 20) assert.ok(!cardRules(card).includes(card.text))
     assert.match(full, /class="card-text [^"]+">.+<\/span>/)
@@ -244,7 +247,7 @@ test('Filtering and sorting keep original pick positions across schools, costs a
 
 test('Mana advice calls out uncastable double symbols and weak sources without blocking a legal splash', () => {
   const card = featuredWorld().cards.find((c) => pips(c) === 2)!
-  assert.ok(manaWarning([card], [card.school]).includes('need 2 ' + color(card.school) + ' mana'))
+  assert.ok(manaWarning([card], [card.school]).includes('need ' + ('{' + manaLetter[card.school] + '}').repeat(2)))
   assert.ok(manaWarning([card], [card.school, card.school]).includes('Low on ' + color(card.school)))
   assert.equal(manaWarning([card], Array(8).fill(card.school)), '')
 })

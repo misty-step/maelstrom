@@ -376,6 +376,10 @@ function App() {
           params.delete('signed-in')
           params.delete('email-linked')
           params.delete('sign-in-error')
+          if (signInError) {
+            params.delete('error')
+            params.delete('error_description')
+          }
           const clean = location.pathname + (params.toString() ? '?' + params.toString() : '')
           history.replaceState(null, '', clean)
         }

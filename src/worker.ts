@@ -4,7 +4,7 @@ import { CommissionError } from './commissionError'
 import { validateIdea } from './ideas'
 import { signInWithKey, listPasskeys, removePasskey } from './passkeys'
 import { manageApiKeys, handlePersonalApi } from './personalApi'
-import { authFor, signInStatus, type AuthEnv } from './betterAuth'
+import { authFor, browserAuth, signInStatus, type AuthEnv } from './betterAuth'
 import { resolveSession, startLinkEmail, updateDisplayName, verifyLinkEmail } from './continuity'
 import { normalizeRules, readEdition } from './originality'
 import { listed, noonfall } from './catalog'
@@ -966,7 +966,7 @@ async function handle(req: Request, env: Env) {
   // Better Auth endpoints (/api/auth/*) and the read-only Personal API (/api/v1/*).
   if (url.pathname.startsWith('/api/auth/')) {
     if (!signInStatus(env).on) return json({ error: 'Sign-in is not configured on this server.' }, 503)
-    return authFor(req, env).handler(req)
+    return browserAuth(req, env)
   }
   if (url.pathname === '/api/v1' || url.pathname.startsWith('/api/v1/')) {
     if (!signInStatus(env).on) {
@@ -1137,10 +1137,7 @@ export default {
       return await handle(req, env)
     } catch (err) {
       if (err instanceof RequestError) return json({ error: err.message }, err.status)
-      console.error(
-        'Maelstrom request failed',
-        err instanceof Error ? err.name + ': ' + err.message.slice(0, 160) : 'Error',
-      )
+      console.error('Maelstrom request failed')
       await capture(env.DB, 'worker_error', trafficSource(req.headers.get('User-Agent'))).catch(() =>
         console.error('Could not record worker error'),
       )

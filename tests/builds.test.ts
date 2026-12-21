@@ -89,7 +89,7 @@ test('Authored commitments can exceed the land budget. Auto lands always gives 1
   const lands = autoLands(pile)
   assert.equal(lands.length, 17)
   assert.ok(SCHOOLS.every((s) => lands.filter((l) => l === s).length >= 3))
-  assert.match(manaWarning(pile, lands), /need 8 red mana/)
+  assert.match(manaWarning(pile, lands), /need (?:\{R\}){8}/)
   const possible = pile.slice(0, 2)
   const pair = autoLands(possible)
   assert.equal(pair.length, 17)

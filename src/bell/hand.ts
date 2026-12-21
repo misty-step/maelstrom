@@ -1,4 +1,4 @@
-import { color } from '../colors'
+import { manaNotation } from '../manaCost'
 import { cardType } from '../edition'
 import type { School } from '../world'
 import type { Board, Face } from './model'
@@ -22,9 +22,5 @@ export function shortfall(f: Face, b: Board) {
 }
 
 export function manaHint({ missing, generic }: ReturnType<typeof shortfall>) {
-  const needs = [...new Set(missing)].map(
-    (s) => missing.filter((k) => k === s).length + ' ' + color(s) + ' mana',
-  )
-  if (generic) needs.push(generic + ' more mana of any kind')
-  return needs.length ? 'Need ' + needs.join(' and ') : undefined
+  return generic || missing.length ? 'Need ' + manaNotation(generic, missing) : undefined
 }

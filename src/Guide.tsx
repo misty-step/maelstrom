@@ -12,7 +12,7 @@ import {
   Swords,
   X,
 } from 'lucide-react'
-import { CardFace, CardContext, Detail, SchoolIcon, Sigil, inkFor } from './ui'
+import { CardFace, ManaCost, CardContext, Detail, SchoolIcon, Sigil, inkFor } from './ui'
 import { colorName } from './colors'
 import { SCHOOLS } from './world'
 import { bellWorld } from './bellSet'
@@ -250,8 +250,8 @@ const mana = (
       <div>
         <h3>Reading a card</h3>
         <p>
-          <b>Cost on the left.</b> The Hour Eater costs <b>5 mana</b>. Its two red symbols each need one
-          red mana. Pay the 3 with any combination of colors or colorless mana.
+          <b>Cost on the left.</b> The Hour Eater costs <ManaCost card={hourEater} compact />.
+          Match each colored symbol. Pay the number with any combination of colors or colorless mana.
         </p>
         <p>
           <b>Stats at the top.</b> This 4/4 creature deals 4 damage in combat and dies if it takes 4
@@ -261,7 +261,7 @@ const mana = (
     </div>
     <p>
       The number is the <b>generic cost</b>. If a spell costs 1 less, that number goes down by 1. The Hour
-      Eater would cost <b>4 mana</b>, still including two red. A discount can’t remove a colored symbol.
+      Eater would cost <ManaCost card={hourEater} cost={4} compact />. A discount can’t remove a colored symbol.
     </p>
     <p>
       Check the highlighted sources before you commit. When several payments work, choose the one that

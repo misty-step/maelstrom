@@ -49,9 +49,9 @@ test('Spartacus, Breaker of Chains inspection renders structured rules, visual m
     const text = visibleText(html)
 
     // Visual mana pips rendered inline, accessible aria-label preserved, zero verbose prose visible
-    assert.match(html, /class="mana-cost-inline"[^>]*aria-label="4 mana · 2 red \+ 2 of any kind"/)
-    assert.match(html, /class="mana-pip generic"[^>]*>2</)
-    assert.equal((html.match(/class="mana-pip school"/g) ?? []).length, 2)
+    assert.match(html, /class="mana-cost-inline"[^>]*aria-label="\{2\}\{R\}\{R\}"/)
+    assert.match(html, /<svg [^>]*data-symbol="2"/)
+    assert.equal((html.slice(html.indexOf('class="card-notes"')).match(/data-symbol="R"/g) ?? []).length, 2)
     assert.doesNotMatch(text, /of any kind|4 mana ·|plus .* of any kind/i)
 
     // Complete structured rules text present in inspection notes

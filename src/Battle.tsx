@@ -1,3 +1,4 @@
+import { manaNotation } from './manaCost'
 import { color, colorName } from './colors'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
@@ -56,6 +57,7 @@ import {
   SchoolIcon,
   hues,
   keywordName,
+  PreviewArt,
   costLabel,
 } from './ui'
 import { chime } from './audio'
@@ -124,15 +126,12 @@ function unavailable(b: BattleView, i: number) {
       const ready = b.you.lands.filter((land, j) => land.school === c.school && !b.you.spent.includes(j))
       const missing = pips(c) - ready.length
       const total = c.cost - b.you.mana
-      if (missing > 0) {
-        if (total > missing)
-          return 'Need ' + total + ' more mana, including ' + missing + ' ' + color(c.school) + '.'
-        return 'Need ' + missing + ' more ' + color(c.school) + ' mana.'
-      }
+      if (missing > 0)
+        return 'Need ' + manaNotation(total - missing, Array.from({ length: missing }, () => c.school))
     }
   }
   if (b.phase === 'block' && c.kind === 'creature') return 'Only spells can be played while defending.'
-  if (castCost(b, i) > b.you.mana) return 'Need ' + (castCost(b, i) - b.you.mana) + ' more mana.'
+  if (castCost(b, i) > b.you.mana) return 'Need {' + (castCost(b, i) - b.you.mana) + '}'
   if (c.kind === 'creature') return 'Your board already has ' + UNIT_LIMIT + ' creatures.'
   if (c.effect === 'rally' || c.effect === 'grow') return 'You need a creature in play.'
   if (c.effect === 'blast') return 'Your opponent has no creatures.'
@@ -940,7 +939,7 @@ function PendingSpells({ battle, inspect }: { battle: BattleView; inspect: Props
         onClick={() => openOrder(true)}
       >
         <span className="wm-next-art" style={{ '--tone': hues[top.card.school] } as CSSProperties}>
-          <Art card={top.card} />
+          <PreviewArt card={top.card} />
         </span>
         <span className="wm-next-text">
           <span className="wm-next-heading">{heading}</span>
@@ -1681,7 +1680,7 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
                   blocked: frame ? 'Wait for your decision or skip replay' : live ? undefined : hint,
                   hint: land
                     ? 'Release to play a ' + color(card.school) + ' land'
-                    : 'Release to cast · ' + castCost(b, i) + ' mana',
+                    : 'Release to cast · ' + (modern ? costLabel(card, castCost(b, i)) : '{' + castCost(b, i) + '}'),
                 })}
                 data-hint={hint}
                 className={'wm-inhand ' + (live ? 'live' : '')}
@@ -1692,8 +1691,8 @@ function BattleTable({ v, act, busy: pendingAction, inspect, showBracket, onSett
                   (modern
                     ? cardType(card) === 'Land'
                       ? colorName(card.school) + ' land'
-                      : cardType(card) + ' · ' + costLabel(card)
-                    : castCost(b, i) + ' mana') +
+                      : cardType(card) + ' · ' + costLabel(card, castCost(b, i))
+                    : '{' + castCost(b, i) + '}') +
                   (live ? ' · playable' : '') +
                   (hint ? ' · ' + hint : '')
                 }

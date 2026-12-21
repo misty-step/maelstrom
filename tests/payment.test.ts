@@ -48,7 +48,7 @@ function render(schools: School[], card = wave, spent: number[] = [], responses 
 test('Quick payment previews colored sources and offers a choice when a different color can be held back', () => {
   const html = render(['Tide', 'Dusk', 'Bloom'])
   assert.match(html, /Choose lands/)
-  assert.match(html, /Choose target · 2 mana/)
+  assert.match(html, /Choose target · <span class="mana-cost-inline compact"[^>]*aria-label="\{1\}\{U\}"/)
   assert.match(html, /Uses blue, black/)
   assert.match(html, /aria-expanded="false"/)
   assert.match(render(['Tide', 'Tide', 'Dawn']), /Choose lands/)
@@ -76,7 +76,7 @@ test('Land plays and games with the previous rules keep their original single ac
   assert.match(old, /Uses blue, black/)
   const first = render(['Tide', 'Dusk', 'Dawn'], wave, [], false, 1)
   assert.doesNotMatch(first, /Choose lands|Uses /)
-  assert.match(first, /Choose target · 2 mana/)
+  assert.match(first, /Choose target · <span class="mana-cost-inline compact"[^>]*aria-label="\{2\}"/)
 })
 
 function frostReply(withCreature: boolean, cost = 2) {
@@ -115,13 +115,25 @@ function frostReply(withCreature: boolean, cost = 2) {
 
 test('Undertow names the pending spell and only offers creature selection when a second target exists', () => {
   const only = frostReply(false)
-  assert.match(only, /Counter Boiling Wave · 2 mana/)
+  assert.match(
+    only,
+    /Counter Boiling Wave · <span class="mana-cost-inline compact"[^>]*aria-label="\{1\}\{U\}"/,
+  )
   assert.match(only, /Choose lands/)
   assert.doesNotMatch(only, /Freeze creature|Choose target/)
   const both = frostReply(true)
-  assert.match(both, /Counter Boiling Wave · 2 mana/)
-  assert.match(both, /Freeze creature · 2 mana/)
+  assert.match(
+    both,
+    /Counter Boiling Wave · <span class="mana-cost-inline compact"[^>]*aria-label="\{1\}\{U\}"/,
+  )
+  assert.match(
+    both,
+    /Freeze creature · <span class="mana-cost-inline compact"[^>]*aria-label="\{1\}\{U\}"/,
+  )
   const creatureOnly = frostReply(true, 3)
   assert.doesNotMatch(creatureOnly, /Counter/)
-  assert.match(creatureOnly, /Choose target · 2 mana/)
+  assert.match(
+    creatureOnly,
+    /Choose target · <span class="mana-cost-inline compact"[^>]*aria-label="\{1\}\{U\}"/,
+  )
 })

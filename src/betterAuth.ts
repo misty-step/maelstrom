@@ -205,3 +205,42 @@ export function clearBetterCookies(req: Request): string[] {
       ]
     : ['better-auth.session_token=' + suffix]
 }
+
+// Browser clients use /api/me for player data and the seat-checked settings
+// routes for key management. Keep Better Auth's internal admin/API-key methods
+// server-side, and never mirror the HttpOnly session secret into browser JSON.
+const browserRoutes = new Set([
+  'sign-in/magic-link',
+  'magic-link/verify',
+  'passkey/generate-register-options',
+  'passkey/generate-authenticate-options',
+  'passkey/verify-registration',
+  'passkey/verify-authentication',
+  'get-session',
+  'sign-out',
+])
+
+export async function browserAuth(req: Request, env: AuthEnv) {
+  const route = new URL(req.url).pathname.slice('/api/auth/'.length)
+  if (!browserRoutes.has(route)) return new Response(null, { status: 404 })
+  const response = await authFor(req, env).handler(req)
+  const headers = new Headers(response.headers)
+  headers.set('Cache-Control', 'private, no-store')
+  headers.set('Referrer-Policy', 'no-referrer')
+  if (
+    response.ok &&
+    response.headers.get('content-type')?.includes('application/json') &&
+    (route === 'get-session' || route.includes('verify'))
+  ) {
+    const data = await response.json<{ user?: { id: string }; session?: { expiresAt: string } } | null>()
+    headers.delete('content-length')
+    return Response.json(
+      data && {
+        user: data.user && { id: data.user.id },
+        session: data.session && { expiresAt: data.session.expiresAt },
+      },
+      { headers },
+    )
+  }
+  return new Response(response.body, { status: response.status, headers })
+}

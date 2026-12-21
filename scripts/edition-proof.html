@@ -188,6 +188,8 @@
       margin-top: 13px;
     }
     .flavor {
+      border-top: 1px solid #85786166;
+      padding-top: 8px;
       font-style: italic;
       color: #65553d;
     }
@@ -309,37 +311,19 @@
       flex-shrink: 0;
     }
     .pip {
-      display: grid;
-      place-items: center;
+      display: inline-block;
       width: 23px;
       height: 23px;
-      border-radius: 50%;
-      font: 800 13px/1 system-ui;
-      letter-spacing: 0;
-      background: #dcd8cd;
-      color: #252623;
-      box-shadow: inset 0 0 0 1px #3332;
+      vertical-align: middle;
     }
-    .pip.R {
-      background: #b63b21;
-      color: #fff;
+    .pip svg {
+      width: 100%;
+      height: 100%;
     }
-    .pip.U {
-      background: #185e9d;
-      color: #fff;
-    }
-    .pip.G {
-      background: #216746;
-      color: #fff;
-    }
-    .pip.B {
-      background: #282134;
-      color: #fff;
-    }
-    .pip.W {
-      background: #fffceb;
-      color: #392d14;
-      box-shadow: inset 0 0 0 1px #908874;
+    p .pip {
+      width: 1.15em;
+      height: 1.15em;
+      vertical-align: -0.22em;
     }
     .key {
       display: flex;
@@ -441,6 +425,7 @@
       ><button id="close">Close ×</button>
     </footer>
   </dialog>
+  /*PIPS*/
   <script>
     const { cards, pack, studies, hands, incomplete, name: editionName, intro } = EDITION_DATA
     const find = (q) => document.querySelector(q),
@@ -462,7 +447,9 @@
         : '') + intro
     const colors = { R: 'Red', U: 'Blue', G: 'Green', B: 'Black', W: 'White' }
     function pip(s) {
-      return el('b', 'pip ' + s, s)
+      const slot = el('span', 'pip')
+      slot.append(document.getElementById('pip-' + s).content.cloneNode(true))
+      return slot
     }
     for (const [s, label] of Object.entries(colors)) {
       const l = el('span', '')
@@ -470,7 +457,7 @@
       find('.key').append(l)
     }
     find('.key').append(
-      el('span', '', 'Pay the number with any mana. Each letter requires one mana of its color.'),
+      el('span', '', 'Pay the number with any mana. Each symbol requires one mana of its color.'),
     )
     medium.hidden = !hands
     if (hands) {
@@ -509,7 +496,6 @@
       h.append(el('h2', '', c.name))
       if (!c.extra) {
         const price = el('span', 'price')
-        price.title = c.price
         price.setAttribute('role', 'img')
         price.setAttribute('aria-label', c.price)
         price.append(...c.signs.map(pip))
@@ -525,8 +511,11 @@
             .join(' · '),
         ),
       )
-      if (full && !c.extra) x.append(el('p', 'stat', c.price))
-      if (c.text) x.append(el('p', '', c.text))
+      if (c.text) {
+        const rule = el('p', '')
+        rule.append(...c.text.split(/(\{[0-8WUBRGTC]\})/g).map((part, i) => i % 2 ? pip(part[1]) : part))
+        x.append(rule)
+      }
       if (full && c.flavor) x.append(el('p', 'flavor', c.flavor))
       if (full && c.subject) {
         x.append(

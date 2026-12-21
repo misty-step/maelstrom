@@ -153,6 +153,7 @@ test('Better Auth passkeys support passwordless signup, enrollment, removal, and
     response: legacyCred.assertion(authOpts.challenge),
   })
   assert.equal(verified.user.id, legacyId)
+  assert.doesNotMatch(JSON.stringify(verified), /token|@legacy\.invalid/i)
   const me = await returning.json('/api/me')
   assert.equal(me.user.id, legacyId)
   assert.equal(me.user.name, 'Wayfinder')
@@ -211,11 +212,12 @@ test('Better Auth passkeys support passwordless signup, enrollment, removal, and
   assert.equal(room.view.world.id, 'bell')
   const guestKey = authenticator()
   const guestReg = await guest.json('/api/auth/passkey/generate-register-options', 'GET')
-  await guest.json('/api/auth/passkey/verify-registration', 'POST', {
+  const created = await guest.json('/api/auth/passkey/verify-registration', 'POST', {
     name: 'iPhone',
     createSession: true,
     response: guestKey.register(guestReg.challenge),
   })
+  assert.doesNotMatch(JSON.stringify(created), /token|@passkey\.invalid/i)
   const promoted = await guest.json('/api/me')
   assert.equal(promoted.user.id, g.user.id)
   assert.equal(promoted.user.guest, false)

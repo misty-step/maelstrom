@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.9.2 · 2026-12-21
+
+- Render ordered SVG mana and tap symbols on prints, rules, payment choices and previews. Keep full left-aligned rules ahead of flavor and show a single readable rules column on narrow displays.
+- Restrict Better Auth browser routes and keep session tokens out of verification and session JSON. Cover passwordless continuity with a Tear regression history.
+- Refresh Manaburn and document the product's rendering, privacy, evaluation and release checks in SKILL.md.
+
 ## v0.9.1 · 2026-12-21
 
 - Fix PostHog and Sentry delivery from the Worker: `src/signals.ts` used `fetch(..., { redirect: 'error' })`, which the Workers runtime rejects without the `fetch_redirect_error` compatibility flag, so every export threw and production had queued events but zero deliveries. Deliveries now use `redirect: 'manual'` and treat any non-2xx as a refusal; failures log their short reason.

@@ -51,8 +51,8 @@ test('Hand feedback follows actual prices, priority and combat choices without c
   hand(a, 25, 3, 9)
   assert.deepEqual(reasons(), [
     undefined,
-    'Need 1 red mana and 1 more mana of any kind',
-    'Need 1 red mana',
+    'Need {1}{R}',
+    'Need {R}',
   ])
   field(a, 25)
   a.land = true

@@ -77,7 +77,7 @@
 .wm-library .card-row {
   gap: 6px;
 }
-.wm-library .card-row span:nth-child(4) {
+.wm-library .card-row .row-name {
   line-height: 1.05;
   padding-block: 5px;
 }

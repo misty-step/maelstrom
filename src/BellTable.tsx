@@ -1,3 +1,4 @@
+import { manaText } from './Mana'
 import { memo, useState, useLayoutEffect, useRef, type ReactNode } from 'react'
 import {
   BookOpen,
@@ -96,7 +97,7 @@ function Highlights({ scene, cards }: { scene: Scene; cards: Card[] }) {
           )}
           <div>
             <strong>{name}</strong>
-            <p>{detail}</p>
+            <p>{manaText(detail)}</p>
           </div>
         </div>
       ))}
@@ -443,10 +444,10 @@ export function BellTable({
       >
         {c && <ChoiceArt card={c} />}
         <b>
-          {move.label
+          {manaText(move.label
             .split(' · ')
             .map((t) => (t === me.name ? 'You' : t))
-            .join(' · ')}
+            .join(' · '))}
           {move.payment && move.payment.hours + move.payment.taps.length > 0 && (
             <Paid me={me} plan={move.payment} />
           )}
@@ -662,7 +663,7 @@ export function BellTable({
                       {i + 1}. {s.card.name}
                     </strong>
                     {s.controller === me.id ? 'You' : foe.name}
-                    {s.label !== s.card.name && s.label !== names && ' · ' + s.label}
+                    {s.label !== s.card.name && s.label !== names && <> · {manaText(s.label)}</>}
                     {names && (s.label === names || !s.label.includes(names)) && ' → ' + names}
                   </span>
                 </button>
@@ -684,7 +685,7 @@ export function BellTable({
             >
               <X size={17} />
             </button>
-            <p>{cardRules(active.card)}</p>
+            <p>{manaText(cardRules(active.card))}</p>
           </div>
         )}
         {d.projection.length > 0 && (

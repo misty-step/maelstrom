@@ -38,9 +38,9 @@ test('The hand reports missing colors, generic mana, prism and discounts using r
     return handStatus(d.hand[0], d.me, false).hint
   }
   assert.deepEqual(need(), { missing: ['Ember'], generic: 1 })
-  assert.equal(hint(), 'Need 1 red mana and 1 more mana of any kind')
+  assert.equal(hint(), 'Need {1}{R}')
   a.mana = 2
-  assert.equal(hint(), 'Need 1 red mana')
+  assert.equal(hint(), 'Need {R}')
   assert.deepEqual(need(), { missing: ['Ember'], generic: 0 })
   const prism = g.token(a, 62)
   assert.deepEqual(need(), { missing: [], generic: 0 })
@@ -58,7 +58,7 @@ test('Mana choices distinguish colorless sources from colored requirements and k
   g.token(a, 25)
   g.token(a, 50)
   a.mana = 1
-  assert.equal(g.plans(a, 4, ['Ember', 'Ember'])[0].label, '1 colorless + 2 red + 1 blue')
+  assert.equal(g.plans(a, 4, ['Ember', 'Ember'])[0].label, '{C}{R}{R}{U}')
   assert.deepEqual(g.plans(a, 4, ['Ember', 'Ember', 'Ember']), [])
 })
 
@@ -96,9 +96,9 @@ test('A still board shows attackers, blockers, forecast, mana, spent sources and
     'hit-count',
     'terrain spent',
     '1 mana available',
-    'data-hint="Need 1 red mana"',
-    'Ready · 1 blue mana',
-    'Exhausted · 1 red mana',
+    'data-hint="Need {R}"',
+    'Ready · {U}',
+    'Exhausted · {R}',
     'Skips its next refresh',
     'Prevent the next 1 damage',
     'Playback',

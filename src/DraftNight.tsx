@@ -1,6 +1,6 @@
 import { useContext, useMemo, useState, type CSSProperties } from 'react'
 import { ArrowRight, ChevronRight, Crown } from 'lucide-react'
-import { Art, CardContext, Detail, Modal, SchoolIcon, Sigil, hues } from './ui'
+import { Art, PreviewArt, CardContext, Detail, Modal, SchoolIcon, Sigil, hues } from './ui'
 import { cardLinks, manaCurve, manaDemand } from './draftAnalysis'
 import { showcase } from './edition'
 import type { Card, World } from './world'
@@ -78,7 +78,7 @@ export function DraftLens({ cards, modern, candidate, draft }: AnalysisProps) {
   const show = (card: Card) => (
     <button onClick={() => inspect(card)}>
       <span className="mini">
-        <Art card={card} />
+        <PreviewArt card={card} />
       </span>
       {card.name}
     </button>

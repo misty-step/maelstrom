@@ -1,3 +1,4 @@
+import { colors } from './colors'
 import type { School } from './world'
 
 // Price letters are the ones printed in illustrated proofs. Lane IDs use
@@ -31,4 +32,33 @@ export function authoredPrice(text: string, school: School, pair?: School[]) {
     throw Error('Use only ' + manaLetter[school] + ' or generic mana in this slot')
   }
   return { cost, symbols }
+}
+
+// Keep symbols ordered (including duplicates). This notation also travels in
+// accessible names and game hints, where HTML is not available.
+export function manaNotation(generic: number, symbols: School[]) {
+  return (
+    (generic > 0 || !symbols.length ? '{' + generic + '}' : '') +
+    symbols.map((s) => '{' + manaLetter[s] + '}').join('')
+  )
+}
+
+const lettersByColor = new Map(
+  Object.entries(manaLetter).map(([s, letter]) => [colors[s as School], letter]),
+)
+
+// Translate only mechanical phrases from archived and compiled editions.
+// In particular, "exhaust target creature" is an effect, not a tap cost.
+export function ruleNotation(text: string) {
+  return text
+    .replace(/Pay (\d+) mana and exhaust this(?= → |$)/g, '{$1}, {T}')
+    .replace(/Pay (\d+) and sacrifice/g, '{$1}, sacrifice')
+    .replace(/pays (\d+)(?=\.)/g, 'pays {$1}')
+    .replace(/Exhaust(?= → | and void | · |$)/g, '{T}')
+    .replace(
+      /Add one (red|blue|green|black|white) mana/g,
+      (_, color: string) => 'Add {' + lettersByColor.get(color) + '}',
+    )
+    .replace(/(costs?|pay) (\d+) less mana/gi, '$1 {$2} less')
+    .replace(/ → /g, ': ')
 }

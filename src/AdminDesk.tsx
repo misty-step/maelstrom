@@ -20,7 +20,7 @@ import {
   Palette,
   Layers3,
 } from 'lucide-react'
-import { Art, CardContext, Detail, Rule, Sigil, coverArt, artPath } from './ui'
+import { Art, PreviewArt, CardContext, Detail, Rule, Sigil, coverArt, artPath } from './ui'
 import { familyKey } from './families'
 import { SetLibrary } from './SetLibrary'
 import {
@@ -581,7 +581,7 @@ function Hero({
         <div className="ld-triptych">
           {cover(world).map((c) => (
             <button key={c.id} onClick={() => inspect(c)} aria-label={'Inspect ' + c.name}>
-              <Art card={c} />
+              <PreviewArt card={c} />
             </button>
           ))}
         </div>
@@ -1014,7 +1014,7 @@ function Edition({ world: w, inspect }: { world: World; inspect: (c: Card) => vo
                 {w.extras.map((c) => (
                   <button key={c.id} onClick={() => inspect(c)}>
                     <span>
-                      <Art card={c} />
+                      <PreviewArt card={c} />
                     </span>
                     {c.name}
                   </button>

@@ -8,7 +8,10 @@ import { completeEdition } from '../src/editionSlots'
 import { sheetCards } from '../src/gamemasterArt'
 import { processOf } from '../src/printing'
 import { costLabel } from '../src/rules'
-import { manaLetter as letters } from '../src/manaCost'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { Pip } from '../src/Mana'
+import { manaLetter as letters, ruleNotation } from '../src/manaCost'
 import type { Card, World } from '../src/world'
 
 export function proofCost(c: Card) {
@@ -101,7 +104,7 @@ export function proofData(path: string, intro: string, notes = '', incomplete = 
       stats: kind === 'creature' ? power + '/' + health : '',
       subject,
       flavor,
-      text,
+      text: ruleNotation(text),
       image: sheets.indexOf(sheet.id),
       tile: sheet.tile,
       extra,
@@ -138,6 +141,11 @@ export function buildProof(path: string, intro: string, notes = '', incomplete =
   const { data, sheets } = proofData(path, intro, notes, incomplete)
   const css = proofCSS(path, sheets)
   return readFileSync(join(import.meta.dirname, 'edition-proof.html'), 'utf8')
+    .replace('/*PIPS*/', () =>
+      [...'012345678WUBRGTC'].map(code =>
+        '<template id="pip-' + code + '">' + renderToStaticMarkup(createElement(Pip, { code })) + '</template>',
+      ).join(''),
+    )
     .replace('/*ART*/', () => css)
     .replace('EDITION_DATA', () => JSON.stringify(data).replaceAll('<', '\\u003c'))
 }

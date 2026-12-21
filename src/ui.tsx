@@ -1,3 +1,5 @@
+import { SchoolIcon, manaText } from './Mana'
+export { SchoolIcon } from './Mana'
 import { colorName } from './colors'
 import { reminders } from './reminders'
 import { castOf, lawExampleCard, lawExample } from './bell/words'
@@ -8,7 +10,7 @@ import { foilTier } from './foil'
 import { printed, cardRules, cardRuleSegments, costLabel, type RuleSegment } from './rules'
 export { keywordName, keywordText, costLabel, cardRules, cardRuleSegments } from './rules'
 import type { Unit } from './duel'
-import { legendary, cardType, pips } from './edition'
+import { legendary, cardType } from './edition'
 import { flavor } from './flavor'
 
 import {
@@ -20,16 +22,12 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type Ref,
   type CSSProperties,
 } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Crown,
-  Triangle,
-  Orbit,
-  Hexagon,
-  Diamond,
-  Asterisk,
   X,
   Sparkles,
   Gem,
@@ -43,7 +41,6 @@ import { featuredSeed } from './featured'
 import { printId } from './prints'
 import { draftHint } from './mechanic'
 import { chime } from './audio'
-export const sigils = { Ember: Triangle, Tide: Orbit, Bloom: Hexagon, Dusk: Diamond, Dawn: Asterisk }
 export const hues = {
   Ember: '#ff857d',
   Tide: '#7ecdfb',
@@ -60,26 +57,6 @@ const paperHues = {
   Dawn: '#6a5021',
 }
 export const inkFor = (school: School) => 'light-dark(' + paperHues[school] + ',' + hues[school] + ')'
-export function SchoolIcon({
-  school,
-  size = 18,
-  bright = false,
-}: {
-  school: School
-  size?: number
-  bright?: boolean
-}) {
-  const Icon = sigils[school]
-  return (
-    <Icon
-      size={size}
-      color={bright ? hues[school] : inkFor(school)}
-      fill={school === 'Dusk' ? '#12101e' : 'none'}
-      strokeWidth={1.8}
-      aria-label={colorName(school)}
-    />
-  )
-}
 export function Sigil({ size = 40 }: { size?: number }) {
   return (
     <svg
@@ -126,14 +103,14 @@ export function thumbnail(card: Card) {
   return import.meta.env?.PROD ? full.replace('/art/', '/art/mini/') : full
 }
 
-export const Art = memo(function Art({ card, full = false }: { card: Card; full?: boolean }) {
+export const Art = memo(function Art({ card, full = false, ref }: { card: Card; full?: boolean; ref?: Ref<HTMLSpanElement> }) {
   if (card.sheet) {
     const { tile } = card.sheet
     // Show the inner square of one of 24 panels. A small inset hides gutters.
     const x = tile % 6,
       y = Math.floor(tile / 6)
     return (
-      <span className="art atlas">
+      <span className="art atlas" ref={ref}>
         <span
           style={{
             backgroundImage: 'url(' + artPath(card) + ')',
@@ -146,6 +123,7 @@ export const Art = memo(function Art({ card, full = false }: { card: Card; full?
   return (
     <span
       className="art"
+      ref={ref}
       style={
         full
           ? {
@@ -168,9 +146,14 @@ export const Art = memo(function Art({ card, full = false }: { card: Card; full?
     </span>
   )
 })
+export function PreviewArt({ card }: {card: Card}) {
+  return <Art card={card} ref={useCardPreview(card)} />
+}
+
 function typeLabel(c: Card, modern: boolean) {
   if (c.bell && c.kind === 'creature' && c.subtype)
-    return c.subtype.startsWith('Legendary') ? c.subtype : 'Creature · ' + c.subtype
+    return c.subtype.replace(/^Legendary /, '').startsWith('Creature') ? c.subtype :
+      (legendary(c) ? 'Legendary ' : '') + 'Creature · ' + c.subtype.replace(/^Legendary /, '')
   return modern ? (legendary(c) ? 'Legendary ' : '') + cardType(c) : c.kind
 }
 
@@ -188,7 +171,7 @@ export function ManaCost({
   const effectiveCost = cost ?? card.cost
   const isLand = modern && cardType(card) === 'Land'
   const isToken = Boolean(card.bell && card.bell > 125)
-  const accessible = modern ? costLabel(card, effectiveCost) : effectiveCost + ' mana'
+  const accessible = modern ? costLabel(card, effectiveCost) : '{' + effectiveCost + '}'
   if (isToken) {
     return (
       <span className={'mana-cost-inline token-tag' + (compact ? ' compact' : '')} aria-label="Token">
@@ -203,21 +186,13 @@ export function ManaCost({
         role="img"
         aria-label={accessible}
       >
-        <span
-          className="mana-pip school"
-          style={{ '--school': hues[card.school] } as CSSProperties}
-          aria-hidden="true"
-        >
-          <SchoolIcon school={card.school} size={compact ? 11 : 14} bright />
-        </span>
+        <SchoolIcon school={card.school} />
         <span className="mana-land-label" aria-hidden="true">
           Land
         </span>
       </span>
     )
   }
-  const required = modern ? (card.symbols ?? Array.from({ length: pips(card) }, () => card.school)) : []
-  const generic = Math.max(0, effectiveCost - required.length)
   const discounted = cost != null && cost !== card.cost
   return (
     <span
@@ -227,21 +202,7 @@ export function ManaCost({
       role="img"
       aria-label={accessible}
     >
-      {(generic > 0 || required.length === 0) && (
-        <span className="mana-pip generic" aria-hidden="true">
-          {generic}
-        </span>
-      )}
-      {required.map((s, i) => (
-        <span
-          key={i}
-          className="mana-pip school"
-          style={{ '--school': hues[s] } as CSSProperties}
-          aria-hidden="true"
-        >
-          <SchoolIcon school={s} size={compact ? 11 : 14} bright />
-        </span>
-      ))}
+      {manaText(accessible)}
     </span>
   )
 }
@@ -275,32 +236,32 @@ export function CardRules({
                 {' — '}
                 {seg.trigger ? (
                   <>
-                    <span className="rule-trigger-clause">{seg.trigger}</span>, {seg.effect}
+                    <span className="rule-trigger-clause">{manaText(seg.trigger)}</span>, {manaText(seg.effect)}
                   </>
                 ) : (
-                  seg.effect
+                  manaText(seg.effect)
                 )}
               </span>
             )
           case 'triggered':
             return (
               <span key={idx} className="rule-line rule-triggered">
-                <b className="rule-trigger">{seg.trigger}</b>, {seg.effect}
+                <b className="rule-trigger">{manaText(seg.trigger)}</b>, {manaText(seg.effect)}
               </span>
             )
           case 'activated':
           case 'mana':
             return (
               <span key={idx} className="rule-line rule-activated">
-                <b className="rule-cost">{seg.cost}</b>
-                {' → '}
-                {seg.effect}
+                <b className="rule-cost">{manaText(seg.cost)}</b>
+                {': '}
+                {manaText(seg.effect)}
               </span>
             )
           default:
             return (
               <span key={idx} className="rule-line rule-plain">
-                {seg.body}
+                {manaText(seg.body)}
               </span>
             )
         }
@@ -365,16 +326,18 @@ function CardNotes({
         </span>
         <span className="inspect-type">{typeLabel(card, modern)}</span>
       </span>
-      {live.status && <span className="field-status">{live.status}</span>}
-      {segments.length > 0 && (
+      {live.status && <span className="field-status">{manaText(live.status)}</span>}
+      {segments.length > 0 ? (
         <span className="inspect-rules">
           <CardRules segments={segments} surface="notes" />
         </span>
+      ) : (
+        <span className="inspect-rules">No abilities.</span>
       )}
       {(card.invocation || card.signature) && world && (
         <span className="law-reminder">
           <b>{world.ruleName}</b>
-          {world.ruleText}
+          {manaText(world.ruleText)}
           {card.invocation && (
             <span>
               While you control this creature, choose one reward when {world.ruleName} triggers.
@@ -390,7 +353,7 @@ function CardNotes({
           <span className="inspect-section-label">Mechanics &amp; Keywords</span>
           {mechanics.map(({ name, body }) => (
             <span key={name} className="timing">
-              <b>{name}</b> {body}
+              <b>{name}</b> {manaText(body)}
             </span>
           ))}
         </span>
@@ -416,6 +379,7 @@ export function CardInspection({
         <CardFace card={card} full cost={live?.cost} />
       </span>
       <span className="reading-notes">
+        {compact && <strong className="reading-name">{card.name}</strong>}
         {world && <PrintMark card={card} world={world} />}
         <CardNotes card={card} live={live} compact={compact} />
       </span>
@@ -425,8 +389,9 @@ export function CardInspection({
 
 // The single floating preview is mounted outside the button’s React subtree.
 // Carry the correct edition and world through that portal, including in admin.
-export function useCardPreview(card: Card, live?: LiveInfo) {
+export function useCardPreview(card: Card | undefined, live?: LiveInfo) {
   const context = useContext(CardContext)
+  if (!card) return undefined
   return previewFor(() => (
     <CardContext.Provider value={context}>
       <CardInspection compact card={card} live={live} />
@@ -470,9 +435,9 @@ export const CardFace = memo(function CardFace({
   const { modern, world, responses } = useContext(CardContext)
   const preview = useCardPreview(c, { cost })
   const isLegend = modern && legendary(c)
-  const generic = (cost ?? c.cost) - (modern ? pips(c) : 0)
+  const price = modern ? costLabel(c, cost) : '{' + (cost ?? c.cost) + '}'
   const text = printed(c, modern, responses)
-  const segments = full ? cardRuleSegments(c, world, modern, responses, true) : []
+  const segments = full ? cardRuleSegments(c, world, modern, responses) : []
   const hasRules = Boolean(text && text.trim().length > 0)
   const type = typeLabel(c, modern)
   const isLand = modern && cardType(c) === 'Land'
@@ -482,7 +447,7 @@ export const CardFace = memo(function CardFace({
   const isFoil = tier !== null
   return (
     <span
-      ref={full ? undefined : preview}
+      ref={preview}
       className={
         'card-face ' +
         (full ? 'full ' : 'thumb ') +
@@ -504,15 +469,10 @@ export const CardFace = memo(function CardFace({
       </span>
       <span
         className={'payment-seal ' + (cost != null && cost !== c.cost ? 'discount' : '')}
-        aria-label={modern ? costLabel(c, cost) : generic + ' mana'}
+        role="img"
+        aria-label={price}
       >
-        {generic > 0 && <b>{generic}</b>}
-        {modern &&
-          Array.from({ length: isLand ? 1 : pips(c) }, (_, i) => (
-            <i key={i} style={{ '--school': hues[c.symbols?.[i] ?? c.school] } as CSSProperties}>
-              <SchoolIcon school={c.symbols?.[i] ?? c.school} bright />
-            </i>
-          ))}
+        {isLand ? <SchoolIcon school={c.school} /> : price !== 'Token' && manaText(price)}
       </span>
       {!modern && (
         <span className="school">
@@ -545,7 +505,7 @@ export const CardFace = memo(function CardFace({
                 <CardRules segments={segments} surface="face" />
               </span>
             ) : (
-              <span className="card-text flavor">{flavor(c, world)}</span>
+              <span className="card-text ability">No abilities.</span>
             )}
             <span className="rarity">
               <Gem />
@@ -827,7 +787,7 @@ export function Rule({ world, inspect }: { world: World; inspect?: (card: Card) 
       <div className="rule set-mechanic">
         <Sparkles size={22} />
         <p>
-          <b>{world.ruleName}.</b> {world.ruleText}
+          <b>{world.ruleName}.</b> {manaText(world.ruleText)}
           <span className="veil-guide">{draftHint(world.mechanic)}</span>
         </p>
       </div>
@@ -910,9 +870,8 @@ export function CardRow({
       <span className="mini" ref={preview}>
         <Art card={card} />
       </span>
-      <b aria-label={modern ? costLabel(card) : card.cost + ' mana'}>{card.cost || '–'}</b>
-      <SchoolIcon school={card.school} />
-      <span>{card.name}</span>
+      <ManaCost card={card} modern={modern} compact />
+      <span className="row-name">{card.name}</span>
       <small>
         {card.kind === 'creature' ? card.power + ' / ' + card.health : modern ? cardType(card) : 'Spell'}
       </small>

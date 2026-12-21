@@ -76,11 +76,9 @@ Use arrows and Enter to draft, I to inspect and P to plan. In a duel, use H for 
 
 [How to play](https://maelstrom.mistystep.io/how-to-play) covers each stage of a draft, with a searchable glossary and an interactive blocking example. Press / to search and Enter to jump. Links from the table keep play open in its own tab. [The Drowned Observatory](https://maelstrom.mistystep.io/how-to-play#observatory) uses the classic rules.
 
-Open [Sign in](https://maelstrom.mistystep.io/sign-in) with your chosen player name and password. Only explicitly linked email aliases work. Guest nicknames belong to individual tables. Guests have a 30-day session cookie. To bring guest games to other devices, choose **Sign in → Save progress** before clearing cookies. Signing in to a different account replaces the guest session.
+Open [Sign in](https://maelstrom.mistystep.io/sign-in) to save guest games with a one-time email link or a passkey. Links expire in ten minutes. Open the link in the browser you played in to bring your seats and worlds with you. Manage email and passkeys in Settings. Existing password accounts can still use their older sign-in or recovery code. New accounts are passwordless.
 
-Choose your player name, then **Passkeys**. Confirm your password and choose **Add passkey** to enable device sign-in. You can also remove individual passkeys here. Create a recovery code and store it separately. **Forgot password?** accepts the saved code once, removes all passkeys and signs out other devices. There is no email reset.
-
-Passkeys use [SimpleWebAuthn](https://simplewebauthn.dev/docs/packages/server) on the canonical HTTPS origin or loopback for development. Enrollment requires a current password and active session. Discoverable credentials use the stable account ID as the user handle and require device verification. Each challenge expires after five minutes and is consumed once. Apply migration 0007 before deploying. Include passkeys in protected backups, discard expired challenges and reconcile revoked keys before restoring accounts.
+Better Auth uses D1, a Worker-only `BETTER_AUTH_SECRET`, and the Email Sending binding with `EMAIL_FROM` for links. Use the canonical HTTPS origin or loopback for passkeys. Use a disposable local secret in ignored `.dev.vars`; disable remote mail for local testing. The auth tests use a private in-memory inbox. See [SKILL.md](SKILL.md) for rendering, account boundaries and release checks.
 
 ## Local development
 

@@ -8,42 +8,22 @@
   gap: 1.4cqw;
   align-items: center;
 }
-.payment-seal b,
-.payment-seal i {
-  border: 1cqw solid #e3d5a9;
-  display: grid;
-  place-items: center;
+.mana-symbol {
+  flex: none;
+  vertical-align: -0.18em;
+}
+.payment-seal .mana-symbol {
   width: 14cqw;
   height: 14cqw;
-  border-radius: 100%;
-  line-height: 1;
-  color: #faf8ea;
-  background: radial-gradient(ellipse at top, #64717a, #19252f 65%);
-  box-shadow:
-    inset 0 0 0 0.7cqw #090d12,
-    0 0.9cqw 1.2cqw #01080f;
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.6cqw #fff9, 0 1px 5px #090909aa;
 }
-.payment-seal b {
-  font:
-    700 11cqw/1 var(--mb-sans),
-    sans-serif;
-  font-variant-numeric: lining-nums;
+.payment-seal:has(:nth-child(5)) {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
 }
-.payment-seal i {
-  border-color: var(--school);
-  background: radial-gradient(
-    ellipse at top,
-    color-mix(in srgb, var(--school) 50%, #08141d),
-    #07111c 76%
-  );
-}
-.payment-seal svg {
-  height: 11cqw;
-  width: 11cqw;
-  stroke-width: 2.5;
-}
-.payment-seal.discount b {
-  color: #96ff9d;
+.discount .mana-symbol text {
+  fill: #095a19;
 }
 .card-face .rarity {
   align-items: center;
@@ -314,39 +294,22 @@
 .mana-cost-inline.compact {
   gap: 3px;
 }
-.mana-pip {
-  display: inline-grid;
-  place-items: center;
+.mana-cost-inline .mana-symbol {
   width: 25px;
   height: 25px;
-  border-radius: 50%;
-  flex: none;
-  line-height: 1;
-  background: #101317ed;
-  border: 1.5px solid #dfd4b8;
-  box-shadow:
-    0 0 0 1px #10131733,
-    0 1px 4px #09090945;
 }
-.mana-cost-inline.compact .mana-pip {
-  width: 20px;
-  height: 20px;
-  border-width: 1.25px;
+.mana-cost-inline.compact .mana-symbol {
+  width: 19px;
+  height: 19px;
 }
-.mana-pip.generic {
-  color: #faf8ea;
-  font: 500 13.5px/1 var(--mb-mono);
-  font-variant-numeric: lining-nums;
+.rule-cost {
+  white-space: normal;
 }
-.mana-cost-inline.compact .mana-pip.generic {
-  font-size: 11px;
-}
-.mana-cost-inline.discount .mana-pip.generic {
-  color: #96ff9d;
-  border-color: #7ee387;
-}
-.mana-pip.school svg {
-  stroke-width: 2.35;
+.rule-line .mana-symbol,
+.preview-hint .mana-symbol {
+  width: 1.22em;
+  height: 1.22em;
+  vertical-align: -0.26em;
 }
 .mana-land-label,
 .mana-cost-inline.token-tag {
@@ -728,6 +691,9 @@
   margin: 0 auto;
   max-width: 292px;
 }
+.reading-name {
+  display: none;
+}
 .reading-notes {
   display: block;
   padding-right: 4px;
@@ -976,8 +942,15 @@
   .reading .card-notes {
     font-size: 17px;
   }
+  /* On narrow screens read the Oracle column once instead of shrinking
+     both copies of the rules to fit the height of the phone. */
   .card-peek .reading-print {
-    max-width: min(275px, 33vh);
+    display: none;
+  }
+  .card-peek .reading-name {
+    display: block;
+    font: 400 26px/1.1 var(--serif);
+    margin-bottom: 8px;
   }
   .card-peek .reading .print-mark {
     display: none;
@@ -1036,9 +1009,20 @@
     gap: 14px;
   }
   .modal.wide:has(.inspect) .reading-print {
-    width: min(212px, 56vw);
-    max-width: 212px;
-    margin: 0 auto;
+    max-width: 100%;
+  }
+  .modal.wide:has(.inspect) .reading .portrait {
+    aspect-ratio: 2 / 1;
+    overflow: hidden;
+  }
+  .modal.wide:has(.inspect) .reading .art.atlas {
+    aspect-ratio: 1;
+    top: -50%;
+    bottom: auto;
+  }
+  .modal.wide:has(.inspect) .reading .payment-seal,
+  .modal.wide:has(.inspect) .reading .card-frame {
+    display: none;
   }
   .modal.wide:has(.inspect) .reading-notes {
     width: 100%;

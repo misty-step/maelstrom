@@ -1,4 +1,5 @@
-import { color } from './colors'
+import { manaText } from './Mana'
+import { manaNotation } from './manaCost'
 import { bankHelp } from './bell/words'
 import type { World } from './world'
 import { memo, type CSSProperties } from 'react'
@@ -172,7 +173,7 @@ function Counter({
 function sourceStatus(f: Face) {
   return (
     (f.tapped ? 'Exhausted' : 'Ready') +
-    (prism(f) ? ' · 1 mana of any color' : ' · 1 ' + color(f.card.school) + ' mana')
+    ' · ' + (prism(f) ? '{P}' : manaNotation(0, [f.card.school]))
   )
 }
 
@@ -415,9 +416,8 @@ export function ManaGuide({ me, world }: { me: Board; world?: World }) {
         spent land normally readies on your next turn.
       </p>
       <p>
-        <SchoolIcon school={s} /> A {color(s)} symbol needs <b>one {color(s)} mana</b>. With a 2 beside
-        it, pay three mana in all. The extra two can be any color or colorless. A discount reduces only
-        the number.
+        {manaText(manaNotation(2, [s]))} Match each colored symbol. Pay the number with any
+        available mana. Discounts reduce only the number.
       </p>
       {bank && (
         <p>

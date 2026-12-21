@@ -1,3 +1,4 @@
+import { manaLetter, manaNotation } from './manaCost'
 import { abilityText, timingText } from './bell/script'
 import { castOf, invocationBody } from './bell/words'
 import { color } from './colors'
@@ -30,14 +31,9 @@ export function keywordText(k: Keyword) {
 export function costLabel(c: Card, cost = c.cost) {
   if (cardType(c) === 'Land') return 'Land · free'
   if (c.bell && c.bell > 125) return 'Token'
-  if (!cost) return '0 mana'
+  if (!cost) return '{0}'
   const required = c.symbols ?? Array.from({ length: pips(c) }, () => c.school)
-  const counts = new Map<typeof c.school, number>()
-  for (const s of required) counts.set(s, (counts.get(s) ?? 0) + 1)
-  const parts = Array.from(counts, ([s, n]) => n + ' ' + color(s))
-  const generic = cost - required.length
-  if (generic > 0) parts.push(parts.length ? generic + ' of any kind' : 'any kind')
-  return cost + ' mana · ' + parts.join(' + ')
+  return manaNotation(cost - required.length, required)
 }
 
 function shortEffect(c: Card) {
@@ -230,11 +226,12 @@ export function cardRuleSegments(
 ): RuleSegment[] {
   if (c.script) {
     const needsFamily = c.script.rules.some((r) => r.family !== undefined)
-    if (needsFamily && !world?.design?.families?.length) return legacyBellSegments(c, world)
+    if ((needsFamily && !world?.design?.families?.length) || (c.invocation && !world))
+      return legacyBellSegments(c, world)
     const segments: RuleSegment[] = []
     const cast = castOf(world)
     if (cardType(c) === 'Land') {
-      segments.push({ kind: 'mana', cost: 'Exhaust', effect: 'Add one ' + color(c.school) + ' mana.' })
+      segments.push({ kind: 'mana', cost: '{T}', effect: 'Add {' + manaLetter[c.school] + '}.' })
     }
     if (c.invocation && world) {
       segments.push({ kind: 'family', name: world.ruleName, trigger: '', effect: invocationBody(c, world) })
@@ -249,7 +246,7 @@ export function cardRuleSegments(
       } else if (/^tap[1-4]$/.test(rule.when)) {
         segments.push({
           kind: 'activated',
-          cost: 'Pay ' + rule.when[3] + ' mana and exhaust this',
+          cost: '{' + rule.when[3] + '}, {T}',
           effect: cap(effect) + '.',
         })
       } else if (rule.family !== undefined && world?.design?.families?.[rule.family]) {
@@ -270,7 +267,7 @@ export function cardRuleSegments(
   }
   if (c.bell) return legacyBellSegments(c, world)
   if (modern && cardType(c) === 'Land') {
-    return [{ kind: 'text', body: 'Provides 1 ' + color(c.school) + ' mana each turn.' }]
+    return [{ kind: 'text', body: 'Provides {' + manaLetter[c.school] + '} each turn.' }]
   }
   const segments: RuleSegment[] = []
   if (c.kind === 'creature') {

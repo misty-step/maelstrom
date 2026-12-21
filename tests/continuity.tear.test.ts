@@ -119,6 +119,10 @@ test('Tear: passwordless continuity, guest claims, concurrent recovery, and API 
           const link = inbox.at(-1)!.text.match(/https:\/\/\S+/)![0]
           const verify = await send(link.slice(origin.length))
           assert.equal(verify.status, 302)
+          const session = await json('/api/auth/get-session')
+          assert.equal(session.status, 200)
+          assert.ok(session.data?.user?.id)
+          assert.ok(!JSON.stringify(session.data).includes('"token":'), 'session token must stay in the HttpOnly cookie')
           return json('/api/me')
         }
         return { send, json, magic, getSeat: () => seat }

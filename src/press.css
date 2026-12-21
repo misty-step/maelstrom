@@ -1225,14 +1225,6 @@ textarea {
   color: #fff;
   stroke-width: 2;
 }
-.card-face .payment-seal :is(b, i) {
-  box-shadow: 0 1px 4px #09090945;
-  background: #101317ed;
-  border: 0.8cqw solid #fdf9ee99;
-}
-.card-face .payment-seal b {
-  font: 500 9.7cqw/1 var(--mb-mono);
-}
 .card-face .legend-stamp {
   background: #101317ed;
   border: 0.75cqw solid color-mix(in srgb, var(--rarity) 75%, #fff3cf);

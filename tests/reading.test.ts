@@ -15,14 +15,14 @@ import { previewPosition, readingWidth } from '../src/preview'
 test('Separate colored requirements from the generic portion, even after discounts and reconnect', () => {
   const w = bellWorld()
   const sample = { ...w.cards[0], cost: 6, symbols: ['Tide', 'Tide'] as (typeof w.cards)[0]['symbols'] }
-  assert.equal(costLabel(sample), '6 mana · 2 blue + 4 of any kind')
-  assert.equal(costLabel(sample, 2), '2 mana · 2 blue')
+  assert.equal(costLabel(sample), '{4}{U}{U}')
+  assert.equal(costLabel(sample, 2), '{U}{U}')
   assert.equal(
     costLabel({ ...sample, symbols: ['Ember', 'Bloom', 'Ember', 'Dusk', 'Dawn'] }),
-    '6 mana · 2 red + 1 green + 1 black + 1 white + 1 of any kind',
+    '{1}{R}{G}{R}{B}{W}',
   )
-  assert.equal(costLabel({ ...sample, symbols: [] }), '6 mana · any kind')
-  assert.equal(costLabel(sample, 0), '0 mana')
+  assert.equal(costLabel({ ...sample, symbols: [] }), '{6}')
+  assert.equal(costLabel(sample, 0), '{0}')
   const saved = { ...landCard('Tide', 5), text: 'Provides 1 Tide Flux each turn.' }
   assert.equal(costLabel(saved), 'Land · free')
   assert.equal(printed(saved), 'Provides 1 blue mana each turn.')
@@ -112,11 +112,13 @@ test('The inspected creature presents its whole card and explains trigger, choic
       'class="card-face ',
       'instead of the discount',
       'class="stats"',
-      '2 mana · 1 white + 1 of any kind',
+      '{1}{W}',
       'Water Flasks',
       'colorless mana for that phase only',
       'Flying or Reach',
-      world.ruleText,
+      'The first time each turn you attack with at least two creatures, your next spell this turn costs ',
+      'data-symbol="1"',
+      ' less (colored costs stay the same).',
       'doesn’t have to attack',
       '+1/+1 counter',
     ])
@@ -135,4 +137,68 @@ test('A preview fits beside an edge or central card and respects the viewport ma
       if (width >= 980) assert.ok(at.left + w < anchor.left || at.left > anchor.right)
     }
   }
+})
+
+test('Printed sets and generated cards use real symbols and always put rules before lore', async (t) => {
+  const { curated } = await import('../src/publicEditions')
+  const { featuredWorld } = await import('../src/featured')
+  const { generateWorld } = await import('../src/world')
+  const worlds = [
+    ...curated.values(),
+    bellWorld(),
+    featuredWorld(),
+    generateWorld(['A river of ice'], [], 171),
+  ]
+  let count = 0,
+    taps = 0
+  for (const world of worlds) {
+    const cards = world.cards.concat(world.extras ?? [])
+    const labels = indexSet(cards, true, true, undefined, world)
+    for (const { card, label } of labels) {
+      count++
+      const html = render(
+        h(
+          CardContext.Provider,
+          { value: { world, modern: true } },
+          h(CardInspection, { card, compact: true }),
+        ),
+      )
+      const notes = html.slice(html.indexOf('class="card-notes"'))
+      const rules = notes.indexOf('class="inspect-rules"')
+      const flavor = notes.indexOf('class="inspect-flavor"')
+      assert.ok(rules >= 0 && (flavor < 0 || rules < flavor), card.name)
+      assert.doesNotMatch(
+        html + label,
+        /of any kind|\d+ mana ·|Pay \d+ mana and exhaust|Add one (red|blue|green|black|white) mana/i,
+        card.name,
+      )
+      assert.doesNotMatch(html.replace(/<[^>]+>/g, ''), /\{(?:\d+|[WUBRGT])\}/, card.name)
+      if (card.kind === 'creature') assert.match(notes, /class="inspect-stats"/)
+      if (card.cost && (card.bell ?? 0) <= 125) {
+        const price = notes.slice(0, notes.indexOf('class="inspect-type"'))
+        const symbols = [...price.matchAll(/<svg [^>]+data-symbol="(\w+)"/g)].map((m) => '{' + m[1] + '}')
+        assert.equal(symbols.join(''), costLabel(card), card.name)
+      }
+      if (/exhaust this →|Exhaust →/.test(card.text)) {
+        taps++
+        assert.match(notes, /data-symbol="T"/, card.name)
+      }
+    }
+  }
+  assert.ok(count > 1000 && taps > 50)
+  t.diagnostic(count + ' cards, ' + taps + ' tap costs')
+})
+
+test('Inline symbol runs, including legacy tap abilities, preserve order and effects', async () => {
+  const { CardRules } = await import('../src/ui')
+  const html = render(
+    h(CardRules, {
+      segments: [
+        { kind: 'activated', cost: '{2}{R}, {T}', effect: 'Add {R}{R}.' },
+        { kind: 'activated', cost: 'Pay 2 mana and exhaust this', effect: 'Exhaust target creature.' },
+      ],
+    }),
+  )
+  assert.equal([...html.matchAll(/data-symbol="(\w+)"/g)].map((m) => m[1]).join(''), '2RTRR2T')
+  assert.match(html, /Exhaust target creature\./)
 })

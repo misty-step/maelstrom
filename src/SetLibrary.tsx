@@ -1,3 +1,4 @@
+import { ruleNotation } from './manaCost'
 import { reminders } from './reminders'
 import { colors, colorName } from './colors'
 import { memo, useContext, useDeferredValue, useMemo, useRef, useState } from 'react'
@@ -52,14 +53,14 @@ export function indexSet(
     .map((card, i) => {
       const kind = modern ? cardType(card) : card.kind === 'creature' ? 'Creature' : 'Spell'
       const type = modern && legendary(card) ? 'Legendary ' + kind : kind
-      const cost = modern ? costLabel(card) : card.cost + ' mana'
+      const cost = modern ? costLabel(card) : '{' + card.cost + '}'
       const rules = cardRules(card, modern, responses)
       const stats = card.kind === 'creature' ? card.power + ' power, ' + card.health + ' health' : ''
       return {
         card,
         kind,
         number: i + 1,
-        label: ['Inspect ' + card.name, colorName(card.school), type, card.rarity, cost, stats, rules]
+        label: ['Inspect ' + card.name, colorName(card.school), type, card.rarity, cost, stats, ruleNotation(rules)]
           .filter(Boolean)
           .join(', '),
         name: card.name.toLowerCase(),

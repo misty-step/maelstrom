@@ -1,3 +1,4 @@
+import { manaText } from './Mana'
 import { useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, CircleOff, Crosshair, MoveUp } from 'lucide-react'
@@ -205,7 +206,7 @@ export function useCardDrag({ version, disabled, play }: Props) {
             </div>
             <span>
               <Icon size={16} />
-              {(state === 'play' && !lift.slot.targets.length && lift.slot.hint) || lift.result.message}
+              {manaText((state === 'play' && !lift.slot.targets.length && lift.slot.hint) || lift.result.message)}
             </span>
           </div>
         )}
@@ -213,7 +214,7 @@ export function useCardDrag({ version, disabled, play }: Props) {
           {notice && (
             <>
               <CircleOff size={19} />
-              {notice.reason}
+              {manaText(notice.reason)}
             </>
           )}
         </div>

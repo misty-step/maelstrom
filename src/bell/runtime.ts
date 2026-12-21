@@ -1,4 +1,4 @@
-import { color } from '../colors'
+import { manaLetter } from '../manaCost'
 import { cardType } from '../edition'
 import { checkLaw, resolveLaw } from './law'
 import type { Card, School, World } from '../world'
@@ -449,10 +449,9 @@ export class Game {
           const key = this.prism(u) ? 'Prism' : this.card(u).school
           paid.set(key, (paid.get(key) ?? 0) + 1)
         }
-        const label = [
-          ...(hours ? [hours + ' colorless'] : []),
-          ...[...paid].map(([s, n]) => n + ' ' + (s === 'Prism' ? 'mana of any color' : color(s))),
-        ].join(' + ')
+        const label = '{C}'.repeat(hours) + [...paid]
+          .map(([s, n]) => (s === 'Prism' ? '{P}' : '{' + manaLetter[s] + '}').repeat(n))
+          .join('')
         const score =
           8 -
           (paid.get('Prism') ?? 0) -

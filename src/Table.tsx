@@ -1,3 +1,5 @@
+import { manaText } from './Mana'
+import { manaNotation, ruleNotation } from './manaCost'
 import { SealedPacks } from './Sealed'
 import { remember, saved } from './briefStore'
 import { PACK_SIZE } from './formats'
@@ -37,6 +39,7 @@ import {
   Rule,
   SchoolIcon,
   cardRules,
+  useCardPreview,
   costLabel,
   hues,
   inkFor,
@@ -330,10 +333,8 @@ export function manaWarning(cards: Card[], lands: School[]) {
     if (have < needed)
       return (
         'Some cards need ' +
-        needed +
-        ' ' +
-        color(s) +
-        ' mana. You have ' +
+        manaNotation(0, Array.from({ length: needed }, () => s)) +
+        '. You have ' +
         have +
         ' ' +
         color(s) +
@@ -370,7 +371,7 @@ function LandSummary({ plan, edit }: { plan: Planner; edit?: () => void }) {
       {warning && (
         <small className="mana-warning">
           <TriangleAlert size={15} />
-          {warning}
+          {manaText(warning)}
         </small>
       )}
     </div>
@@ -445,7 +446,7 @@ function Lands({ v, plan, close }: { v: View; plan: Planner; close: () => void }
         {warning && (
           <small className="mana-warning">
             <TriangleAlert size={16} />
-            {warning}
+            {manaText(warning)}
           </small>
         )}
         <button className="btn primary full" disabled={lands.length !== 17} onClick={close}>
@@ -721,6 +722,7 @@ export function Draft({ v, act, busy, inspect }: TableProps) {
   const progress = v.round - 1 + v.pick / packSize
   const index = v.pack.length === 1 ? 0 : selected
   const card = v.pack[index]
+  const preview = useCardPreview(card)
   const select = (i: number) => {
     if (!busy && v.pack[i]) {
       choose({ packId, index: i })
@@ -845,7 +847,7 @@ export function Draft({ v, act, busy, inspect }: TableProps) {
       kind +
       ', ' +
       stats +
-      cardRules(c, modern, !!v.responses)
+      ruleNotation(cardRules(c, modern, !!v.responses))
     )
   }
   const rules = card && cardRules(card, modern, !!v.responses)
@@ -955,13 +957,13 @@ export function Draft({ v, act, busy, inspect }: TableProps) {
               aria-label={'Inspect ' + card.name}
               aria-keyshortcuts="I"
             >
-              <span className="pick-title">
+              <span className="pick-title" ref={preview}>
                 <Eye size={18} />
                 <b>{card.name}</b>
                 <ManaCost card={card} modern={modern} compact />
               </span>
               <span className="pick-ability" aria-live="polite">
-                {rules ||
+                {rules ? manaText(rules) :
                   (card.kind === 'creature'
                     ? card.power + ' power · ' + card.health + ' health · No abilities'
                     : card.text)}

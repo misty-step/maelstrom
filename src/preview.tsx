@@ -1,3 +1,4 @@
+import { manaText } from './Mana'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { installFoilTilt } from './foil'
@@ -95,11 +96,11 @@ type Preview = {
 
 function FloatingCard({ peek }: { peek: Preview }) {
   const ref = useRef<HTMLDivElement>(null)
-  const width = readingWidth(peek.anchor, window.innerWidth)
+  const width = readingWidth(peek.anchor, document.documentElement.clientWidth)
   useLayoutEffect(() => {
     const el = ref.current!
     function layout() {
-      const vw = window.innerWidth,
+      const vw = document.documentElement.clientWidth,
         vh = window.innerHeight
       const scale = Math.min(1, (vh - 25) / el.offsetHeight)
       const { left, top } = previewPosition(
@@ -120,7 +121,7 @@ function FloatingCard({ peek }: { peek: Preview }) {
   }, [peek, width])
   return (
     <div ref={ref} id={tooltipId} role="tooltip" className="card-peek" style={{ width }}>
-      {peek.hint && <span className="preview-hint">{peek.hint}</span>}
+      {peek.hint && <span className="preview-hint">{manaText(peek.hint)}</span>}
       {peek.content()}
     </div>
   )

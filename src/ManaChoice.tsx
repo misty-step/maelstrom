@@ -1,10 +1,12 @@
+import { manaText } from './Mana'
+import { manaNotation } from './manaCost'
 import { color, colorName } from './colors'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Mountain, RotateCcw, SlidersHorizontal, Snowflake, Sparkles, Waves } from 'lucide-react'
 import { UNDERTOW } from './duel'
 import { cardType, pips } from './edition'
 import { castCost, payment, targets, validPayment, type BattleView } from './engine'
-import { SchoolIcon } from './ui'
+import { ManaCost, SchoolIcon } from './ui'
 import './payment.css'
 
 interface Props {
@@ -63,7 +65,7 @@ export function ManaChoice({ battle, index, disabled, onCast }: Props) {
         <>
           {counter ? <Waves size={18} /> : <Sparkles size={18} />}
           <span>
-            {action} · {cost} mana
+            {action} · <ManaCost card={card} cost={cost} modern={modern} compact />
           </span>
           {modern && valid && (
             <span
@@ -100,7 +102,13 @@ export function ManaChoice({ battle, index, disabled, onCast }: Props) {
                   {slots.length} of {cost} selected
                 </b>
                 {needed > 0
-                  ? ' · Need ' + needed + ' ' + color(card.school) + ' mana'
+                  ? manaText(
+                      ' · Need ' +
+                        manaNotation(
+                          0,
+                          Array.from({ length: needed }, () => card.school),
+                        ),
+                    )
                   : remaining > 0
                     ? ' · Any color'
                     : ' · Uncheck to swap'}
@@ -143,7 +151,7 @@ export function ManaChoice({ battle, index, disabled, onCast }: Props) {
               disabled={disabled || !valid}
             >
               <Snowflake size={18} />
-              Freeze creature · {cost} mana
+              Freeze creature · <ManaCost card={card} cost={cost} modern={modern} compact />
             </button>
           )}
         </div>
