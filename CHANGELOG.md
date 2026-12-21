@@ -3,6 +3,7 @@
 ## v0.9.3 · 2026-12-21
 
 - Send the renewed session cookie with `/api/me`, and let no other route renew, so active players are no longer signed out 90 days after signing in.
+- Re-check the signed-in player when Settings opens or a tab returns to view, so signing in or out in another tab no longer leaves a stale account on screen.
 - Tell a signed-in player who reopens a used email link that they are already signed in, send a rate-limited link back to sign-in instead of raw JSON, and return to the top of the home page after sign-out.
 - Run the Rome benchmark's Claude arm on Opus 5.6. Published observations keep the model that produced them.
 - Refresh Manaburn from master.

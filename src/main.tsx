@@ -503,6 +503,31 @@ function App() {
       .then(setMe)
       .catch(() => {})
   }
+  // Another tab can sign in or out under this one. Look again whenever Settings
+  // opens or the tab comes back, so no screen keeps showing a player who left.
+  useEffect(() => {
+    if (page === 'login') return
+    let live = true
+    const check = () => {
+      if (document.hidden || inFlight.current) return
+      void api<Account>('me')
+        .then((next) => {
+          const now = next.user
+          if (!live || inFlight.current || (now?.id === account?.id && now?.guest === account?.guest)) return
+          if (account && now?.id !== account.id) lostSeat(401)
+          else setMe(next)
+        })
+        .catch(() => {})
+    }
+    if (page === 'account') check()
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('focus', check)
+    return () => {
+      live = false
+      document.removeEventListener('visibilitychange', check)
+      window.removeEventListener('focus', check)
+    }
+  }, [page, account?.id, account?.guest])
   useEffect(() => {
     if (!game?.making) return
     let active = true,
