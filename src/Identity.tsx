@@ -38,6 +38,7 @@ export function AccountForm({
   onLegacyLogin,
   onLegacyRecover,
   skip,
+  onSwitch,
 }: {
   guest: boolean
   busy: boolean
@@ -47,6 +48,8 @@ export function AccountForm({
   onLegacyLogin: (name: string, password: string) => void
   onLegacyRecover: (name: string, code: string) => void
   skip: () => void
+  /** Clear the caller's error when the player picks another way to sign in. */
+  onSwitch?: () => void
 }) {
   const [email, setEmail] = useState('')
   const [sentTo, setSentTo] = useState('')
@@ -56,6 +59,12 @@ export function AccountForm({
   const [showPass, setShowPass] = useState(false)
 
   const disabled = busy || localBusy
+
+  function choose(mode: null | 'password' | 'recover') {
+    setLocalErr('')
+    onSwitch?.()
+    setLegacyMode(mode)
+  }
 
   async function run(fn: () => Promise<void>) {
     if (disabled) return
@@ -79,10 +88,7 @@ export function AccountForm({
             type="button"
             disabled={disabled}
             aria-pressed={!recovering}
-            onClick={() => {
-              setLocalErr('')
-              setLegacyMode('password')
-            }}
+            onClick={() => choose('password')}
           >
             Password
           </button>
@@ -90,10 +96,7 @@ export function AccountForm({
             type="button"
             disabled={disabled}
             aria-pressed={recovering}
-            onClick={() => {
-              setLocalErr('')
-              setLegacyMode('recover')
-            }}
+            onClick={() => choose('recover')}
           >
             Recovery code
           </button>
@@ -188,10 +191,7 @@ export function AccountForm({
             type="button"
             className="link"
             disabled={disabled}
-            onClick={() => {
-              setLocalErr('')
-              setLegacyMode(null)
-            }}
+            onClick={() => choose(null)}
           >
             <ArrowLeft size={16} /> Back to email &amp; passkey sign-in
           </button>
@@ -322,10 +322,7 @@ export function AccountForm({
           disabled={disabled}
           type="button"
           className="link"
-          onClick={() => {
-            setLocalErr('')
-            setLegacyMode('password')
-          }}
+          onClick={() => choose('password')}
         >
           Older password account?
         </button>

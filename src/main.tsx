@@ -1350,6 +1350,7 @@ function App() {
             <AccountForm
               guest={guest}
               busy={busy}
+              onSwitch={() => setErr('')}
               signIn={me.signIn ?? { on: false, email: false }}
               callbackURL={
                 game
