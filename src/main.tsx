@@ -1396,9 +1396,9 @@ function App() {
                   )
                 })
               }
-              onLegacyRecover={(name, code) =>
+              onLegacyRecover={(name, code, password) =>
                 void task(async () => {
-                  const recovered = await api<Account>('recover', { name, code })
+                  const recovered = await api<Account>('recover', { name, code, password })
                   await signedIn(
                     recovered,
                     'Account recovered. Open Settings to add an email or passkey.',

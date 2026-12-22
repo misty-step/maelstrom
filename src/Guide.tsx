@@ -679,7 +679,7 @@ const accounts = (
     <p>
       If you created an account earlier with a player name and password, select{' '}
       <b>Older password or recovery code?</b> on <a href="/sign-in">Sign in</a> to enter your password or
-      saved one-time recovery code. Previously registered passkeys also work directly with{' '}
+      saved one-time recovery code (with a new password). Previously registered passkeys also work directly with{' '}
       <b>Sign in with a passkey</b>. Your seats and saved worlds remain untouched.
     </p>
     <h3>Personal API keys for AI assistants</h3>

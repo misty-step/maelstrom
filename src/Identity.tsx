@@ -64,7 +64,7 @@ export function AccountForm({
   callbackURL?: string
   onBetterSignedIn: (message?: string) => Promise<void>
   onLegacyLogin: (name: string, password: string) => void
-  onLegacyRecover: (name: string, code: string) => void
+  onLegacyRecover: (name: string, code: string, password: string) => void
   skip: () => void
   /** Clear the caller's error when the player picks another way to sign in. */
   onSwitch?: () => void
@@ -150,7 +150,7 @@ export function AccountForm({
 
         <p className="muted">
           {recovering
-            ? 'Enter your player name and saved one-time recovery code. You will sign straight in and can add an email or passkey in Settings.'
+            ? 'Enter your player name, saved one-time recovery code and a new password. The code works once, so the new password is how you get back in.'
             : 'Sign in with your earlier Maelstrom player name and password. Your seats and saved worlds stay intact.'}
         </p>
 
@@ -169,7 +169,11 @@ export function AccountForm({
             const fields = new FormData(e.currentTarget)
             const name = String(fields.get('name') ?? '')
             if (recovering) {
-              onLegacyRecover(name, String(fields.get('code') ?? ''))
+              onLegacyRecover(
+                name,
+                String(fields.get('code') ?? ''),
+                String(fields.get('password') ?? ''),
+              )
             } else {
               onLegacyLogin(name, String(fields.get('password') ?? ''))
             }
@@ -191,7 +195,7 @@ export function AccountForm({
             />
           </div>
 
-          {recovering ? (
+          {recovering && (
             <div>
               <label htmlFor="id-recovery-code">One-time recovery code</label>
               <input
@@ -205,27 +209,26 @@ export function AccountForm({
                 placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
               />
             </div>
-          ) : (
-            <div className="id-password">
-              <label htmlFor="id-secret">Password</label>
-              <input
-                id="id-secret"
-                type={showPass ? 'text' : 'password'}
-                name="password"
-                autoComplete="current-password"
-                minLength={8}
-                maxLength={128}
-                required
-              />
-              <button
-                type="button"
-                aria-label={showPass ? 'Hide password' : 'Show password'}
-                onClick={() => setShowPass(!showPass)}
-              >
-                {showPass ? <EyeOff size={19} /> : <Eye size={19} />}
-              </button>
-            </div>
           )}
+          <div className="id-password">
+            <label htmlFor="id-secret">{recovering ? 'New password' : 'Password'}</label>
+            <input
+              id="id-secret"
+              type={showPass ? 'text' : 'password'}
+              name="password"
+              autoComplete={recovering ? 'new-password' : 'current-password'}
+              minLength={8}
+              maxLength={128}
+              required
+            />
+            <button
+              type="button"
+              aria-label={showPass ? 'Hide password' : 'Show password'}
+              onClick={() => setShowPass(!showPass)}
+            >
+              {showPass ? <EyeOff size={19} /> : <Eye size={19} />}
+            </button>
+          </div>
 
           <button disabled={disabled} className="btn primary full">
             {disabled ? 'One moment…' : recovering ? 'Recover account' : 'Sign in'}
