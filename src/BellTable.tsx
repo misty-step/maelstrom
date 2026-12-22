@@ -231,9 +231,20 @@ export function BellTable({
   const active = focus ? lookup(focus) : null
   const pass = legal.find((l) => l.kind === 'pass')
   const matchesAim = (m: Play) => !aimedAt || !!m.targets?.includes(aimedAt)
-  const options = legal.filter(
+  const offered = legal.filter(
     (l) => l !== pass && (!active || (l.source === focus && matchesAim(l)) || !l.source),
   )
+  // Two copies of a card in hand offer the same play. One row says how many there are.
+  const twins = new Map<string, Play[]>()
+  for (const move of offered) {
+    const held = hand.find((f) => f.id === move.source)
+    const key = held
+      ? JSON.stringify([held.card.name, held.cost, move.kind, move.label, move.targets, move.payment])
+      : String(move.index)
+    twins.set(key, [...(twins.get(key) ?? []), move])
+  }
+  const options = [...twins.values()].map(([move]) => move)
+  const copies = new Map([...twins.values()].map((same) => [same[0].index, same.length]))
   const zone = panel === 'me' ? me : panel === 'foe' ? foe : null
   // Pointing at a legal action previews that exact play. Selecting a source
   // with several recipients must not silently aim at the first one.
@@ -296,7 +307,10 @@ export function BellTable({
     setAimedAt(prior ?? target ?? '')
     aim(null)
     preview('')
-    root.current?.querySelector('.bell-deciding, .bell-desk')?.scrollTo(0, 0)
+    root.current?.querySelector('.bell-desk')?.scrollTo(0, 0)
+    // A phone duel scrolls the page, so bring the new choices up to the thumb.
+    if (matchMedia('(max-width: 900px) and (orientation: portrait)').matches)
+      root.current?.querySelector('.bell-prompt')?.scrollIntoView({ block: 'start', behavior: 'auto' })
   }
   function point(f: Face) {
     if (scene) {
@@ -448,6 +462,7 @@ export function BellTable({
             .split(' · ')
             .map((t) => (t === me.name ? 'You' : t))
             .join(' · '))}
+          {(copies.get(move.index) ?? 0) > 1 && ' · ' + copies.get(move.index) + ' in hand'}
           {/* A label that already prints the mana doesn't get a second row of it. */}
           {move.payment && !move.label.includes('{') && move.payment.hours + move.payment.taps.length > 0 && (
             <Paid me={me} plan={move.payment} />

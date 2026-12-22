@@ -1186,12 +1186,19 @@
     padding-inline: 6px;
     white-space: nowrap;
   }
+  /* A long rival name truncates; the turn number never does. */
   .whose {
     white-space: nowrap;
+    display: flex;
+    max-width: 116px;
+    min-width: 0;
+  }
+  .whose > span {
     overflow: hidden;
     text-overflow: ellipsis;
-    display: block;
-    max-width: 100px;
+  }
+  .whose b {
+    font: inherit;
   }
   .whose svg,
   .spell-count {
@@ -1725,36 +1732,25 @@
 .bell-unit:has(> em) .piece-marks {
   max-width: calc(100% - 34px);
 }
-/* A phone duel fits the window: the field gives up space so turn actions never leave it. */
+/* A phone duel keeps the whole field and hand at their full size. A short screen scrolls the page
+   to reach more choices, and the turn buttons ride along the bottom edge. */
 @media (max-width: 900px) and (orientation: portrait) {
-  .bell-board:not(.opening) {
-    height: calc(100svh - var(--top));
-    min-height: 0;
-    overflow: hidden;
-  }
   .bell-board:not(.opening) .bell-felt {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow: hidden auto;
-    /* Creatures keep room for their marks, name and stats. Seats give up height first. */
-    grid-template-rows: 46px minmax(78px, 128px) 28px minmax(78px, 128px) 46px minmax(122px, 151px);
-    align-content: space-between;
+    flex: none;
+    grid-template-rows: 46px auto 28px auto 46px 136px;
+  }
+  .bell-board:not(.opening) .bell-field {
+    height: 90px;
+    padding-block: 4px;
   }
   .bell-board:not(.opening) .bell-desk {
-    flex: 0 0 auto;
-    max-height: 46%;
-    overflow: hidden;
-  }
-  .bell-desk > * {
-    flex-shrink: 0;
+    flex: 1 0 auto;
+    overflow: visible;
   }
   .bell-board:not(.opening) .bell-deciding {
     display: flex;
     flex-direction: column;
     gap: 7px;
-    flex: 0 1 auto;
-    min-height: 0;
-    overflow-y: auto;
   }
   .bell-board:not(.opening) .bell-deciding > * {
     flex-shrink: 0;
@@ -1776,8 +1772,21 @@
   .bell-board:not(.opening) .bell-choices > .bell-option {
     flex-basis: 100%;
   }
+  .bell-board:not(.opening) .bell-turn {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    padding-block: 6px;
+    background: var(--mb-surface);
+  }
+  .bell-board:not(.opening) .bell-stack {
+    max-height: 200px;
+  }
   .bell-desk > .btn.primary {
     min-height: 44px;
+  }
+  .bell-board:not(.opening) .bell-turn:empty {
+    display: none;
   }
 }
 /* Desktop lays the desk out as one column. */
@@ -1802,17 +1811,20 @@
     min-height: 44px;
   }
 }
-/* A shorter window, such as a phone with its browser bars showing, still shows the hand. */
+/* A shorter window, such as a small phone or one with its browser bars showing: an empty field
+   gives up its height first, so the hand is on screen without scrolling. */
 @media (max-width: 900px) and (orientation: portrait) and (max-height: 760px) {
   .bell-board:not(.opening) .bell-felt {
-    grid-template-rows: 46px minmax(66px, 128px) 26px minmax(66px, 128px) 46px minmax(108px, 151px);
+    grid-template-rows: 46px auto 26px auto 46px 108px;
+  }
+  .bell-board:not(.opening) .bell-field {
+    height: 84px;
+  }
+  .bell-board:not(.opening) .bell-field:not(:has(.bell-unit)) {
+    height: 40px;
   }
 }
 @media (max-width: 900px) and (orientation: portrait) {
-  /* Less padding around the field, so creatures are tall enough for marks above the name. */
-  .bell-board:not(.opening) .bell-field {
-    padding-block: 4px;
-  }
   .bell-board .piece-marks {
     top: 1px;
     left: 1px;
@@ -1847,6 +1859,7 @@
   }
   .bell-board .bell-hand .card-face .kind {
     font-size: 9px;
+    text-transform: none;
     line-height: 1.1;
     letter-spacing: 0;
     white-space: normal;
@@ -1884,13 +1897,6 @@
     gap: 6px;
   }
 }
-@media (max-width: 900px) and (orientation: portrait) {
-  /* While there is something to choose, the list gets the last-event line's height.
-     The record button in the rail still opens the whole log. */
-  .bell-board:not(.opening) .bell-desk:has(.bell-option) .bell-last {
-    display: none;
-  }
-}
 @media (max-width: 900px) {
   /* A narrow card's name fills its middle. The price runs along the top beside the
      stats, and the readiness or shortfall mark sits between the two bottom pips. */
@@ -1921,8 +1927,23 @@
     padding-bottom: max(14px, 17cqw);
   }
 }
-@media (max-width: 900px) and (orientation: portrait) {
-  .bell-board:not(.opening) .bell-desk:has(.bell-option) nav {
-    border-bottom: 0;
+@media (max-width: 900px) {
+  /* Status marks keep the top strip of a creature to themselves and the name starts under it. */
+  .bell-board .bell-unit:has(.piece-marks > span) > strong {
+    top: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: safe flex-end;
+    overflow: hidden;
+    padding-top: 0;
+    padding-bottom: 18px;
+    font-size: 11px;
+  }
+  /* A rival's combat crest hangs below the tile, so its name sits higher. */
+  .bell-board .rival .bell-unit:is(.charging, .bracing):has(.piece-marks > span) > strong {
+    padding-bottom: 27px;
+  }
+  .bell-board .bell-unit:is(.charging, .bracing) .piece-marks {
+    flex-direction: row;
   }
 }

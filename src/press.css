@@ -644,10 +644,7 @@ textarea {
 }
 @media (max-width: 385px) {
   .bar .top-manual {
-    gap: 9px;
-  }
-  .bar .home-mark {
-    display: none;
+    gap: 6px;
   }
   .bar .account.btn {
     padding: 0 9px;

@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.9.5 · 2026-12-22
+
+- Keep the whole hand on screen on short phones: empty fields give up height first, the page scrolls to more choices and the turn buttons ride along the bottom edge.
+- Answer unknown addresses and missing files with a real 404 that still offers a way home, and say “Table not found” for a code no table answers to.
+- Keep creature names clear of status marks on phones, keep the turn number in the turn label and show identical cards in hand as one choice.
+- Remember the deck builder’s filters and view across a reload.
+- Say “You decline to block.”, raise the set filter’s contrast, enlarge small phone controls, keep the home sigil at 320px and state the $15 price before sign-in.
+- Refresh Manaburn from master.
+
 ## v0.9.4 · 2026-12-22
 
 - Keep the guide’s title light over its night-market art in both themes, and fold its chapters so it scans as a list.

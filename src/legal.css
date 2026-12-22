@@ -510,3 +510,21 @@ a:hover {
     padding: 16px;
   }
 }
+
+/* Anything a thumb presses is at least 44px. */
+@media (max-width: 800px) {
+  .legal-foot-nav a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 800px) {
+  a[href^='mailto:'] {
+    display: inline-block;
+    padding-block: 13px;
+  }
+}

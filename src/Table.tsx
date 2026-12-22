@@ -467,6 +467,15 @@ const defaultFilter: PickFilter = { zone: 'All', school: 'All', cost: 0, sort: '
 const costGroup = (c: Card) => Math.min(c.cost, 7)
 const costName = (value: number) => (value === 7 ? '7+ mana' : value + ' mana')
 
+function loadView(key: string): { layout: Layout; filter: PickFilter } {
+  try {
+    const { layout, filter } = JSON.parse(saved(key))
+    return { layout, filter: { ...defaultFilter, ...filter } }
+  } catch {
+    return { layout: 'Gallery', filter: defaultFilter }
+  }
+}
+
 export function poolChoices(pool: Card[], indices: number[], filter: PickFilter) {
   const deck = new Set(indices)
   return pool
@@ -487,8 +496,16 @@ export function poolChoices(pool: Card[], indices: number[], filter: PickFilter)
 }
 
 function Pool({ v, plan }: { v: View; plan: Planner }) {
-  const [layout, setLayout] = useState<Layout>('Gallery')
-  const [filter, setFilter] = useState(defaultFilter)
+  // The view survives a reload of this tab, like the deck itself.
+  const viewKey = planKey(v) + ':view'
+  const [{ layout, filter }, setView] = useState(() => loadView(viewKey))
+  function view(next: { layout?: Layout; filter?: PickFilter }) {
+    const state = { layout, filter, ...next }
+    remember(viewKey, JSON.stringify(state))
+    setView(state)
+  }
+  const setLayout = (layout: Layout) => view({ layout })
+  const setFilter = (filter: PickFilter) => view({ filter })
   const [show, inspect] = useState<number | null>(null)
   const { indices, toggle } = plan
   const sealed = v.format === 'sealed'

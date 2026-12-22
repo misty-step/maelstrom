@@ -373,3 +373,29 @@
     box-shadow: none;
   }
 }
+
+/* The "All" filter sits on its own tint; keep its accent readable there. */
+.set-schools > button:nth-child(1) {
+  color: color-mix(in srgb, var(--gold) 84%, var(--mb-ink));
+}
+
+/* Anything a thumb presses on a set page is at least 44px. */
+@media (max-width: 800px) {
+  .shell .bar .home-mark,
+  .shell .bar .top-manual a {
+    min-width: 44px;
+  }
+  .shell .set-pager button,
+  .shell .set-schools button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .shell :is(.edition-actions, .book-actions) :is(a, button),
+  .shell .edition-law > summary,
+  .shell details > summary,
+  .shell .rule-illustration,
+  .shell .another-example {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

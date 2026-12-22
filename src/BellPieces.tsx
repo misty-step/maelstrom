@@ -378,7 +378,8 @@ export function TurnDial({ d }: { d: BellView }) {
     <div className="bell-divider" data-piece="center" data-drop-zone="">
       <span className="whose">
         <Crown size={14} />
-        {mine ? 'Your turn' : d.foe.name + '’s turn'} · {d.turn}
+        <span>{mine ? 'Your turn' : d.foe.name + '’s turn'}</span>
+        <b>&nbsp;· {d.turn}</b>
       </span>
       <div className="steps">
         {steps.map(([Icon, phases], i) => (

@@ -804,3 +804,15 @@
     min-height: 6em;
   }
 }
+
+/* Anything a thumb presses in the guide is at least 44px. */
+@media (max-width: 800px) {
+  .guide .guide-brand,
+  .guide button,
+  .guide .guide-search input,
+  .guide article > footer a,
+  .guide summary,
+  .guide nav a {
+    min-height: 44px;
+  }
+}

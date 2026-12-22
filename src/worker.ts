@@ -7,7 +7,7 @@ import { manageApiKeys, handlePersonalApi } from './personalApi'
 import { authFor, browserAuth, signInStatus, type AuthEnv } from './betterAuth'
 import { resolveSession, startLinkEmail, updateDisplayName, verifyLinkEmail } from './continuity'
 import { normalizeRules, readEdition } from './originality'
-import { listed, noonfall } from './catalog'
+import { listed, noonfall, shelf } from './catalog'
 import { curated, publishedArt, rating } from './publicEditions'
 import { approve, cappedKeys, funding, held, hostKeys, settle, type Sponsor } from './funding'
 import { Trace } from './trace'
@@ -919,6 +919,21 @@ async function progress(env: Env, table: Table) {
   }
   return await persist(env.DB, table, null, !!world)
 }
+// The app's own screens share one HTML shell. Anything else that isn't a file is a real 404,
+// still served with the shell so a person sees "Lost in the wilds" and a way home.
+async function page(req: Request, env: Env, url: URL) {
+  const shell = () => env.ASSETS.fetch(new Request(new URL('/', url), req))
+  const set = /^\/sets\/([a-z0-9-]+)\/?$/.exec(url.pathname)?.[1]
+  if (/^\/(how-to-play|sign-in|settings|sets)?\/?$/.test(url.pathname) || shelf.some((w) => w.slug === set))
+    return shell()
+  const file = await env.ASSETS.fetch(req)
+  if (file.status !== 404) return file
+  // A conditional request must still get the page and its 404, never an empty 304.
+  const lost = await env.ASSETS.fetch(new URL('/', url), { headers: { Accept: 'text/html' } })
+  const headers = new Headers(lost.headers)
+  headers.set('cache-control', 'no-store')
+  return new Response(req.method === 'HEAD' ? null : lost.body, { status: 404, headers })
+}
 async function handle(req: Request, env: Env) {
   const url = new URL(req.url)
   if (
@@ -942,8 +957,8 @@ async function handle(req: Request, env: Env) {
       local: ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname),
     }
   if (/^\/admin\/?$/.test(url.pathname)) {
-    const page = await env.ASSETS.fetch(req)
-    const headers = new Headers(page.headers)
+    const desk = await env.ASSETS.fetch(new Request(new URL('/', url), req))
+    const headers = new Headers(desk.headers)
     headers.set(
       'content-security-policy',
       "frame-ancestors 'none'; base-uri 'none'; form-action 'self'; connect-src 'self'; script-src 'self'; object-src 'none'; img-src 'self' data:",
@@ -952,16 +967,13 @@ async function handle(req: Request, env: Env) {
     headers.set('x-robots-tag', 'noindex, nofollow')
     headers.set('referrer-policy', 'no-referrer')
     headers.set('cache-control', 'private, no-store')
-    return new Response(page.body, { status: page.status, headers })
+    return new Response(desk.body, { status: desk.status, headers })
   }
   if (/^\/(privacy|terms)\/?$/.test(url.pathname)) {
     const slug = url.pathname.replace(/^\/|\/$/g, '')
     return env.ASSETS.fetch(new Request(new URL('/' + slug, url), req))
   }
-  if (/^\/(how-to-play|sign-in|settings)\/?$/.test(url.pathname)) {
-    return env.ASSETS.fetch(new Request(new URL('/', url), req))
-  }
-  if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req)
+  if (!url.pathname.startsWith('/api/')) return page(req, env, url)
 
   // Better Auth endpoints (/api/auth/*) and the read-only Personal API (/api/v1/*).
   if (url.pathname.startsWith('/api/auth/')) {
@@ -1038,6 +1050,14 @@ async function handle(req: Request, env: Env) {
       post || !Number.isSafeInteger(since) ? -1 : since,
       post ? body : undefined,
     )
+  }
+  // Whether an invite code names a table, so a bad link can say so before anyone signs in.
+  const peek = route.match(/^tables\/([A-Z2-9]{6})$/i)
+  if (peek && !post && !del) {
+    await throttle(db, req, 'peek', 60)
+    const row = await db.prepare('SELECT 1 FROM rooms WHERE code=?').bind(peek[1].toUpperCase()).first()
+    if (!row) throw missing()
+    return json({ ok: true })
   }
   const resolved = await resolveSession(env, req)
   const user = resolved?.user ?? null

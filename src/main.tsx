@@ -353,6 +353,8 @@ function App() {
   const [nowhere, notFound] = useState(
     !browsing && location.pathname !== '/' && !isSignIn() && !isSettings(),
   )
+  // The code in a table or invite link, when no table answers to it.
+  const [noTable, lostTable] = useState('')
   useEffect(() => {
     if (notice) {
       const t = setTimeout(() => msg(''), 5000)
@@ -368,6 +370,21 @@ function App() {
     const load = async () => {
       try {
         let id = query('table')
+        // Ask before offering a seat at a table that isn't there.
+        const found = async (raw: string) => {
+          try {
+            if (!/^[A-Z2-9]{6}$/.test(raw)) throw { status: 404 }
+            await api('tables/' + raw)
+          } catch (e) {
+            if ((e as { status?: number }).status !== 404) return true
+            if (live) {
+              setPage(null)
+              lostTable(raw)
+            }
+            return false
+          }
+          return true
+        }
         const params = new URLSearchParams(location.search)
         const justSignedIn = params.has('signed-in')
         const justLinkedEmail = params.has('email-linked')
@@ -445,6 +462,8 @@ function App() {
           open(a.user && !a.user.guest ? 'account' : 'login')
           return
         }
+        const invited = new URL(location.href).searchParams.get('join')
+        if (!id && invited !== null) await found(invited.toUpperCase())
         if (id) {
           if (a.user && a.rooms.some((r) => r.code === id)) {
             try {
@@ -470,7 +489,7 @@ function App() {
               if ((e as { status?: number }).status !== 404) throw e
             }
           }
-          if (live) {
+          if (live && (await found(id))) {
             invite(inviteCode(id))
             open('join')
           }
@@ -701,6 +720,7 @@ function App() {
     see(null)
     open(null)
     notFound(false)
+    lostTable('')
     disconnected(false)
     write('')
     if (query('table') !== g.code) history.pushState(null, '', '/?table=' + g.code)
@@ -712,6 +732,7 @@ function App() {
     setGame(null)
     see(null)
     notFound(false)
+    lostTable('')
     disconnected(false)
     history.pushState(null, '', '/')
     void task(async () => setMe(await api<Account>('me')))
@@ -1073,7 +1094,31 @@ function App() {
             </>
           )}
         </header>
-        {nowhere ? (
+        {noTable ? (
+          <div className="page-center">
+            <div className="panel">
+              <Sigil />
+              <h1>Table not found</h1>
+              <p>
+                No table answers to the code <strong>{noTable}</strong>. Check the invite with your host.
+              </p>
+              <button
+                className="btn primary"
+                onClick={() => {
+                  lostTable('')
+                  history.replaceState(null, '', '/')
+                  invite('')
+                  open('join')
+                }}
+              >
+                Enter another code
+              </button>
+              <button className="link full" onClick={home}>
+                Return home
+              </button>
+            </div>
+          </div>
+        ) : nowhere ? (
           <div className="page-center">
             <div className="panel">
               <Sigil />
@@ -1358,7 +1403,8 @@ function App() {
             {error}
             {afterSignIn.current === 'custom' && (
               <p className="custom-invitation">
-                Sign in to create a custom set. It will be saved in My worlds.
+                Sign in to create a custom set. It costs $15, paid only after you review your idea, and is saved
+                in My worlds. Free sets stay free.
               </p>
             )}
             <AccountForm

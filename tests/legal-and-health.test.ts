@@ -18,7 +18,7 @@ test('Standalone /privacy, /terms and live /api/health version contract', async 
           assets: {
             directory: './dist',
             binding: 'ASSETS',
-            not_found_handling: 'single-page-application',
+            not_found_handling: 'none',
             run_worker_first: [
               '/',
               '/api/*',
@@ -47,6 +47,24 @@ test('Standalone /privacy, /terms and live /api/health version contract', async 
     url: { origin },
   } = await server.listen()
   await server.getWorker().applyD1Migrations('DB')
+
+  await t.test('app screens answer 200 and everything missing is a real 404 page', async () => {
+    for (const path of ['/', '/sets', '/sets/crossing-the-rubicon', '/how-to-play', '/sign-in', '/settings']) {
+      const res = await fetch(origin + path)
+      assert.equal(res.status, 200, path)
+      assert.match(await res.text(), /id="root"/, path)
+    }
+    const misses = ['/nope-xyz', '/sets/nope', '/how-to-play/nope', '/assets/nope.js', '/nope.png', '/.env']
+    for (const path of [...misses, '/sitemap.xml']) {
+      const res = await fetch(origin + path, { headers: { 'If-None-Match': '*' } })
+      assert.equal(res.status, 404, path)
+      assert.match(res.headers.get('content-type') ?? '', /text\/html/, path)
+      assert.match(await res.text(), /id="root"/, path)
+    }
+    const table = await fetch(origin + '/api/tables/ZZZZZZ')
+    assert.equal(table.status, 404)
+    assert.match(table.headers.get('content-type') ?? '', /application\/json/)
+  })
 
   await t.test('/api/health reports real semver version and commit sha', async () => {
     const res = await fetch(origin + '/api/health')
