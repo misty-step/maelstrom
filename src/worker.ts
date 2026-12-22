@@ -1056,8 +1056,7 @@ async function handle(req: Request, env: Env) {
   if (peek && !post && !del) {
     await throttle(db, req, 'peek', 60)
     const row = await db.prepare('SELECT 1 FROM rooms WHERE code=?').bind(peek[1].toUpperCase()).first()
-    if (!row) throw missing()
-    return json({ ok: true })
+    return json({ found: !!row })
   }
   const resolved = await resolveSession(env, req)
   const user = resolved?.user ?? null

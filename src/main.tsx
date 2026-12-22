@@ -372,18 +372,18 @@ function App() {
         let id = query('table')
         // Ask before offering a seat at a table that isn't there.
         const found = async (raw: string) => {
-          try {
-            if (!/^[A-Z2-9]{6}$/.test(raw)) throw { status: 404 }
-            await api('tables/' + raw)
-          } catch (e) {
-            if ((e as { status?: number }).status !== 404) return true
-            if (live) {
-              setPage(null)
-              lostTable(raw)
-            }
-            return false
+          // If the lookup itself fails, the join screen still works.
+          const exists =
+            /^[A-Z2-9]{6}$/.test(raw) &&
+            (await api<{ found: boolean }>('tables/' + raw).then(
+              (r) => r.found,
+              () => true,
+            ))
+          if (!exists && live) {
+            setPage(null)
+            lostTable(raw)
           }
-          return true
+          return exists
         }
         const params = new URLSearchParams(location.search)
         const justSignedIn = params.has('signed-in')

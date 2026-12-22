@@ -62,8 +62,7 @@ test('Standalone /privacy, /terms and live /api/health version contract', async 
       assert.match(await res.text(), /id="root"/, path)
     }
     const table = await fetch(origin + '/api/tables/ZZZZZZ')
-    assert.equal(table.status, 404)
-    assert.match(table.headers.get('content-type') ?? '', /application\/json/)
+    assert.deepEqual(await table.json(), { found: false })
   })
 
   await t.test('/api/health reports real semver version and commit sha', async () => {
