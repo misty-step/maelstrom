@@ -296,7 +296,7 @@ export function BellTable({
     setAimedAt(prior ?? target ?? '')
     aim(null)
     preview('')
-    root.current?.querySelector('.bell-desk')?.scrollTo(0, 0)
+    root.current?.querySelector('.bell-deciding, .bell-desk')?.scrollTo(0, 0)
   }
   function point(f: Face) {
     if (scene) {
@@ -572,6 +572,8 @@ export function BellTable({
             <Flag />
           </button>
         </nav>
+        {/* On a phone only this part scrolls; the turn buttons and icons below never move. */}
+        <div className="bell-deciding">
         {v.world!.design?.families?.length && !opening ? (
           <button className="duel-law" onClick={() => show('rules')}>
             <strong>Set mechanics</strong>
@@ -707,6 +709,7 @@ export function BellTable({
           {!scene && !mine && !d.winner && (
             <p className="muted">You can inspect cards while {foe.name} decides.</p>
           )}
+        </div>
         </div>
         {pass && mine && d.canPassQuiet && (
           <button

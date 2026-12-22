@@ -1737,28 +1737,56 @@
     min-height: 0;
     overflow: hidden auto;
     /* Creatures keep room for their marks, name and stats. Seats give up height first. */
-    grid-template-rows: 46px minmax(96px, 128px) 30px minmax(96px, 128px) 46px minmax(96px, 151px);
+    grid-template-rows: 46px minmax(84px, 128px) 30px minmax(84px, 128px) 46px minmax(96px, 151px);
     align-content: space-between;
   }
   .bell-board:not(.opening) .bell-desk {
     flex: 0 0 auto;
-    max-height: 44%;
-    overflow-y: auto;
+    max-height: 48%;
+    overflow: hidden;
   }
   .bell-desk > * {
     flex-shrink: 0;
   }
+  .bell-board:not(.opening) .bell-deciding {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .bell-board:not(.opening) .bell-deciding > * {
+    flex-shrink: 0;
+  }
+  .bell-board:not(.opening) .bell-choices {
+    max-height: none;
+    overflow: visible;
+  }
+  /* What can be done comes straight after the question. Reading material follows. */
+  .bell-board:not(.opening) .bell-deciding > .bell-prompt {
+    order: -3;
+  }
+  .bell-board:not(.opening) .bell-deciding > .bell-stack {
+    order: -2;
+  }
+  .bell-board:not(.opening) .bell-deciding > .bell-choices {
+    order: -1;
+  }
+  .bell-board:not(.opening) .bell-choices > .bell-option {
+    flex-basis: 100%;
+  }
   .bell-desk > .btn.primary {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
     min-height: 44px;
   }
 }
+/* Desktop lays the desk out as one column. */
+.bell-deciding {
+  display: contents;
+}
 @media (max-width: 900px) {
-  .bell-desk > .bell-choices {
+  .bell-desk .bell-choices {
     flex-wrap: wrap;
-    flex-shrink: 1;
     max-height: 118px;
   }
   .bell-choices > .bell-option {
@@ -1776,10 +1804,7 @@
 /* A shorter window, such as a phone with its browser bars showing, still shows the hand. */
 @media (max-width: 900px) and (orientation: portrait) and (max-height: 760px) {
   .bell-board:not(.opening) .bell-felt {
-    grid-template-rows: 40px minmax(78px, 128px) 26px minmax(78px, 128px) 40px minmax(80px, 151px);
-  }
-  .bell-board:not(.opening) .bell-desk {
-    max-height: 40%;
+    grid-template-rows: 40px minmax(72px, 128px) 26px minmax(72px, 128px) 40px minmax(80px, 151px);
   }
 }
 @media (max-width: 900px) and (orientation: portrait) {
@@ -1796,4 +1821,9 @@
     width: 10px;
     height: 10px;
   }
+}
+/* Hand cards print strength and health along the top; readiness marks sit below them. */
+.bell-board .bell-hand .can-play,
+.bell-board .bell-hand .short {
+  top: 26%;
 }
