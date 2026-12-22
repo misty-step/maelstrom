@@ -399,3 +399,13 @@
     min-width: 44px;
   }
 }
+
+@media (max-width: 800px) {
+  .shell .page-center .panel > :is(a, button.link) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

@@ -807,7 +807,11 @@
 
 /* Anything a thumb presses in the guide is at least 44px. */
 @media (max-width: 800px) {
+  .guide .guide-search button {
+    min-width: 44px;
+  }
   .guide .guide-brand,
+  .guide .guide-mast a,
   .guide button,
   .guide .guide-search input,
   .guide article > footer a,
