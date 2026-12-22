@@ -100,7 +100,9 @@ export function Settings({
                 ? user.email
                 : user.hasPassword
                   ? 'Earlier password account · Add an email or passkey below'
-                  : 'Passkey account · No email linked yet'}
+                  : user.passkeys
+                    ? 'Passkey account · No email linked yet'
+                    : 'Add an email or passkey below before you sign out, or you can’t get back in'}
             </span>
           </div>
           {!editingName && (

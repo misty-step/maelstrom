@@ -4,7 +4,7 @@ import { FormatChoice } from './Sealed'
 import { formatName, type Format } from './formats'
 import { ruleLabel } from './bell/words'
 import { colorName } from './colors'
-import { AccountForm } from './Identity'
+import { AccountForm, announceAccount, watchAccount } from './Identity'
 import { listed, noonfall, premieres, shelf } from './catalog'
 import { PublicBook, SetIndex, Cover, findEdition } from './PublicSets'
 import { DuelFeedback } from './DuelFeedback'
@@ -504,15 +504,17 @@ function App() {
       .then(setMe)
       .catch(() => {})
   }
-  // Another tab can sign in or out under this one. Look again whenever Settings
-  // opens or the tab comes back, so no screen keeps showing a player who left.
-  // A window left open beside that tab gets neither event, so Settings, which
-  // shows the email and keys, also asks every few seconds.
+  // Another tab can sign in or out under this one. Say when the player changes
+  // here, and look again when another tab says so, this one comes back or
+  // Settings opens, so no screen keeps showing a player who left.
+  useEffect(() => {
+    if (loaded) announceAccount()
+  }, [loaded, account?.id, account?.guest, account?.email])
   useEffect(() => {
     if (page === 'login') return
     let live = true
     const check = () => {
-      if (document.hidden || inFlight.current) return
+      if (inFlight.current) return
       void api<Account>('me')
         .then((next) => {
           const now = next.user
@@ -528,14 +530,10 @@ function App() {
         .catch(() => {})
     }
     if (page === 'account') check()
-    const timer = page === 'account' ? window.setInterval(check, 5000) : undefined
-    document.addEventListener('visibilitychange', check)
-    window.addEventListener('focus', check)
+    const stop = watchAccount(check)
     return () => {
       live = false
-      clearInterval(timer)
-      document.removeEventListener('visibilitychange', check)
-      window.removeEventListener('focus', check)
+      stop()
     }
   }, [page, account?.id, account?.guest, account?.email])
   useEffect(() => {

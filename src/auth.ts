@@ -18,6 +18,7 @@ export type User = {
   email?: string | null
   hasPassword?: boolean
   authUserId?: string | null
+  passkeys?: number
 }
 export type Body = Record<string, unknown>
 export class RequestError extends Error {

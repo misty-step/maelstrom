@@ -20,6 +20,33 @@ type Api = <T>(
 ) => Promise<T>
 type Task = (fn: () => Promise<void>) => void
 
+const accountSignal = 'wm-account-changed'
+
+/** Tell other tabs that this browser's player changed. Carries no account data. */
+export function announceAccount() {
+  try {
+    localStorage.setItem(accountSignal, crypto.randomUUID())
+  } catch {}
+}
+
+/** Run `check` when another tab announces a change, or this one comes back. */
+export function watchAccount(check: () => void) {
+  const changed = (e: StorageEvent) => {
+    if (e.key === accountSignal) check()
+  }
+  const returned = () => {
+    if (!document.hidden) check()
+  }
+  window.addEventListener('storage', changed)
+  window.addEventListener('focus', returned)
+  document.addEventListener('visibilitychange', returned)
+  return () => {
+    window.removeEventListener('storage', changed)
+    window.removeEventListener('focus', returned)
+    document.removeEventListener('visibilitychange', returned)
+  }
+}
+
 export function AccountForm({
   guest,
   busy,
@@ -60,7 +87,7 @@ export function AccountForm({
     let live = true,
       checking = false
     async function check() {
-      if (checking || document.hidden) return
+      if (checking || !live) return
       checking = true
       try {
         await finish.current(
@@ -71,19 +98,8 @@ export function AccountForm({
         // Not signed in yet, or offline. Keep waiting.
       }
       checking = false
-      if (!live) stop()
     }
-    const timer = window.setInterval(check, 3000)
-    // The link stops working after ten minutes, so stop asking then too.
-    const expiry = window.setTimeout(stop, 600_000)
-    function stop() {
-      clearInterval(timer)
-      clearTimeout(expiry)
-      document.removeEventListener('visibilitychange', check)
-      window.removeEventListener('focus', check)
-    }
-    document.addEventListener('visibilitychange', check)
-    window.addEventListener('focus', check)
+    const stop = watchAccount(check)
     return () => {
       live = false
       stop()
