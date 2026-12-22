@@ -4,7 +4,7 @@ Build a clean, standalone, headless evaluation harness (`evals/gm-rome-bench/`) 
 
 ## 1. Three Game Master Arms (Identical Input Prompt & Rules Engine)
 Give all three arms the exact same player table input (**Ancient Rome**: republic politics, legions, augury, aqueducts, bread & circuses, civil war) and Maelstrom's real card/rules validator:
-- **Arm A:** `claude/opus-5-5`
+- **Arm A:** `claude/opus-5-6`
 - **Arm B:** `codex/gpt-6.3-astra`
 - **Arm C:** `antigravity/gemini-4-neon` orchestrator with generic `google/gemini-helium` subagent spawning (no hand-coded NPC/lore routers — let Neon decompose and delegate naturally).
 
