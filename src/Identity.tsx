@@ -1,14 +1,5 @@
-import { useEffect, useState } from 'react'
-import {
-  ArrowLeft,
-  Eye,
-  EyeOff,
-  Fingerprint,
-  KeyRound,
-  Mail,
-  Plus,
-  Trash2,
-} from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, Eye, EyeOff, Fingerprint, KeyRound, Mail, Plus, Trash2 } from 'lucide-react'
 import {
   createAccountWithPasskey,
   passkeysSupported,
@@ -59,6 +50,45 @@ export function AccountForm({
   const [showPass, setShowPass] = useState(false)
 
   const disabled = busy || localBusy
+
+  // The emailed link usually opens in another tab, which signs this browser in.
+  // While this one says "Check your email", notice that and carry on here.
+  const finish = useRef(onBetterSignedIn)
+  finish.current = onBetterSignedIn
+  useEffect(() => {
+    if (!sentTo) return
+    let live = true,
+      checking = false
+    async function check() {
+      if (checking || document.hidden) return
+      checking = true
+      try {
+        await finish.current(
+          guest ? 'Signed in. Your guest seats and worlds are now in your account.' : undefined,
+        )
+        live = false
+      } catch {
+        // Not signed in yet, or offline. Keep waiting.
+      }
+      checking = false
+      if (!live) stop()
+    }
+    const timer = window.setInterval(check, 3000)
+    // The link stops working after ten minutes, so stop asking then too.
+    const expiry = window.setTimeout(stop, 600_000)
+    function stop() {
+      clearInterval(timer)
+      clearTimeout(expiry)
+      document.removeEventListener('visibilitychange', check)
+      window.removeEventListener('focus', check)
+    }
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('focus', check)
+    return () => {
+      live = false
+      stop()
+    }
+  }, [sentTo])
 
   function choose(mode: null | 'password' | 'recover') {
     setLocalErr('')
@@ -187,12 +217,7 @@ export function AccountForm({
         </form>
 
         <div className="id-footer">
-          <button
-            type="button"
-            className="link"
-            disabled={disabled}
-            onClick={() => choose(null)}
-          >
+          <button type="button" className="link" disabled={disabled} onClick={() => choose(null)}>
             <ArrowLeft size={16} /> Back to email &amp; passkey sign-in
           </button>
         </div>
@@ -318,12 +343,7 @@ export function AccountForm({
       )}
 
       <div className="id-footer">
-        <button
-          disabled={disabled}
-          type="button"
-          className="link"
-          onClick={() => choose('password')}
-        >
+        <button disabled={disabled} type="button" className="link" onClick={() => choose('password')}>
           Older password account?
         </button>
         <button disabled={disabled} type="button" className="link" onClick={skip}>
@@ -339,15 +359,7 @@ const date = (ms: number) =>
     ? new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
     : 'Saved earlier'
 
-export function PasskeyList({
-  user,
-  api,
-  onChanged,
-}: {
-  user: User
-  api: Api
-  onChanged?: () => void
-}) {
+export function PasskeyList({ user, api, onChanged }: { user: User; api: Api; onChanged?: () => void }) {
   const [keys, setKeys] = useState<PasskeySummary[] | null>(null)
   const [label, setLabel] = useState('')
   const [removing, setRemoving] = useState<string | null>(null)
@@ -377,9 +389,7 @@ export function PasskeyList({
 
   return (
     <div className="passkey-panel">
-      <p>
-        Sign in with Touch ID, Face ID, or your device PIN — no email or password needed next time.
-      </p>
+      <p>Sign in with Touch ID, Face ID, or your device PIN — no email or password needed next time.</p>
 
       {error && (
         <p role="alert" className="settings-alert">

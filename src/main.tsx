@@ -341,8 +341,7 @@ function App() {
     }
     if (p === 'account' && location.pathname === '/' && !game && !location.search)
       history.pushState(null, '', '/settings')
-    if (isSettings() && !['login', 'account'].includes(p ?? ''))
-      history.replaceState(null, '', '/')
+    if (isSettings() && !['login', 'account'].includes(p ?? '')) history.replaceState(null, '', '/')
     if (p === 'account') visit('settings_opened')
     else setSettingsBanner('')
     setPage(p)
@@ -507,6 +506,8 @@ function App() {
   }
   // Another tab can sign in or out under this one. Look again whenever Settings
   // opens or the tab comes back, so no screen keeps showing a player who left.
+  // A window left open beside that tab gets neither event, so Settings, which
+  // shows the email and keys, also asks every few seconds.
   useEffect(() => {
     if (page === 'login') return
     let live = true
@@ -515,21 +516,28 @@ function App() {
       void api<Account>('me')
         .then((next) => {
           const now = next.user
-          if (!live || inFlight.current || (now?.id === account?.id && now?.guest === account?.guest)) return
+          if (
+            !live ||
+            inFlight.current ||
+            (now?.id === account?.id && now?.guest === account?.guest && now?.email === account?.email)
+          )
+            return
           if (account && now?.id !== account.id) lostSeat(401)
           else setMe(next)
         })
         .catch(() => {})
     }
     if (page === 'account') check()
+    const timer = page === 'account' ? window.setInterval(check, 5000) : undefined
     document.addEventListener('visibilitychange', check)
     window.addEventListener('focus', check)
     return () => {
       live = false
+      clearInterval(timer)
       document.removeEventListener('visibilitychange', check)
       window.removeEventListener('focus', check)
     }
-  }, [page, account?.id, account?.guest])
+  }, [page, account?.id, account?.guest, account?.email])
   useEffect(() => {
     if (!game?.making) return
     let active = true,
@@ -937,7 +945,9 @@ function App() {
           api={api}
           back={close}
           onRefresh={() => {
-            void api<Account>('me').then(setMe).catch(() => {})
+            void api<Account>('me')
+              .then(setMe)
+              .catch(() => {})
           }}
           onRename={async (nextName) => {
             const updated = await api<Account>('account/name', { name: nextName }, undefined, account.id)
@@ -1337,10 +1347,7 @@ function App() {
           </Modal>
         )}
         {page === 'login' && (
-          <Modal
-            title={guest ? 'Save progress or sign in' : 'Sign in to Maelstrom'}
-            close={close}
-          >
+          <Modal title={guest ? 'Save progress or sign in' : 'Sign in to Maelstrom'} close={close}>
             {error}
             {afterSignIn.current === 'custom' && (
               <p className="custom-invitation">
@@ -1380,9 +1387,7 @@ function App() {
                   const a = await api<Account>('login', { name, password })
                   await signedIn(
                     a,
-                    'Signed in as ' +
-                      a.user!.name +
-                      '. Open Settings to add an email or passkey.',
+                    'Signed in as ' + a.user!.name + '. Open Settings to add an email or passkey.',
                   )
                 })
               }

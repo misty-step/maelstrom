@@ -60,6 +60,13 @@ export function Settings({
     setDraftName(user.name)
   }, [user.name])
 
+  // The confirmation link may be opened in another tab. Once the address changes,
+  // stop asking the player to check their inbox.
+  useEffect(() => {
+    setEmailSentTo('')
+    setShowEmailForm(false)
+  }, [user.email])
+
   useEffect(() => {
     const before = document.title
     document.title = 'Settings · Maelstrom'
@@ -189,13 +196,13 @@ export function Settings({
                 <h3>Email sign-in</h3>
                 {user.email ? (
                   <p>
-                    Signed in with <b>{user.email}</b>. Tap a fresh link on any phone or laptop to
-                    return to your worlds and seats.
+                    Signed in with <b>{user.email}</b>. Tap a fresh link on any phone or laptop to return
+                    to your worlds and seats.
                   </p>
                 ) : (
                   <p>
-                    Attach an email address to sign in on any device with a one-tap link — no
-                    password required.
+                    Attach an email address to sign in on any device with a one-tap link — no password
+                    required.
                   </p>
                 )}
 
@@ -203,8 +210,8 @@ export function Settings({
                   <div className="settings-email-sent" role="status">
                     <strong>Check your inbox</strong>
                     <p>
-                      We sent a confirmation link to <b>{emailSentTo}</b>. Open it within ten minutes
-                      to attach it to this account.
+                      We sent a confirmation link to <b>{emailSentTo}</b>. Open it within ten minutes to
+                      attach it to this account.
                     </p>
                     <button
                       type="button"
