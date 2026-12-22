@@ -8,6 +8,7 @@
 - Tell a signed-in player who reopens a used email link that they are already signed in, send a rate-limited link back to sign-in instead of raw JSON, and return to the top of the home page after sign-out.
 - Run the Rome benchmark's Claude arm on Opus 5.6. Published observations keep the model that produced them.
 - Remove the unused pre-migration passkey sign-in route (production holds no old-style passkeys).
+- Name the recovery code on the sign-in link for older accounts.
 - Refresh Manaburn from master.
 
 ## v0.9.2 · 2026-12-21

@@ -344,7 +344,7 @@ export function AccountForm({
 
       <div className="id-footer">
         <button disabled={disabled} type="button" className="link" onClick={() => choose('password')}>
-          Older password account?
+          Older password or recovery code?
         </button>
         <button disabled={disabled} type="button" className="link" onClick={skip}>
           {guest ? 'Keep playing as guest' : 'Play as guest'}

@@ -678,7 +678,7 @@ const accounts = (
     <h3>Earlier password accounts</h3>
     <p>
       If you created an account earlier with a player name and password, select{' '}
-      <b>Older password account?</b> on <a href="/sign-in">Sign in</a> to enter your password or
+      <b>Older password or recovery code?</b> on <a href="/sign-in">Sign in</a> to enter your password or
       saved one-time recovery code. Previously registered passkeys also work directly with{' '}
       <b>Sign in with a passkey</b>. Your seats and saved worlds remain untouched.
     </p>
