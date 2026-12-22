@@ -1712,3 +1712,63 @@
 .quiet-pass:hover {
   background: #d3ae6415;
 }
+
+/* The buff badge takes the top corner. The bottom one belongs to strength and health. */
+.bell-unit em {
+  top: 2px;
+  bottom: auto;
+}
+.bell-unit em {
+  left: auto;
+  right: 2px;
+}
+.bell-unit:has(> em) .piece-marks {
+  max-width: calc(100% - 34px);
+}
+/* A phone duel fits the window: the field gives up space so turn actions never leave it. */
+@media (max-width: 900px) and (orientation: portrait) {
+  .bell-board:not(.opening) {
+    height: calc(100svh - var(--top));
+    min-height: 0;
+    overflow: hidden;
+  }
+  .bell-board:not(.opening) .bell-felt {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden auto;
+    grid-template-rows: 52px minmax(72px, 128px) 30px minmax(72px, 128px) 52px minmax(104px, 151px);
+    align-content: space-between;
+  }
+  .bell-board:not(.opening) .bell-desk {
+    flex: 0 0 auto;
+    max-height: 48%;
+    overflow-y: auto;
+  }
+  .bell-desk > * {
+    flex-shrink: 0;
+  }
+  .bell-desk > .btn.primary {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    min-height: 44px;
+  }
+}
+@media (max-width: 900px) {
+  .bell-desk > .bell-choices {
+    flex-wrap: wrap;
+    flex-shrink: 1;
+    max-height: 132px;
+  }
+  .bell-choices > .bell-option {
+    flex: 1 1 45%;
+    max-width: none;
+  }
+  .bell-board .bell-desk nav {
+    gap: 6px;
+  }
+  .bell-board .bell-desk nav button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

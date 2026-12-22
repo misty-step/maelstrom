@@ -216,7 +216,7 @@ export function Lobby({
                   <div className="seat-info">
                     <div>
                       <b>{p.name}</b>
-                      {p.id === v.me && <small> · You</small>}
+                      {p.id === v.me && p.name !== 'You' && <small> · You</small>}
                     </div>
                     <div className="seat-role">
                       {p.id === v.host && <Crown size={15} />}{' '}

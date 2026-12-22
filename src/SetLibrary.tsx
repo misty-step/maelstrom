@@ -1,7 +1,7 @@
 import { ruleNotation } from './manaCost'
 import { reminders } from './reminders'
 import { colors, colorName } from './colors'
-import { memo, useContext, useDeferredValue, useMemo, useRef, useState } from 'react'
+import { memo, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Crown, Search } from 'lucide-react'
 import { cardType, legendary } from './edition'
 import { ManaburnSelect } from './ManaburnSelect'
@@ -95,6 +95,32 @@ export function indexSet(
 type Entry = ReturnType<typeof indexSet>[number]
 type Filters = { legends?: boolean; school: School | ''; kind: string; rarity: string }
 const all: Filters = { legends: false, school: '', kind: '', rarity: '' }
+// Filters live in the address so reload, back and a shared link keep the view.
+const params = { school: 'color', kind: 'type', rarity: 'rarity', legends: 'legendary', query: 'q' } as const
+export function readFilters(search: string) {
+  const q = new URLSearchParams(search)
+  const school = q.get(params.school) as School
+  return {
+    query: q.get(params.query) ?? '',
+    filters: {
+      legends: q.get(params.legends) === '1',
+      school: SCHOOLS.includes(school) ? school : '',
+      kind: q.get(params.kind) ?? '',
+      rarity: q.get(params.rarity) ?? '',
+    } as Filters,
+  }
+}
+export function writeFilters(search: string, query: string, filters: Filters) {
+  const q = new URLSearchParams(search)
+  const set = (name: string, value: string) => (value ? q.set(name, value) : q.delete(name))
+  set(params.query, query)
+  set(params.school, filters.school)
+  set(params.kind, filters.kind)
+  set(params.rarity, filters.rarity)
+  set(params.legends, filters.legends ? '1' : '')
+  return q.size ? '?' + q : ''
+}
+const mechanic = (kind: string) => kind === 'tokens' || kind === 'signature' || kind.startsWith('family-')
 export function browse(index: Entry[], search: string, filters: Filters, page: number) {
   const words = search.toLowerCase().trim().split(/\s+/).filter(Boolean)
   const matches = index.filter(
@@ -150,8 +176,13 @@ export function SetLibrary({ world, inspect }: Props) {
     () => indexSet(world.extras?.filter((c) => c.bell! > 125) ?? [], modern, responses),
     [world.extras, modern, responses],
   )
-  const [filters, setFilters] = useState(all)
-  const [query, setQuery] = useState('')
+  const [initial] = useState(() => readFilters(globalThis.location?.search ?? ''))
+  const [filters, setFilters] = useState(initial.filters)
+  const [query, setQuery] = useState(initial.query)
+  useEffect(() => {
+    const url = location.pathname + writeFilters(location.search, query, filters) + location.hash
+    if (url !== location.pathname + location.search + location.hash) history.replaceState(history.state, '', url)
+  }, [query, filters])
   const [page, setPage] = useState(0)
   const anchor = useRef<HTMLDivElement>(null)
   const search = useDeferredValue(query)
@@ -235,31 +266,36 @@ export function SetLibrary({ world, inspect }: Props) {
           )}
         </div>
         <ManaburnSelect
-          value={filters.kind}
+          value={mechanic(filters.kind) ? '' : filters.kind}
           aria-label="Filter by card type"
           onValueChange={(kind) => filter({ kind })}
         >
           <option value="">All types</option>
-          {world.design?.commission && tokens.length > 0 && (
-            <option value="tokens">Tokens · {tokens.length}</option>
-          )}
-          {families?.length ? (
-            <optgroup label="Set mechanics">
-              {families.map((family, i) => (
-                <option key={i} value={'family-' + i}>
-                  {family.name}
-                </option>
-              ))}
-            </optgroup>
-          ) : (
-            (world.mechanic || world.design?.commission) && (
-              <option value="signature">{world.ruleName} creatures</option>
-            )
-          )}
           {(modern ? kinds : ['Creature', 'Spell']).map((kind) => (
             <option key={kind}>{kind}</option>
           ))}
         </ManaburnSelect>
+        {(families?.length || world.mechanic || world.design?.commission) && (
+          <ManaburnSelect
+            value={mechanic(filters.kind) ? filters.kind : ''}
+            aria-label="Filter by set mechanic or tokens"
+            onValueChange={(kind) => filter({ kind })}
+          >
+            <option value="">All mechanics</option>
+            {families?.length ? (
+              families.map((family, i) => (
+                <option key={i} value={'family-' + i}>
+                  {family.name}
+                </option>
+              ))
+            ) : (
+              <option value="signature">{world.ruleName} creatures</option>
+            )}
+            {world.design?.commission && tokens.length > 0 && (
+              <option value="tokens">Tokens · {tokens.length}</option>
+            )}
+          </ManaburnSelect>
+        )}
         <ManaburnSelect
           value={filters.rarity}
           aria-label="Filter by rarity"

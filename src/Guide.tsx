@@ -7,7 +7,6 @@ import {
   ArrowRight,
   ChevronDown,
   Heart,
-  Link2,
   Search,
   Swords,
   X,
@@ -927,6 +926,40 @@ function GuideNav() {
 export function Guide() {
   const table = new URLSearchParams(window.location.search).get('table')?.toUpperCase()
   const to = table && /^[A-Z2-9]{6}$/.test(table) ? '/?table=' + table : '/'
+  const [active, resume] = useState('')
+  useEffect(() => {
+    if (to !== '/') return
+    fetch('/api/me')
+      .then((r) => r.json<{ rooms?: { code: string; phase: string }[] }>())
+      .then((me) => resume(me.rooms?.find((room) => room.phase !== 'complete')?.code ?? ''))
+      .catch(() => {})
+  }, [to])
+  // Chapters start closed so the guide scans as a list. A link opens its chapter.
+  useLayoutEffect(() => {
+    const reveal = (hash: string) => {
+      const id = hash.slice(1)
+      const target = id && document.getElementById(id === 'flux' ? 'mana' : id)
+      if (!target) return
+      const chapter = target.closest('details') ?? target.querySelector('details')
+      if (chapter && !chapter.open) {
+        chapter.open = true
+        target.scrollIntoView()
+      }
+    }
+    const moved = () => reveal(location.hash)
+    // Following the current hash again fires no hashchange.
+    const clicked = (event: MouseEvent) => {
+      const link = (event.target as Element).closest?.('a[href^="#"]')
+      if (link) requestAnimationFrame(() => reveal(link.getAttribute('href')!))
+    }
+    moved()
+    window.addEventListener('hashchange', moved)
+    document.addEventListener('click', clicked)
+    return () => {
+      window.removeEventListener('hashchange', moved)
+      document.removeEventListener('click', clicked)
+    }
+  }, [])
   return (
     <div className="guide">
       <header className="guide-mast">
@@ -936,10 +969,12 @@ export function Guide() {
             Maelstrom
           </a>
           <Appearance />
-          <a href={to}>
-            <ArrowLeft size={17} />
-            {to === '/' ? 'Back to game' : 'Back to table'}
-          </a>
+          {(to !== '/' || active) && (
+            <a href={active ? '/?table=' + active : to}>
+              <ArrowLeft size={17} />
+              {to === '/' ? 'Back to game' : 'Back to table'}
+            </a>
+          )}
         </div>
       </header>
       <main className="guide-layout">
@@ -947,16 +982,20 @@ export function Guide() {
         <article>
           {chapters.map(({ id, title, number, body }) => (
             <section key={id} id={id} tabIndex={-1} aria-label={title}>
-              {id !== 'start' && (
-                <h2>
-                  <a href={'#' + id}>
-                    <span>{number}</span>
-                    {title}
-                    <Link2 size={17} />
-                  </a>
-                </h2>
+              {id === 'start' ? (
+                body
+              ) : (
+                <details>
+                  <summary>
+                    <h2>
+                      <span>{number}</span>
+                      {title}
+                      <ChevronDown size={20} aria-hidden />
+                    </h2>
+                  </summary>
+                  {body}
+                </details>
               )}
-              {body}
             </section>
           ))}
           <footer>

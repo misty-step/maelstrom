@@ -65,7 +65,7 @@ export function Bracket({ v }: { v: View }) {
                 {[m.a, m.b].map((id, i) => (
                   <span key={i} className={id && m.winner === id ? 'gold' : ''}>
                     {m.winner && m.winner === id && <Crown size={16} />} {name(id)}
-                    {id === v.me ? ' (you)' : ''}
+                    {id === v.me && name(id) !== 'You' ? ' (you)' : ''}
                   </span>
                 ))}{' '}
               </div>
@@ -86,7 +86,7 @@ function Roster({ v }: { v: View }) {
         <li key={p.id} className={p.ready ? 'locked' : ''}>
           <span>
             {p.name}
-            {p.id === v.me ? ' (you)' : p.bot ? ' · Bot' : ''}
+            {p.id === v.me ? (p.name === 'You' ? '' : ' (you)') : p.bot ? ' · Bot' : ''}
           </span>
           <b>
             {p.ready && <Check size={15} />}

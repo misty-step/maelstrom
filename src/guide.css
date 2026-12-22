@@ -185,10 +185,13 @@
 }
 .guide article section {
   padding-inline: clamp(0px, 2.8vw, 36px);
-  padding-bottom: 46px;
+  padding-bottom: 18px;
+}
+.guide article #start {
+  padding-bottom: 36px;
 }
 .guide article section + section {
-  padding-top: 40px;
+  padding-top: 18px;
   border-top: var(--rule);
 }
 .guide article p,
@@ -205,31 +208,41 @@
   color: var(--ivory);
 }
 .guide article h2 {
+  display: flex;
+  align-items: center;
+  gap: 16px;
   font-family: var(--serif);
   font-size: clamp(1.82rem, 3.2vw, 2.35rem);
   letter-spacing: -0.015em;
-  margin: 0 0 20px;
+  margin: 0;
 }
-.guide article h2 a {
-  display: inline-flex;
-  align-items: center;
-  gap: 16px;
-  text-decoration: none;
-  color: inherit;
-}
-.guide article h2 a span {
+.guide article h2 span {
   font: 400 1rem var(--display);
   letter-spacing: 0.05em;
   color: var(--gold);
   border-right: var(--rule);
   padding-right: 16px;
 }
-.guide article h2 a svg {
+.guide article h2 svg {
+  margin-left: auto;
   color: var(--gold);
-  opacity: 0.45;
+  transition: rotate 0.15s;
 }
-.guide article h2 a:is(:hover, :focus-visible) svg {
-  opacity: 1;
+.guide article details[open] h2 svg {
+  rotate: 180deg;
+}
+.guide article summary {
+  list-style: none;
+  cursor: pointer;
+  min-height: 44px;
+  display: grid;
+  align-content: center;
+}
+.guide article summary::-webkit-details-marker {
+  display: none;
+}
+.guide article details[open] > summary {
+  margin-bottom: 20px;
 }
 .guide article h3 {
   font: 600 1.45rem/1.2 var(--serif);
@@ -709,19 +722,16 @@
     width: 45px;
   }
   .guide article section {
-    padding-bottom: 32px;
+    padding-bottom: 10px;
   }
   .guide article section + section {
-    padding-top: 29px;
+    padding-top: 10px;
   }
   .guide article h2 {
-    font-size: 1.63rem;
-    margin-bottom: 12px;
-  }
-  .guide article h2 a {
+    font-size: 1.5rem;
     gap: 10px;
   }
-  .guide article h2 a span {
+  .guide article h2 span {
     padding-right: 10px;
     font-size: 0.87rem;
   }

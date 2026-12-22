@@ -151,9 +151,12 @@ export function PreviewArt({ card }: {card: Card}) {
 }
 
 function typeLabel(c: Card, modern: boolean) {
-  if (c.bell && c.kind === 'creature' && c.subtype)
-    return c.subtype.replace(/^Legendary /, '').startsWith('Creature') ? c.subtype :
-      (legendary(c) ? 'Legendary ' : '') + 'Creature · ' + c.subtype.replace(/^Legendary /, '')
+  if (c.bell && c.kind === 'creature' && c.subtype) {
+    // Some stored subtypes read "Legendary · Phoenix"; don't repeat the separator.
+    const species = c.subtype.replace(/^Legendary(?: ·)? /, '')
+    return species.startsWith('Creature') ? c.subtype :
+      (legendary(c) ? 'Legendary ' : '') + 'Creature · ' + species
+  }
   return modern ? (legendary(c) ? 'Legendary ' : '') + cardType(c) : c.kind
 }
 
@@ -492,7 +495,7 @@ export const CardFace = memo(function CardFace({
         </span>
       )}
       <span className="card-frame">
-        <strong className={c.name.length > 19 ? 'long-name' : ''}>{c.name}</strong>
+        <strong>{c.name}</strong>
         <span className={'kind ' + (isLegend ? 'regal' : '')}>{type}</span>
         {full ? (
           <>

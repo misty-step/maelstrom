@@ -1108,8 +1108,7 @@ textarea {
    outlines for selection and the top two corners for game information. */
 :is(
   .card-face,
-  .bell-board,
-  .wm-board,
+  .guide-cover,
   .edition-cover,
   .bell-invite,
   .observatory,
@@ -1164,7 +1163,8 @@ textarea {
   );
 }
 .card-face .card-frame strong {
-  font: 400 10.5cqw/0.98 var(--display);
+  /* One title size per card format, whatever the length of the name. */
+  font: 400 9.6cqw/0.98 var(--display);
   letter-spacing: -0.015em;
   color: #fff;
   min-height: 18cqw;
@@ -1172,14 +1172,8 @@ textarea {
 }
 .card-face.thumb .card-frame strong {
   min-height: 0;
-  font-size: 10.8cqw;
+  font-size: 9.8cqw;
   line-height: 1.05;
-}
-.card-face.thumb .card-frame strong.long-name {
-  font-size: 9.1cqw;
-}
-.card-face .card-frame strong.long-name {
-  font-size: 8.6cqw;
 }
 .card-face .kind {
   font: 500 5.35cqw/1.4 var(--mb-mono);
@@ -1243,10 +1237,7 @@ textarea {
   background: linear-gradient(transparent, #10131955);
 }
 .reading .card-face .card-frame strong {
-  font-size: 10.8cqw;
-}
-.reading .card-face .card-frame .long-name {
-  font-size: 9.6cqw;
+  font-size: 10cqw;
 }
 .reading .card-face .card-frame .card-text {
   font-size: max(12.5px, 5.1cqw);
@@ -1470,8 +1461,8 @@ textarea {
   border-color: #f2eee32b;
 }
 .bell-board .bell-desk .btn.primary {
-  color: #111418;
-  background: #f2eee4;
+  color: light-dark(var(--mb-cta-fg), #111418);
+  background: light-dark(var(--mb-cta-bg), #f2eee4);
 }
 .site-footer {
   position: relative;
@@ -1629,4 +1620,151 @@ textarea {
   .top-manual .home-mark {
     margin-right: 0;
   }
+}
+
+.account.icon {
+  position: relative;
+}
+.guest-badge {
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 0 5px;
+  border: 1px solid var(--mb-line);
+  border-radius: 99px;
+  background: var(--mb-surface);
+  color: var(--mb-muted);
+  font: 600 0.62rem/1.4 var(--mb-sans);
+}
+
+/* The duel follows the reader's appearance. Its table, seats and controls are paper in
+   light and slate in dark. Cards, creatures and lands stay printed, with light type on art. */
+.bell-board,
+html .battle.wm-board {
+  --ivory: light-dark(var(--mb-ink), #f6f3ed);
+  --muted: light-dark(var(--mb-muted), #b6bfcb);
+  --gold: light-dark(var(--mb-accent-text), var(--print-ink, #fad9b9));
+  --ink: light-dark(var(--mb-canvas), #101318);
+  --brass: light-dark(color-mix(in srgb, var(--mb-ink) 22%, transparent), #f2eee32b);
+  --deep: light-dark(var(--mb-surface), #13171c);
+  --edge: light-dark(color-mix(in srgb, var(--mb-ink) 35%, transparent), #e7e2d76b);
+  --mat: light-dark(
+    color-mix(in srgb, var(--mb-ink) 9%, var(--mb-surface)),
+    color-mix(in srgb, var(--press-base, #28353c) 56%, #101318)
+  );
+  --panel: light-dark(var(--mb-surface), #151a20);
+  color: var(--ivory);
+  background: light-dark(var(--mb-canvas), #0e1115);
+}
+:is(.bell-board, .wm-board) :is(.card-face, .bell-unit, .terrain, .wm-unit, .wm-land, .battle-crest) {
+  color-scheme: dark;
+  --ivory: #f6f3ed;
+  --muted: #c6c6c5;
+  --gold: var(--bright, #ffb59a);
+}
+.bell-board .bell-unit,
+html .battle.wm-board .wm-unit {
+  color: var(--ivory);
+}
+.bell-board .bell-felt,
+html .battle.wm-board .wm-field {
+  background: radial-gradient(ellipse at 50% 50%, var(--mat), light-dark(var(--mb-surface), #14191f) 93%);
+}
+.bell-board .bell-seat,
+.bell-board .bell-desk,
+.bell-board .opening-cards,
+html .battle.wm-board .wm-tools,
+html .battle.wm-board .wm-commands,
+html .battle.wm-board .wm-pending {
+  background: var(--panel);
+}
+.bell-board .bell-seat.lit {
+  background: linear-gradient(
+    95deg,
+    light-dark(var(--good-wash), #183933),
+    light-dark(var(--mb-surface), #131c1d) 40%,
+    var(--panel)
+  );
+}
+.bell-board .bell-seat .life,
+.bell-board .bank-amount > span,
+.bell-board .bank-amount i,
+.bell-board .bank-amount small,
+.bell-board .time-mana {
+  color: light-dark(var(--mb-ink), #ffe5b3);
+}
+.bell-board .decision-help {
+  color: light-dark(var(--good), #b6dfd1);
+}
+.bell-board .bell-option,
+.bell-board .bell-stack button,
+.bell-board .bell-clash > div {
+  background: light-dark(var(--wash), #19334090);
+}
+.bell-board .bell-option:is(.keep, :hover, :focus-visible) {
+  background: light-dark(var(--good-wash), #28554f);
+  border-color: light-dark(var(--good), #92decd);
+}
+.bell-board .bell-stack button:first-of-type {
+  background: light-dark(#ece6f7, #2e2a48);
+}
+.bell-board .duel-law {
+  background: light-dark(var(--wash), #0b2029);
+}
+.bell-board .duel-law span {
+  color: light-dark(var(--mb-muted), #cee0df);
+}
+.bell-board.bell-board .bell-divider.bell-divider {
+  background: light-dark(var(--mb-surface), #0b1620);
+}
+.bell-board .bell-hand,
+.bell-board .opening-cards .hand-page {
+  background: light-dark(transparent, #020d1899);
+}
+.bell-board .opening-inscription {
+  color-scheme: dark;
+  --ivory: #f6f3ed;
+  --gold: var(--bright, #ffb59a);
+}
+html .battle.wm-board .wm-portrait {
+  background: light-dark(var(--mb-surface), #10242e);
+  border-color: var(--brass);
+  box-shadow: none;
+}
+html .battle.wm-board :is(.wm-who, .wm-counts span, .wm-stock small, .wm-stock span, .wm-lands small, .wm-vacant, .wm-empty) {
+  color: var(--muted);
+  text-shadow: none;
+}
+html .battle.wm-board .wm-stock b,
+html .battle.wm-board :is(.wm-pace, .wm-next-text, .wm-reply-hint, .wm-cue small) {
+  color: var(--muted);
+}
+html .battle.wm-board .wm-library .live {
+  color: light-dark(var(--good), #c5ffe5);
+}
+html .battle.wm-board .wm-cue.damage small {
+  color: var(--danger);
+}
+html .battle.wm-board .wm-play-reason {
+  color: light-dark(var(--danger), #ffd7c3);
+  background: light-dark(var(--danger-wash), #48211f91);
+}
+.bell-board:before {
+  background:
+    linear-gradient(
+      100deg,
+      light-dark(color-mix(in srgb, var(--mb-canvas) 92%, transparent), #071624ad),
+      light-dark(color-mix(in srgb, var(--mb-canvas) 84%, transparent), #091423d4)
+    ),
+    url('/art/bell/night.webp') center/cover;
+}
+html .battle.wm-board:before {
+  background: radial-gradient(ellipse at 40% 40%, var(--mat), transparent 75%);
+}
+html .battle.wm-board :is(.wm-caption small, .wm-cue small) {
+  color: var(--muted);
+}
+html .battle.wm-board :is(.wm-caption.danger b, .wm-cue.damage b, .wm-cue.damage small) {
+  color: var(--danger);
 }

@@ -47,9 +47,6 @@
   text-align: left;
   overflow-wrap: anywhere;
 }
-.card-face .card-frame strong.long-name {
-  font-size: 7.7cqw;
-}
 .card-face .kind {
   font-size: 5.7cqw;
   white-space: nowrap;
@@ -84,9 +81,6 @@
   text-wrap: pretty;
   line-height: 1.05;
   font-size: 10.6cqw;
-}
-.card-face.thumb .card-frame strong.long-name {
-  font-size: 9cqw;
 }
 .card-face.thumb .kind {
   white-space: normal;
@@ -755,9 +749,6 @@
   text-wrap: pretty;
   line-height: 1.04;
   font-size: 9.1cqw;
-}
-.reading .card-face .card-frame .long-name {
-  font-size: 7.75cqw;
 }
 .reading .card-face .kind {
   white-space: normal;

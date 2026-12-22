@@ -57,6 +57,7 @@ import {
 import { Bracket, Draft, Builder, Result } from './Table'
 import { Workshop, Routes, TokenGuide } from './Studio'
 import { BellTable } from './BellTable'
+import { asYou } from './asYou'
 import './bellSurface.css'
 import './cardDrag.css'
 import './draftNight.css'
@@ -233,7 +234,7 @@ function App() {
     [revealed, reveal] = useState(''),
     [working, spin] = useState(false)
   const inFlight = useRef(false),
-    v = game?.view,
+    v = useMemo(() => game && asYou(game.view), [game]),
     world = v?.world
   const mine = v?.players.find((p) => p.id === v.me)
   const friends = v?.players.some((p) => p.id !== v.me && !p.bot)
@@ -882,6 +883,7 @@ function App() {
       >
         <UserRound />
         {!v && <span>{guest ? 'Sign in' : account?.name || 'Sign in'}</span>}
+        {v && guest && <small className="guest-badge">Guest</small>}
       </button>
     </>
   )
@@ -1821,11 +1823,15 @@ function visit(event: string) {
   void fetch('/api/visit', {
     method: 'POST',
     credentials: 'omit',
+    // Survive an immediate navigation instead of aborting with the page.
+    keepalive: true,
     redirect: 'error',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ event, visit: currentVisit() }),
   })
-    .then((r) => {
+    .then(async (r) => {
+      // An unread body keeps the request open until the page unloads.
+      await r.arrayBuffer()
       if (!r.ok) throw Error('Rejected product measurement')
     })
     .catch(() => console.error('Could not record product measurement'))

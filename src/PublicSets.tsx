@@ -219,6 +219,8 @@ function openRuleFromLink(el: HTMLDetailsElement | null) {
   }
 }
 
+const phone = '(max-width: 650px)'
+
 export function PublicBook({
   edition,
   world,
@@ -238,6 +240,14 @@ export function PublicBook({
   seat?: string
   expand: () => void
 }) {
+  const [narrow, setNarrow] = useState(() => !!globalThis.matchMedia?.(phone).matches)
+  useEffect(() => {
+    const query = globalThis.matchMedia?.(phone)
+    if (!query) return
+    const change = () => setNarrow(query.matches)
+    query.addEventListener('change', change)
+    return () => query.removeEventListener('change', change)
+  }, [])
   if (!world)
     return (
       <div className="page-center">
@@ -254,6 +264,7 @@ export function PublicBook({
         )}
       </div>
     )
+  const library = <SetLibrary key="library" world={world} inspect={inspect} />
   return (
     <main className="edition-page">
       <a className="link shelf-back" href="/sets">
@@ -282,6 +293,8 @@ export function PublicBook({
           <Ratings key={world.id + seat} id={world.id} seat={seat} />
         </div>
       </section>
+      {/* A phone reader gets the cards first; the set notes follow. */}
+      {narrow && library}
       <section className="edition-editorial" aria-label={'About ' + world.name}>
         <div className="edition-lead-wrap">
           <h2 className="edition-section-title">About this set</h2>
@@ -328,7 +341,7 @@ export function PublicBook({
         {world.bell && <Routes world={world} />}
         <SchoolGuide />
       </details>
-      <SetLibrary world={world} inspect={inspect} />
+      {!narrow && library}
       <footer className="next-edition">
         <span>What happens after {world.name}?</span>
         <button className="link" onClick={expand}>

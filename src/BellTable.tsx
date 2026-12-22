@@ -338,7 +338,7 @@ export function BellTable({
       <section
         data-drop-zone={friendly ? 'home' : 'rival'}
         className={'bell-field ' + (friendly ? 'friendly' : 'rival')}
-        aria-label={b.name + ' battlefield'}
+        aria-label={b.name === 'You' ? 'Your battlefield' : b.name + ' battlefield'}
       >
         {!units.length && (
           <span className="empty-circle" aria-label="Empty field">
@@ -448,7 +448,8 @@ export function BellTable({
             .split(' · ')
             .map((t) => (t === me.name ? 'You' : t))
             .join(' · '))}
-          {move.payment && move.payment.hours + move.payment.taps.length > 0 && (
+          {/* A label that already prints the mana doesn't get a second row of it. */}
+          {move.payment && !move.label.includes('{') && move.payment.hours + move.payment.taps.length > 0 && (
             <Paid me={me} plan={move.payment} />
           )}
         </b>

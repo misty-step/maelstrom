@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.9.4 · 2026-12-22
+
+- Keep the guide’s title light over its night-market art in both themes, and fold its chapters so it scans as a list.
+- Fit a phone duel inside the window so End turn and To combat stay on screen, wrap action choices instead of cutting them off, and print each action’s mana once.
+- Give both duel boards a light appearance that follows the reader’s choice. Cards and creatures stay printed.
+- Move draft and deck checkmarks and buff badges off the stats. Say “You” in place of a generated guest name, show a Guest badge at the table and offer “Back to game” only when there is one.
+- Keep gallery filters in the address, give set mechanics and tokens their own menu, show the gallery first on phones and use one title size per card format.
+- Finish the visit measurement request so leaving a page no longer aborts it.
+- Refresh Manaburn from master.
+
 ## v0.9.3 · 2026-12-22
 
 - Send the renewed session cookie with `/api/me`, and let no other route renew, so active players are no longer signed out 90 days after signing in.

@@ -87,9 +87,6 @@
   color: #fff7e7;
   text-shadow: 0 0.5cqw 2cqw #000;
 }
-.card-frame .long-name {
-  font-size: 8.1cqw;
-}
 .kind {
   text-transform: uppercase;
   display: flex;
@@ -1457,4 +1454,12 @@ button > .card-face,
   .pick-filters {
     font-size: 14px;
   }
+}
+
+/* Card marks sit top center, clear of the cost on the left and the stats on the right. */
+.option > .check,
+.build-option .check {
+  left: 50%;
+  right: auto;
+  translate: -50% 0;
 }
