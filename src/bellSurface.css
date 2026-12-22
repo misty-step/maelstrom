@@ -1190,6 +1190,7 @@
   .whose {
     white-space: nowrap;
     display: flex;
+    gap: 0;
     max-width: 116px;
     min-width: 0;
   }
