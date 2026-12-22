@@ -551,3 +551,17 @@ test('Playback is bounded and survives old saves, damage prevention, a death and
     ['guard', 'hit', 'leave', 'heal'],
   )
 })
+
+test('A spell with several ways to pay prints its cost once on the action', () => {
+  const { d, a, world, hand, field } = fixture()
+  d.phase = 'First main'
+  // 25 is an Ember land and 50 a land of another school; 3 costs {1}{R}.
+  hand(a, 3)
+  for (const n of [25, 25, 50]) field(a, n)
+  const casts = bellView(d, a.id, world).legal.filter((m) => m.source === a.hand[0].id && m.kind === 'cast')
+  assert.ok(casts.length)
+  for (const move of casts) {
+    assert.ok(move.label.endsWith('{1}{R} · Choose payment'), move.label)
+    assert.equal(move.label.split('{1}{R}').length, 2, move.label)
+  }
+})

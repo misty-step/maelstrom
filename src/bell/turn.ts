@@ -1,5 +1,6 @@
 import type { Game } from './runtime'
 import { basic, ref, type Payment } from './runtime'
+import { manaNotation } from '../manaCost'
 import type { BellDuel, Item, Move, Option, Phase, Ref, Side, Unit } from './model'
 import { abilities, ambush, casts, discount } from './effects'
 import { assign, beginDamage, declare } from './combat'
@@ -308,7 +309,14 @@ function actions(g: Game, p: Side, blocked?: Map<string, string>): Move[] {
   const wait = main ? 'Wait for the stack to clear' : 'Wait for your main phase'
   const include = (r: Ref, kind: 'spell' | 'ability', opt: Option, plans: Payment[]) => {
     if (!plans.length) return
-    const label = [g.card(r).name, opt.label, plans.length === 1 ? plans[0].label : 'Choose payment']
+    // With several ways to pay there are no sources to show yet, so print the price.
+    const symbols = kind === 'spell' ? (g.card(r).symbols ?? []) : []
+    const cost = kind === 'spell' ? costOf(g, p, r) : (opt.cost ?? 0)
+    const payment =
+      plans.length === 1
+        ? [plans[0].label]
+        : [!opt.label?.includes('{') && manaNotation(cost - symbols.length, symbols), 'Choose payment']
+    const label = [g.card(r).name, opt.label, ...payment]
       .filter(Boolean)
       .join(' · ')
     moves.push({

@@ -7,6 +7,8 @@
 - Make every phone duel control at least 44px and set hand card names at a readable size.
 - Give both duel boards a light appearance that follows the reader’s choice. Cards and creatures stay printed.
 - Move draft and deck checkmarks and buff badges off the stats. Say “You” in place of a generated guest name, show a Guest badge at the table and offer “Back to game” only when there is one.
+- Show a spell’s mana cost on its button when there are several ways to pay for it.
+- Keep long card names clear in a phone hand: cost along the top, short-mana and ready marks along the bottom, and no type line on creature cards.
 - Keep gallery filters in the address, give set mechanics and tokens their own menu, show the gallery first on phones and use one title size per card format.
 - Send the visit measurement once a page settles, or as you leave it, so a quick reload no longer aborts it.
 - Refresh Manaburn from master.

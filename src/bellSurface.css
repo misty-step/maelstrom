@@ -1851,7 +1851,10 @@
     letter-spacing: 0;
     white-space: normal;
   }
-  .bell-board .bell-hand .card-face .card-frame :is(.card-text, .card-foot, .rules-mark) {
+  /* Strength and health already say "creature", so the name takes the type line's room.
+     Inspecting the card still reads the whole type. */
+  .bell-board .bell-hand .card-face .card-frame :is(.card-text, .card-foot, .rules-mark),
+  .bell-board .bell-hand .card-face:has(.stats) .kind {
     display: none;
   }
 }
@@ -1880,10 +1883,6 @@
     padding: 5px 7px;
     gap: 6px;
   }
-  .bell-board .bell-hand .can-play,
-  .bell-board .bell-hand .short {
-    top: 20px;
-  }
 }
 @media (max-width: 900px) and (orientation: portrait) {
   /* While there is something to choose, the list gets the last-event line's height.
@@ -1893,16 +1892,33 @@
   }
 }
 @media (max-width: 900px) {
+  /* A narrow card's name fills its middle. The price runs along the top beside the
+     stats, and the readiness or shortfall mark sits between the two bottom pips. */
+  .bell-board .bell-hand .payment-seal {
+    display: flex;
+    flex-flow: row wrap;
+    max-width: 56cqw;
+  }
   .bell-board .bell-hand .can-play,
   .bell-board .bell-hand .short {
-    top: 18px;
+    top: auto;
+    bottom: 0;
+    right: auto;
+    left: 50%;
+    translate: -50%;
+    gap: 1px;
     padding: 0 2px;
-    line-height: 13px;
+    line-height: 11px;
     font-size: 11px;
+    white-space: nowrap;
   }
   .bell-board .bell-hand :is(.can-play, .short) svg {
     width: 10px;
     height: 10px;
+  }
+  /* On short windows the card is smaller, so the name keeps clear of the mark below it. */
+  .bell-board .bell-hand .card-face .card-frame {
+    padding-bottom: max(14px, 17cqw);
   }
 }
 @media (max-width: 900px) and (orientation: portrait) {
