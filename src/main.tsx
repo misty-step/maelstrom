@@ -931,6 +931,8 @@ function App() {
         </div>
       </main>
     )
+  // Signing out with no email, passkey or password would lose the account.
+  const stranded = !!account && !account.email && account.passkeys === 0 && account.hasPassword === false
   return (
     <CardContext.Provider value={context}>
       <CardPreview />
@@ -959,28 +961,33 @@ function App() {
             ) : undefined
           }
           signOut={
-            <button
-              className="btn signout-btn full"
-              disabled={busy}
-              onClick={() =>
-                void task(async () => {
-                  await api('logout', {})
-                  if ('BroadcastChannel' in window) {
-                    const channel = new BroadcastChannel('wm-ledger-session')
-                    channel.postMessage('player-out')
-                    channel.close()
-                  }
-                  setMe({ ...empty, signIn: me.signIn })
-                  setGame(null)
-                  open(null)
-                  history.replaceState(null, '', '/')
-                  window.scrollTo(0, 0)
-                })
-              }
-            >
-              <LogOut />
-              Sign out
-            </button>
+            <>
+              <button
+                className="btn signout-btn full"
+                disabled={busy || stranded}
+                onClick={() =>
+                  void task(async () => {
+                    await api('logout', {})
+                    if ('BroadcastChannel' in window) {
+                      const channel = new BroadcastChannel('wm-ledger-session')
+                      channel.postMessage('player-out')
+                      channel.close()
+                    }
+                    setMe({ ...empty, signIn: me.signIn })
+                    setGame(null)
+                    open(null)
+                    history.replaceState(null, '', '/')
+                    window.scrollTo(0, 0)
+                  })
+                }
+              >
+                <LogOut />
+                Sign out
+              </button>
+              {stranded && (
+                <p className="muted">Add an email or passkey first, so you can get back in.</p>
+              )}
+            </>
           }
         >
           {error}

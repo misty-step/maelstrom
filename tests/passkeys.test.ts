@@ -217,4 +217,9 @@ test('Better Auth passkeys support passwordless signup, enrollment, removal, and
   assert.equal(promoted.user.passkeys, 1)
   assert.equal(promoted.rooms[0].code, room.code)
   assert.equal(promoted.worlds[0].id, 'bell')
+
+  // 6. With no email or password, the only passkey is the only way back and stays.
+  const only = (await guest.json('/api/passkeys')).keys[0]
+  await guest.json('/api/passkeys/' + encodeURIComponent(only.id), 'DELETE', undefined, 409)
+  assert.equal((await guest.json('/api/passkeys')).keys.length, 1)
 })

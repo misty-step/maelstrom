@@ -457,6 +457,7 @@ export function PasskeyList({ user, api, onChanged }: { user: User; api: Api; on
                         onChanged?.()
                       } catch (e) {
                         setError((e as Error).message)
+                        setRemoving(null)
                       } finally {
                         setBusy(false)
                       }

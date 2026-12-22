@@ -2,6 +2,7 @@
 // (@better-auth/passkey) at /api/auth/passkey/*. This module lists and revokes
 // passkeys, including the matching row in the pre-migration `passkeys` table.
 import { RequestError, throttle, type User } from './auth'
+import { realEmail } from './betterAuth'
 
 export type PasskeySummary = {
   id: string
@@ -59,9 +60,22 @@ export async function removePasskey(
     .bind(passkeyId, passkeyId, authUserId)
     .first<{ id: string; credentialID: string }>()
   if (!target) throw new RequestError(404, 'Passkey not found.')
-  await db.batch([
-    db.prepare('DELETE FROM "passkey" WHERE "id"=? AND "userId"=?').bind(target.id, authUserId),
-    db.prepare('DELETE FROM passkeys WHERE id=? AND user_id=?').bind(target.credentialID, user.id),
-  ])
+  // Never remove the only way back in: without an email or password, the last
+  // passkey stays. One statement, so two removals at once cannot both pass.
+  const removed = await db
+    .prepare(
+      `DELETE FROM "passkey" WHERE "id"=? AND "userId"=? AND (
+         EXISTS(SELECT 1 FROM "passkey" WHERE "userId"=? AND "id"<>?)
+         OR EXISTS(SELECT 1 FROM accounts WHERE id=? AND password IS NOT NULL)
+         OR ?)`,
+    )
+    .bind(target.id, authUserId, authUserId, target.id, user.id, realEmail(user.email) ? 1 : 0)
+    .run()
+  if (!removed.meta.changes)
+    throw new RequestError(
+      409,
+      'This passkey is your only way back in. Add an email or another passkey first.',
+    )
+  await db.prepare('DELETE FROM passkeys WHERE id=? AND user_id=?').bind(target.credentialID, user.id).run()
   return listPasskeys(db, user)
 }
