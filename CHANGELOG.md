@@ -7,7 +7,7 @@
 - Give both duel boards a light appearance that follows the reader’s choice. Cards and creatures stay printed.
 - Move draft and deck checkmarks and buff badges off the stats. Say “You” in place of a generated guest name, show a Guest badge at the table and offer “Back to game” only when there is one.
 - Keep gallery filters in the address, give set mechanics and tokens their own menu, show the gallery first on phones and use one title size per card format.
-- Finish the visit measurement request so leaving a page no longer aborts it.
+- Send the visit measurement once a page settles, or as you leave it, so a quick reload no longer aborts it.
 - Refresh Manaburn from master.
 
 ## v0.9.3 · 2026-12-22

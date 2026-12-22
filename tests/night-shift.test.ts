@@ -15,7 +15,7 @@ const table = (name: string) =>
 test('a generated guest name reads as You to its owner and chosen names stay', () => {
   const read = asYou(table('Mage #CFD02EB4')) as View & { log: string[] }
   assert.equal(read.players[0].name, 'You')
-  assert.deepEqual(read.log, ['Turn 2 · You', 'You cast Moth.', 'Your turn', 'Moth enters for You.'])
+  assert.deepEqual(read.log, ['Turn 2 · You', 'You cast Moth.', 'Your turn', 'Moth enters for you.'])
   const named = table('Ada')
   assert.equal(asYou(named), named)
 })

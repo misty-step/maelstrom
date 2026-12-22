@@ -1736,12 +1736,13 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow: hidden auto;
-    grid-template-rows: 52px minmax(72px, 128px) 30px minmax(72px, 128px) 52px minmax(104px, 151px);
+    /* Creatures keep room for their marks, name and stats. Seats give up height first. */
+    grid-template-rows: 46px minmax(96px, 128px) 30px minmax(96px, 128px) 46px minmax(96px, 151px);
     align-content: space-between;
   }
   .bell-board:not(.opening) .bell-desk {
     flex: 0 0 auto;
-    max-height: 48%;
+    max-height: 44%;
     overflow-y: auto;
   }
   .bell-desk > * {
@@ -1758,7 +1759,7 @@
   .bell-desk > .bell-choices {
     flex-wrap: wrap;
     flex-shrink: 1;
-    max-height: 132px;
+    max-height: 118px;
   }
   .bell-choices > .bell-option {
     flex: 1 1 45%;
@@ -1770,5 +1771,29 @@
   .bell-board .bell-desk nav button {
     min-width: 44px;
     min-height: 44px;
+  }
+}
+/* A shorter window, such as a phone with its browser bars showing, still shows the hand. */
+@media (max-width: 900px) and (orientation: portrait) and (max-height: 760px) {
+  .bell-board:not(.opening) .bell-felt {
+    grid-template-rows: 40px minmax(78px, 128px) 26px minmax(78px, 128px) 40px minmax(80px, 151px);
+  }
+  .bell-board:not(.opening) .bell-desk {
+    max-height: 40%;
+  }
+}
+@media (max-width: 900px) and (orientation: portrait) {
+  /* Less padding around the field, so creatures are tall enough for marks above the name. */
+  .bell-board:not(.opening) .bell-field {
+    padding-block: 4px;
+  }
+  .bell-board .piece-marks {
+    top: 1px;
+    left: 1px;
+    gap: 1px;
+  }
+  .bell-board .piece-marks svg {
+    width: 10px;
+    height: 10px;
   }
 }

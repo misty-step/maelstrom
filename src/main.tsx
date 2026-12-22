@@ -1820,21 +1820,19 @@ function currentVisit() {
 }
 // Observe public page entries only. No URL, identity, stack, form or route parameters.
 function visit(event: string) {
-  void fetch('/api/visit', {
-    method: 'POST',
-    credentials: 'omit',
-    // Survive an immediate navigation instead of aborting with the page.
-    keepalive: true,
-    redirect: 'error',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ event, visit: currentVisit() }),
-  })
-    .then(async (r) => {
-      // An unread body keeps the request open until the page unloads.
-      await r.arrayBuffer()
-      if (!r.ok) throw Error('Rejected product measurement')
-    })
-    .catch(() => console.error('Could not record product measurement'))
+  const body = new Blob([JSON.stringify({ event, visit: currentVisit() })], { type: 'application/json' })
+  let sent = false
+  function send() {
+    if (sent) return
+    sent = true
+    clearTimeout(settled)
+    removeEventListener('pagehide', send)
+    if (!navigator.sendBeacon('/api/visit', body)) console.error('Could not record product measurement')
+  }
+  // Wait until the page settles, so a quick reload or link never cuts the request off.
+  // A visitor who leaves first is still counted: a beacon sent on the way out survives the page.
+  const settled = setTimeout(send, 1500)
+  addEventListener('pagehide', send)
 }
 if (!query('gallery') && !query('table') && !location.pathname.startsWith('/admin')) {
   const key = location.pathname.replace(/\/$/, '')

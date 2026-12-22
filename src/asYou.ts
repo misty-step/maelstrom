@@ -21,6 +21,7 @@ export function youify(text: string, name: string) {
     .split(name + '’s')
     .join('your')
     .replace(new RegExp(name + ' (' + Object.keys(verbs).join('|') + ')\\b', 'g'), (_, v) => 'You ' + verbs[v])
+    .replace(new RegExp('\\b(for|to|from|with) ' + name, 'g'), '$1 you')
     .split(name)
     .join('You')
     .replace(/^your/, 'Your')
