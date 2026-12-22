@@ -1816,7 +1816,7 @@
    gives up its height first, so the hand is on screen without scrolling. */
 @media (max-width: 900px) and (orientation: portrait) and (max-height: 760px) {
   .bell-board:not(.opening) .bell-felt {
-    grid-template-rows: 46px auto 26px auto 46px 108px;
+    grid-template-rows: 46px auto 26px auto 46px 136px;
   }
   .bell-board:not(.opening) .bell-field {
     height: 84px;

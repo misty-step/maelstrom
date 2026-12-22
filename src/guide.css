@@ -820,3 +820,10 @@
     min-height: 44px;
   }
 }
+
+/* A link inside a sentence gets a thumb-sized hit area without moving the lines. */
+@media (max-width: 800px) {
+  .guide article :is(p, li, dd, td) a {
+    padding-block: 12px;
+  }
+}

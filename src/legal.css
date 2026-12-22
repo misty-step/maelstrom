@@ -529,3 +529,9 @@ a:hover {
     padding-block: 13px;
   }
 }
+
+@media (max-width: 800px) {
+  main :is(p, li) a {
+    padding-block: 12px;
+  }
+}
