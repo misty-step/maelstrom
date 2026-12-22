@@ -4,6 +4,7 @@
 
 - Keep the guide’s title light over its night-market art in both themes, and fold its chapters so it scans as a list.
 - Fit a phone duel inside the window so End turn and To combat stay on screen, wrap action choices instead of cutting them off, and print each action’s mana once.
+- Make every phone duel control at least 44px and set hand card names at a readable size.
 - Give both duel boards a light appearance that follows the reader’s choice. Cards and creatures stay printed.
 - Move draft and deck checkmarks and buff badges off the stats. Say “You” in place of a generated guest name, show a Guest badge at the table and offer “Back to game” only when there is one.
 - Keep gallery filters in the address, give set mechanics and tokens their own menu, show the gallery first on phones and use one title size per card format.

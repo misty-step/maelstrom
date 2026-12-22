@@ -711,6 +711,7 @@ export function BellTable({
           )}
         </div>
         </div>
+        <div className="bell-turn">
         {pass && mine && d.canPassQuiet && (
           <button
             className="quiet-pass"
@@ -733,6 +734,7 @@ export function BellTable({
             <ChevronRight size={18} />
           </button>
         )}
+        </div>
         <button className="bell-last" onClick={() => show('record')}>
           {d.log.at(-1)}
         </button>

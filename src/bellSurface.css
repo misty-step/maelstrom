@@ -1737,12 +1737,12 @@
     min-height: 0;
     overflow: hidden auto;
     /* Creatures keep room for their marks, name and stats. Seats give up height first. */
-    grid-template-rows: 46px minmax(84px, 128px) 30px minmax(84px, 128px) 46px minmax(96px, 151px);
+    grid-template-rows: 46px minmax(78px, 128px) 28px minmax(78px, 128px) 46px minmax(122px, 151px);
     align-content: space-between;
   }
   .bell-board:not(.opening) .bell-desk {
     flex: 0 0 auto;
-    max-height: 48%;
+    max-height: 46%;
     overflow: hidden;
   }
   .bell-desk > * {
@@ -1781,7 +1781,8 @@
   }
 }
 /* Desktop lays the desk out as one column. */
-.bell-deciding {
+.bell-deciding,
+.bell-turn {
   display: contents;
 }
 @media (max-width: 900px) {
@@ -1804,7 +1805,7 @@
 /* A shorter window, such as a phone with its browser bars showing, still shows the hand. */
 @media (max-width: 900px) and (orientation: portrait) and (max-height: 760px) {
   .bell-board:not(.opening) .bell-felt {
-    grid-template-rows: 40px minmax(72px, 128px) 26px minmax(72px, 128px) 40px minmax(80px, 151px);
+    grid-template-rows: 46px minmax(66px, 128px) 26px minmax(66px, 128px) 46px minmax(108px, 151px);
   }
 }
 @media (max-width: 900px) and (orientation: portrait) {
@@ -1826,4 +1827,86 @@
 .bell-board .bell-hand .can-play,
 .bell-board .bell-hand .short {
   top: 26%;
+}
+@media (max-width: 900px) {
+  /* Anything a thumb presses during a duel is at least 44px. */
+  .bell-board .bell-seat :is(.bank-amount, .grave, .land-row button),
+  .bell-board .bell-desk button,
+  .bell-board .bell-felt .bell-stack button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .bell-board .bell-seat .land-row {
+    padding-block: 1px;
+  }
+  /* A hand card is narrow, so its name and type are set in fixed, readable sizes. */
+  .bell-board .bell-hand .card-face .card-frame strong {
+    font-size: 11px;
+    line-height: 1.08;
+    min-height: 0;
+  }
+  .bell-board .bell-hand .card-face .kind {
+    font-size: 9px;
+    line-height: 1.1;
+    letter-spacing: 0;
+    white-space: normal;
+  }
+  .bell-board .bell-hand .card-face .card-frame :is(.card-text, .card-foot, .rules-mark) {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .bell-board .forecast summary {
+    line-height: 44px;
+  }
+}
+@media (max-width: 900px) {
+  /* One row of turn buttons leaves the list room to show each action and its whole cost. */
+  .bell-board:not(.opening) .bell-turn {
+    display: flex;
+    gap: 7px;
+  }
+  .bell-turn > .quiet-pass {
+    flex: 0 1 42%;
+    line-height: 1.1;
+  }
+  .bell-turn > .btn.primary {
+    flex: 1;
+    min-height: 44px;
+  }
+  .bell-board .bell-choices .bell-option {
+    font-size: 0.82rem;
+    line-height: 1.12;
+    padding: 5px 7px;
+    gap: 6px;
+  }
+  .bell-board .bell-hand .can-play,
+  .bell-board .bell-hand .short {
+    top: 20px;
+  }
+}
+@media (max-width: 900px) and (orientation: portrait) {
+  /* While there is something to choose, the list gets the last-event line's height.
+     The record button in the rail still opens the whole log. */
+  .bell-board:not(.opening) .bell-desk:has(.bell-option) .bell-last {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .bell-board .bell-hand .can-play,
+  .bell-board .bell-hand .short {
+    top: 18px;
+    padding: 0 2px;
+    line-height: 13px;
+    font-size: 11px;
+  }
+  .bell-board .bell-hand :is(.can-play, .short) svg {
+    width: 10px;
+    height: 10px;
+  }
+}
+@media (max-width: 900px) and (orientation: portrait) {
+  .bell-board:not(.opening) .bell-desk:has(.bell-option) nav {
+    border-bottom: 0;
+  }
 }
