@@ -99,6 +99,7 @@ a:hover {
 
 .legal-theme-btn {
   appearance: none;
+  flex: none;
   width: var(--mb-tap);
   height: var(--mb-tap);
   display: inline-grid;

@@ -1765,3 +1765,19 @@ html .battle.wm-board :is(.wm-caption small, .wm-cue small) {
 html .battle.wm-board :is(.wm-caption.danger b, .wm-cue.damage b, .wm-cue.damage small) {
   color: var(--danger);
 }
+
+/* Too narrow for the links and the tools side by side: the tools take a second row. */
+@media (max-width: 385px) {
+  .shell:not(.in-duel, .in-table) > header.bar {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: 4px;
+    row-gap: 0;
+  }
+  .shell:not(.in-duel, .in-table) > header.bar > .top-manual {
+    flex: 1 0 auto;
+  }
+  .shell:not(.in-duel, .in-table) > header.bar > .tools {
+    margin-left: auto;
+  }
+}

@@ -1823,6 +1823,7 @@
   }
   .bell-board:not(.opening) .bell-field:not(:has(.bell-unit)) {
     height: 40px;
+    overflow: hidden;
   }
 }
 @media (max-width: 900px) and (orientation: portrait) {
@@ -1946,5 +1947,14 @@
   }
   .bell-board .bell-unit:is(.charging, .bracing) .piece-marks {
     flex-direction: row;
+  }
+}
+@media (max-width: 370px) {
+  /* Six 44px controls fit one row even when the scrollbar takes its share of the width. */
+  .bell-board .bell-desk {
+    padding-inline: 6px;
+  }
+  .bell-board .bell-desk nav {
+    gap: 0;
   }
 }
