@@ -1,0 +1,24 @@
+{
+  "name": "maelstrom-oracle-lab",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@fontsource/ibm-plex-mono": "^6.0.0",
+    "@fontsource/ibm-plex-sans": "^6.0.0",
+    "@fontsource/instrument-serif": "^6.0.0",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2"
+  },
+  "scripts": {
+    "audit": "node run.mjs audit",
+    "duels": "node run.mjs tournament",
+    "page": "node run.mjs positions && node build.mjs",
+    "test": "node run.mjs positions && tsc -p . && node run.mjs verify && node mutations.mjs",
+    "chrome": "node browser.mjs",
+    "all": "npm run audit && npm run duels && npm run fast && npm test && npm run page && npm run chrome",
+    "fast": "node run.mjs positions && node run.mjs fast"
+  }
+}

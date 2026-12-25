@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Maelstrom | Oracle &amp; AI Observatory</title>
+<link rel="icon" href="data:,">
+<style>/*TYPE*//*STYLE*/</style>
+</head>
+<body>
+<header>
+ <div class="wrap top">
+  <div class="brand"><svg viewBox="0 0 42 42" aria-hidden="true"><path fill="currentColor" d="M1 30 14 4l4 14L34 1l-5 18 11-8q-4 23-25 28 9-6 13-16L13 34l2-13-7 11Z"/><circle fill="currentColor" cx="21" cy="5" r="3"/></svg>Maelstrom</div>
+  <span class="tag edition">Edition II &nbsp; / &nbsp; Field studies</span>
+  <button id="theme"></button>
+ </div>
+</header>
+<main class="wrap">
+ <div class="hero">
+  <div class="art" aria-hidden="true"><!--ART--></div>
+  <div class="tag red kicker">Duel research &nbsp; / &nbsp; Vol. 02</div>
+  <h1>Oracle <i>&amp;</i> AI Observatory</h1>
+  <p id="subtitle"></p>
+ </div>
+ <nav aria-label="Studies">
+  <button data-tab="0"><span>01</span> Rule ledger</button>
+  <button data-tab="1"><span>02</span> Move inspector</button>
+  <button data-tab="2"><span>03</span> Bot standings</button>
+ </nav>
+ <section id="ledger">
+  <div class="heading"><h2>Rule ledger</h2><p id="summary"></p></div>
+  <div class="filters">
+   <label class="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="M15 15l6 6"/></svg><input id="query" type="search" aria-label="Search rules or cards" placeholder="Search ledger"></label>
+   <select id="scope" aria-label="Type of record"></select>
+   <select id="timing" aria-label="Timing"></select><select id="condition" aria-label="Condition"></select><select id="reward" aria-label="Reward"></select>
+   <button id="clear">Reset</button>
+  </div>
+  <div class="split">
+   <div><div class="listHead tag"><span id="found"></span><span>Result</span></div><div id="rows"></div>
+   <div class="pager"><button id="prev">Previous</button><span id="pages"></span><button id="next">Next</button></div></div>
+   <article id="evidence" tabindex="-1" aria-live="polite"></article>
+  </div>
+ </section>
+ <section id="inspector" hidden>
+   <div class="heading"><h2>Move inspector</h2><p>Choose any legal move to play it through the engine.</p></div>
+   <div class="tools"><select id="scene" aria-label="Starting position"></select><button id="undo">Undo</button><button id="restart">Restart</button><button id="play" class="primary">Play top move</button></div>
+   <div id="board"></div>
+   <div class="split">
+    <div><div id="choices"></div><div id="more"></div></div>
+    <article><div class="tag red">System 1 &nbsp; / &nbsp; Live weights</div><h3 id="recommend"></h3><div id="weights"></div><button id="resetWeights">Reset weights</button>
+    <p class="note">Each row shows four raw scores in slider order. The total multiplies each score by its weight, then adds them. Share gives each move a probability using softmax at temperature 3. It measures relative preference. The bot always takes the top score.</p></article>
+   </div>
+ </section>
+ <section id="standings" hidden></section>
+ <footer><span>Maelstrom / Edition II</span><span>7b81573 / $0.00 paid</span></footer>
+</main>
+<script>/*CODE*/</script>
+</body></html>
