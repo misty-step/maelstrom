@@ -1,0 +1,109 @@
+--- a/src/world.ts
++++ b/src/world.ts
+@@ -441,7 +441,7 @@
+     beings:
+       'Lightkin Page Cloudwing Knight Lion Skyserpent Priest Shieldbearer Lantern Herald Eagle Bowman Muse Sovereign Hound Archon',
+     gifts: ['Vigilance', 'Shield', 'Lifesteal'],
+-    spells: ['burn', 'heal', 'grow', 'rally', 'draw', 'rally', 'heal'],
++    spells: ['burn', 'heal', 'grow', 'rally', 'draw', 'rally', 'blast'],
+   },
+ }
+ 
+@@ -620,7 +620,7 @@
+               : rarity === 'common' && roll() < 0.48
+                 ? undefined
+                 : pick(gifts)
+-  const bonus = rarity === 'mythic' ? 3 : rarity === 'rare' ? 2 : rarity === 'uncommon' ? 1 : 0
++  const bonus = rarity === 'mythic' ? 3 : rarity === 'rare' ? (art === 13 || art === 14 ? 1 : 2) : rarity === 'uncommon' ? 1 : 0
+   const total = Math.max(2, 2 * cost + 1 + bonus - (keyword ? giftCost[keyword] : 0))
+   const bias = art === 7 || art === 11 ? -1 : school === 'Ember' || art === 4 ? 1 : 0
+   const base = Math.min(total - 1, Math.max(1, Math.floor(total / 2) + bias + pick([-1, 0, 0, 1])))
+@@ -632,7 +632,7 @@
+       : school === 'Tide' && cost > 2 && keyword === 'Flying' && art !== 2 && art !== 10
+         ? Math.max(1, base - 1)
+         : base
+-  const health = total - base + (school === 'Bloom' && cost <= 2 ? 1 : 0)
++  const health = total - base + (school === 'Bloom' && cost === 2 ? 1 : 0) + (school === 'Dawn' && cost <= 3 ? 1 : 0)
+   const text = keyword ? KEYWORDS[keyword] : verses[school][art % 3]
+   return { cost, power, health, keyword, text }
+ }
+--- a/src/designSet.ts
++++ b/src/designSet.ts
+@@ -159,8 +159,10 @@
+       const c = creatures.find((c) => c.art === slot)!
+       const pool = talents[school].filter((t) => !(t === 'ward' && c.keyword === 'Shield'))
+       const signature = pick(pool, n + (roll >>> 10) + timings.indexOf(mechanic.timing))
+-      // Trade one point of printed power on larger bodies for repeatable value.
+-      const power = c.cost >= 3 && c.power >= 2 ? c.power - 1 : c.power
++      // Trade one point of printed power on larger bodies for repeatable value,
++      // exempting slow timings (second, answer, spell) where the tax was a draft trap.
++      const slowTiming = mechanic.timing === 'second' || mechanic.timing === 'answer' || mechanic.timing === 'spell'
++      const power = !slowTiming && c.cost >= 3 && c.power >= 2 ? c.power - 1 : c.power
+       cards[cards.indexOf(c)] = { ...c, power, signature, signatureName: mechanic.name }
+     }
+   }
+--- a/src/duel.ts
++++ b/src/duel.ts
+@@ -130,11 +130,11 @@
+   )
+ }
+ 
+-export function worldDamage({ mechanic: m, you }: BattleView) {
+-  return (
+-    (m?.reward === 'spark' ? 2 : m?.reward === 'drain' ? 1 : 0) +
+-    you.units.filter((u) => u.card.signature === 'spark').length
+-  )
++export function worldDamage({ mechanic: m, you, foe }: BattleView) {
++  const sparkTotal =
++    (m?.reward === 'spark' ? 2 : 0) + you.units.filter((u) => u.card.signature === 'spark').length
++  const sparkApplied = Math.min(sparkTotal, Math.max(0, foe.life - 1))
++  return sparkApplied + (m?.reward === 'drain' ? 1 : 0)
+ }
+ 
+ // The bot and the pending-block forecast need exactly the same view of
+@@ -562,10 +562,14 @@
+         emit(duel, side, 'trigger', { text: label + ' gains 3 life.' })
+         life(duel, side, 3, side.id)
+         break
+-      case 'spark':
+-        emit(duel, side, 'trigger', { text: label + ' deals 2 damage to ' + foe.name + '.' })
+-        life(duel, foe, -2, side.id)
++      case 'spark': {
++        const dealt = Math.min(2, Math.max(0, foe.life - 1))
++        if (dealt > 0) {
++          emit(duel, side, 'trigger', { text: label + ' deals ' + dealt + ' damage to ' + foe.name + '.' })
++          life(duel, foe, -dealt, side.id)
++        }
+         break
++      }
+       case 'drain':
+         emit(duel, side, 'trigger', {
+           text: label + ' deals 1 damage to ' + foe.name + ' and gains 1 life.',
+@@ -592,15 +596,19 @@
+             text: title + ' gains Shield.',
+           })
+           break
+-        case 'spark':
+-          emit(duel, side, 'trigger', {
+-            ...source,
+-            target: foe.id,
+-            text: title + ' deals 1 damage to ' + foe.name + '.',
+-          })
+-          life(duel, foe, -1, u.id)
+-          if (u.card.keyword === 'Lifesteal') life(duel, side, 1, u.id)
++        case 'spark': {
++          const dealt = Math.min(1, Math.max(0, foe.life - 1))
++          if (dealt > 0) {
++            emit(duel, side, 'trigger', {
++              ...source,
++              target: foe.id,
++              text: title + ' deals 1 damage to ' + foe.name + '.',
++            })
++            life(duel, foe, -dealt, u.id)
++            if (u.card.keyword === 'Lifesteal') life(duel, side, 1, u.id)
++          }
+           break
++        }
+         case 'mend':
+           emit(duel, side, 'trigger', {
+             ...source,
