@@ -55,3 +55,15 @@ action agreement on all four examples, the full board and 192 seeded self-play
 games before reporting its timed distribution. Keep the tournament clock
 unchanged. This tells us whether object allocation can be avoided without
 changing play, and whether to retain the separate fast selection path.
+
+## Extending coverage beyond Edition II
+
+Phaedrus wants each set to have its own rules alongside familiar abilities.
+Can a set bring an executable example without fitting the older rule
+vocabulary? Compare a shipped Bell card and two in-memory designs using
+different triggers, negative cases and actual engine transitions. Prefer
+independently authored examples over extending the old axes or deriving
+expected behavior from compiled effects. Keep this runner only if a new
+module needs no edit to the catalog, and if changed wording and wrong
+outcomes are detected. Check the report again with the evidence folded
+and expanded on both screens. Keep the tournament tied to Edition II.

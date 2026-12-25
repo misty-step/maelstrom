@@ -5,9 +5,10 @@
     "target": "ES2023",
     "resolveJsonModule": true,
     "strict": true,
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["*.ts"]
+  "include": ["*.ts", "sets/*.ts"]
 }

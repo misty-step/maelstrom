@@ -1,3 +1,4 @@
+import sets from './sets.json'
 import { selfPlay, sixBySix } from './fast.json'
 import { ledger, gaps, specimens } from './audit.json'
 import { pairs, scores, runtime } from './scores.json'
@@ -39,27 +40,41 @@ $('theme').onclick = () => {
     localStorage.setItem('obsidian', String(dark))
   } catch {}
 }
-const tabs = document.querySelectorAll<HTMLButtonElement>('[data-tab]')
-function tab(index: number) {
-  tabs.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)))
-  ;['ledger', 'inspector', 'standings'].forEach((id, i) => ($(id).hidden = i !== index))
-}
-tabs.forEach((b, i) => (b.onclick = () => tab(i)))
-tab(0)
-
 const games = scores.reduce((n, s) => n + s.games, 0) / 2
 const good = ledger.filter((x) => x.ok).length
 const issues = gaps.filter((g) => g.checks.some((c) => !c.ok))
-$('subtitle').innerHTML =
-  `<b>${good} mechanics</b> matched their rules. <b class="red">${issues.length} gaps</b> surfaced on cards. <br>Four bots played <b>${num(games)} duels</b> on the same engine.`
+$('total').textContent = num(games)
+$('good').textContent = String(good)
+$('finding').textContent =
+  issues.length === 4 ? 'Four cards left out a rule.' : issues.length + ' card wording gaps'
+$('examples').innerHTML = sets
+  .map(
+    (row) => `<section class="example">
+ <div class="tag ${row.ok ? 'good' : 'red'}">${esc(row.set)} / ${row.ok ? 'Passed' : 'Review'}</div>
+ <h3>${esc(row.card)}</h3><blockquote>${esc(row.text)}</blockquote><p>${esc(row.scenario)}</p>
+ <div class="cites">${row.refs.map((x) => '<code>' + esc(x) + '</code>').join('')}</div>
+ ${row.checks
+   .filter((c) => c.label !== 'print' || !c.ok)
+   .map(
+     (c) =>
+       `<div class="metric check"><span>${esc(c.label)}</span><b class="${c.ok ? 'good' : 'red'}">${esc(c.got)}${c.ok ? '' : ' (expected ' + esc(c.want) + ')'}</b></div>`,
+   )
+   .join('')}
+ </section>`,
+  )
+  .join('')
+const wick = sets.find((s) => s.card === 'Wickwing' && s.set === 'The Lantern Marsh (lab)')
+$('moth').textContent = wick?.ok
+  ? 'It stopped after one extra Moth. Your life rose from 10 to 12 and the opponent’s fell from 20 to 18. The ability stayed quiet when life was tied and after the first payout.'
+  : 'The Wickwing example needs review.'
 $('summary').textContent =
   num(ledger.reduce((n, r) => n + r.checks.length, 0)) +
-  ' mechanic checks across 8 timings, 6 conditions and 4 rewards.'
+  ' Edition II checks. Select a row to compare the rule with play.'
 const notes: Record<string, string[]> = {
   frost: [
     'Freeze excludes frozen creatures',
     'Cast Wick Gale twice on the same enemy, with enough blue mana for both. The first cast freezes it for two turns. The second loses its target even with no other spell pending.',
-    'The battle hint says “unfrozen.” Include that word on the card.',
+    'Include the word “unfrozen” from the battle hint on the card.',
   ],
   blast: [
     'No enemy, no bonus draw',
@@ -89,9 +104,11 @@ type Row = {
   t?: string
   c?: string
   r?: string
+  scenario?: string
   group: number
 }
 const rows: Row[] = [
+  ...sets.map((r, i) => ({ ...r, id: 'B' + (i + 1), title: r.card, sub: r.set, group: 5 })),
   ...gaps.map((g, i) => ({ id: 'C0' + (i + 1), title: g.card, sub: notes[g.kind][0], ...g, group: 1 })),
   ...ledger.map((m, i) => ({
     id: String(i + 1).padStart(3, '0'),
@@ -114,21 +131,29 @@ const fields = ['t', 'c', 'r'] as const
 $('scope').innerHTML = options([
   'Audit overview',
   'Card gaps',
-  '192 mechanics',
+  'Edition II rules',
   '115 card casts',
   'All failures',
+  'Set examples',
 ])
 filters.forEach(
   (id, i) =>
     ($(id).innerHTML = options(['Any ' + id, ...[...new Set(ledger.map((r) => r[fields[i]]))].map(cap)])),
 )
 let page = 0,
-  chosen = rows[0]
+  chosen = rows.find((row) => row.group === 1)!
 const fail = (r: Row) => r.checks.some((c) => !c.ok)
 function evidence(r: Row) {
   const note = r.kind ? notes[r.kind] : null
   const issue = fail(r)
-  const type = r.group === 1 ? 'Card wording' : r.group === 2 ? 'Mechanic' : 'Generated card'
+  const type =
+    r.group === 5
+      ? 'Set example'
+      : r.group === 1
+        ? 'Card wording'
+        : r.group === 2
+          ? 'Mechanic'
+          : 'Generated card'
   $('evidence').innerHTML =
     `<div class="tag ${issue ? 'red' : 'good'}">${type} &nbsp; / &nbsp; ${r.id} &nbsp; / &nbsp; ${issue ? 'Review' : 'Matched'}</div>
  <h3>${note ? note[0] : esc(r.title)}</h3>
@@ -137,9 +162,11 @@ function evidence(r: Row) {
  ${
    note
      ? `<p>${note[1]}</p><p class="note"><b>Suggested edit</b> &nbsp;${note[2]}</p>`
-     : r.group === 2
-       ? `<p>The world rule fired at the qualifying event. The chain test added growth, Shield, 1 damage with Lifelink and 2 life from four surviving creatures.</p><p class="note">Boundary, spent and chain rows give the trigger count followed by changes to life, rival life, cards drawn, hand and mana. Costs and base spell effects are included.</p>`
-       : '<p>Seed 9003, one friendly and one opposing creature. The world rule waits for a block, so card effects can be measured alone.</p>'
+     : r.scenario
+       ? '<p>' + esc(r.scenario) + '</p>'
+       : r.group === 2
+         ? `<p>We checked when the rule fired, then added four creatures with growth, Shield, damage with Lifelink and healing.</p><p class="note">Boundary, spent and chain rows give the trigger count followed by changes to life, rival life, cards drawn, hand and mana. Costs and base spell effects are included.</p>`
+         : '<p>Seed 9003, one friendly and one opposing creature. The world rule waits for a block, so card effects can be measured alone.</p>'
  }
  ${r.refs.length ? '<div class="tag">Print &amp; engine sources</div><div class="cites">' + r.refs.map((x) => '<code>' + esc(x) + '</code>').join('') + '</div>' : ''}
  <details ${issue ? 'open' : ''}><summary>Execution record &nbsp; ${r.checks.filter((c) => c.ok).length} / ${r.checks.length}</summary>${r.checks.map((c) => `<div class="check ${c.ok ? '' : 'red'}">${esc(c.label)}<span class="small">Expected &nbsp;${esc(c.want)}</span><span class="small ${c.ok ? 'good' : 'red'}">Observed &nbsp;${esc(c.got)}</span></div>`).join('')}</details>`
@@ -149,11 +176,11 @@ function render() {
     scope = select('scope').selectedIndex
   const matched = rows.filter(
     (r) =>
-      (scope === 0 ? r.group !== 3 || q : scope === 4 ? fail(r) : scope === r.group) &&
+      (scope === 0 ? r.group === 1 || r.group === 2 || q : scope === 4 ? fail(r) : scope === r.group) &&
       filters.every(
         (id, i) => !select(id).selectedIndex || select(id).value.toLowerCase() === r[fields[i]],
       ) &&
-      [r.id, r.title, r.sub, r.text, ...r.refs].join(' ').toLowerCase().includes(q),
+      [r.id, r.title, r.sub, r.scenario, r.text, ...r.refs].join(' ').toLowerCase().includes(q),
   )
   const list = matched.slice(page * 8, page * 8 + 8)
   $('found').textContent = matched.length + ' records'
@@ -340,17 +367,25 @@ sliders()
 restart()
 const fast = scores[0]
 const sorted = [...scores].sort((a, b) => b.elo - a.elo)
+const head = pairs.filter((p) => p.i === 0)
+const vsSearch = head.find((p) => p.j === 3)!
+$('matchHeadline').textContent =
+  'System 1 beat two-ply in ' +
+  pct(vsSearch.win / (vsSearch.win + vsSearch.loss + vsSearch.draw)) +
+  ' of games.'
+$('winChart').innerHTML += head
+  .map((p) => {
+    const rate = pct(p.win / (p.win + p.loss + p.draw))
+    return `<div class="win"><span>vs ${scores[p.j].name}</span><div class="bar"><span style="width:${rate}"></span></div><b>${rate}</b></div>`
+  })
+  .join('')
+$('tradeoff').textContent =
+  `System 1 missed ${fast.misses} of ${num(fast.chances)} chances to win in one move. Two-ply missed ${scores[3].misses} of ${num(scores[3].chances)}. A missed chance can still lead to a win later.`
+$('speed').textContent =
+  `System 1 usually picked a move in under a millisecond. It took longer on ${fast.slow} of ${num(fast.moves)} decisions. After we sped up the comparison of blockers, ${num(selfPlay.n + sixBySix.n - selfPlay.slow - sixBySix.slow)} of ${num(selfPlay.n + sixBySix.n)} follow-up decisions finished under a millisecond.`
 function standings() {
   $('standings').innerHTML =
-    `<div class="heading"><h2>Bot standings</h2><p>${num(games / 2)} matched pairs across all 192 mechanics</p></div>
- <div class="stats">${[
-   ['System 1 wins', pct(fast.w / fast.games)],
-   ['Decision p95', fast.p95.toFixed(3) + ' ms'],
-   ['Missed lethals', pct(fast.misses / fast.chances)],
-   ['Mean length', (fast.turns / fast.games).toFixed(1) + ' turns'],
- ]
-   .map(([label, value]) => `<div><div class="tag">${label}</div><div class="large">${value}</div></div>`)
-   .join('')}</div>
+    `<div class="heading"><h2>Bot standings</h2><p>${num(games / 2)} matched pairs in Edition II</p></div>
  <div class="split">
  <div><h3>Win rate &amp; Elo</h3>${sorted
    .map(
@@ -363,7 +398,7 @@ function standings() {
  ${num(s.misses)} of ${num(s.chances)} immediate wins missed (${pct(s.misses / s.chances)})</p></div>`,
    )
    .join('')}
- <details open><summary>Where the time went</summary><p class="note">Each clock includes the public view, legal moves and selection. ${fast.slow} of ${num(fast.moves)} System 1 decisions took at least 1 ms. The longest took ${fast.max.toFixed(2)} ms. Node ${runtime} wall times include runtime pauses.</p>
+ <details><summary>Where the time went</summary><p class="note">The median is the middle time. The p95 is the time by which 95% of decisions finished. We timed reading the board, listing legal moves and choosing one. ${fast.slow} of ${num(fast.moves)} System 1 decisions took at least 1 ms. The longest took ${fast.max.toFixed(2)} ms. Node ${runtime} wall times include runtime pauses.</p>
  <p><b>Fast selection follow-up</b></p>
  <p class="note">The inspector’s fast selector scores blocker pairs once and builds just the winning formation. It agreed on all ${num(selfPlay.n)} decisions across 192 self-play games. Its p95 was ${selfPlay.p95.toFixed(3)} ms. With six attackers and six blockers, p95 was ${sixBySix.p95.toFixed(3)} ms over ${num(sixBySix.n)} repeats. Across both tests, ${selfPlay.slow + sixBySix.slow} decisions reached 1 ms. The standings retain the original tournament timings.</p></details>
  </div>
@@ -373,7 +408,7 @@ function standings() {
      const n = p.win + p.loss + p.draw,
        x = (p.win + 0.5 * p.draw) / n
      return `<details ${p.i === 0 && p.j === 3 ? 'open' : ''}><summary>${scores[p.i].name} vs ${scores[p.j].name}</summary>
- <p class="note">${scores[p.i].name} took both seats in ${p.sweeps} pairs. ${scores[p.j].name} took both in ${p.swept}. They split ${p.split}. Mean length was ${(p.turns / n).toFixed(1)} turns. Approximate 95% interval for ${scores[p.i].name} across mechanic clusters runs from ${pct(Math.max(0, x - 1.96 * p.se))} to ${pct(Math.min(1, x + 1.96 * p.se))}.</p></details>
+ <p class="note">${scores[p.i].name} took both seats in ${p.sweeps} pairs. ${scores[p.j].name} took both in ${p.swept}. They split ${p.split}. Mean length was ${(p.turns / n).toFixed(1)} turns. Approximate 95% interval for ${scores[p.i].name} across the tested rules runs from ${pct(Math.max(0, x - 1.96 * p.se))} to ${pct(Math.min(1, x + 1.96 * p.se))}.</p></details>
  <div class="match"><b class="red">${num(p.win)}</b><div><div class="bar"><span style="width:${pct(x)}"></span></div><small>${pct(x)} vs ${pct(1 - x)}</small></div><b>${num(p.loss)}</b></div>`
    })
    .join('')}</article>

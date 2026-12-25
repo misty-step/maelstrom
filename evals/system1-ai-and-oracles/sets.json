@@ -1,0 +1,173 @@
+[
+  {
+    "set": "The Thirteenth Bell",
+    "card": "Coal-Tongue Pup",
+    "scenario": "Haste lets the Pup attack immediately. Its Hour should wait until your next first main phase, then turn into one mana.",
+    "text": "Haste. When this enters, bottle 1.",
+    "refs": [
+      "src/bellSheets.json:2",
+      "src/bellSet.ts:63",
+      "src/bell/combat.ts:38",
+      "src/bell/turn.ts:57"
+    ],
+    "checks": [
+      {
+        "label": "print",
+        "want": "Haste. When this enters, bottle 1.",
+        "got": "Haste. When this enters, bottle 1.",
+        "ok": true
+      },
+      {
+        "label": "Before resolution",
+        "want": "0",
+        "got": "0",
+        "ok": true
+      },
+      {
+        "label": "Hours held",
+        "want": "1",
+        "got": "1",
+        "ok": true
+      },
+      {
+        "label": "Mana this turn",
+        "want": "0",
+        "got": "0",
+        "ok": true
+      },
+      {
+        "label": "May attack now",
+        "want": "true",
+        "got": "true",
+        "ok": true
+      },
+      {
+        "label": "Hours left next main",
+        "want": "0",
+        "got": "0",
+        "ok": true
+      },
+      {
+        "label": "Mana next main",
+        "want": "1",
+        "got": "1",
+        "ok": true
+      }
+    ],
+    "ok": true
+  },
+  {
+    "set": "The Glass Ferry (lab)",
+    "card": "Last Ferryman",
+    "scenario": "Shield stops only the first hit. Returning a token pays nothing. Once per turn, draw two if you have at most two cards after a nontoken creature returns to hand.",
+    "text": "Shield. Crossing — Once per turn, when a nontoken creature you control returns to hand, if you have two or fewer cards in hand, draw 2 cards.",
+    "refs": [
+      "src/families.ts:29",
+      "src/families.ts:93",
+      "src/bell/runtime.ts:277",
+      "src/bell/script.ts:63"
+    ],
+    "checks": [
+      {
+        "label": "print",
+        "want": "Shield. Crossing — Once per turn, when a nontoken creature you control returns to hand, if you have two or fewer cards in hand, draw 2 cards.",
+        "got": "Shield. Crossing — Once per turn, when a nontoken creature you control returns to hand, if you have two or fewer cards in hand, draw 2 cards.",
+        "ok": true
+      },
+      {
+        "label": "Damage after two hits",
+        "want": "[0,1]",
+        "got": "[0,1]",
+        "ok": true
+      },
+      {
+        "label": "Hand after token",
+        "want": "0",
+        "got": "0",
+        "ok": true
+      },
+      {
+        "label": "Hand before draw",
+        "want": "2",
+        "got": "2",
+        "ok": true
+      },
+      {
+        "label": "Hand after draw",
+        "want": "4",
+        "got": "4",
+        "ok": true
+      },
+      {
+        "label": "Cards drawn on repeat",
+        "want": "0",
+        "got": "0",
+        "ok": true
+      },
+      {
+        "label": "Hand over limit",
+        "want": "3",
+        "got": "3",
+        "ok": true
+      }
+    ],
+    "ok": true
+  },
+  {
+    "set": "The Lantern Marsh (lab)",
+    "card": "Wickwing",
+    "scenario": "When life is tied, adding a token does nothing. When behind, a token calls one more Moth and drains two life. The new Moth must not repeat the effect. Each row of three numbers shows your life, enemy life and your Moth count.",
+    "text": "Flying. Kindle — Once per turn, when a creature token enters under your control, if you have less life than your opponent, create a Moth token, then your opponent loses 2 life and you gain 2 life.",
+    "refs": [
+      "src/families.ts:53",
+      "src/families.ts:92",
+      "src/bell/script.ts:383",
+      "src/bell/script.ts:68"
+    ],
+    "checks": [
+      {
+        "label": "print",
+        "want": "Flying. Kindle — Once per turn, when a creature token enters under your control, if you have less life than your opponent, create a Moth token, then your opponent loses 2 life and you gain 2 life.",
+        "got": "Flying. Kindle — Once per turn, when a creature token enters under your control, if you have less life than your opponent, create a Moth token, then your opponent loses 2 life and you gain 2 life.",
+        "ok": true
+      },
+      {
+        "label": "Has Flying",
+        "want": "true",
+        "got": "true",
+        "ok": true
+      },
+      {
+        "label": "Triggers when tied",
+        "want": "0",
+        "got": "0",
+        "ok": true
+      },
+      {
+        "label": "Triggers on opposing token",
+        "want": "0",
+        "got": "0",
+        "ok": true
+      },
+      {
+        "label": "Before resolving",
+        "want": "[10,20,2]",
+        "got": "[10,20,2]",
+        "ok": true
+      },
+      {
+        "label": "After resolving",
+        "want": "[12,18,3]",
+        "got": "[12,18,3]",
+        "ok": true
+      },
+      {
+        "label": "After another token",
+        "want": "[12,18,4]",
+        "got": "[12,18,4]",
+        "ok": true
+      }
+    ],
+    "ok": true
+  }
+]

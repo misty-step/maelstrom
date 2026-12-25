@@ -1,57 +1,222 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<title>Maelstrom | Oracle &amp; AI Observatory</title>
-<link rel="icon" href="data:,">
-<style>/*TYPE*//*STYLE*/</style>
-</head>
-<body>
-<header>
- <div class="wrap top">
-  <div class="brand"><svg viewBox="0 0 42 42" aria-hidden="true"><path fill="currentColor" d="M1 30 14 4l4 14L34 1l-5 18 11-8q-4 23-25 28 9-6 13-16L13 34l2-13-7 11Z"/><circle fill="currentColor" cx="21" cy="5" r="3"/></svg>Maelstrom</div>
-  <span class="tag edition">Edition II &nbsp; / &nbsp; Field studies</span>
-  <button id="theme"></button>
- </div>
-</header>
-<main class="wrap">
- <div class="hero">
-  <div class="art" aria-hidden="true"><!--ART--></div>
-  <div class="tag red kicker">Duel research &nbsp; / &nbsp; Vol. 02</div>
-  <h1>Oracle <i>&amp;</i> AI Observatory</h1>
-  <p id="subtitle"></p>
- </div>
- <nav aria-label="Studies">
-  <button data-tab="0"><span>01</span> Rule ledger</button>
-  <button data-tab="1"><span>02</span> Move inspector</button>
-  <button data-tab="2"><span>03</span> Bot standings</button>
- </nav>
- <section id="ledger">
-  <div class="heading"><h2>Rule ledger</h2><p id="summary"></p></div>
-  <div class="filters">
-   <label class="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="M15 15l6 6"/></svg><input id="query" type="search" aria-label="Search rules or cards" placeholder="Search ledger"></label>
-   <select id="scope" aria-label="Type of record"></select>
-   <select id="timing" aria-label="Timing"></select><select id="condition" aria-label="Condition"></select><select id="reward" aria-label="Reward"></select>
-   <button id="clear">Reset</button>
-  </div>
-  <div class="split">
-   <div><div class="listHead tag"><span id="found"></span><span>Result</span></div><div id="rows"></div>
-   <div class="pager"><button id="prev">Previous</button><span id="pages"></span><button id="next">Next</button></div></div>
-   <article id="evidence" tabindex="-1" aria-live="polite"></article>
-  </div>
- </section>
- <section id="inspector" hidden>
-   <div class="heading"><h2>Move inspector</h2><p>Choose any legal move to play it through the engine.</p></div>
-   <div class="tools"><select id="scene" aria-label="Starting position"></select><button id="undo">Undo</button><button id="restart">Restart</button><button id="play" class="primary">Play top move</button></div>
-   <div id="board"></div>
-   <div class="split">
-    <div><div id="choices"></div><div id="more"></div></div>
-    <article><div class="tag red">System 1 &nbsp; / &nbsp; Live weights</div><h3 id="recommend"></h3><div id="weights"></div><button id="resetWeights">Reset weights</button>
-    <p class="note">Each row shows four raw scores in slider order. The total multiplies each score by its weight, then adds them. Share gives each move a probability using softmax at temperature 3. It measures relative preference. The bot always takes the top score.</p></article>
-   </div>
- </section>
- <section id="standings" hidden></section>
- <footer><span>Maelstrom / Edition II</span><span>7b81573 / $0.00 paid</span></footer>
-</main>
-<script>/*CODE*/</script>
-</body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Maelstrom | Oracle &amp; AI Observatory</title>
+    <link rel="icon" href="data:," />
+    <style>
+      /*TYPE*/ /*STYLE*/
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <div class="brand">
+          <svg viewBox="0 0 42 42" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M1 30 14 4l4 14L34 1l-5 18 11-8q-4 23-25 28 9-6 13-16L13 34l2-13-7 11Z"
+            />
+            <circle fill="currentColor" cx="21" cy="5" r="3" /></svg
+          >Maelstrom
+        </div>
+        <span class="tag edition">Oracle &amp; AI Observatory</span>
+        <button id="theme"></button>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="hero">
+        <div class="art" aria-hidden="true"><!--ART--></div>
+        <div class="tag red kicker">What triggered this</div>
+        <h1>Can you trust<br /><i>the card?</i></h1>
+        <p>
+          Two ideas from the studio’s reading list raised the same question. Could we turn card text into
+          a test, and could a fast bot choose well from the plays the game actually allows?
+        </p>
+      </div>
+      <div class="story">
+        <h2>What we tested</h2>
+        <div>
+          <p>
+            We played through the 192 rule combinations in Maelstrom’s older Edition II and checked 115
+            generated cards. Then we wrote separate tests for a card from The Thirteenth Bell and two new
+            designs made for this lab.
+          </p>
+          <p>
+            Four local bots played <b id="total"></b> Edition II games. We swapped the bots between seats
+            and repeated each deal to see which bot made better choices.
+          </p>
+        </div>
+      </div>
+      <div class="story">
+        <h2>What we learned</h2>
+        <div>
+          <h3 id="finding"></h3>
+          <p>
+            All <span id="good"></span> older combinations worked as written. But try Flare Deluge after
+            playing a red land. The card says to damage each enemy creature, then draw for each red card
+            played earlier this turn. With no enemy creature, the game refuses the spell.
+          </p>
+          <figure class="proof">
+            <figcaption class="tag">Flare Deluge after one red land</figcaption>
+            <div>
+              <svg viewBox="0 0 90 60" aria-hidden="true"><use href="#victim" /></svg
+              ><span>One enemy creature</span><strong>Draw 1</strong>
+            </div>
+            <div>
+              <svg viewBox="0 0 90 60" aria-hidden="true">
+                <path d="M25 5h40v50H25z" fill="none" stroke="currentColor" stroke-dasharray="3 4" /></svg
+              ><span>Empty enemy field</span><strong class="red">Cast refused</strong>
+            </div>
+          </figure>
+          <p>
+            Fern Horizon has the same problem on your side of the table. Wick Gale excludes creatures that
+            are already frozen. A signed Colossus still strengthens its allies, even though its short card
+            face omits that bonus.
+          </p>
+        </div>
+      </div>
+      <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+        <defs>
+          <symbol id="victim" viewBox="0 0 90 60">
+            <path fill="var(--surface)" stroke="currentColor" d="M25 5h40v50H25zM28 8h34v44H28z" />
+            <path
+              fill="var(--hot)"
+              d="M45 40C42 16 22 17 33 32Q28 44 43 38L37 46l8-5 8 5-6-8Q62 44 57 32C68 17 48 16 45 40Z"
+            />
+            <path fill="none" stroke="currentColor" d="M45 42v-15l-4-7m4 7 4-7m-13 6 6 8m12-8-6 8" />
+          </symbol>
+        </defs>
+      </svg>
+      <details class="fold" id="auditFold">
+        <summary>Inspect the card texts and all rule checks</summary>
+        <section id="ledger">
+          <div class="heading">
+            <h2>Rule ledger</h2>
+            <p id="summary"></p>
+          </div>
+          <div class="filters">
+            <label class="find"
+              ><svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="10" cy="10" r="6.8" />
+                <path d="M15 15l6 6" /></svg
+              ><input
+                id="query"
+                type="search"
+                aria-label="Search rules or cards"
+                placeholder="Search ledger"
+            /></label>
+            <select id="scope" aria-label="Type of record"></select>
+            <select id="timing" aria-label="Timing"></select
+            ><select id="condition" aria-label="Condition"></select
+            ><select id="reward" aria-label="Reward"></select>
+            <button id="clear">Reset</button>
+          </div>
+          <div class="split">
+            <div>
+              <div class="listHead tag"><span id="found"></span><span>Result</span></div>
+              <div id="rows"></div>
+              <div class="pager">
+                <button id="prev">Previous</button><span id="pages"></span><button id="next">Next</button>
+              </div>
+            </div>
+            <article id="evidence" tabindex="-1" aria-live="polite"></article>
+          </div>
+        </section>
+      </details>
+      <div class="story">
+        <h2>When a set invents a rule</h2>
+        <div>
+          <h3>One Moth calls another. Where does it stop?</h3>
+          <p>
+            We gave a flying creature called Wickwing a new ability for the lab. Once a turn, when you
+            make a creature token while behind on life, Wickwing calls a Moth and drains two life. The
+            Moth is also a token. Would it trigger Wickwing again?
+          </p>
+          <p id="moth"></p>
+          <p>
+            Each set can bring its own test. In The Thirteenth Bell, Coal-Tongue Pup could attack right
+            away with Haste and save mana for next turn. In our other lab design, the Last Ferryman
+            blocked one hit with Shield and rewarded a creature’s return to hand.
+          </p>
+          <details id="setFold">
+            <summary>Read the set examples and their results</summary>
+            <div id="examples"></div>
+          </details>
+        </div>
+      </div>
+      <div class="story">
+        <h2>How the bots played</h2>
+        <div>
+          <h3 id="matchHeadline"></h3>
+          <p>
+            System 1 ranks legal moves using the board in front of it. Two-ply plays out a move and the
+            next decision before choosing. Both see only public information and their own hand.
+          </p>
+          <figure id="winChart">
+            <figcaption class="tag">System 1 wins in 1,536 games per opponent</figcaption>
+          </figure>
+          <p id="tradeoff"></p>
+          <p id="speed"></p>
+        </div>
+      </div>
+      <details class="fold" id="resultsFold">
+        <summary>Compare ratings, seat swaps and timing</summary>
+        <section id="standings"></section>
+      </details>
+      <details class="fold" id="moveFold">
+        <summary>Try a move and change how the bot scores it</summary>
+        <section id="inspector">
+          <div class="heading">
+            <h2>Move inspector</h2>
+            <p>Choose any legal move to play it through the engine.</p>
+          </div>
+          <div class="tools">
+            <select id="scene" aria-label="Starting position"></select
+            ><button id="undo">Undo</button><button id="restart">Restart</button
+            ><button id="play" class="primary">Play top move</button>
+          </div>
+          <div id="board"></div>
+          <div class="split">
+            <div>
+              <div id="choices"></div>
+              <div id="more"></div>
+            </div>
+            <article>
+              <div class="tag red">System 1 &nbsp; / &nbsp; Live weights</div>
+              <h3 id="recommend"></h3>
+              <div id="weights"></div>
+              <button id="resetWeights">Reset weights</button>
+              <p class="note">
+                Each row shows four raw scores in slider order. The total multiplies each score by its
+                weight, then adds them. Share gives each move a probability using softmax at temperature
+                3. It measures relative preference. The bot always takes the top score.
+              </p>
+            </article>
+          </div>
+        </section>
+      </details>
+      <div class="story decision">
+        <h2>Decision</h2>
+        <div>
+          <h3>Keep the tests. Leave live play as it is.</h3>
+          <p>
+            My recommendation is to spell out the three casting restrictions and restore the Colossus
+            bonus on the short face. For each new mechanic, write down a play that should trigger it and a
+            similar play that should fail.
+          </p>
+          <p>
+            Keep System 1 as the speed benchmark. Before using it in solo play, test whether checking for
+            an immediate win first fixes its biggest weakness.
+          </p>
+        </div>
+      </div>
+      <footer><span>Maelstrom / Oracle lab</span><span>7b81573 / $0.00 paid</span></footer>
+    </main>
+    <script>
+      /*CODE*/
+    </script>
+  </body>
+</html>

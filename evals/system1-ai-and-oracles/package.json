@@ -13,12 +13,13 @@
     "typescript": "^7.1.2"
   },
   "scripts": {
-    "audit": "node run.mjs audit",
+    "audit": "npm run sets && node run.mjs audit",
     "duels": "node run.mjs tournament",
     "page": "node run.mjs positions && node build.mjs",
-    "test": "node run.mjs positions && tsc -p . && node run.mjs verify && node mutations.mjs",
+    "test": "node set-audit.mjs --check && node run.mjs positions && tsc -p . && node run.mjs verify && node mutations.mjs",
     "chrome": "node browser.mjs",
     "all": "npm run audit && npm run duels && npm run fast && npm test && npm run page && npm run chrome",
-    "fast": "node run.mjs positions && node run.mjs fast"
+    "fast": "node run.mjs positions && node run.mjs fast",
+    "sets": "node set-audit.mjs"
   }
 }

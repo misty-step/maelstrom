@@ -1,6 +1,6 @@
 {
   "chrome": "151.0.7922.108",
-  "views": 176,
+  "views": 188,
   "matrices": [
     "1440-paper",
     "1440-obsidian",
@@ -8,7 +8,10 @@
     "390-obsidian"
   ],
   "states": [
+    "report",
+    "setExamples",
     "ledger",
+    "setRecord",
     "issue0",
     "issue1",
     "issue2",
