@@ -1,11 +1,11 @@
-import { shelf } from './catalog'
+import { shelf, type Listing } from './catalog'
 import { curated } from './publicEditions'
 import { BETTER_AUTH_BROWSER_ROUTES } from './betterAuth'
 
-export function buildLlmsTxt(origin: string): string {
+export function buildLlmsTxt(origin: string, available: readonly Listing[] = shelf): string {
   const base = origin.replace(/\/+$/, '')
-  const defaultWorld = shelf[0]
-  const setLines = shelf
+  const defaultWorld = available[0] ?? shelf[0]
+  const setLines = available
     .map((s) => {
       const engine = curated.get(s.id)?.bell || s.id === 'bell' ? 'bell' : 'classic'
       return `- ${s.title} (\`${s.id}\`, slug \`${s.slug}\`, ${s.size} cards, ${engine} engine): GET ${base}/api/worlds/${s.id}`

@@ -920,6 +920,14 @@ async function progress(env: Env, table: Table) {
 }
 // The app's own screens share one HTML shell. Anything else that isn't a file is a real 404,
 // still served with the shell so a person sees "Lost in the wilds" and a way home.
+async function availableShelf(db: D1Database) {
+  const hasNoonfall = !!(await db
+    .prepare('SELECT 1 FROM worlds WHERE id=? AND title=?')
+    .bind(noonfall, 'Noonfall')
+    .first())
+  return shelf.filter((s) => s.id !== noonfall || hasNoonfall)
+}
+
 async function page(req: Request, env: Env, url: URL) {
   const shell = () => env.ASSETS.fetch(new Request(new URL('/', url), req))
   const set = /^\/sets\/([a-z0-9-]+)\/?$/.exec(url.pathname)?.[1]
@@ -990,7 +998,7 @@ async function handle(req: Request, env: Env) {
   }
   if (url.pathname === '/llms.txt') {
     if (req.method !== 'GET' && req.method !== 'HEAD') return json({ error: 'Method not allowed.' }, 405)
-    const body = buildLlmsTxt(env.ORIGIN || url.origin)
+    const body = buildLlmsTxt(env.ORIGIN || url.origin, await availableShelf(env.DB))
     const headers = {
       'content-type': 'text/plain; charset=utf-8',
       'cache-control': 'public, max-age=300',
@@ -1067,24 +1075,18 @@ async function handle(req: Request, env: Env) {
     return home(env, result.user, result.cookies)
   }
   if (!post && !del && route === 'worlds') {
-    const hasNoonfall = !!(await db
-      .prepare('SELECT 1 FROM worlds WHERE id=? AND title=?')
-      .bind(noonfall, 'Noonfall')
-      .first())
-    const worlds = shelf
-      .filter((s) => s.id !== noonfall || hasNoonfall)
-      .map((s) => ({
-        id: s.id,
-        slug: s.slug,
-        title: s.title,
-        hook: s.hook,
-        released: s.released,
-        size: s.size,
-        engine: curated.get(s.id)?.bell || s.id === 'bell' ? 'bell' : 'classic',
-        cover: s.cover,
-        url: '/api/worlds/' + s.id,
-        pageUrl: '/sets/' + s.slug,
-      }))
+    const worlds = (await availableShelf(db)).map((s) => ({
+      id: s.id,
+      slug: s.slug,
+      title: s.title,
+      hook: s.hook,
+      released: s.released,
+      size: s.size,
+      engine: curated.get(s.id)?.bell || s.id === 'bell' ? 'bell' : 'classic',
+      cover: s.cover,
+      url: '/api/worlds/' + s.id,
+      pageUrl: '/sets/' + s.slug,
+    }))
     return new Response(JSON.stringify({ worlds }), {
       status: 200,
       headers: {
