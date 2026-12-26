@@ -22,6 +22,8 @@ test('Standalone /privacy, /terms and live /api/health version contract', async 
             run_worker_first: [
               '/',
               '/api/*',
+              '/openapi.json',
+              '/llms.txt',
               '/privacy',
               '/privacy/',
               '/terms',
@@ -49,12 +51,26 @@ test('Standalone /privacy, /terms and live /api/health version contract', async 
   await server.getWorker().applyD1Migrations('DB')
 
   await t.test('app screens answer 200 and everything missing is a real 404 page', async () => {
-    for (const path of ['/', '/sets', '/sets/crossing-the-rubicon', '/how-to-play', '/sign-in', '/settings']) {
+    for (const path of [
+      '/',
+      '/sets',
+      '/sets/crossing-the-rubicon',
+      '/how-to-play',
+      '/sign-in',
+      '/settings',
+    ]) {
       const res = await fetch(origin + path)
       assert.equal(res.status, 200, path)
       assert.match(await res.text(), /id="root"/, path)
     }
-    const misses = ['/nope-xyz', '/sets/nope', '/how-to-play/nope', '/assets/nope.js', '/nope.png', '/.env']
+    const misses = [
+      '/nope-xyz',
+      '/sets/nope',
+      '/how-to-play/nope',
+      '/assets/nope.js',
+      '/nope.png',
+      '/.env',
+    ]
     for (const path of [...misses, '/sitemap.xml']) {
       const res = await fetch(origin + path, { headers: { 'If-None-Match': '*' } })
       assert.equal(res.status, 404, path)
@@ -73,6 +89,11 @@ test('Standalone /privacy, /terms and live /api/health version contract', async 
       ok: boolean
       version: string
       sha: string
+      service: string
+      release: string
+      openapi: string
+      llms: string
+      links: { openapi: string; llms: string; agents: string; personalApi: string }
       signIn: { on: boolean; email: boolean }
     }
     assert.equal(data.ok, true)
@@ -81,6 +102,32 @@ test('Standalone /privacy, /terms and live /api/health version contract', async 
     assert.equal(data.sha, testSha)
     assert.equal(typeof data.signIn?.on, 'boolean')
     assert.equal(typeof data.signIn?.email, 'boolean')
+    assert.equal(data.service, 'maelstrom')
+    assert.equal(data.release, testSha)
+    assert.equal(data.openapi, '/openapi.json')
+    assert.equal(data.llms, '/llms.txt')
+    assert.equal(data.links?.openapi, '/openapi.json')
+    assert.equal(data.links?.llms, '/llms.txt')
+  })
+
+  await t.test('/openapi.json, /llms.txt, and /api/worlds are served cleanly by the Worker', async () => {
+    const specRes = await fetch(origin + '/openapi.json')
+    assert.equal(specRes.status, 200)
+    assert.match(specRes.headers.get('content-type') ?? '', /application\/json/)
+    const spec = (await specRes.json()) as { openapi: string; paths: Record<string, unknown> }
+    assert.equal(spec.openapi, '3.1.0')
+    assert.ok(spec.paths['/api/health'])
+    assert.ok(spec.paths['/api/worlds'])
+
+    const llmsRes = await fetch(origin + '/llms.txt')
+    assert.equal(llmsRes.status, 200)
+    assert.match(llmsRes.headers.get('content-type') ?? '', /^text\/plain;\s*charset=utf-8/i)
+    assert.match(await llmsRes.text(), /\/openapi\.json/)
+
+    const worldsRes = await fetch(origin + '/api/worlds')
+    assert.equal(worldsRes.status, 200)
+    const worlds = (await worldsRes.json()) as { worlds: Array<{ id: string }> }
+    assert.ok(worlds.worlds.length >= 8)
   })
 
   await t.test('/privacy and /privacy/ serve standalone plain-English Privacy Policy HTML', async () => {

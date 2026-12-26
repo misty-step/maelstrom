@@ -64,10 +64,7 @@ select {
 .icon,
 .appearance {
   border-radius: var(--mb-pill-radius);
-  transition:
-    transform 0.24s var(--ease),
-    background-color 0.17s,
-    color 0.17s;
+  transition: transform 0.24s var(--ease);
 }
 .btn {
   border: 1px solid var(--rim);
@@ -339,8 +336,16 @@ textarea {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 46% 36% at 8% 10%, color-mix(in srgb, var(--ink-mark) 10%, transparent), transparent 72%),
-    radial-gradient(ellipse 44% 34% at 92% 90%, color-mix(in srgb, var(--ink-mark) 9%, transparent), transparent 72%);
+    radial-gradient(
+      ellipse 46% 36% at 8% 10%,
+      color-mix(in srgb, var(--ink-mark) 10%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 44% 34% at 92% 90%,
+      color-mix(in srgb, var(--ink-mark) 9%, transparent),
+      transparent 72%
+    );
   pointer-events: none;
 }
 .on-title {
@@ -1729,7 +1734,9 @@ html .battle.wm-board .wm-portrait {
   border-color: var(--brass);
   box-shadow: none;
 }
-html .battle.wm-board :is(.wm-who, .wm-counts span, .wm-stock small, .wm-stock span, .wm-lands small, .wm-vacant, .wm-empty) {
+html
+  .battle.wm-board
+  :is(.wm-who, .wm-counts span, .wm-stock small, .wm-stock span, .wm-lands small, .wm-vacant, .wm-empty) {
   color: var(--muted);
   text-shadow: none;
 }

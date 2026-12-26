@@ -109,10 +109,7 @@ a:hover {
   background: var(--mb-surface);
   color: var(--mb-ink);
   cursor: pointer;
-  transition:
-    background-color var(--mb-tint-time) var(--mb-ease-out),
-    border-color var(--mb-tint-time) var(--mb-ease-out),
-    transform var(--mb-press-time) var(--mb-ease-out);
+  transition: transform var(--mb-press-time) var(--mb-ease-out);
 }
 
 .legal-theme-btn:hover {
@@ -143,9 +140,7 @@ a:hover {
   font-size: 0.9rem;
   font-weight: 500;
   text-decoration: none;
-  transition:
-    background-color var(--mb-tint-time) var(--mb-ease-out),
-    border-color var(--mb-tint-time) var(--mb-ease-out);
+  transition: transform var(--mb-press-time) var(--mb-ease-out);
 }
 
 .legal-back:hover {

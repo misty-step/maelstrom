@@ -209,7 +209,7 @@ export function clearBetterCookies(req: Request): string[] {
 // Browser clients use /api/me for player data and the seat-checked settings
 // routes for key management. Keep Better Auth's internal admin/API-key methods
 // server-side, and never mirror the HttpOnly session secret into browser JSON.
-const browserRoutes = new Set([
+export const BETTER_AUTH_BROWSER_ROUTES = [
   'sign-in/magic-link',
   'magic-link/verify',
   'passkey/generate-register-options',
@@ -218,7 +218,9 @@ const browserRoutes = new Set([
   'passkey/verify-authentication',
   'get-session',
   'sign-out',
-])
+] as const
+
+const browserRoutes = new Set<string>(BETTER_AUTH_BROWSER_ROUTES)
 
 export async function browserAuth(req: Request, env: AuthEnv) {
   const route = new URL(req.url).pathname.slice('/api/auth/'.length)
