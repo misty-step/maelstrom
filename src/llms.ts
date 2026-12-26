@@ -1,14 +1,14 @@
-import { shelf, type Listing } from './catalog'
-import { curated } from './publicEditions'
+import type { Listing } from './catalog'
 import { BETTER_AUTH_BROWSER_ROUTES } from './betterAuth'
 
-export function buildLlmsTxt(origin: string, available: readonly Listing[] = shelf): string {
+type PlayableWorld = Listing & { engine: string; url: string }
+
+export function buildLlmsTxt(origin: string, available: readonly PlayableWorld[]): string {
   const base = origin.replace(/\/+$/, '')
-  const defaultWorld = available[0] ?? shelf[0]
+  const defaultWorld = available[0]
   const setLines = available
     .map((s) => {
-      const engine = curated.get(s.id)?.bell || s.id === 'bell' ? 'bell' : 'classic'
-      return `- ${s.title} (\`${s.id}\`, slug \`${s.slug}\`, ${s.size} cards, ${engine} engine): GET ${base}/api/worlds/${s.id}`
+      return `- ${s.title} (\`${s.id}\`, slug \`${s.slug}\`, ${s.size} cards, ${s.engine} engine): GET ${base}${s.url}`
     })
     .join('\n')
 
@@ -37,7 +37,7 @@ Every POST/DELETE API request expects \`Content-Type: application/json\`. Persis
 curl -sS ${base}/api/worlds
 
 # Inspect one full set (lore, world rule, mechanics, tokens, all cards)
-curl -sS ${base}/api/worlds/${defaultWorld.id}
+curl -sS ${base}${defaultWorld.url}
 \`\`\`
 
 Curated sets on the shelf:

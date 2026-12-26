@@ -918,16 +918,30 @@ async function progress(env: Env, table: Table) {
   }
   return await persist(env.DB, table, null, !!world)
 }
-// The app's own screens share one HTML shell. Anything else that isn't a file is a real 404,
-// still served with the shell so a person sees "Lost in the wilds" and a way home.
+
 async function availableShelf(db: D1Database) {
   const hasNoonfall = !!(await db
     .prepare('SELECT 1 FROM worlds WHERE id=? AND title=?')
     .bind(noonfall, 'Noonfall')
     .first())
-  return shelf.filter((s) => s.id !== noonfall || hasNoonfall)
+  return shelf
+    .filter((s) => s.id !== noonfall || hasNoonfall)
+    .map((s) => ({
+      id: s.id,
+      slug: s.slug,
+      title: s.title,
+      hook: s.hook,
+      released: s.released,
+      size: s.size,
+      engine: curated.get(s.id)?.bell || s.id === 'bell' ? 'bell' : 'classic',
+      cover: s.cover,
+      url: '/api/worlds/' + s.id,
+      pageUrl: '/sets/' + s.slug,
+    }))
 }
 
+// The app's own screens share one HTML shell. Anything else that isn't a file is a real 404,
+// still served with the shell so a person sees "Lost in the wilds" and a way home.
 async function page(req: Request, env: Env, url: URL) {
   const shell = () => env.ASSETS.fetch(new Request(new URL('/', url), req))
   const set = /^\/sets\/([a-z0-9-]+)\/?$/.exec(url.pathname)?.[1]
@@ -1075,18 +1089,7 @@ async function handle(req: Request, env: Env) {
     return home(env, result.user, result.cookies)
   }
   if (!post && !del && route === 'worlds') {
-    const worlds = (await availableShelf(db)).map((s) => ({
-      id: s.id,
-      slug: s.slug,
-      title: s.title,
-      hook: s.hook,
-      released: s.released,
-      size: s.size,
-      engine: curated.get(s.id)?.bell || s.id === 'bell' ? 'bell' : 'classic',
-      cover: s.cover,
-      url: '/api/worlds/' + s.id,
-      pageUrl: '/sets/' + s.slug,
-    }))
+    const worlds = await availableShelf(db)
     return new Response(JSON.stringify({ worlds }), {
       status: 200,
       headers: {
