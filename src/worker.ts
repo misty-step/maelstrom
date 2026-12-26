@@ -25,6 +25,8 @@ import { createWorld } from './generation'
 import { FEATURED_ID, featuredWorld } from './featured'
 import { SCHOOLS, type World } from './world'
 
+import { buildOpenApiSpec } from './openapi'
+import { buildLlmsTxt } from './llms'
 import pkg from '../package.json'
 import { advanceWork, painting, workStage, type Work, type StudioEnv } from './commission'
 interface Env extends StudioEnv, Destinations, AuthEnv {
@@ -87,10 +89,7 @@ function checkSameOrigin(req: Request, env?: AuthEnv) {
   const site = req.headers.get('sec-fetch-site')
   const expected = new URL(req.url).origin
   const allowed = env?.ORIGIN ? [expected, env.ORIGIN] : [expected]
-  if (
-    (origin && !allowed.includes(origin)) ||
-    (site && !['same-origin', 'none'].includes(site))
-  ) {
+  if ((origin && !allowed.includes(origin)) || (site && !['same-origin', 'none'].includes(site))) {
     throw new RequestError(403, 'Open Maelstrom directly to play.')
   }
 }
@@ -924,7 +923,10 @@ async function progress(env: Env, table: Table) {
 async function page(req: Request, env: Env, url: URL) {
   const shell = () => env.ASSETS.fetch(new Request(new URL('/', url), req))
   const set = /^\/sets\/([a-z0-9-]+)\/?$/.exec(url.pathname)?.[1]
-  if (/^\/(how-to-play|sign-in|settings|sets)?\/?$/.test(url.pathname) || shelf.some((w) => w.slug === set))
+  if (
+    /^\/(how-to-play|sign-in|settings|sets)?\/?$/.test(url.pathname) ||
+    shelf.some((w) => w.slug === set)
+  )
     return shell()
   const file = await env.ASSETS.fetch(req)
   if (file.status !== 404) return file
@@ -973,6 +975,29 @@ async function handle(req: Request, env: Env) {
     const slug = url.pathname.replace(/^\/|\/$/g, '')
     return env.ASSETS.fetch(new Request(new URL('/' + slug, url), req))
   }
+  if (url.pathname === '/openapi.json') {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return json({ error: 'Method not allowed.' }, 405)
+    const spec = buildOpenApiSpec(env.ORIGIN || url.origin)
+    const headers = {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'public, max-age=300',
+      'x-content-type-options': 'nosniff',
+    }
+    return new Response(req.method === 'HEAD' ? null : JSON.stringify(spec, null, 2) + '\n', {
+      status: 200,
+      headers,
+    })
+  }
+  if (url.pathname === '/llms.txt') {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return json({ error: 'Method not allowed.' }, 405)
+    const body = buildLlmsTxt(env.ORIGIN || url.origin)
+    const headers = {
+      'content-type': 'text/plain; charset=utf-8',
+      'cache-control': 'public, max-age=300',
+      'x-content-type-options': 'nosniff',
+    }
+    return new Response(req.method === 'HEAD' ? null : body, { status: 200, headers })
+  }
   if (!url.pathname.startsWith('/api/')) return page(req, env, url)
 
   // Better Auth endpoints (/api/auth/*) and the read-only Personal API (/api/v1/*).
@@ -999,7 +1024,22 @@ async function handle(req: Request, env: Env) {
     await db.prepare('SELECT code FROM rooms LIMIT 1').first()
     const version = (env.APP_VERSION ?? '').trim() || pkg.version
     const sha = (env.COMMIT_SHA ?? '').trim() || 'dev'
-    return json({ ok: true, version, sha, signIn: signInStatus(env) })
+    return json({
+      ok: true,
+      service: 'maelstrom',
+      version,
+      sha,
+      release: sha,
+      signIn: signInStatus(env),
+      openapi: '/openapi.json',
+      llms: '/llms.txt',
+      links: {
+        openapi: '/openapi.json',
+        llms: '/llms.txt',
+        agents: '/agents.md',
+        personalApi: '/api/v1',
+      },
+    })
   }
   const art = route.match(/^paintings\/([0-9a-f-]{36})$/)
   if (art && !post && !del && publishedArt.has(art[1]))
@@ -1025,6 +1065,34 @@ async function handle(req: Request, env: Env) {
   if (post && ['login', 'signup', 'guest', 'logout', 'recover'].includes(route)) {
     const result = await authenticate(env, req, route, body)
     return home(env, result.user, result.cookies)
+  }
+  if (!post && !del && route === 'worlds') {
+    const hasNoonfall = !!(await db
+      .prepare('SELECT 1 FROM worlds WHERE id=? AND title=?')
+      .bind(noonfall, 'Noonfall')
+      .first())
+    const worlds = shelf
+      .filter((s) => s.id !== noonfall || hasNoonfall)
+      .map((s) => ({
+        id: s.id,
+        slug: s.slug,
+        title: s.title,
+        hook: s.hook,
+        released: s.released,
+        size: s.size,
+        engine: curated.get(s.id)?.bell || s.id === 'bell' ? 'bell' : 'classic',
+        cover: s.cover,
+        url: '/api/worlds/' + s.id,
+        pageUrl: '/sets/' + s.slug,
+      }))
+    return new Response(JSON.stringify({ worlds }), {
+      status: 200,
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'public, max-age=300',
+        'x-content-type-options': 'nosniff',
+      },
+    })
   }
   if (!post && !del && route.startsWith('worlds/') && listed(route.slice(7)))
     return json({ world: await archived(db, '', route.slice(7)) })
