@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs'
 import pkg from '../package.json'
 import worker from '../src/worker'
 import { BETTER_AUTH_BROWSER_ROUTES } from '../src/betterAuth'
-import { noonfall, shelf } from '../src/catalog'
+import { noonfall } from '../src/catalog'
+import { featuredWorld } from '../src/featured'
 import { cursor, cursorHeader, expand, type Game } from '../src/snapshot'
 import { memoryD1 } from './test-auth'
 
@@ -348,28 +349,36 @@ test('Headless-by-Default discovery: /api/health, /openapi.json, /llms.txt, and 
   for (const route of BETTER_AUTH_BROWSER_ROUTES) {
     assert.ok(llms.includes(`/api/auth/${route}`), `/llms.txt missing /api/auth/${route}`)
   }
-  assert.ok(
-    !llms.includes(noonfall),
-    '/llms.txt must stay in sync with /api/worlds and omit unseeded Noonfall',
-  )
-  for (const entry of catalog.worlds) {
-    assert.ok(llms.includes(entry.id), `/llms.txt missing playable set ${entry.id}`)
+  function assertGuideLinks(guide: string, worlds: { url: string }[]) {
+    const links = [...guide.matchAll(/GET (https?:\/\/[^/\s]+\/api\/worlds\/[^\s`)]+)/g)]
+    const urls = worlds.map((w) => ORIGIN + w.url)
+    assert.deepEqual(links.map((m) => m[1]).sort(), urls.sort())
+    const example = guide.match(/curl -sS (https?:\/\/[^/\s]+\/api\/worlds\/\S+)/)
+    assert.ok(example && urls.includes(example[1]))
   }
-  const llmsWorldLinks = [...llms.matchAll(/GET https:\/\/[^/\s]+(\/api\/worlds\/[^\s`)]+)/g)].map(
-    (m) => m[1],
-  )
-  assert.ok(llmsWorldLinks.length >= catalog.worlds.length)
-  for (const path of new Set(llmsWorldLinks)) {
-    const res = await client.req(path)
-    assert.equal(res.status, 200, `Link in /llms.txt must resolve 200: ${path}`)
-  }
+  assertGuideLinks(llms, catalog.worlds)
+  assert.doesNotMatch(llms, /noonfall/i)
+  assert.ok(!llms.includes(noonfall))
+  assert.equal((await client.req('/api/worlds/' + noonfall)).status, 404)
+
+  // The same server should advertise Noonfall once the edition is present.
+  const edition = { ...featuredWorld(), id: noonfall, name: 'Noonfall' }
+  raw
+    .prepare("INSERT INTO worlds(id,title,description,rule_name,rule_text,data) VALUES(?,?,'','','',?)")
+    .run(noonfall, edition.name, JSON.stringify(edition))
+  const seeded = await client.json<{ worlds: { id: string; url: string }[] }>('/api/worlds')
+  const entry = seeded.worlds.find((w) => w.id === noonfall)
+  assert.ok(entry)
+  const seededGuide = await (await client.req('/llms.txt')).text()
+  assertGuideLinks(seededGuide, seeded.worlds)
+  assert.match(seededGuide, /Noonfall/)
+  assert.equal((await client.json(entry.url)).world.id, noonfall)
   assert.equal((await client.req('/llms.txt', { method: 'POST', body: {} })).status, 405)
 
   // Verify wrangler.jsonc routes /openapi.json and /llms.txt to the Worker first
   const wranglerRaw = readFileSync('wrangler.jsonc', 'utf8')
   assert.match(wranglerRaw, /"\/openapi\.json"/)
   assert.match(wranglerRaw, /"\/llms\.txt"/)
-  assert.ok(shelf.length >= catalog.worlds.length)
 })
 
 test('Full headless guest Draft -> Build -> Bell Duel workflow matches OpenAPI schemas verbatim', async (t) => {
