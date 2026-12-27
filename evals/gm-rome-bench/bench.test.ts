@@ -1,7 +1,7 @@
 import { restore, reuseReviews, type Ballots } from './archive'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { plan, pricedRows, printBriefs } from '../../tests/designer-fixture'
@@ -265,4 +265,12 @@ test('a different exhibit cannot inherit a stored grade or spend a call', async 
   }
   const call = reuseReviews(saved, [], async () => assert.fail('provider invoked'))
   await assert.rejects(call('C', 'review-AB-0', 'changed'), /exhibits changed/)
+})
+
+test('the frozen evaluator reproduces all 45 published draft decisions offline', async () => {
+  for (const arm of ['A', 'B', 'C'] as const) {
+    const file = new URL('./observations/' + arm + '-set.json', import.meta.url)
+    const run = await restore(JSON.parse(readFileSync(file, 'utf8')), arm)
+    assert.equal(run.entry!.history.length, 15)
+  }
 })

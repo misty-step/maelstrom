@@ -12,10 +12,18 @@ export const brief =
   '; seed ' +
   seed +
   '.\n'
+// The published Rome trial (1a5599e) predates the new painting styles.
+// Freeze its illustrator instructions without changing live commissions.
+const opening = inventSet(ideas, seed, true, 3)
+const contract = {
+  ...opening.contract,
+  illustrators:
+    'Classic fantasy and science fiction trading card illustration. No textile, collage or craft treatments. Invent six illustrators within that tradition. Give each a medium such as oils, watercolor, gouache, ink or acrylic. Imagine all six drew the same event in charcoal. Who chooses the long view? Who gets close? Whose anatomy, shapes and treatment of space would you recognize? Let them disagree about the moment worth painting. Six briefs, each beginning with its medium and a period, 360 characters max. No names. The sixth also paints lands and tokens.',
+}
 export const initial =
   brief +
   'Design the set. Make the five factions recognizable Roman groups. Provide the arguments directly, not a tool wrapper.\n' +
-  JSON.stringify({ ...inventSet(ideas, seed, true, 3), schema: toolkit.design_edition.parameters })
+  JSON.stringify({ ...opening, contract, schema: toolkit.design_edition.parameters })
 export function plan(value: unknown) {
   const p = validatePlan({ ...(value as Plan), event: 'cards', reward: 'cards' }, false, true)
   if (!p.families || new Set(p.factions.map((x) => x.trim().toLowerCase())).size !== 5)
@@ -78,8 +86,12 @@ export function compile(p: Plan, rows: string[]) {
 export function defects(p: Plan, rows: string[]) {
   const { world, issues } = compile(p, rows)
   for (let i = 0; i < 5; i++) {
+    // Check the raw rows even if another slot failed compilation. Legendary
+    // permanents now include three non-creature types.
     const chapter = rows.slice(i * 24, i * 24 + 24)
-    if (!chapter.some((r) => r.split('|')[2]?.trim().startsWith('Legendary ')))
+    if (
+      !chapter.some((r) => /^Legendary (?!Artifact$|Land$|Enchantment$).+/.test(r.split('|')[2]?.trim()))
+    )
       issues.push({ slot: slot(i * 24 + 21), problem: 'Include a Legendary creature in this school' })
   }
   return { world, issues }
