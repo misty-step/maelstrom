@@ -127,7 +127,7 @@ The tests include a real local Workers runtime with isolated migrated D1, parall
 
 ### Game Master
 
-The reveal introduces shared mechanics through different cards. Choose **Next** to see another payoff, or filter the gallery by a mechanic. Each source checks its own timing and condition and triggers at most once per turn. A set can have no stored mana or tokens at all. Earlier editions with a universal rule keep their original rewards and ready lights.
+The reveal introduces shared mechanics through different cards. Choose **Next** to see another payoff, or filter the gallery by a mechanic. Each source checks its own timing and condition and triggers at most once per turn. For newly funded sets the designer writes a [condition](src/condition.ts) using public game quantities. For example, `powers + grave > foe.creatures` adds the number of different powers among your creatures to your discard pile size and compares that sum with your opponent’s creature count. The same expression supplies the printed rule and the check in play. The compiler checks recent triggers and keeps evergreen keywords in the set. Earlier jobs retain their original vocabulary. A set can have no stored mana or tokens at all. Earlier editions with a universal rule keep their original rewards and ready lights.
 
 The [Game Master](src/studioAgent.ts) runs on the Worker. A dedicated, provider-capped `NEON_KEY` enables [Gemini 4 Neon](https://openrouter.ai/google/gemini-4-neon) through OpenRouter at medium reasoning effort. No desktop process is required. A verified purchase funds one successful design. Failed attempts are limited to eight design starts per purchase per UTC day. Studio-funded runs use the host’s existing daily limit.
 

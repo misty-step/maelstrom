@@ -258,7 +258,7 @@ async function start(
     setup.sponsor = env.local ? undefined : await approve(env, user, connection)
     delete setup.creditReleased
     delete setup.failure
-    setup.job = { step: 0 }
+    setup.job = { step: 0, editionVersion: 2 }
     return
   }
   const ideas = room.players.map((p) => p.idea).filter(Boolean)

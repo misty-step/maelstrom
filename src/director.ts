@@ -1,7 +1,14 @@
 import { cardPainting, assignedHand } from './gamemasterScenes'
 import { CommissionError } from './commissionError'
 import { processOf, validSpot, type Process } from './printing'
-import { creatureOnly, familyKey, familyText, vocabulary, type Family } from './families'
+import {
+  composedVocabulary,
+  creatureOnly,
+  familyKey,
+  familyText,
+  vocabulary,
+  type Family,
+} from './families'
 import { functions, readCall, type Call, type ToolName } from './studioTools'
 import { color } from './colors'
 import { scriptGuide } from './bell/script'
@@ -122,7 +129,13 @@ name|${authored ? 'mana price' : 'total mana cost'}|type|stats|script|scene|flav
 ${authored ? priceGuide : 'Cost 1..8.'} Type is a short species (optionally Legendary) for creatures, otherwise Reaction, Ritual, Artifact, Legendary Artifact, Enchantment, Legendary Enchantment or Legendary Land (cost 0 or -, stats -, non-signpost slot; taps for 1 mana of its color plus 1-2 scripted abilities). Include memorable Legendary Artifacts, Legendary Lands and Legendary Enchantments alongside Legendary Creatures across the set. Stats e.g. 2/3 or - for noncreature. Pair is one of ET EB ED EA TB TD TA BD BA DA containing this color. Pair marks deck fit. Aim 13–16 creatures and useful early plays, interaction, removal and finishers. Rows 1–12 common, 13–18 uncommon, 19–21 rare, 22 mythic, 23–24 two distinct two-color uncommon signposts with cost at least 2. Scripts:
 ${scriptGuide(storage)}. Price repeatable card advantage, Shield creatures and removal carefully. No other syntax. Art scene in 9–15 words showing a specific action or striking detail. Flavor can be a voice, a joke, a small truth. Use | only as separator.`
 export const grammar = format(true)
-export function inventSet(ideas: string[], seed: number, authored = false, artVersion?: 2 | 3) {
+export function inventSet(
+  ideas: string[],
+  seed: number,
+  authored = false,
+  artVersion?: 2 | 3,
+  editionVersion?: 2,
+) {
   return {
     ideas,
     seed,
@@ -141,7 +154,9 @@ export function inventSet(ideas: string[], seed: number, authored = false, artVe
       law: 'short thematic heading',
       hook: 'one short strategic question for drafters. No universal rule.',
       families:
-        'Invent 1 to 4 recurring actions. Each has a short name, one when key and one condition key from vocabulary, and story (one sentence up to 180 characters showing why it happens). Each appears on multiple permanents with DIFFERENT effects. A card can pay off a different family. Compare with recent patterns, especially if the same events would drive another set. How can players pivot or fight back? Keep a crowded board readable.',
+        editionVersion === 2
+          ? 'Invent 1 to 4 recurring actions unique to this story. Give each a short name, a when key, a condition expression you write using vocabulary, and a story (one sentence up to 180 characters). What balance, race or reversal can the players create or disrupt? Show the decision and consequence in the pitch. Keep the condition easy to read and achievable at common. Give each family multiple permanent cards with DIFFERENT payoffs alongside familiar evergreen keywords. Avoid recent trigger patterns.'
+          : 'Invent 1 to 4 recurring actions. Each has a short name, one when key and one condition key from vocabulary, and story (one sentence up to 180 characters showing why it happens). Each appears on multiple permanents with DIFFERENT effects. A card can pay off a different family. Compare with recent patterns, especially if the same events would drive another set. How can players pivot or fight back? Keep a crowded board readable.',
       lanes:
         'Ten short draft plans in order ' +
         pairs.join(' ') +
@@ -173,7 +188,7 @@ export function inventSet(ideas: string[], seed: number, authored = false, artVe
       tokenScenes: 'one distinct illustration per token in matching order',
       scout: 'keyword for the 1/1. Flying, Haste, Vigilance or Lifesteal',
     },
-    vocabulary,
+    vocabulary: editionVersion === 2 ? composedVocabulary : vocabulary,
   }
 }
 function cardBrief(plan: Plan, authored = false) {
@@ -421,6 +436,7 @@ export function review(
   log: string[],
   round: number,
   authored = false,
+  editionVersion?: 2,
 ) {
   if (plan.families)
     return {
@@ -429,7 +445,7 @@ export function review(
       feedback,
       log,
       round,
-      vocabulary,
+      vocabulary: editionVersion === 2 ? composedVocabulary : vocabulary,
       file: rows.map((s, i) => [Math.floor(i / 24) * 25 + (i % 24) + 1, s]),
       objectives:
         round >= 5

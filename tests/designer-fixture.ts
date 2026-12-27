@@ -54,6 +54,15 @@ export const printBriefs = [
   'Quilting. Big pieced silhouettes in violet and moss.',
 ]
 
+export const paintedBriefs = [
+  'Oil impasto. Apricot fields and granular charcoal shadows.',
+  'Opaque gouache. Angular figures in ivory and red.',
+  'Egg tempera. Saffron drybrush over gold.',
+  'Watercolor. Bare whispers of graphite on pale blue.',
+  'Fresco. Pools of translucent emerald enamel.',
+  'Acrylic. Big pieced silhouettes in violet and moss.',
+]
+
 export function pricedRows(i: number) {
   return rows(i).map((row, k) => {
     const f = row.split('|')

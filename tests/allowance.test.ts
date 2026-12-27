@@ -104,4 +104,13 @@ test('Funded studio reserves the design before starting inference and never pays
   )
   assert.equal(calls, 1)
   assert.equal(state.designer?.calls, 0)
+  assert.equal(
+    state.designer?.editionVersion,
+    undefined,
+    'an already funded job keeps the earlier contract',
+  )
+  const fresh: Work = { step: 0, editionVersion: 2 }
+  await advanceWork({ DB, NEON_KEY: 'writer' }, 'room', fresh, ['Singing clocks'])
+  assert.equal(fresh.designer?.editionVersion, 2)
+  assert.equal(fresh.designer?.calls, 0)
 })

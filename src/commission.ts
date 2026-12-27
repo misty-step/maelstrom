@@ -18,6 +18,7 @@ export interface StudioEnv extends StudioKeys {
   IMAGES?: ImagesBinding
 }
 export interface Work {
+  editionVersion?: 2
   step: number
   lease?: number
   painting?: boolean
@@ -204,7 +205,8 @@ export async function advanceWork(
         ))
       )
         throw new CommissionError('Design daily limit reached')
-      work.designer = openSet(ideas)
+      // A funded job can be waiting for its first design turn at cutover.
+      work.designer = openSet(ideas, undefined, work.editionVersion ?? 1)
       await trace?.step(
         'Game Master',
         'Gemini 4 Neon · medium effort · ' + prior.length + ' prior editions available.',

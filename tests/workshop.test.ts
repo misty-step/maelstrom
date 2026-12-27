@@ -1,6 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { applyScript } from '../src/bell/script'
+import { compileCondition } from '../src/condition'
+import { familyKey } from '../src/families'
+import { cardRuleSegments } from '../src/rules'
+import { readEdition } from '../src/originality'
 import { Game } from '../src/bell/runtime'
 import { beginBell } from '../src/bell'
 import { compileFile, validatePlan } from '../src/designFile'
@@ -9,7 +13,7 @@ import { readCall } from '../src/studioTools'
 import { inventSet, review, writeFile, type Action } from '../src/director'
 import { quality } from '../src/quality'
 import { SCHOOLS } from '../src/world'
-import { pricedRows, printBriefs, rows, plan } from './designer-fixture'
+import { paintedBriefs, pricedRows, printBriefs, rows, plan } from './designer-fixture'
 
 const { event, reward, ...rest } = plan
 const pitch = {
@@ -35,7 +39,7 @@ const pitch = {
 }
 function file() {
   return {
-    ...openSet(['Radio choirs under moving ice'], 1404),
+    ...openSet(['Radio choirs under moving ice'], 1404, 1),
     plan: { ...structuredClone(pitch), event: 'cards', reward: 'cards' },
     rows: SCHOOLS.flatMap((_, i) =>
       pricedRows(i).map((row, k) => {
@@ -59,16 +63,27 @@ test('Fresh design, writing and review have no inherited store, creature offer q
         /Refrain|Radio choirs|Broken Chords|Deep Pearl|bottle|offer:/i,
       )
       assert.match(JSON.stringify(data), /attack.always/)
-      return pitch
+      assert.match(JSON.stringify(data), /condition expression/)
+      return {
+        ...pitch,
+        illustrators: paintedBriefs,
+        families: [{ ...pitch.families[0], condition: 'powers + grave >= lands' }],
+      }
     },
     [prior],
   )
   const p = s.plan!
   const prompts = [
-    inventSet(s.ideas, s.seed, true),
+    inventSet(s.ideas, s.seed, true, s.artVersion, s.editionVersion),
     writeFile(p, 0, [], 'subject', true),
-    review(p, [], {}, [], 0, true),
-  ]
+    review(p, [], {}, [], 0, true, s.editionVersion),
+  ] as const
+  assert.ok('vocabulary' in prompts[2])
+  assert.deepEqual(prompts[0].vocabulary, prompts[2].vocabulary)
+  assert.match(
+    JSON.stringify(prompts[1]),
+    /different powers among your creatures plus your discard pile size/,
+  )
   assert.match(JSON.stringify(prompts[1]), /2R, 1RR and RRR/)
   assert.match(JSON.stringify(prompts[2]), /2R, 1RR and RRR/)
   assert.doesNotMatch(JSON.stringify(prompts), /bottle|offer:|design_world|hour token/i)
@@ -442,4 +457,126 @@ test('Legendary noncreatures reject creature stats, illegal costs and invalid ab
       [i * 25 + 21],
     )
   }
+})
+
+function newFile() {
+  const f = file()
+  f.editionVersion = 2
+  f.plan.illustrators = paintedBriefs
+  f.plan.families[0].condition = 'powers + grave > foe.creatures'
+  f.plan.families[1].condition = 'hand < lands | tapped >= 3'
+  return f
+}
+
+test('A saved composition checks current totals from the printed perspective and fires once per source', () => {
+  const { world, issues } = compileFile(newFile())
+  assert.deepEqual(issues, [])
+  const w = readEdition(JSON.stringify(world))
+  const trigger =
+    'Once per turn, when this enters, if the number of different powers among your creatures plus your discard pile size is greater than your opponent’s creature count'
+  const card = w.cards[0]
+  assert.equal(card.text, 'Refrain — ' + trigger + ', gain 1 life.')
+  assert.deepEqual(cardRuleSegments(card, w)[0], {
+    kind: 'family',
+    name: 'Refrain',
+    trigger,
+    effect: 'gain 1 life.',
+  })
+  const seat = (id: string) => ({ id, name: id, deck: Array(40).fill(w.extras![0]) })
+  const g = new Game(beginBell(seat('a'), seat('b'), w), w)
+  const [p, q] = g.d.sides
+  g.token(q, 3)
+  g.token(p, 3)
+  g.token(p, 1)
+  assert.equal(g.d.pending.length, 0, 'two equal powers count only once')
+  g.mill(p, 1)
+  const both = compileCondition('grave > 0 & life <= foe.life')!
+  assert.ok(both.matches(g, p))
+  p.life++
+  assert.equal(both.matches(g, p), false)
+  assert.equal(both.matches(g, q), false)
+  const source = g.token(p, 1)
+  g.emit({ kind: 'enter', p, units: [source] })
+  assert.deepEqual(
+    g.d.pending.map((t) => t.source.id),
+    [source.id],
+  )
+  const alternate = compileCondition(w.design!.families![1].condition)!
+  assert.equal(alternate.matches(g, p), false)
+  p.field.forEach((u) => {
+    u.tapped = true
+  })
+  assert.equal(alternate.matches(g, p), true)
+  assert.equal(alternate.matches(g, q), false)
+})
+
+test('Only bounded public comparisons can become new conditions, including during revisions', () => {
+  const f = newFile()
+  const original = structuredClone(f.plan)
+  for (const condition of [
+    'always',
+    'behind',
+    'life<life',
+    '1=1',
+    'hand==3',
+    'foe.hand.name=2',
+    'constructor=3',
+    'powers>20+100',
+    'life=3|lands=1&grave>2',
+    'life + = hand',
+    'power=NaN',
+    'life>0;draw',
+    'marked+marked+marked+marked>2',
+    'hand'.repeat(26),
+  ]) {
+    const families = [{ ...f.plan.families[0], condition }]
+    assert.throws(() => applyEdit(f, { tool: 'refine', note: 'test', families }), /valid comparisons/)
+    assert.deepEqual(f.plan, original)
+  }
+  const { world } = compileFile(f)
+  assert.ok(world)
+  const first = f.plan.families[0]
+  const key = familyKey(first)
+  first.name = 'Different name'
+  first.condition = 'foe.creatures<grave+powers'
+  assert.equal(familyKey(first), key)
+  assert.match(compileFile(f, [world]).issues[0].problem, /repeats a recent trigger/)
+  first.condition = 'foe.creatures=grave+powers'
+  assert.notEqual(familyKey(first), key)
+  f.plan.families[1].condition = 'hand < lands & tapped >= 3'
+  assert.deepEqual(compileFile(f, [world]).issues, [])
+  f.rows = f.rows.map((r) => r.replace('Haste;', ''))
+  assert.match(compileFile(f).issues[0].problem, /evergreen/)
+})
+
+test('Older jobs retain paid prompts and media. Fresh plans reject craft directions before illustration', async () => {
+  const legacy = openSet(['Radio choirs'], 7, 1)
+  await designTurn(
+    legacy,
+    async (_, input: any) => {
+      const { session, printProcesses, ...request } = input
+      assert.deepEqual(request, inventSet(legacy.ideas, 7, true, 3))
+      assert.equal(typeof request.vocabulary.condition, 'object')
+      return pitch
+    },
+    [],
+  )
+  assert.deepEqual(legacy.plan!.illustrators, printBriefs)
+  const f = newFile()
+  for (const medium of [
+    'Wool appliqué',
+    'Appliqué',
+    'Quilting',
+    'Felt collage',
+    'Tapestry',
+    'Silk embroidery',
+  ]) {
+    f.plan.illustrators = [...paintedBriefs.slice(0, 5), medium + '. A moon over the shore.']
+    assert.throws(() => compileFile(f), /textile or craft/)
+  }
+  f.plan.illustrators = [
+    ...paintedBriefs.slice(0, 5),
+    'Transparent oils. In a crowd, look for the child in the wool coat.',
+  ]
+  assert.deepEqual(compileFile(f).issues, [])
 })

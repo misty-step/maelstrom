@@ -738,6 +738,23 @@ button > .card-face,
     height: 140px;
   }
 }
+/* Allow two digits for both the current pick and the size of the pile. */
+@media (max-width: 420px) {
+  .stage-head {
+    padding-top: 5px;
+    row-gap: 5px;
+  }
+  .stage-head .btn {
+    grid-area: 1/2;
+  }
+  .pack-progress {
+    grid-area: 2/1/3/3;
+    justify-self: stretch;
+  }
+  .progress-label {
+    justify-content: space-between;
+  }
+}
 @media (max-width: 370px) {
   .build-summary .btn svg {
     display: none;
@@ -921,6 +938,16 @@ button > .card-face,
   display: block;
   margin-top: 5px;
   color: var(--ivory);
+  /* Keep the pack and Lock pick reachable even with two long triggers. */
+  max-height: 30svh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.pick-ability .card-rules {
+  gap: 4px;
+}
+.pick-ability .rule-line {
+  line-height: 1.22;
 }
 .pick-hint {
   text-align: center;
@@ -1390,10 +1417,6 @@ button > .card-face,
   }
   .pick-ability {
     margin-top: 7px;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    overflow: hidden;
   }
   .draft-foot .pick-title b {
     flex: 1;

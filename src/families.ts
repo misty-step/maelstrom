@@ -1,9 +1,9 @@
+import { compileCondition, conditionGuide } from './condition'
 import { cardType } from './edition'
 import type { Event, Side, Unit } from './bell/model'
 import type { Game } from './bell/runtime'
 
-/** Only vocabulary keys cross the authoring boundary. Each row supplies both
- * the reminder players see and its predicate on the actual game state. */
+// The same timing and condition supply both the printed rule and its predicate.
 export type Family = { name: string; when: string; condition: string; story: string }
 type Test = (g: Game, p: Side, u: Unit, event: Event) => boolean
 type Term = { text: string; matches: Test; creature?: boolean }
@@ -132,14 +132,31 @@ const terms = (table: Record<string, Term>) =>
     ]),
   )
 export const vocabulary = { when: terms(moments), condition: terms(conditions) }
+export const composedVocabulary = { when: vocabulary.when, ...conditionGuide }
+
+// Cache compiled rules for simulation without adding functions to saved worlds.
+// A revision can change a family in place, so also check the source string.
+const cache = new WeakMap<Family, { source: string; test: ReturnType<typeof compileCondition> }>()
+function expression(f: Family) {
+  const saved = cache.get(f)
+  if (saved && saved.source === f.condition) return saved.test
+  const test = compileCondition(f.condition)
+  cache.set(f, { source: f.condition, test })
+  return test
+}
+
+export const composed = (f: Family) => !Object.hasOwn(conditions, f.condition)
 export const validFamily = (f: Family) =>
-  Object.hasOwn(moments, f.when) && Object.hasOwn(conditions, f.condition)
-export const familyKey = (f: Family) => f.when + '.' + f.condition
+  Object.hasOwn(moments, f.when) && (!composed(f) || !!expression(f))
+export const familyKey = (f: Family) => f.when + '.' + (composed(f) ? expression(f)!.key : f.condition)
 export const creatureOnly = (f: Family) => !!moments[f.when].creature
+function condition(f: Family) {
+  return composed(f) ? expression(f)! : conditions[f.condition]
+}
 export function familyText(f: Family) {
-  const condition = conditions[f.condition].text
-  return 'Once per turn, when ' + moments[f.when].text + (condition ? ', if ' + condition : '')
+  const clause = condition(f).text
+  return 'Once per turn, when ' + moments[f.when].text + (clause ? ', if ' + clause : '')
 }
 export function familyTriggers(f: Family, g: Game, p: Side, u: Unit, e: Event) {
-  return moments[f.when].matches(g, p, u, e) && conditions[f.condition].matches(g, p, u, e)
+  return moments[f.when].matches(g, p, u, e) && condition(f).matches(g, p, u, e)
 }

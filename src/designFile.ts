@@ -3,7 +3,7 @@ import { cardType, legendary } from './edition'
 import { authoredPrice } from './manaCost'
 import { illustrators } from './illustrators'
 import { isProcess, validSpot } from './printing'
-import { validFamily, familyKey } from './families'
+import { composed, validFamily, familyKey } from './families'
 import { designKey } from './quality'
 import { color } from './colors'
 import { original, screenEdition } from './originality'
@@ -40,7 +40,29 @@ function distinct(values: string[], what: string) {
     throw new CommissionError('Invalid world. Give each ' + what + ' a distinct value.')
 }
 const laneText = (s: string) => s.replace(/^[ETBDA]{2}\s*[:·–-]?\s*/, '')
-export function validatePlan(input: unknown, requireOptions = false, authored = false): Plan {
+// Check the assigned treatment before paying for any sheets. A scene may
+// still depict a weaver, a quilt or a wool coat.
+function craftBrief(brief: string) {
+  const clean = brief
+    .normalize('NFKD')
+    .replace(/[\p{M}\p{Cf}]/gu, '')
+    .toLowerCase()
+  const medium = clean.split('.')[0]
+  return (
+    /\b(wool|felt|fabric|cloth|thread|yarn|knit|woven|paper[ -]?cut|cut[ -]?paper|woodblock|craft)\b/.test(
+      medium,
+    ) ||
+    /\b(applique|textile|collage|crochet|embroider|tapestr|quilt|felted|felting|knitting|needlepoint|patchwork|papercut|origami)/.test(
+      clean,
+    )
+  )
+}
+export function validatePlan(
+  input: unknown,
+  requireOptions = false,
+  authored = false,
+  editionVersion?: 2,
+): Plan {
   const p = input as Plan
   if (
     !p ||
@@ -75,7 +97,10 @@ export function validatePlan(input: unknown, requireOptions = false, authored = 
     if (!group(p.illustrators, 6, 360))
       throw new CommissionError('Provide six illustration briefs of at most 360 characters each.')
     distinct(p.illustrators!, 'illustration brief')
+    if (editionVersion === 2 && p.illustrators!.some(craftBrief))
+      throw new CommissionError('Use painted illustration briefs without textile or craft treatments.')
   }
+  if (editionVersion === 2 && !p.families) throw new CommissionError('Missing authored mechanics.')
   if (p.families || requireOptions || p.ruleOptions !== undefined) {
     distinct([...p.tokens, ...p.regions], 'token and land name')
     distinct(p.tokenScenes, 'token scene')
@@ -93,17 +118,22 @@ export function validatePlan(input: unknown, requireOptions = false, authored = 
             !check(f.story, 180) ||
             !check(f.when) ||
             !check(f.condition) ||
-            !validFamily(f),
+            !validFamily(f) ||
+            (editionVersion === 2 && !composed(f)),
         )
       )
         throw new CommissionError(
-          'Invalid families. Use 1–4 named timings and conditions from vocabulary with short stories and hook.',
+          editionVersion === 2
+            ? 'Use 1–4 named timings with a hook, short stories and valid comparisons of game amounts.'
+            : 'Invalid families. Use 1–4 named timings and conditions from vocabulary with short stories and hook.',
         )
       distinct(
         p.families.map((f) => f.name),
         'mechanic name',
       )
-      distinct(p.families.map(familyKey), 'trigger and condition')
+      // Punctuation distinguishes comparisons such as hand < lands and hand = lands.
+      if (new Set(p.families.map(familyKey)).size !== p.families.length)
+        throw new CommissionError('Give each family a distinct trigger and condition.')
       return p
     }
     const options = p.ruleOptions
@@ -129,6 +159,7 @@ export function signposts(i: number) {
 }
 export const legendTypes = ['Artifact', 'Land', 'Enchantment', 'Creature'] as const
 export interface FileState {
+  editionVersion?: 2
   requireLegends?: boolean
   format?: 'cards' | 'authored'
   artVersion?: 2 | 3
@@ -153,7 +184,7 @@ export type Issue = { slot: number; problem: string }
 export function compileFile(file: FileState, recent: World[] = []) {
   const { id, seed, ideas, rows, plan: p } = file
   const authored = file.format === 'authored'
-  validatePlan(p, false, authored)
+  validatePlan(p, false, authored, file.editionVersion)
   // Share the basic lands and token vocabulary with saved duels. None of the
   // 120 spells, creatures, costs, abilities or draft strategies come from Bell.
   const tokens = p.tokens.length === 2 ? ['', ...p.tokens] : p.tokens
@@ -375,6 +406,20 @@ export function compileFile(file: FileState, recent: World[] = []) {
   }
   if (issues.length) return { issues }
   if (p.families) {
+    if (file.editionVersion === 2) {
+      if (!world.cards.some((c) => c.script!.keywords.length))
+        issues.push({
+          slot: 0,
+          problem: 'Give creatures familiar evergreen keywords alongside the new mechanics.',
+        })
+      const prior = new Set(recent.flatMap((w) => w.design?.families?.map(familyKey) ?? []))
+      for (const f of p.families)
+        if (prior.has(familyKey(f)))
+          issues.push({
+            slot: 0,
+            problem: f.name + ' repeats a recent trigger. Change its action or condition.',
+          })
+    }
     const rules = world.cards.flatMap((c) => c.script!.rules)
     const usedEffects = new Set(rules.flatMap((r) => r.modes.flat().map((e) => e.effect)))
     if (rules.some((r) => r.when === 'bottle') && !usedEffects.has('bottle'))

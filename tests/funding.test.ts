@@ -9,7 +9,7 @@ import checkout from '../src/checkout'
 import { hostKeys, settle } from '../src/funding'
 import { SCHOOLS } from '../src/world'
 import { pairs } from '../src/director'
-import { plan, pricedRows, printBriefs, proofRGB } from './designer-fixture'
+import { plan, pricedRows, paintedBriefs, proofRGB } from './designer-fixture'
 import { seedLegacyAccount } from './test-auth'
 
 // Each chapter contributes different common payoffs to the same mechanic.
@@ -137,7 +137,7 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
     const { event, reward, ...design } = plan
     return tool('design_edition', {
       ...design,
-      illustrators: printBriefs,
+      illustrators: paintedBriefs,
       process: 'cyanotype',
       spot: '#1a67e9',
       hook: 'Can you fill the reef with music before the tide turns?',
@@ -145,7 +145,7 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
         {
           name: 'Chorus',
           when: 'enter',
-          condition: 'always',
+          condition: 'creatures >= 2',
           story: 'Each new voice strengthens the song.',
         },
       ],
@@ -228,7 +228,8 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
           ...(cleared ? [] : [pair]),
         ].join('; ')
       }
-      if (path.startsWith('auth/') && res.status === 302) return { status: 302, location: res.headers.get('location') }
+      if (path.startsWith('auth/') && res.status === 302)
+        return { status: 302, location: res.headers.get('location') }
       const result = await res.json<any>()
       assert.equal(res.status, expected, path + ' ' + result.error)
       assert.ok(!JSON.stringify(result).includes(personal))
@@ -352,7 +353,7 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   assert.equal(world.design.process, 'cyanotype')
   assert.equal(world.design.spot, '#1a67e9')
   assert.equal(imageBriefs.length, 6)
-  assert.deepEqual(world.design.illustrators, printBriefs)
+  assert.deepEqual(world.design.illustrators, paintedBriefs)
   assert.deepEqual(world.cards[0].symbols, ['Ember', 'Ember'])
   assert.deepEqual(world.cards[1].symbols, ['Ember'])
   assert.equal(world.cards[0].cost, 2)
@@ -361,10 +362,11 @@ test('Host-funded multiplayer keeps keys private, charges the consenting host al
   for (const [i, brief] of imageBriefs.entries()) {
     assert.ok(brief.includes(world.design.illustrators[i]))
     assert.doesNotMatch(brief, /#1a67e9|Copperplate in grey|Follow each camera direction/)
-    for (const [j, b] of printBriefs.entries()) assert.equal(brief.includes(b), i === j)
+    for (const [j, b] of paintedBriefs.entries()) assert.equal(brief.includes(b), i === j)
   }
   const replayed = await host('rooms', { solo: true, worldId: world.id })
   assert.deepEqual(replayed.view.world.design, world.design)
+  assert.match(world.cards[0].text, /if your creature count is at least 2/)
   assert.equal(world.cards[0].name, 'Conductor')
   assert.equal(world.cards.filter((c: any) => c.invocation).length, 0)
   assert.equal(world.cards.filter((c: any) => c.script.rules.some((r: any) => r.family === 0)).length, 15)
