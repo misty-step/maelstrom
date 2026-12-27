@@ -46,13 +46,17 @@ function craftBrief(brief: string) {
   const clean = brief
     .normalize('NFKD')
     .replace(/[\p{M}\p{Cf}]/gu, '')
+    .replace(/\p{Pd}/gu, '-')
     .toLowerCase()
   const medium = clean.split('.')[0]
   return (
-    /\b(wool|felt|fabric|cloth|thread|yarn|knit|woven|paper[ -]?cut|cut[ -]?paper|woodblock|craft)\b/.test(
-      medium,
+    /\b(wool|felt|fabric|cloth|thread|yarn|knit|woven|quilt|woodblock|craft)\b/.test(medium) ||
+    /\b(macrame|cross[ -]?stitch|paper[ -]?cut|cut[ -]?paper|craft[ -](art|style|treatment))/.test(
+      clean,
     ) ||
-    /\b(applique|textile|collage|crochet|embroider|tapestr|quilt|felted|felting|knitting|needlepoint|patchwork|papercut|origami)/.test(
+    /\b(?:as|like) (?:a )?quilt\b/.test(clean) ||
+    /\bquilt(ed|ing|work|[ -](art|pattern|style|texture|treatment))/.test(clean) ||
+    /\b(applique|textile|collage|crochet|embroider|tapestr|felted|felting|knitting|needlepoint|patchwork|origami)/.test(
       clean,
     )
   )

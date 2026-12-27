@@ -580,3 +580,32 @@ test('Older jobs retain paid prompts and media. Fresh plans reject craft directi
   ]
   assert.deepEqual(compileFile(f).issues, [])
 })
+
+test('New plans reject craft media and directions even after a painted medium label', async () => {
+  for (const brief of [
+    'Macramé. Build the image with knotted cords.',
+    'Cross-stitch. Sew the scene onto a mesh grid.',
+    'Oil. Render every figure in cut paper.',
+    'Gouache. Use a cross‑stitch treatment for the sky.',
+    'Watercolor. Give the whole scene a craft treatment.',
+    'Quilt. Piece together the shapes of the hills.',
+    'Tempera. Build the hills from quilted shapes.',
+    'Oils. Render the landscape as a quilt.',
+  ]) {
+    const s = openSet(['A river in winter'], 7)
+    const p = newFile().plan
+    p.illustrators = [...paintedBriefs.slice(0, 5), brief]
+    await assert.rejects(
+      designTurn(s, async () => p, []),
+      /textile or craft/,
+      brief,
+    )
+    assert.equal(s.plan, undefined)
+  }
+})
+
+test('A painted scene may depict a quilt without using quilting as its medium', () => {
+  const f = newFile()
+  f.plan.illustrators = [...paintedBriefs.slice(0, 5), 'Gouache. A child sleeps under a quilt.']
+  assert.deepEqual(compileFile(f).issues, [])
+})
