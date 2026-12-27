@@ -3,10 +3,22 @@ import { copyFile, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/p
 import { availableParallelism } from 'node:os'
 import { basename, dirname, join, sep } from 'node:path'
 import sharp from 'sharp'
+import editions from '../src/shelf.json' with { type: 'json' }
 
 // Only process the originals Vite copied into this build. Background paintings
 // don't have numbered slots. A standalone second pass must skip its own output.
 const root = 'dist/art'
+// The three 51 × 71 souvenirs use the same centered crop as object-fit: cover.
+// Keep the large gallery originals for the actual edition pages.
+const covers = join(root, 'mini/covers')
+await mkdir(covers, { recursive: true })
+for (const edition of editions.slice(0, 3)) {
+  await sharp(join('dist', edition.cover))
+    .resize(153, 213)
+    .webp({ quality: 82 })
+    .toFile(join(covers, edition.slug + '.webp'))
+}
+
 await mkdir(join(root, 'bell'), { recursive: true })
 for (const name of ['night', ...Array.from({ length: 128 }, (_, i) => String(i + 1).padStart(3, '0'))]) {
   await copyFile('design/thirteenth-bell/art/' + name + '.webp', join(root, 'bell', name + '.webp'))

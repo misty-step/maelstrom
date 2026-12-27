@@ -1,0 +1,5 @@
+# Compare finished worlds and studio trials
+
+1. An offline illustrated proof should show the same generic and colored requirements as a playable card, including repeated and mixed colors. Let me compare illustration styles in the opening pack and across the set.
+2. Give the studio a repeatable way to commission one original set on the real table, see the Game Master’s actual requests, configuration, tool choices, revisions, time and cost, and critique the finished edition. Make payment explicit and keep the receipts and creative inputs private. A failed or uncertain attempt must be visible and must never silently start another generation.
+3. Re-evaluate saved sets without a new commission. Compare the same draft seeds across iterations, show where each color pair and mechanic succeeds or fails, and let a human inspect the real opening pack, card file and delivered paintings together. Preserve evidence for editorial judgment and changes over time. Do not collapse a draft night into a single quality score.

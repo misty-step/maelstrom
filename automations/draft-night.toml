@@ -1,0 +1,18 @@
+id = "draft-night"
+trigger = "release"
+action = """
+Build the game and use a disposable migrated local Worker. Run npm run
+playtest, then the eight-seat tests/friends.mts and tests/bell-friends.mts
+with node --import tsx against that origin. Follow a solo guest from Play
+solo to a pick and compare Draft with six-pack Sealed on a phone.
+"""
+fence = """
+Loopback only. Use synthetic guests, bundled free worlds and QA traffic.
+No --studio, private tables, emails, billing or external providers. Preserve
+old rules, hide other hands and keep coaching out of the draft.
+"""
+proof = """
+Record the revision, formats, pack and deck counts, agreement on champion
+and first mismatch. Attach a redacted Chrome walkthrough of the pick and
+hand at 390×844 with the corresponding 1440×900 frames.
+"""

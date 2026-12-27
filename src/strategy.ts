@@ -131,7 +131,14 @@ function synergy(card: Card, m?: Mechanic) {
   return score
 }
 
-function pickValue(card: Card, pool: Card[], legacy: Rule, modern = false, mechanic?: Mechanic) {
+function pickValue(
+  card: Card,
+  pool: Card[],
+  legacy: Rule,
+  modern = false,
+  mechanic?: Mechanic,
+  evaluate = modernMerit,
+) {
   const rule = mechanic || card.bell ? undefined : legacy
   const creatures = pool.filter((c) => c.kind === 'creature')
   const early = creatures.filter((c) => c.cost <= 2).length
@@ -142,7 +149,7 @@ function pickValue(card: Card, pool: Card[], legacy: Rule, modern = false, mecha
   const costly = pool.filter((c) => c.cost >= 5).length
   const unit = card.kind === 'creature'
   return (
-    (modern ? modernMerit(card) : merit(card)) +
+    (modern ? evaluate(card) : merit(card)) +
     synergy(card, mechanic) +
     (card.bell
       ? Math.min(1.3, pool.filter((p) => p.lanes?.some((l) => card.lanes?.includes(l))).length * 0.13)
@@ -164,13 +171,14 @@ export function draftChoice(
   rule: Rule,
   edition?: number,
   mechanic?: Mechanic,
+  evaluate = modernMerit,
 ) {
   let best = -Infinity,
     choice = 0
   for (let i = 0; i < pack.length; i++) {
     const card = pack[i]
     const modern = edition === 2
-    let score = pickValue(card, pool, rule, modern, mechanic)
+    let score = pickValue(card, pool, rule, modern, mechanic, evaluate)
     if (modern) {
       const support = pool.filter((c) => c.school === card.school).length
       // Stay open during early picks, then defend the two schools that can

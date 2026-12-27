@@ -1,0 +1,17 @@
+id = "commission-recovery"
+trigger = "pre-stage"
+action = """
+Exercise Maelstrom's local commission migration, funding, ledger, revenue
+and procession tests. Interrupt a synthetic commission after reservation
+and after painting. Reopen from a second seat and retry at the same table.
+"""
+fence = """
+Only isolated local D1 and fake provider fixtures. No Stripe, mail, model or
+image calls, real accounts, studio funds, production writes or automatic retry
+of uncertain work. Keep ideas, codes, receipts and operator traces private.
+"""
+proof = """
+Record the failed step, restored lobby, one credit restoration, distinct
+retry attempt, preserved costs and the player-visible status at both seats.
+Report missing evidence separately from passing cases.
+"""

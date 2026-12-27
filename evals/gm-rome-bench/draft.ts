@@ -1,7 +1,28 @@
 import { act, createRoom, joinRoom } from '../../src/engine'
 import { draftChoice } from '../../src/strategy'
-import type { World } from '../../src/world'
+import type { Card, World } from '../../src/world'
 import { brief, checked, seed, type Ask, type Check } from './design'
+
+// Freeze the original evaluator (1a5599e) for all seats. Later Shield and
+// land valuations change which cards reach the fixed player on the next pass.
+const interaction = (c: Card) =>
+  /destroy target|damage to (any|target)|exile target|counter target|return target .* to its|fight/i.test(
+    c.text,
+  )
+function romeMerit(c: Card) {
+  const rarity = { common: 0, uncommon: 0.47, rare: 0.89, mythic: 1.2 }[c.rarity]
+  const body = c.kind === 'creature' ? 0.34 * (c.power + c.health) - 0.59 * c.cost : 0
+  const keyword = /flying|deathtouch|lifelink|double strike/i.test(c.text) ? 0.4 : 0
+  return (
+    2.3 +
+    (c.invocation ? 0.33 : 0) +
+    rarity +
+    body +
+    keyword +
+    (interaction(c) ? 1.14 : 0) -
+    Math.max(0, c.cost - 4) * 0.25
+  )
+}
 
 const twists: Record<number, string> = {
   5: 'A stone falls out of the aqueduct during the grain dole.',
@@ -20,7 +41,14 @@ export function draft(world: World) {
     for (const seat of room.players) {
       const pack = seat.pack.map(card)
       if (pack.length !== 16 - turn || seat.pool.length !== turn - 1) throw Error('Incorrect draft state')
-      const index = draftChoice(pack, seat.pool.map(card), world.rule, room.edition, world.mechanic)
+      const index = draftChoice(
+        pack,
+        seat.pool.map(card),
+        world.rule,
+        room.edition,
+        world.mechanic,
+        romeMerit,
+      )
       if (seat.id === '0')
         picks.push({
           turn,

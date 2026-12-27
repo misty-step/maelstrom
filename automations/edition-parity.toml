@@ -1,0 +1,17 @@
+id = "edition-parity"
+trigger = "release"
+action = """
+On a built candidate, compare /sets, /api/worlds, /llms.txt and /openapi.json.
+Open each listed world and its gallery. Match IDs, titles, counts and working
+painting URLs. Replay the previous release's saved deck against its pinned
+manifest. Check the same printed costs in the offline proof.
+"""
+fence = """
+Use synthetic saves and read-only public requests with MistyStep-QA/1.0.
+Never list a private world, change a published sheet under its ID or
+commission replacement art. Mark missing fixtures as unverified.
+"""
+proof = """
+Record both revisions, catalog differences, unavailable worlds, the first
+divergent card or replay, and the published sheet's ETag and 304 result.
+"""
