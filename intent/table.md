@@ -1,0 +1,7 @@
+# Read and play at the table
+
+1. Follow the device appearance on first visit and as it changes. Offer an explicit light, dark or system setting throughout the game, guide and desk. Keep the table readable on a phone, by keyboard and with motion reduced.
+2. Opening and searching the set, inspecting a card, choosing a pick and playing a card must respond immediately. Keep saved games and fresh drafts equally responsive. Reuse data the player has already received and keep server decisions authoritative. Give the player control over replay pace. Explain the five schools as mana colors and how lands enter the deck before the first pick.
+3. Teach the game at a permanent, linkable address. Lead with the current draft and duel, explain older tables separately and let people consult the rules during a match without disturbing their seat.
+4. I can understand the cost, every keyword and the world rule from a card, including a card that replaces a reward. Use mana and plain colors throughout, keeping old sets and rules playable. Tie new worlds’ rules to their stories. I can see full paintings while exploring a set or while its illustrations arrive. The table follows actual work, with rotating updates and a reduced-motion option.
+5. Play solo and set filters give visible feedback within 100 ms without reloading the document or moving the reader. Load independent assets in parallel. Reuse immutable published paintings and versioned assets, revalidate changed files and keep account responses private.

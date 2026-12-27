@@ -1,5 +1,26 @@
 # Maelstrom
 
+## Changing the treatment
+
+Use [Manaburn](https://manaburn.mistystep.io) for controls and type. The
+[opening print gallery](https://maelstrom.mistystep.io/?gallery=hero) compares
+art, crop and motion on the real page. Test one change at a time in daylight,
+dark and reduced motion. Check the public default again in a fresh tab.
+
+Use [Marmalade](https://marmalade.mistystep.io) as a reference library. Open
+`overmind look ref-linear` for the fine separation of dark surfaces in the
+private ledger. Open `overmind look thing-06hav7sior9cdhpo` for the Maelstrom
+Observatory’s scale contrast between a question and the evidence below it.
+Keep the wave, paper and vermilion grounded in the game. Compare against the
+[original print study](../../design/thirteenth-bell/README.md).
+
+Swap this treatment independently of the [table](../table.md), [duel](../duel.md)
+and [edition](../editions.md) promises. Preserve URLs, card meaning, saved
+prints, permissions, prices and keyboard and touch actions. Treat every
+behavior described below as a constraint on the next visual treatment.
+
+## The table and the cards
+
 Maelstrom is a game of illustrated editions. Manaburn supplies archival paper, deep slate, Instrument Serif, IBM Plex Sans and Mono, vermilion, tactile controls and a living halftone field. Default to the system appearance. Preserve explicit choices. Keep the game in the window with one dominant action and a quiet surface for reading.
 
 Open on a monumental title and a single print. Let ink and the changing weather of the print lead into play. An invitation is a ticket, the archive is an illustrated index and the pack is a spread of actual cards. Use fine rules, breathing room and touchable ink buttons. Give combat a deep playing surface, clear targets and ordered cues. Keep costs, names, strength and health legible at arm’s length. Touch, keyboard, reduced motion and mute all work independently.

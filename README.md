@@ -1,8 +1,22 @@
 # Maelstrom
 
-[Play Maelstrom](https://maelstrom.mistystep.io) · [Product intent](intent/overview.md) · [Art direction](DESIGN.md)
+[Play Maelstrom](https://maelstrom.mistystep.io) · [Product intent](intent/overview.md) · [Art direction](intent/design/contract.md)
 
 A fantasy card game with Draft and Sealed formats for one to eight people. Built as a standalone project with a React and TypeScript client, a public Cloudflare Worker, a private checkout Worker and D1.
+
+## Project checks
+
+[Intent](intent/) uses stable IDs such as `sealed/2` for the second numbered promise in `intent/sealed.md`. Keep those numbers when editing. The [design contract](intent/design/contract.md) can change independently. [Local orders](automations/) extend the selected studio packs. Each [visitor walk](automations/simulacra/) names its promises, schedule, visitor goal and separate observer checks.
+
+Run `hands inspect . "$SUPERCORTEX"` against committed checkouts. Check the rule IDs and the unwalked list. A scheduled visit still needs actual evidence. For the Foundations release check, use the verified HTTPS preview and a fresh QA session. Test Play solo without creating a table, then filter an open collection.
+
+```sh
+export LIVE_FEEL_HEADERS='{"User-Agent":"MistyStep-QA/1.0"}'
+node "$SUPERCORTEX/scripts/live-feel-probe.mjs" "$PREVIEW_URL/" --selector '.start-actions .primary'
+node "$SUPERCORTEX/scripts/live-feel-probe.mjs" "$PREVIEW_URL/sets/crossing-the-rubicon" --selector '.set-schools button:nth-child(2)'
+```
+
+Compare cold and warm timelines, overlapping transfers, ETags and conditional responses. Keep the five-second click traces and inspect Chrome at 1440×900 and 390×844. Check a nonzero scroll position, immediate feedback, no document reload and no jump. Published sheet IDs are immutable. Give changed paintings new IDs and keep private paintings out of the public manifest.
 
 ## Appearance and illustrated editions
 
