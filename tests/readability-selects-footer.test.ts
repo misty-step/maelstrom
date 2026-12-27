@@ -9,6 +9,8 @@ import { reminders } from '../src/reminders'
 import { cardRuleSegments } from '../src/rules'
 import { CardContext, CardInspection } from '../src/ui'
 import { SetLibrary } from '../src/SetLibrary'
+import { Draft } from '../src/Table'
+import { act, createRoom, view } from '../src/engine'
 import { SiteFooter } from '../src/SiteFooter'
 
 function visibleText(html: string) {
@@ -180,4 +182,19 @@ test('Editorial SiteFooter renders mark, colophon, structured navigation, MIT so
   }
   assert.ok(html.includes('v' + pkg.version), `SiteFooter missing live version v${pkg.version}`)
   assert.match(html, /MIT License/)
+})
+
+test('The draft pick bar keeps the last card’s complete abilities on separate lines', () => {
+  const world = [...curated.values()].find((w) => w.name === 'Crossing the Rubicon')!
+  const seat = { id: 'guest', name: 'Ira' }
+  const room = createRoom('T3LKXY', seat, true, 250)
+  act(room, seat.id, { type: 'start' }, world)
+  const v = view(room, seat.id)
+  v.pack = [world.cards.find((c) => c.name === 'Spartacus, Breaker of Chains')!]
+  const html = render(h(Draft, { v, act() {}, busy: false, inspect() {} }))
+  const bar = html.split('class="pick-ability"')[1].split('</button>')[0]
+  assert.match(bar, /rule-keywords.*Haste.*Menace/)
+  assert.match(bar, /rule-triggered.*Velite/)
+  assert.match(bar, /rule-family.*rule-mechanic.*rule-trigger-clause/)
+  assert.doesNotMatch(bar, /Beneath Pompeii|of any kind/)
 })

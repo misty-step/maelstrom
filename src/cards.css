@@ -921,6 +921,16 @@ button > .card-face,
   display: block;
   margin-top: 5px;
   color: var(--ivory);
+  /* Keep the pack and Lock pick reachable even with two long triggers. */
+  max-height: 30svh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.pick-ability .card-rules {
+  gap: 4px;
+}
+.pick-ability .rule-line {
+  line-height: 1.22;
 }
 .pick-hint {
   text-align: center;
@@ -1390,10 +1400,6 @@ button > .card-face,
   }
   .pick-ability {
     margin-top: 7px;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    overflow: hidden;
   }
   .draft-foot .pick-title b {
     flex: 1;

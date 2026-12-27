@@ -31,6 +31,8 @@ import {
   Art,
   CardFace,
   CardRow,
+  CardRules,
+  cardRuleSegments,
   Chart,
   Detail,
   ManaCost,
@@ -867,7 +869,7 @@ export function Draft({ v, act, busy, inspect }: TableProps) {
       ruleNotation(cardRules(c, modern, !!v.responses))
     )
   }
-  const rules = card && cardRules(card, modern, !!v.responses)
+  const segments = card ? cardRuleSegments(card, v.world, modern, !!v.responses) : []
   return (
     <>
       {flying}
@@ -979,11 +981,14 @@ export function Draft({ v, act, busy, inspect }: TableProps) {
                 <b>{card.name}</b>
                 <ManaCost card={card} modern={modern} compact />
               </span>
-              <span className="pick-ability" aria-live="polite">
-                {rules ? manaText(rules) :
-                  (card.kind === 'creature'
-                    ? card.power + ' power · ' + card.health + ' health · No abilities'
-                    : card.text)}
+              <span key={card.id} className="pick-ability" aria-live="polite">
+                {segments.length ? (
+                  <CardRules segments={segments} />
+                ) : card.kind === 'creature' ? (
+                  card.power + ' power · ' + card.health + ' health · No abilities'
+                ) : (
+                  manaText(card.text)
+                )}
               </span>
             </button>
           ) : (
@@ -1001,7 +1006,7 @@ export function Draft({ v, act, busy, inspect }: TableProps) {
                 <>
                   <p>Choose a card, then pass the pack.</p>
                   <small>
-                    {modern ? 'Favor two colors for reliable mana.' : 'Match colors to earn a discount.'}
+                    {modern ? 'Each colored symbol needs matching mana.' : 'Match colors to earn a discount.'}
                   </small>
                 </>
               )}

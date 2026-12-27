@@ -26,6 +26,7 @@ export interface StudioState extends Meter {
   seed: number
   ideas: string[]
   format?: FileState['format']
+  editionVersion?: 2
   requireLegends?: boolean
   sceneDirection?: 'subject'
   artVersion?: 2 | 3
@@ -62,10 +63,11 @@ export function openStudio(
   }
 }
 // The absence of a version on a saved job selects its original tool contract.
-export function openSet(ideas: string[], seed?: number): StudioState {
+export function openSet(ideas: string[], seed?: number, version: 1 | 2 = 2): StudioState {
   return {
     ...openStudio(ideas, seed),
     format: 'authored',
+    ...(version === 2 ? { editionVersion: version } : {}),
     requireLegends: true,
     sceneDirection: 'subject',
     artVersion: 3,
@@ -119,7 +121,7 @@ export function applyEdit(s: StudioState, a: Action) {
   if (a.spot !== undefined) p.spot = a.spot
   if (JSON.stringify(p) === JSON.stringify(s.plan) && JSON.stringify(next) === JSON.stringify(s.rows))
     throw new CommissionError('Revision contained no change')
-  s.plan = validatePlan(p, false, s.format === 'authored')
+  s.plan = validatePlan(p, false, s.format === 'authored', s.editionVersion)
   s.rows = next
   s.revised = true
   return edits.map(([n]) => n)
@@ -221,7 +223,9 @@ export async function designTurn(
     )
   if (!s.plan) {
     const input = {
-      ...(cards ? inventSet(s.ideas, s.seed, authored, s.artVersion) : invent(s.ideas, s.memory, s.seed)),
+      ...(cards
+        ? inventSet(s.ideas, s.seed, authored, s.artVersion, s.editionVersion)
+        : invent(s.ideas, s.memory, s.seed)),
       session: session(s),
       printProcesses: processes,
     }
@@ -237,6 +241,7 @@ export async function designTurn(
       cards ? { ...(pitch as object), event: 'cards', reward: 'cards' } : pitch,
       true,
       authored,
+      s.editionVersion,
     )
     if (prior.some((w) => w.bellLaw?.event === plan.event && w.bellLaw?.reward === plan.reward))
       throw new CommissionError(
@@ -425,6 +430,7 @@ export async function designTurn(
     s.log,
     round,
     authored,
+    s.editionVersion,
   )
   const allowed: ToolName[] = final
     ? ['publish', 'decline']
