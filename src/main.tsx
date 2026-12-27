@@ -1198,7 +1198,11 @@ function App() {
               <span className="souvenirs" aria-hidden="true">
                 {premieres.slice(0, 3).map((e) => (
                   <span key={e.id}>
-                    <img src={e.cover} alt="" fetchPriority="low" />
+                    <img
+                      src={import.meta.env.PROD ? '/art/mini/covers/' + e.slug + '.webp' : e.cover}
+                      alt=""
+                      fetchPriority="low"
+                    />
                     <Sigil size={20} />
                   </span>
                 ))}

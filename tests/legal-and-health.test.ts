@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createTestHarness } from 'wrangler'
 import pkg from '../package.json'
+import { premieres } from '../src/catalog'
+import { publishedArt } from '../src/publicEditions'
 
 test('Standalone /privacy, /terms and live /api/health version contract', async (t) => {
   const testSha = '0123456789abcdef0123456789abcdef01234567'
@@ -80,6 +82,51 @@ test('Standalone /privacy, /terms and live /api/health version contract', async 
     const table = await fetch(origin + '/api/tables/ZZZZZZ')
     assert.deepEqual(await table.json(), { found: false })
   })
+
+  await t.test('only the current cover competes with the bundle, never a returning table', async () => {
+    for (const [path, image] of [
+      ['/', '/art/covers/vortex.webp'],
+      ['/sets/' + premieres[0].slug, premieres[0].cover],
+      ['/?table=ABCDEF', ''],
+      ['/?gallery=hero&print=ferry', ''],
+      ['/how-to-play', ''],
+    ]) {
+      const page = await fetch(origin + path)
+      const links = page.headers.get('link') ?? ''
+      if (image) assert.ok(links.includes('<' + image + '>; rel=preload; as=image'), path)
+      else assert.doesNotMatch(links, /as=image/, path)
+      await page.body?.cancel()
+    }
+    for (const { slug, cover } of premieres.slice(0, 3)) {
+      const mini = await fetch(origin + '/art/mini/covers/' + slug + '.webp')
+      const full = await fetch(origin + cover)
+      assert.equal(mini.headers.get('content-type'), 'image/webp')
+      assert.ok((await mini.arrayBuffer()).byteLength < (await full.arrayBuffer()).byteLength)
+      assert.doesNotMatch(full.headers.get('cache-control') ?? '', /immutable/)
+    }
+  })
+
+  await t.test(
+    'published sheets stay immutable and answer conditional reads without a body',
+    async () => {
+      const base = origin + '/api/paintings/'
+      const url = base + [...publishedArt][0]
+      const sheet = await fetch(url)
+      assert.equal(sheet.status, 200)
+      assert.equal(sheet.headers.get('cache-control'), 'public, max-age=31536000, immutable')
+      const etag = sheet.headers.get('etag')
+      assert.ok(etag)
+      await sheet.body?.cancel()
+      const warm = await fetch(url, { headers: { 'If-None-Match': etag } })
+      assert.equal(warm.status, 304)
+      assert.equal(await warm.text(), '')
+      const missing = await fetch(base + crypto.randomUUID())
+      assert.equal(missing.status, 404)
+      assert.doesNotMatch(missing.headers.get('cache-control') ?? '', /public|immutable/)
+      const me = await fetch(origin + '/api/me')
+      assert.match(me.headers.get('cache-control') ?? '', /private, no-store/)
+    },
+  )
 
   await t.test('/api/health reports real semver version and commit sha', async () => {
     const res = await fetch(origin + '/api/health')

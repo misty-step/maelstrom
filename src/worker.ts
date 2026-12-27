@@ -945,11 +945,19 @@ async function availableShelf(db: D1Database) {
 async function page(req: Request, env: Env, url: URL) {
   const shell = () => env.ASSETS.fetch(new Request(new URL('/', url), req))
   const set = /^\/sets\/([a-z0-9-]+)\/?$/.exec(url.pathname)?.[1]
-  if (
-    /^\/(how-to-play|sign-in|settings|sets)?\/?$/.test(url.pathname) ||
-    shelf.some((w) => w.slug === set)
-  )
-    return shell()
+  const edition = set && shelf.find((w) => w.slug === set)
+  if (/^\/(how-to-play|sign-in|settings|sets)?\/?$/.test(url.pathname) || edition) {
+    const response = await shell()
+    // Start the visible print alongside the bundle. A table or cover study can
+    // have entirely different artwork, even though it shares the same shell.
+    const cover = edition
+      ? edition.cover
+      : url.pathname === '/' && !url.search && '/art/covers/vortex.webp'
+    if (!cover || response.status !== 200) return response
+    const page = new Response(response.body, response)
+    page.headers.append('Link', '<' + cover + '>; rel=preload; as=image; fetchpriority=high')
+    return page
+  }
   const file = await env.ASSETS.fetch(req)
   if (file.status !== 404) return file
   // A conditional request must still get the page and its 404, never an empty 304.
@@ -1064,8 +1072,15 @@ async function handle(req: Request, env: Env) {
     })
   }
   const art = route.match(/^paintings\/([0-9a-f-]{36})$/)
-  if (art && !post && !del && publishedArt.has(art[1]))
-    return env.ASSETS.fetch(new Request(new URL('/editions/' + art[1] + '.webp', url), req))
+  if (art && !post && !del && publishedArt.has(art[1])) {
+    // Published sheets are pinned by ID across redrafts. New art gets a new ID.
+    // Keep the Assets ETag and conditional status. Never cache a miss or a private sheet publicly.
+    const asset = await env.ASSETS.fetch(new Request(new URL('/editions/' + art[1] + '.webp', url), req))
+    if (asset.status !== 200 && asset.status !== 304) return asset
+    const sheet = new Response(asset.body, asset)
+    sheet.headers.set('cache-control', 'public, max-age=31536000, immutable')
+    return sheet
+  }
   if (art && !post && !del) return painting(db, art[1])
   if (del) checkSameOrigin(req, env)
   const body = post ? await readBody(req, 8192, env) : {}
