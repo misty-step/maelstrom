@@ -40,19 +40,19 @@ function distinct(values: string[], what: string) {
     throw new CommissionError('Invalid world. Give each ' + what + ' a distinct value.')
 }
 const laneText = (s: string) => s.replace(/^[ETBDA]{2}\s*[:·–-]?\s*/, '')
-// Check the assigned treatment before paying for any sheets. A scene may
-// still depict a weaver, a quilt or a wool coat.
+// The first sentence names the medium. A quilt can appear in the scene,
+// but a quilting or cut-paper treatment can be specified anywhere.
 function craftBrief(brief: string) {
   const clean = brief
     .normalize('NFKD')
     .replace(/[\p{M}\p{Cf}]/gu, '')
+    .replace(/[\p{Pd}\s]+/gu, ' ')
     .toLowerCase()
   const medium = clean.split('.')[0]
   return (
-    /\b(wool|felt|fabric|cloth|thread|yarn|knit|woven|paper[ -]?cut|cut[ -]?paper|woodblock|craft)\b/.test(
-      medium,
-    ) ||
-    /\b(applique|textile|collage|crochet|embroider|tapestr|quilt|felted|felting|knitting|needlepoint|patchwork|papercut|origami)/.test(
+    /\b(wool|felt|fabric|cloth|thread|yarn|knit|woven|quilt|woodblock|craft)\b/.test(medium) ||
+    /\b(macrame|cross ?stitch|paper ?cut|cut ?paper|quilt(ed|ing|work| like| style))/.test(clean) ||
+    /\b(applique|textile|collage|crochet|embroider|tapestr|felted|felting|knitting|needlepoint|patchwork|origami)/.test(
       clean,
     )
   )

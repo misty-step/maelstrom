@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { applyScript } from '../src/bell/script'
 import { compileCondition } from '../src/condition'
+import { CommissionError } from '../src/commissionError'
 import { familyKey } from '../src/families'
 import { cardRuleSegments } from '../src/rules'
 import { readEdition } from '../src/originality'
@@ -549,7 +550,7 @@ test('Only bounded public comparisons can become new conditions, including durin
   assert.match(compileFile(f).issues[0].problem, /evergreen/)
 })
 
-test('Older jobs retain paid prompts and media. Fresh plans reject craft directions before illustration', async () => {
+test('Older jobs retain paid prompts and media', async () => {
   const legacy = openSet(['Radio choirs'], 7, 1)
   await designTurn(
     legacy,
@@ -562,21 +563,40 @@ test('Older jobs retain paid prompts and media. Fresh plans reject craft directi
     [],
   )
   assert.deepEqual(legacy.plan!.illustrators, printBriefs)
+})
+
+for (const brief of [
+  'Craft.',
+  'Wool appliqué.',
+  'Appliqué.',
+  'Quilt.',
+  'Quilting.',
+  'Felt collage.',
+  'Tapestry.',
+  'Silk embroidery.',
+  'Macramé. Build the image with knotted cords.',
+  'Cross-stitch. Sew the scene onto a mesh grid.',
+  'Oil. Render every figure in cut paper.',
+  'Oil. Use cut-paper silhouettes.',
+  'Fresco. Use cross‑stitch shading.',
+  'Gouache. Give the figures a quilt-like texture.',
+]) {
+  test('Fresh plans reject craft directions before illustration — ' + brief, () => {
+    const f = newFile()
+    f.plan.illustrators = [...paintedBriefs.slice(0, 5), brief]
+    assert.throws(() => compileFile(f), { constructor: CommissionError, message: /textile or craft/ })
+  })
+}
+
+test('Painted scenes can depict a quilt or wool coat and use the craft gameplay timing', () => {
   const f = newFile()
-  for (const medium of [
-    'Wool appliqué',
-    'Appliqué',
-    'Quilting',
-    'Felt collage',
-    'Tapestry',
-    'Silk embroidery',
-  ]) {
-    f.plan.illustrators = [...paintedBriefs.slice(0, 5), medium + '. A moon over the shore.']
-    assert.throws(() => compileFile(f), /textile or craft/)
-  }
+  f.plan.families[0].when = 'craft'
   f.plan.illustrators = [
-    ...paintedBriefs.slice(0, 5),
+    ...paintedBriefs.slice(0, 4),
+    'Gouache. A child sleeps under a quilt.',
     'Transparent oils. In a crowd, look for the child in the wool coat.',
   ]
-  assert.deepEqual(compileFile(f).issues, [])
+  const { world, issues } = compileFile(f)
+  assert.deepEqual(issues, [])
+  assert.equal(world!.design!.families![0].when, 'craft')
 })
